@@ -6,7 +6,8 @@
 //       vars.ADMIN_EMAILS   = 可以看 /admin 的 Google 信箱，多個用逗號分隔
 
 const CAP = 100;                    // 暫時開放的名額
-const GAMES = ['duvet', 'duvet-coin'];
+const GAME_ID = /^[a-z0-9][a-z0-9-]{1,23}$/; // 遊戲代號＝網址路徑，例如 duvet、duvet-coin
+const MAX_GAMES_PER_USER = 12;
 const MAX_SAVE_BYTES = 8 * 1024;    // 單一遊戲存檔上限
 const MIN_WRITE_GAP_MS = 60 * 1000; // 同一帳號同一遊戲兩次寫入的最短間隔
 const SESSION_DAYS = 180;
@@ -102,8 +103,8 @@ async function listUsers(env) {
     for (const u of users) {
       if (!u) continue;
       const games = {};
-      for (const g of GAMES) {
-        const sv = (u.saves || {})[g];
+      for (const g of Object.keys(u.saves || {})) {
+        const sv = u.saves[g];
         if (sv) games[g] = { at: sv.at, total: Math.floor(Number(sv.data && sv.data.total) || 0), wins: Number(sv.data && sv.data.wins) || 0 };
       }
       out.push({ name: u.name, email: u.email, marketing: !!u.marketing, marketingAt: u.marketingAt || 0, created: u.created || 0,
@@ -194,13 +195,14 @@ async function handleApi(request, env, url) {
     return json({ ok: true }, 200, { 'set-cookie': setCookie('x', 0) });
   }
   if (path === '/api/save') {
-    if (!GAMES.includes(body.game)) return fail(400, 'bad_game', '沒有這個遊戲。');
+    if (typeof body.game !== 'string' || !GAME_ID.test(body.game)) return fail(400, 'bad_game', '沒有這個遊戲。');
     if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return fail(400, 'bad_data', '存檔格式不對。');
     if (JSON.stringify(body.data).length > MAX_SAVE_BYTES) return fail(413, 'too_large', '存檔太大。');
     const now = Date.now();
     const prev = (user.saves || {})[body.game];
     if (prev && now - prev.at < MIN_WRITE_GAP_MS) return json({ ok: true, skipped: true, at: prev.at });
     user.saves = user.saves || {};
+    if (!prev && Object.keys(user.saves).length >= MAX_GAMES_PER_USER) return fail(400, 'too_many_games', '存檔的遊戲數量到上限了。');
     user.saves[body.game] = { data: body.data, at: now };
     user.updated = now;
     await env.SAVES.put(key, JSON.stringify(user));

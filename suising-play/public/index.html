@@ -53,7 +53,7 @@ main{max-width:560px;margin:0 auto;padding:28px 16px 48px;display:flex;flex-dire
 .icon{flex:0 0 84px;width:84px;height:84px;border-radius:20px;display:flex;align-items:center;justify-content:center}
 .icon svg{width:64px;height:64px}
 .icon svg *{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.i-pink{background:var(--pink)}.i-yellow{background:var(--yellow)}
+.i-pink{background:var(--pink)}.i-yellow{background:var(--yellow)}.i-cream{background:var(--cloth);box-shadow:inset 0 0 0 2.5px var(--ink)}
 .txt{flex:1;min-width:0}
 .txt h2{font-size:20px;font-weight:900;line-height:1.25}
 .txt p{font-size:14px;color:var(--soft);line-height:1.45;margin-top:2px}
@@ -89,37 +89,7 @@ footer{font-size:13px;color:var(--soft);text-align:center}
 
   <div data-sa-card hidden></div>
 
-  <ul class="games">
-    <li><a class="game" href="/duvet">
-      <span class="icon i-pink"><svg viewBox="0 0 64 64" aria-hidden="true">
-        <path d="M11 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 53 50Z"/>
-        <path d="M31 12c-2-6 3-9 6-6"/>
-        <path d="M20 36q4 4 8 0M36 36q4 4 8 0"/>
-        <path d="M48 12h7l-7 8h7"/>
-      </svg></span>
-      <span class="txt">
-        <h2>棉被怪養成</h2>
-        <p>戳一坨不想起床的棉被，把牠養到包住整座城市。</p>
-        <span class="tags"><span>放置</span><span>點擊</span><span>九小時回來一次</span></span>
-      </span>
-      <span class="go" aria-hidden="true">→</span>
-    </a></li>
-    <li><a class="game" href="/duvet-coin">
-      <span class="icon i-yellow"><svg viewBox="0 0 64 64" aria-hidden="true">
-        <ellipse cx="32" cy="22" rx="17" ry="8"/>
-        <path d="M15 22v8c0 4.400 7.600 8 17 8s17-3.600 17-8v-8"/>
-        <path d="M15 30v8c0 4.400 7.600 8 17 8s17-3.600 17-8v-8"/>
-        <path d="M27 19h10l-10 6h10"/>
-        <path d="M32 50v8M27 54l5 5 5-5"/>
-      </svg></span>
-      <span class="txt">
-        <h2>棉被怪推幣機</h2>
-        <p>投幣、推幣、把東西推下去。順便把睡著的人也推下去。</p>
-        <span class="tags"><span>3D</span><span>推幣機</span><span>拉霸</span></span>
-      </span>
-      <span class="go" aria-hidden="true">→</span>
-    </a></li>
-  </ul>
+  <ul class="games" id="games"></ul>
 
   <div class="soon">
     <span class="icon"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 20h20L22 44h20"/></svg></span>
@@ -128,6 +98,29 @@ footer{font-size:13px;color:var(--soft);text-align:center}
 
   <footer>不登入也能玩，進度存在這台裝置的瀏覽器裡。<span id="acct-note" hidden>登入後會另外保存一份。<a href="/privacy" style="color:inherit">隱私權說明</a></span></footer>
 </main>
+<script>
+/* 遊戲清單來自 /games.json，新增遊戲只要在那個檔案加一筆。讀不到時用下面這份內建清單。 */
+var FALLBACK=[{"slug": "duvet", "title": "棉被怪養成", "desc": "戳一坨不想起床的棉被，把牠養到包住整座城市。", "tags": ["放置", "點擊", "九小時回來一次"], "color": "pink", "icon": ["M11 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 53 50Z", "M31 12c-2-6 3-9 6-6", "M20 36q4 4 8 0M36 36q4 4 8 0", "M48 12h7l-7 8h7"]}, {"slug": "duvet-coin", "title": "棉被怪推幣機", "desc": "投幣、推幣、把東西推下去。順便把睡著的人也推下去。", "tags": ["3D", "推幣機", "拉霸"], "color": "yellow", "icon": ["M15 22a17 8 0 1 0 34 0a17 8 0 1 0 -34 0", "M15 22v8c0 4.4 7.6 8 17 8s17-3.6 17-8v-8", "M15 30v8c0 4.4 7.6 8 17 8s17-3.6 17-8v-8", "M27 19h10l-10 6h10", "M32 50v8M27 54l5 5 5-5"]}];
+function drawGames(list){
+  var ul=document.getElementById('games');ul.textContent='';
+  list.forEach(function(g){
+    if(!g||!/^[a-z0-9][a-z0-9-]{1,23}$/.test(g.slug||''))return;
+    var li=document.createElement('li'),a=document.createElement('a');a.className='game';a.href='/'+g.slug;
+    var ic=document.createElement('span');ic.className='icon i-'+(['pink','yellow','cream'].indexOf(g.color)>=0?g.color:'cream');
+    var NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');
+    (Array.isArray(g.icon)?g.icon:[]).slice(0,12).forEach(function(d){if(typeof d!=='string'||!/^[MmLlHhVvCcSsQqTtAaZz0-9\s,.\-]+$/.test(d))return;var p=document.createElementNS(NS,'path');p.setAttribute('d',d);svg.appendChild(p)});
+    ic.appendChild(svg);
+    var tx=document.createElement('span');tx.className='txt';
+    var h=document.createElement('h2');h.textContent=String(g.title||g.slug);var p=document.createElement('p');p.textContent=String(g.desc||'');
+    var tg=document.createElement('span');tg.className='tags';(Array.isArray(g.tags)?g.tags:[]).slice(0,4).forEach(function(t){var s=document.createElement('span');s.textContent=String(t);tg.appendChild(s)});
+    tx.appendChild(h);tx.appendChild(p);tx.appendChild(tg);
+    var go=document.createElement('span');go.className='go';go.setAttribute('aria-hidden','true');go.textContent='→';
+    a.appendChild(ic);a.appendChild(tx);a.appendChild(go);li.appendChild(a);ul.appendChild(li);
+  });
+}
+drawGames(FALLBACK);
+fetch('/games.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(l){if(Array.isArray(l)&&l.length)drawGames(l)}).catch(function(){});
+</script>
 <script src="/account.js"></script>
 <script>SuisingAccount.ready.then(function(ok){if(ok){document.querySelector("[data-sa-card]").hidden=false;document.getElementById("acct-note").hidden=false}});</script>
 </body>

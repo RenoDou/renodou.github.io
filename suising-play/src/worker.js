@@ -64,14 +64,23 @@ async function verifyGoogle(credential, env) {
   return payload;
 }
 
+// 註冊人數另外記在 meta:count，避免每次開頁面都去列出所有帳號（list 有每日額度）。
+// 第一次沒有這個值時才實際數一次。
 async function countUsers(env) {
+  const cached = await env.SAVES.get('meta:count');
+  if (cached !== null && /^\d+$/.test(cached)) return Number(cached);
   let n = 0, cursor;
   do {
     const page = await env.SAVES.list({ prefix: 'u:', cursor });
     n += page.keys.length;
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
+  await env.SAVES.put('meta:count', String(n));
   return n;
+}
+async function bumpCount(env, delta) {
+  const n = Math.max(0, (await countUsers(env)) + delta);
+  await env.SAVES.put('meta:count', String(n));
 }
 
 function readCookie(request) {
@@ -121,7 +130,7 @@ async function handleApi(request, env, url) {
   if (request.method === 'GET') {
     if (path === '/api/status') {
       const used = await countUsers(env);
-      return json({ ok: true, cap: CAP, used, left: Math.max(0, CAP - used), clientId: env.GOOGLE_CLIENT_ID || '' });
+      return json({ ok: true, cap: CAP, used, left: Math.max(0, CAP - used), clientId: env.GOOGLE_CLIENT_ID || '' }, 200, { 'cache-control': 'public, max-age=60' });
     }
     if (path === '/api/me') {
       const cur = await currentUser(request, env);
@@ -154,6 +163,7 @@ async function handleApi(request, env, url) {
     const key = 'u:' + p.sub;
     const now = Date.now();
     let user = await env.SAVES.get(key, 'json');
+    const isNew = !user;
     if (!user) {
       const used = await countUsers(env);
       if (used >= CAP) return fail(403, 'full', '目前 ' + CAP + ' 個名額都滿了。');
@@ -169,6 +179,7 @@ async function handleApi(request, env, url) {
     // 行銷同意只會由使用者主動勾選時開啟；登入時沒勾不會關掉既有的同意
     if (body.marketing === true && !user.marketing) { user.marketing = true; user.marketingAt = now; }
     await env.SAVES.put(key, JSON.stringify(user));
+    if (isNew) await bumpCount(env, 1);
     const token = hex(crypto.getRandomValues(new Uint8Array(32)));
     await env.SAVES.put('s:' + (await sha256(token)), JSON.stringify({ sub: p.sub }), { expirationTtl: SESSION_DAYS * 86400 });
     return json({ ok: true, user: publicUser(user), saves: user.saves || {} }, 200, { 'set-cookie': setCookie(token, SESSION_DAYS * 86400) });
@@ -191,6 +202,7 @@ async function handleApi(request, env, url) {
   }
   if (path === '/api/delete') {
     await env.SAVES.delete(key);
+    await bumpCount(env, -1);
     await env.SAVES.delete('s:' + (await sha256(token)));
     return json({ ok: true }, 200, { 'set-cookie': setCookie('x', 0) });
   }

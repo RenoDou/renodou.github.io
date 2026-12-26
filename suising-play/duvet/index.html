@@ -4,148 +4,124 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>棉被怪養成</title>
-<meta name="claude:search" content="棉被怪養成是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是簡約幾何風，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。類似 Cookie Clicker 的 idle game。">
+<meta name="claude:search" content="棉被怪養成是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是針腳縫線的手作風，棉被怪圓滾滾、有多種表情，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。類似 Cookie Clicker 的 idle game。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* 版面：直式單屏。上方數字，中間是可以戳的臥室場景，下方是可捲動的分頁面板。
-   大膽的地方只有一個：那坨粉紅格紋棉被，其他都安靜。 */
+/* 版面：直式單屏。上方數字，中間是可捲動的分頁面板，棉被怪的場景放在最下方，拇指好戳。
+   一塊奶油色的布：所有線都是針腳，卡片是補丁。主角是那坨圓滾滾的粉紅棉被。單一主題。 */
 :root{
-  --bg:#ECEEFA;
-  --surface:#FFFFFF;
-  --ink:#1F2147;
-  --muted:#6A6D93;
-  --line:#D8DBF0;
-  --blanket:#F2788F;
-  --blanket-deep:#D4566F;
-  --accent:#F5B63C;
-  --accent-ink:#3B2A00;
-  --sky-a:#CBD3FF;
-  --sky-b:#F7E6EE;
-  --floor:#C9B8D8;
-  --wood:#8C6A8E;
-  --bld:#A9AEDD;
-  --good:#23836A;
-  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
-  --font-num:"Unbounded","Noto Sans TC",system-ui,sans-serif;
+  --cloth:#F8EFDF;
+  --patch:#FFF9EE;
+  --ink:#5A3A2E;
+  --soft:#A08876;
+  --pink:#F6A6B5;
+  --pink-deep:#E8869B;
+  --yellow:#F6CE6B;
+  --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#131428;--surface:#1D1F3E;--ink:#ECEDFB;--muted:#9B9EC6;--line:#2F3260;
-    --blanket:#F2788F;--blanket-deep:#B8455E;--accent:#F5B63C;--accent-ink:#3B2A00;
-    --sky-a:#191B44;--sky-b:#2C2452;--floor:#3A3360;--wood:#6C4F74;--bld:#454A86;--good:#5FD0AE;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#131428;--surface:#1D1F3E;--ink:#ECEDFB;--muted:#9B9EC6;--line:#2F3260;
-  --blanket:#F2788F;--blanket-deep:#B8455E;--accent:#F5B63C;--accent-ink:#3B2A00;
-  --sky-a:#191B44;--sky-b:#2C2452;--floor:#3A3360;--wood:#6C4F74;--bld:#454A86;--good:#5FD0AE;
-  color-scheme:dark;
-}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation}
 body{
-  background:var(--bg);color:var(--ink);font-family:var(--font-body);
-  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  background-color:var(--cloth);
+  background-image:repeating-linear-gradient(45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px),repeating-linear-gradient(-45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px);
+  color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
   overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
 }
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column}
+.stitch{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:7 6.5}
+.thin{stroke-width:2.4;stroke-dasharray:5 5.5}
+.quilt{fill:none;stroke:var(--pink-deep);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:4 6}
+.ink{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.fill-ink{fill:var(--ink)} .body{fill:var(--pink)} .f-patch{fill:var(--patch)} .f-yellow{fill:var(--yellow)}
 
-/* 上方數字 */
 .top{padding:12px 16px 8px;display:flex;flex-direction:column;gap:6px}
 .top-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.label{font-size:12px;color:var(--muted);letter-spacing:.08em}
-.energy{font-family:var(--font-num);font-weight:800;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
-.rate{font-family:var(--font-num);font-weight:500;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.label{font-size:12px;color:var(--soft);font-weight:700;letter-spacing:.08em}
+.energy{font-family:var(--font-num);font-weight:800;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px}
+.energy i{font-style:normal;font-size:16px}.energy i:nth-child(odd){font-size:22px}.energy i:nth-child(4n){font-size:13px}
+.rate{font-family:var(--font-num);font-weight:600;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .stage-row{display:flex;align-items:center;gap:10px}
 .stage-name{font-weight:900;font-size:15px;white-space:nowrap}
-.bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--blanket);border-radius:4px;transition:width .3s}
-.next{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:10px;border-radius:5px;border:2px dashed var(--ink);overflow:hidden;background:var(--patch)}
+.bar i{display:block;height:100%;width:0;background:var(--pink);transition:width .3s}
+.next{font-size:12px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* 場景 */
-.scene{
-  position:relative;flex:0 0 auto;height:clamp(210px,38%,330px);margin:0 16px;
-  border-radius:20px;overflow:hidden;display:block;width:auto;padding:0;
-  background:linear-gradient(var(--sky-a),var(--sky-b));
-  user-select:none;-webkit-user-select:none;
-}
+.scene{position:relative;flex:0 0 auto;height:clamp(230px,42%,360px);margin:0 16px 14px;touch-action:none;-webkit-touch-callout:none;border-radius:22px;overflow:hidden;
+  background:var(--patch);border:2.5px dashed var(--ink);user-select:none;-webkit-user-select:none}
 .scene svg{width:100%;height:100%;display:block}
-.s-floor{fill:var(--floor)} .s-wood{fill:var(--wood)} .s-soft{fill:var(--surface)}
-.s-pillow{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
-.s-bld{fill:var(--bld)} .s-accent{fill:var(--accent)} .s-line{stroke:var(--wood);stroke-width:3;fill:none;stroke-linecap:round}
-.q-base{fill:var(--blanket)} .q-line{stroke:var(--blanket-deep);stroke-width:2.5;fill:none}
-.b-edge{stroke:var(--blanket-deep);stroke-width:3;stroke-linejoin:round}
-.eyes-shut path{fill:none;stroke:#3A1730;stroke-width:3;stroke-linecap:round}
-.eyes-open{display:none;fill:#3A1730}
-.mouth{fill:#3A1730}
-.awake .eyes-open{display:block}.awake .eyes-shut{display:none}
-.blob{animation:breathe 3.6s ease-in-out infinite}
-.blob.squish{animation:squish .22s ease-out}
-@keyframes breathe{50%{transform:scale(1.015,1.04)}}
-@keyframes squish{0%{transform:scale(1)}40%{transform:scale(1.07,.9)}100%{transform:scale(1)}}
-.zzz{position:absolute;right:18px;top:12px;font-family:var(--font-num);font-weight:800;color:var(--ink);opacity:.35;font-size:18px;letter-spacing:.2em;pointer-events:none}
-.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;color:var(--ink);opacity:.6;pointer-events:none}
-.pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:18px;color:var(--ink);
-  transform:translate(-50%,-50%);animation:rise .8s ease-out forwards;text-shadow:0 1px 0 var(--surface)}
-@keyframes rise{to{transform:translate(-50%,-190%);opacity:0}}
-.buff{position:absolute;left:12px;top:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:12px;
-  padding:4px 10px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums}
+.blob{transform-origin:100px 150px;animation:breathe 3.4s ease-in-out infinite}
+.blob.jelly{animation:jelly .55s cubic-bezier(.3,1.6,.5,1)}
+@keyframes breathe{50%{transform:scale(1.03,.96)}}
+@keyframes jelly{0%{transform:scale(1)}20%{transform:scale(1.14,.8)}45%{transform:scale(.93,1.09)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
+.snot{transform-origin:112px 126px;animation:snot 3.4s ease-in-out infinite}
+@keyframes snot{0%,8%{transform:scale(.2);opacity:0}15%{opacity:1}85%{transform:scale(1.15);opacity:1}92%,100%{transform:scale(1.5);opacity:0}}
+.m{stroke-dasharray:1;stroke-dashoffset:0}
+.sewing .m{animation:draw 1.9s ease-in-out both}
+.sewing .fillpart{animation:fadein .5s 1.8s both}
+.sewing.blob{animation:none}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.bubble{position:absolute;top:10px;left:12px;right:12px;width:fit-content;margin:0 auto;background:var(--cloth);padding:6px 14px;border-radius:16px;font-weight:700;font-size:13px;
+  text-align:center;border:2px dashed var(--ink);pointer-events:none}
+.bubble[hidden]{display:none}
+.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;font-weight:700;color:var(--soft);pointer-events:none}
+.pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);
+  transform:translate(-50%,-50%);animation:rise .9s ease-out forwards;white-space:nowrap}
+@keyframes rise{to{transform:translate(-30%,-210%) rotate(8deg);opacity:0}}
+.buff{position:absolute;left:10px;bottom:10px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:12px;
+  padding:3px 10px;border-radius:999px;border:2px dashed var(--ink);pointer-events:none;font-variant-numeric:tabular-nums}
 .buff[hidden]{display:none}
 
-/* 事件卡 */
-.event{position:absolute;left:10px;right:10px;bottom:10px;background:var(--surface);color:var(--ink);
-  border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;text-align:left;
-  box-shadow:0 8px 24px rgba(20,20,60,.25);border:2px solid var(--accent);animation:slide .25s ease-out}
+.event{position:absolute;left:8px;right:8px;bottom:8px;background:var(--cloth);color:var(--ink);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;
+  text-align:left;border:2.5px dashed var(--ink);box-shadow:0 0 0 4px var(--yellow);animation:slide .25s ease-out}
 .event[hidden]{display:none}
-@keyframes slide{from{transform:translateY(30px);opacity:0}}
+@keyframes slide{from{transform:translateY(16px);opacity:0}}
 .event h2{font-size:15px;font-weight:900}
-.event p{font-size:13px;color:var(--muted)}
+.event p{font-size:13px;color:var(--soft)}
 .event .choices{display:flex;gap:8px}
-.event .choices button{flex:1;padding:9px 8px;border-radius:10px;font-weight:700;font-size:13px;background:var(--bg);border:1.5px solid var(--line)}
-.event .choices button:first-child{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.event .result{font-size:13px;font-weight:700;color:var(--ink)}
+.event .choices button{flex:1;padding:8px;border-radius:999px;font-weight:900;font-size:13px;background:var(--patch);border:2px dashed var(--ink)}
+.event .choices button:first-child{background:var(--yellow)}
+.event .result{font-size:13px;font-weight:700}
 
-/* 面板 */
-.tabs{display:flex;gap:6px;padding:12px 16px 8px}
-.tabs button{flex:1;padding:8px 0;border-radius:999px;font-weight:700;font-size:14px;color:var(--muted);background:transparent;border:1.5px solid var(--line)}
-.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 20px;-webkit-overflow-scrolling:touch}
+.tabs{display:flex;gap:6px;padding:4px 16px 8px}
+.tabs button{flex:1;padding:7px 0;border-radius:999px;font-weight:900;font-size:14px;color:var(--ink);background:transparent;border:2px dashed var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--patch);border-style:solid}
+.panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 12px;-webkit-overflow-scrolling:touch}
 .list{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:14px;padding:10px 12px;border:1.5px solid var(--line)}
-.row.locked{opacity:.55;border-style:dashed}
+.row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;border:2px dashed var(--ink)}
+.row.locked{opacity:.5}
 .badge{flex:0 0 36px;height:36px}
 .badge svg{width:36px;height:36px;display:block}
 .info{flex:1;min-width:0}
-.info b{display:block;font-weight:700;font-size:14px}
-.info b span{font-family:var(--font-num);font-weight:500;font-size:11px;color:var(--muted);margin-left:6px}
-.info small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
-.buy{flex:0 0 auto;min-width:78px;padding:8px 10px;border-radius:10px;background:var(--blanket);color:#3A1730;font-weight:700;font-size:12px;line-height:1.25;text-align:center}
-.buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums}
-.buy:disabled{background:var(--line);color:var(--muted);cursor:default}
-.buy:not(:disabled):active{transform:scale(.96)}
-h3.sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.1em;margin:14px 0 8px}
+.info b{display:block;font-weight:900;font-size:14px}
+.info b span{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);margin-left:6px}
+.info small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
+.buy{flex:0 0 auto;min-width:76px;padding:6px 10px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:2px dashed var(--ink)}
+.buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.buy:disabled{background:transparent;color:var(--soft);border-color:var(--soft);cursor:default}
+.buy:not(:disabled):active{transform:scale(.94)}
+h3.sec{font-size:12px;font-weight:900;color:var(--soft);letter-spacing:.1em;margin:14px 0 8px}
 h3.sec:first-child{margin-top:2px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.card{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
-.card b{display:block;font-size:14px;font-weight:700}
-.card small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
-.card.off{border-style:dashed;opacity:.55}
-.card.on{border-color:var(--blanket)}
-.ach-note{font-size:12px;color:var(--muted);margin-bottom:8px}
-.foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
-.foot button{font-size:12px;color:var(--muted);text-decoration:underline;padding:6px 0}
-.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);
-  padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700;max-width:calc(100% - 32px);text-align:center;
-  z-index:10;animation:slide .25s ease-out;pointer-events:none}
+.card{background:var(--patch);border:2px dashed var(--ink);border-radius:16px;padding:10px 12px}
+.card b{display:block;font-size:14px;font-weight:900}
+.card small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
+.card.off{opacity:.5}
+.card.on{box-shadow:inset 0 0 0 3px var(--pink)}
+.ach-note{font-size:12px;color:var(--soft);margin-bottom:8px}
+.foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
+.foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:6px 0}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:8px 16px;border-radius:999px;
+  font-size:13px;font-weight:700;max-width:calc(100% - 32px);text-align:center;z-index:10;pointer-events:none}
 .toast[hidden]{display:none}
 @media (prefers-reduced-motion: reduce){
-  .blob,.blob.squish,.event,.toast{animation:none}
+  .blob,.blob.jelly,.event,.bubble,.snot,.sewing .m,.sewing .fillpart{animation:none}
   .pop{animation-duration:.01s}
 }
 </style>
@@ -167,20 +143,20 @@ h3.sec:first-child{margin-top:2px}
     </div>
   </header>
 
-  <div class="scene" id="scene" role="button" tabindex="0" aria-label="戳棉被，獲得賴床能量">
-    <div id="sceneSvg"></div>
-    <div class="zzz" aria-hidden="true">Zzz</div>
-    <div class="buff" id="buff" hidden></div>
-    <div class="hint" id="hint">戳棉被，不要讓牠起床</div>
-    <div class="event" id="event" hidden></div>
-  </div>
-
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-shop" data-tab="shop" aria-selected="true">道具</button>
     <button role="tab" id="tab-dex" data-tab="dex" aria-selected="false">圖鑑</button>
     <button role="tab" id="tab-ach" data-tab="ach" aria-selected="false">成就</button>
   </nav>
   <main class="panel" id="panel"></main>
+
+  <div class="scene" id="scene" role="button" tabindex="0" aria-label="戳棉被，獲得賴床能量">
+    <div id="sceneSvg"></div>
+    <div class="bubble" id="bubble" hidden></div>
+    <div class="buff" id="buff" hidden></div>
+    <div class="hint" id="hint">戳我。但不要太用力。</div>
+    <div class="event" id="event" hidden></div>
+  </div>
 </div>
 <div class="toast" id="toast" hidden></div>
 
@@ -188,7 +164,7 @@ h3.sec:first-child{margin-top:2px}
 'use strict';
 /* ---------- 資料 ---------- */
 const GENS=[
-  {n:'貪睡鍵',d:'按一下再睡九分鐘。這是人類最偉大的發明。',base:15,rate:0.2},
+  {n:'打哈欠',d:'會傳染。一個人打，整間辦公室跟著打。',base:15,rate:0.2},
   {n:'被吃掉的鬧鐘',d:'它還在肚子裡響，只是你聽不到了。',base:100,rate:1},
   {n:'暖暖包',d:'塞進去就不想出來，跟你的存款一樣有去無回。',base:1100,rate:8},
   {n:'「再五分鐘」咒語',d:'唸了八千次，沒有一次是真的五分鐘。',base:12000,rate:47},
@@ -200,14 +176,14 @@ const GENS=[
   {n:'賴床黑洞',d:'連光都爬不出被窩。物理學家表示：合理。',base:75000000000,rate:1600000}
 ];
 const STAGES=[
-  {n:'一坨棉被',at:0,d:'就是一坨。跟星期天下午的你長得一樣。'},
-  {n:'棉被捲',at:100,d:'捲起來了。看起來很好吃，但請不要。'},
-  {n:'棉被怪',at:2000,d:'長出手了，第一件事是把鬧鐘吃掉。'},
-  {n:'吞床獸',at:50000,d:'床不見了。枕頭逃出來作證。'},
-  {n:'房間結界',at:1000000,d:'整間房都是被窩，房東還沒發現。'},
-  {n:'整棟都在睡',at:50000000,d:'管委會開會討論，結果全員睡著。'},
-  {n:'城市被窩化',at:2000000000,d:'市長宣布：今天不用上班，因為他也起不來。'},
-  {n:'棉被星球',at:100000000000,d:'從太空看地球，是一顆粉紅色格紋的球。'}
+  {n:'一坨棉被',at:0,d:'我就是一坨。跟星期天下午的你一樣。'},
+  {n:'棉被捲',at:100,d:'我捲起來了。看起來很好吃，但你不要想。'},
+  {n:'棉被怪',at:2000,d:'我長手了。第一件事是把鬧鐘吃掉。'},
+  {n:'吞床獸',at:50000,d:'床？什麼床？枕頭有逃出來，你去問它。'},
+  {n:'房間結界',at:1000000,d:'整間房都是我。房東還沒發現。'},
+  {n:'整棟都在睡',at:50000000,d:'整棟樓都在睡。管委會開會也睡著了。'},
+  {n:'城市被窩化',at:2000000000,d:'市長說今天不用上班。因為他在我裡面。'},
+  {n:'棉被星球',at:100000000000,d:'從太空看，我是一顆粉紅色格紋的球。'}
 ];
 const COLORS=['#F5B63C','#F2788F','#6C8CF5','#3DBE9A','#B07CF0','#F58A4B','#5AB8E8','#E86AA6','#8FCB4A','#4A4F8C'];
 
@@ -254,7 +230,7 @@ const ACH=[
   {id:'tap1',n:'今日運動量達標',d:'戳了棉被一下。恭喜，這是你今天最大的運動量。',c:s=>s.taps>=1},
   {id:'tap500',n:'戳戳狂',d:'戳了 500 下。你的手指比你的人生還勤勞。',c:s=>s.taps>=500},
   {id:'tap5k',n:'手指抽筋',d:'戳了 5000 下。去看醫生，然後繼續戳。',c:s=>s.taps>=5000},
-  {id:'snooze',n:'第一顆貪睡鍵',d:'一切墮落的開始。',c:s=>s.g[0]>=1},
+  {id:'snooze',n:'第一個哈欠',d:'一切墮落的開始。',c:s=>s.g[0]>=1},
   {id:'clock10',n:'鬧鐘剋星',d:'吃掉 10 個鬧鐘。鬧鐘界已將你列為頭號通緝犯。',c:s=>s.g[1]>=10},
   {id:'st2',n:'成怪了',d:'進化成棉被怪。你媽說她沒生過這種東西。',c:s=>s.stage>=2},
   {id:'st3',n:'床呢？',d:'進化成吞床獸。IKEA 表示不在保固範圍內。',c:s=>s.stage>=3},
@@ -274,15 +250,24 @@ const ACH=[
 /* ---------- 狀態 ---------- */
 const KEY='blanket-monster-save-v1';
 let S;
-function fresh(){return{e:0,total:0,taps:0,tapLvl:0,g:GENS.map(()=>0),ach:{},seen:{},fails:0,events:0,buff:null,t:0,nextEv:25,stage:0}}
+function fresh(){return{e:0,total:0,taps:0,tapLvl:0,g:GENS.map(()=>0),ach:{},seen:{},fails:0,events:0,buff:null,t:0,nextEv:25,stage:0,snoozeUntil:0,ts:0}}
 function load(data){
   let d=data&&typeof data.total==='number'?data:null;
   if(!d){try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){d=null}}
   S=Object.assign(fresh(),d||{});
   while(S.g.length<GENS.length)S.g.push(0);
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
+/* ---------- 貪睡鍵：按下後 9 小時內，離開也會繼續長 ---------- */
+const SNOOZE_MS=9*3600*1000;
+function fmtDur(ms){const m=Math.max(0,Math.ceil(ms/60000));return m>=60?Math.floor(m/60)+' 小時 '+(m%60)+' 分':m+' 分'}
+function applyAway(from){
+  const now=Date.now(),sec=(Math.min(now,S.snoozeUntil||0)-from)/1000;
+  if(!from||sec<10)return;
+  const n=basePerSec()*sec;if(n<=0)return;
+  add(n);setTimeout(()=>say('你不在的 '+fmtDur(sec*1000)+'，我自己長了 '+fmt(n)+'。',5000),600);
+}
 /* ---------- 數值 ---------- */
 function achCount(){return Object.keys(S.ach).length}
 function achMult(){return 1+achCount()*0.03}
@@ -308,77 +293,102 @@ function lose(p,msg){const n=S.e*p;S.e-=n;S.fails++;return msg+'（−'+fmt(n)+'
 
 /* ---------- 場景 ---------- */
 const $=id=>document.getElementById(id);
-function bp(cx,base,w,h){const x0=cx-w/2,x1=cx+w/2,top=base-h;
-  return 'M'+x0+','+base+' C'+x0+','+(top+h*.1)+' '+(cx-w*.3)+','+top+' '+cx+','+top+' C'+(cx+w*.3)+','+top+' '+x1+','+(top+h*.1)+' '+x1+','+base+' Z'}
-function face(cx,y,s){
-  return '<g class="eyes-shut"><path d="M'+(cx-s*2.4)+','+y+' q'+(s*.7)+','+(s*.8)+' '+(s*1.4)+',0"/><path d="M'+(cx+s)+','+y+' q'+(s*.7)+','+(s*.8)+' '+(s*1.4)+',0"/></g>'+
-    '<g class="eyes-open"><circle cx="'+(cx-s*1.7)+'" cy="'+y+'" r="'+(s*.6)+'"/><circle cx="'+(cx+s*1.7)+'" cy="'+y+'" r="'+(s*.6)+'"/></g>'+
-    '<ellipse class="mouth" cx="'+cx+'" cy="'+(y+s*1.7)+'" rx="'+(s*.5)+'" ry="'+(s*.35)+'"/>'}
-function blob(cx,base,w,h,fs,pre,post){
-  return '<g class="blob" style="transform-origin:'+cx+'px '+base+'px">'+(pre||'')+'<path d="'+bp(cx,base,w,h)+'" fill="url(#quilt)" class="b-edge"/>'+face(cx,base-h*.5,fs)+(post||'')+'</g>'}
-function drawScene(st){
-  const defs='<defs><pattern id="quilt" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="q-base" width="26" height="26"/><path class="q-line" d="M0 0H26M0 0V26"/></pattern></defs>';
-  const floor='<rect class="s-floor" x="0" y="250" width="360" height="50"/>';
-  const bed='<rect class="s-wood" x="66" y="150" width="14" height="100" rx="4"/><rect class="s-wood" x="66" y="212" width="228" height="24" rx="6"/>'+
-    '<rect class="s-soft" x="80" y="196" width="208" height="20" rx="8"/><rect class="s-pillow" x="88" y="180" width="50" height="20" rx="10"/>'+
-    '<rect class="s-wood" x="74" y="236" width="10" height="14"/><rect class="s-wood" x="276" y="236" width="10" height="14"/>';
-  let body='';
-  if(st===0)body=floor+bed+blob(205,200,92,40,5);
-  else if(st===1)body=floor+bed+blob(200,200,150,68,6);
-  else if(st===2){
-    const arms='<circle class="q-base b-edge" cx="112" cy="170" r="12"/><circle class="q-base b-edge" cx="268" cy="170" r="12"/>';
-    const clock='<circle class="s-accent" cx="190" cy="168" r="12"/><path class="s-line" d="M190 161v8l5 3"/>';
-    body=floor+bed+blob(190,200,172,114,8,arms,clock);
-  }else if(st===3){
-    body=floor+'<rect class="s-wood" x="52" y="234" width="12" height="16"/><rect class="s-wood" x="296" y="234" width="12" height="16"/>'+
-      '<rect class="s-pillow" x="302" y="214" width="46" height="20" rx="10" transform="rotate(18 325 224)"/>'+blob(180,250,272,164,10);
-  }else if(st===4){
-    body=floor+'<rect class="s-soft" x="14" y="18" width="58" height="58" rx="6"/><path class="s-line" d="M43 18v58M14 47h58"/>'+
-      '<path class="s-line" d="M180 0v16"/><circle class="s-accent" cx="180" cy="22" r="9"/>'+blob(180,250,352,214,12);
-  }else if(st===5){
-    let win='';for(let r=0;r<4;r++)for(let c=0;c<3;c++)win+='<rect class="s-accent" x="'+(146+c*26)+'" y="'+(172+r*20)+'" width="14" height="10" rx="2"/>';
-    const drape='<path class="b-edge" fill="url(#quilt)" d="M118,160 C118,40 150,36 180,36 C210,36 242,40 242,160 q-15,14 -31,0 q-15,14 -31,0 q-15,14 -31,0 q-15,14 -31,0 Z"/>';
-    body=floor+'<rect class="s-bld" x="36" y="150" width="62" height="100" rx="4"/><rect class="s-bld" x="264" y="120" width="62" height="130" rx="4"/>'+
-      '<rect class="s-bld" x="130" y="60" width="100" height="190" rx="4"/>'+win+
-      '<g class="blob" style="transform-origin:180px 250px">'+drape+face(180,96,9)+'</g>';
-  }else if(st===6){
-    let front='';const hs=[30,44,24,38,28,48,26,40,32];
-    hs.forEach((h,i)=>{front+='<rect class="s-bld" x="'+(4+i*40)+'" y="'+(250-h)+'" width="32" height="'+h+'" rx="3"/><rect class="s-accent" x="'+(12+i*40)+'" y="'+(258-h)+'" width="6" height="6" rx="1"/>'});
-    body=floor+blob(180,250,376,196,13)+front;
-  }else{
-    let stars='';[[30,40],[70,110],[320,150],[290,30],[50,220],[330,240],[140,24],[250,270]].forEach(p=>{stars+='<circle class="s-accent" cx="'+p[0]+'" cy="'+p[1]+'" r="2.5"/>'});
-    body=stars+'<circle class="s-soft" cx="304" cy="66" r="13"/>'+
-      '<g class="blob" style="transform-origin:180px 150px"><circle class="b-edge" fill="url(#quilt)" cx="180" cy="150" r="96"/>'+face(180,142,11)+'</g>';
-  }
-  $('sceneSvg').innerHTML='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+defs+body+'</svg>';
+const BODY='M22,152C8,152 6,128 20,100C36,50 70,30 100,30C130,30 164,50 180,100C194,128 192,152 178,152Z';
+const PLANET='M100,12A80,80 0 1 1 99.9,12Z';
+const QUILT='<path class="quilt" d="M48,62Q78,96 60,148M100,34Q112,90 100,150M152,62Q124,98 142,148"/>';
+const PQUILT='<path class="quilt" d="M40,40Q100,92 40,146M100,14V170M160,40Q100,92 160,146"/>';
+const AHOGE='<path class="body" d="M96,31C92,16 104,8 110,16C114,22 108,28 102,24"/><path class="stitch thin" d="M96,31C92,16 104,8 110,16C114,22 108,28 102,24"/>';
+function faceSvg(kind){
+  const cx=100,cy=112,g=(x,inner)=>'<g transform="translate('+(cx+x)+','+cy+')">'+inner+'</g>';
+  const blush=g(-44,'<ellipse cx="0" cy="12" rx="9" ry="5" fill="#F2879C" opacity=".55"/>')+g(44,'<ellipse cx="0" cy="12" rx="9" ry="5" fill="#F2879C" opacity=".55"/>');
+  const shut='<path class="ink" d="M-8,0q8,7 16,0"/>';
+  let L,R,M,extra='';
+  if(kind==='poke'){L='<path class="ink" d="M-7,-6l12,6l-12,6"/>';R='<path class="ink" d="M7,-6l-12,6l12,6"/>';M='<ellipse cx="0" cy="15" rx="6" ry="8" fill="#B94A63" stroke="#5A3A2E" stroke-width="2.5"/>'}
+  else if(kind==='drool'){L=R=shut;M='<path class="ink" d="M-8,12q4,5 8,0q4,5 8,0"/>';extra='<path d="M6,17c-4,7 -4,12 0,12s4,-5 0,-12z" fill="#A9D3EC" stroke="#5A3A2E" stroke-width="2"/>'}
+  else if(kind==='frown'){L='<path class="ink" d="M-8,3h16M-10,-9l16,6"/>';R='<path class="ink" d="M-8,3h16M10,-9l-16,6"/>';M='<path class="ink" d="M-8,19q8,-8 16,0"/>'}
+  else if(kind==='roll'){L=R='<circle cx="0" cy="0" r="8.5" fill="#FFF9EE" stroke="#5A3A2E" stroke-width="2.5"/><circle class="fill-ink" cx="1" cy="-4.5" r="3.5"/>';M='<path class="ink" d="M-7,16h14"/>'}
+  else if(kind==='joy'){L=R='<circle class="fill-ink" cx="0" cy="0" r="8"/><circle cx="-2.5" cy="-3" r="3" fill="#FFF9EE"/><circle cx="3" cy="3" r="1.4" fill="#FFF9EE"/>';M='<path d="M-12,10q12,20 24,0z" fill="#B94A63" stroke="#5A3A2E" stroke-width="2.5" stroke-linejoin="round"/>'}
+  else{L=R=shut;M='<circle class="fill-ink" cx="0" cy="13" r="3"/>';extra='<g class="snot" transform="translate(-100,-112)"><circle cx="120" cy="120" r="9" fill="#CFE6F4" stroke="#5A3A2E" stroke-width="2"/></g>'}
+  return blush+g(-28,L)+g(28,R)+g(0,M)+g(0,extra);
 }
+function mon(cx,base,s,o){
+  o=o||{};const d=o.planet?PLANET:BODY;
+  return '<g transform="translate('+(cx-100*s)+','+(base-152*s)+') scale('+s+')">'+
+    '<defs><mask id="sewMask" maskUnits="userSpaceOnUse" x="-30" y="-30" width="260" height="230"><path class="m" pathLength="1" d="'+d+'" fill="none" stroke="#fff" stroke-width="10"/></mask></defs>'+
+    '<g class="blob" id="blob"'+(o.planet?' style="transform-origin:100px 92px"':'')+'>'+
+    '<g class="fillpart">'+(o.pre||'')+(o.planet?'<g transform="translate(0,-19)">'+AHOGE+'</g>':AHOGE)+'<path class="body" d="'+d+'"/>'+(o.planet?PQUILT:QUILT)+'</g>'+
+    '<path class="stitch" d="'+d+'" mask="url(#sewMask)"/>'+
+    '<g class="fillpart" id="faceG"'+(o.planet?' transform="translate(0,-16)"':'')+'></g>'+(o.post||'')+'</g></g>';
+}
+const T=(d)=>'<path class="stitch thin" d="'+d+'"/>';
+const RX=(x,y,w,h,r,cls,extra)=>'<rect class="'+cls+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"'+(extra||'')+'/><rect class="stitch thin" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"'+(extra||'')+'/>';
+let curFace='';
+function drawScene(st,sew){
+  const floor=T('M10,258h340');
+  const bed=T('M62,150v108M62,214h236v44M78,214v-16h204v16')+RX(88,180,52,20,10,'f-patch');
+  let body='';
+  if(st===0)body=floor+bed+mon(205,200,.5);
+  else if(st===1)body=floor+bed+mon(200,200,.78);
+  else if(st===2){
+    const arms='<circle class="body" cx="12" cy="118" r="13"/><circle class="stitch thin" cx="12" cy="118" r="13"/><circle class="body" cx="188" cy="118" r="13"/><circle class="stitch thin" cx="188" cy="118" r="13"/>';
+    body=floor+bed+'<circle class="f-yellow" cx="318" cy="150" r="15"/><circle class="stitch thin" cx="318" cy="150" r="15"/><path class="ink" style="stroke-width:2.4" d="M318,142v9l6,3M306,134l5,5M330,134l-5,5"/>'+mon(186,202,1,{pre:arms});
+  }else if(st===3){
+    body=floor+T('M50,236v22M310,236v22')+RX(296,208,50,20,10,'f-patch',' transform="rotate(18 321 218)"')+mon(180,256,1.45);
+  }else if(st===4){
+    body=RX(14,18,58,58,8,'f-patch')+T('M43,18v58M14,47h58')+T('M318,0v22')+'<circle class="f-yellow" cx="318" cy="32" r="11"/><circle class="stitch thin" cx="318" cy="32" r="11"/>'+mon(180,262,1.9);
+  }else if(st===5){
+    let win='';for(let r=0;r<4;r++)for(let c=0;c<3;c++)win+='<rect class="f-yellow" x="'+(146+c*26)+'" y="'+(168+r*21)+'" width="14" height="11" rx="3"/>';
+    body=floor+RX(34,156,62,102,6,'f-patch')+RX(264,128,62,130,6,'f-patch')+RX(130,100,100,158,6,'f-patch')+win+mon(180,150,.98);
+  }else if(st===6){
+    let front='';[30,46,24,40,28,50,26,42,32].forEach((h,i)=>{front+=RX(6+i*39,258-h,31,h,5,'f-patch')+'<rect class="f-yellow" x="'+(14+i*39)+'" y="'+(266-h)+'" width="7" height="7" rx="2"/>'});
+    body=floor+mon(180,262,1.98)+front;
+  }else{
+    let stars='';[[30,40],[70,110],[326,150],[290,34],[44,226],[324,246],[140,22],[250,276]].forEach(p=>{stars+='<path class="ink" style="stroke-width:2.2" d="M'+(p[0]-5)+','+p[1]+'h10M'+p[0]+','+(p[1]-5)+'v10"/>'});
+    body=stars+'<circle class="f-yellow" cx="310" cy="72" r="13"/><circle class="stitch thin" cx="310" cy="72" r="13"/>'+mon(180,236,1.2,{planet:true});
+  }
+  $('sceneSvg').innerHTML='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+body+'</svg>';
+  curFace='';renderFace();
+  if(sew){const b=$('blob');b.classList.add('sewing');setTimeout(()=>b.classList.remove('sewing'),2500)}
+}
+/* 表情：暫時表情優先，否則太久沒戳就流口水 */
+let tempExpr=null,tempUntil=0,lastTap=performance.now(),idleSaid=false;
+function wantFace(){const now=performance.now();if(tempExpr&&now<tempUntil)return tempExpr;tempExpr=null;return now-lastTap>25000?'drool':'sleep'}
+function renderFace(){const k=wantFace();if(k===curFace)return;const f=$('faceG');if(!f)return;curFace=k;f.innerHTML=faceSvg(k);
+  if(k==='drool'&&!idleSaid){idleSaid=true;say('你去哪了。我才沒有在等你。')}}
+function setExpr(k,ms){tempExpr=k;tempUntil=performance.now()+ms;renderFace()}
+let sayT;
+function say(text,ms){const b=$('bubble');b.textContent=text;b.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{b.hidden=true},ms||3200)}
+const POKE_LINES=['不要戳了，我在長大。','你今天也沒有要起床吧。','戳什麼戳，你老闆在找你。','再戳我就把你也捲進來。','……（裝睡）','好啦，五分鐘，最後一次。','你手指不會酸嗎。','我有在動，只是很慢。'];
+const STAGE_LINES=['','我捲起來了。看起來很好吃，但你不要想。','我長手了。第一件事是把鬧鐘吃掉。','床？什麼床？我沒看到床。','整間房都是我。房東還沒發現。','整棟樓都在睡。管委會也是。','市長說今天不用上班。他在我裡面。','從太空看，我是一顆粉紅色的球。'];
 
 /* ---------- 介面 ---------- */
 let tab='shop',shopKey='';
 function badge(i){
-  const c=COLORS[i%COLORS.length],k=i%4;
-  const sh=k===0?'<circle cx="18" cy="18" r="14" fill="'+c+'"/>':k===1?'<rect x="4" y="4" width="28" height="28" rx="7" fill="'+c+'"/>':
-    k===2?'<path d="M18 3l15 28H3z" fill="'+c+'"/>':'<path d="M18 2l16 16-16 16L2 18z" fill="'+c+'"/>';
-  return '<span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true">'+sh+'</svg></span>';
+  const c=['#F6CE6B','#F6A6B5','#A9C4F5','#A8DCC4','#D2B6F2','#F5B48A'][i%6],k=i%4;
+  const d=k===0?'M18,4a14,14 0 1 1 -.1,0z':k===1?'M11,4h14a7,7 0 0 1 7,7v14a7,7 0 0 1 -7,7h-14a7,7 0 0 1 -7,-7v-14a7,7 0 0 1 7,-7z':k===2?'M18,5l14,25h-28z':'M18,3l15,15l-15,15l-15,-15z';
+  return '<span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="'+d+'" fill="'+c+'"/><path class="stitch thin" style="stroke-width:2;stroke-dasharray:3.5 4" d="'+d+'"/></svg></span>';
 }
 function visibleGens(){let n=1;for(let i=1;i<GENS.length;i++){if(S.g[i-1]>0||S.g[i]>0||S.total>=GENS[i].base*.5)n=i+1;else break}return n}
 function renderShop(){
-  const n=visibleGens();shopKey='shop'+n;
-  let h='<div class="list"><div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="9" width="30" height="18" rx="9" fill="var(--blanket)"/></svg></span>'+
+  const n=visibleGens();shopKey='shop'+n;updateShop.sk='';
+  let h='<div class="list"><div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="9" width="30" height="18" rx="9" fill="var(--pink)"/><rect class="stitch thin" style="stroke-width:2;stroke-dasharray:3.5 4" x="3" y="9" width="30" height="18" rx="9"/></svg></span>'+
     '<div class="info"><b>加厚棉被<span id="tapLv"></span></b><small id="tapDesc"></small></div>'+
-    '<button class="buy" id="buyTap" data-buy="tap">加厚<em></em></button></div>';
+    '<button class="buy" id="buyTap" data-buy="tap">加厚<em></em></button></div>'+
+    '<div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="5" y="8" width="26" height="20" rx="10" fill="var(--yellow)"/><rect class="stitch thin" style="stroke-width:2;stroke-dasharray:3.5 4" x="5" y="8" width="26" height="20" rx="10"/><path class="ink" style="stroke-width:2.2" d="M13,14h9l-9,8h9"/></svg></span>'+
+    '<div class="info"><b>貪睡鍵</b><small id="snoozeDesc"></small></div><button class="buy" id="snoozeBtn" data-buy="snooze"></button></div>';
   for(let i=0;i<n;i++){
     h+='<div class="row">'+badge(i)+'<div class="info"><b>'+GENS[i].n+'<span id="own'+i+'"></span></b><small>'+GENS[i].d+'</small><small>每個每秒 +'+fmt(GENS[i].rate)+'</small></div>'+
       '<button class="buy" id="buy'+i+'" data-buy="'+i+'">購買<em></em></button></div>';
   }
   if(n<GENS.length)h+='<div class="row locked">'+badge(n)+'<div class="info"><b>？？？</b><small>還沒睡到這個境界。繼續躺。</small></div></div>';
-  h+='</div><div class="foot"><span>進度存在這台裝置的瀏覽器裡。離開時不會繼續產能。</span><button id="reset">重新開始</button></div>';
+  h+='</div><div class="foot"><span>進度存在這台裝置的瀏覽器裡。按了貪睡鍵，離開的 9 小時內才會繼續長。</span><button id="reset">重新開始</button></div>';
   $('panel').innerHTML=h;updateShop();
 }
 function updateShop(){
   if(tab!=='shop')return;
   if(shopKey!=='shop'+visibleGens()){renderShop();return}
   const tb=$('buyTap');tb.disabled=S.e<tapCost();tb.querySelector('em').textContent=fmt(tapCost());
+  const left=(S.snoozeUntil||0)-Date.now(),sk=left>0?'on'+Math.ceil(left/60000):'off';if(updateShop.sk!==sk){updateShop.sk=sk;$('snoozeDesc').textContent=left>0?'還有 '+fmtDur(left)+'。這段時間你不在，我也會繼續長。':'按一下，接下來 9 小時你不在我也會繼續長。免費。';$('snoozeBtn').innerHTML=left>0?'再按<em>補滿</em>':'按下去<em>9 小時</em>'}
   $('tapLv').textContent='Lv '+S.tapLvl;$('tapDesc').textContent='每戳一下 +'+fmt(tapValue())+'。加厚後翻倍。';
   for(let i=0;i<GENS.length;i++){const b=$('buy'+i);if(!b)break;const c=genCost(i);b.disabled=S.e<c;b.querySelector('em').textContent=fmt(c);$('own'+i).textContent='×'+S.g[i]}
 }
@@ -397,7 +407,7 @@ function renderAch(){
 }
 function renderTab(){if(tab==='shop')renderShop();else if(tab==='dex')renderDex();else renderAch()}
 function updateTop(){
-  $('energy').textContent=fmt(S.e);$('rate').textContent='每秒 '+fmt(perSec());
+  const zs=Math.min(5,Math.floor(Math.log10(S.e+1)/2)+1),eh=fmt(S.e)+' '+Array.from({length:zs},(_,i)=>'<i>'+(i%2?'z':'Z')+'</i>').join('');if(eh!==updateTop.h){updateTop.h=eh;$('energy').innerHTML=eh}$('rate').textContent='每秒 +'+fmt(perSec());
   const st=STAGES[S.stage],nx=STAGES[S.stage+1];
   $('stageName').textContent=st.n;
   if(nx){$('stageBar').style.width=Math.min(100,(S.total-st.at)/(nx.at-st.at)*100)+'%';$('stageNext').textContent='進化 '+fmt(nx.at)}
@@ -411,7 +421,7 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTim
 /* ---------- 進度檢查 ---------- */
 function checkStage(){
   let st=S.stage;while(STAGES[st+1]&&S.total>=STAGES[st+1].at)st++;
-  if(st!==S.stage){S.stage=st;drawScene(st);toast('進化了：'+STAGES[st].n);if(tab==='dex')renderDex()}
+  if(st!==S.stage){S.stage=st;drawScene(st,true);setTimeout(()=>{setExpr('joy',2600);say(STAGE_LINES[st]||STAGES[st].d,4200)},1900);toast('進化了：'+STAGES[st].n);if(tab==='dex')renderDex()}
 }
 function checkAch(){
   let got=false;
@@ -442,22 +452,30 @@ $('event').addEventListener('click',e=>{
   e.stopPropagation();
   const b=e.target.closest('[data-ch]');if(!b||!curEvent)return;
   const ev=curEvent;S.seen[ev.id]=1;S.events++;
-  const msg=ev[b.dataset.ch][1]();
+  const f0=S.fails,msg=ev[b.dataset.ch][1]();setExpr(S.fails>f0?'roll':'joy',2200);
   closeEvent(msg);updateTop();updateShop();checkAch();if(tab==='dex')renderDex();save();
 });
 
 /* ---------- 操作 ---------- */
+const tapsT=[];let frownSaid=0;
 function poke(x,y){
   const v=tapValue();add(v);S.taps++;
+  const now=performance.now();tapsT.push(now);while(tapsT[0]<now-1000)tapsT.shift();lastTap=now;idleSaid=false;
   const sc=$('scene'),r=sc.getBoundingClientRect();
-  const p=document.createElement('div');p.className='pop';p.textContent='+'+fmt(v);
-  p.style.left=(x-r.left)+'px';p.style.top=(y-r.top)+'px';sc.appendChild(p);setTimeout(()=>p.remove(),820);
-  const bl=sc.querySelector('.blob');
-  if(bl){bl.classList.remove('squish');void bl.getBoundingClientRect();bl.classList.add('squish','awake');clearTimeout(poke.t);poke.t=setTimeout(()=>bl.classList.remove('awake','squish'),320)}
+  const p=document.createElement('div');p.className='pop';p.textContent='+'+fmt(v)+(S.taps%2?' z':' Z');
+  p.style.left=(x-r.left)+'px';p.style.top=(y-r.top)+'px';sc.appendChild(p);setTimeout(()=>p.remove(),920);
+  if(tapsT.length>=8){setExpr('frown',900);if(now-frownSaid>9000){frownSaid=now;say('慢一點啦，我會暈。')}}
+  else{setExpr('poke',380);if(S.taps%40===0)say(POKE_LINES[Math.floor(Math.random()*POKE_LINES.length)])}
+  const bl=$('blob');
+  if(bl&&!bl.classList.contains('sewing')){bl.classList.remove('jelly');void bl.getBoundingClientRect();bl.classList.add('jelly');clearTimeout(poke.t);poke.t=setTimeout(()=>bl.classList.remove('jelly'),560)}
   $('hint').hidden=true;
   updateTop();
 }
-$('scene').addEventListener('pointerdown',e=>{poke(e.clientX,e.clientY)});
+$('scene').addEventListener('pointerdown',e=>{e.preventDefault();poke(e.clientX,e.clientY)});
+/* 連點時不要讓瀏覽器放大頁面 */
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+let lastTouchEnd=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouchEnd<350&&!e.target.closest('.panel'))e.preventDefault();lastTouchEnd=n},{passive:false});
 $('scene').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();const r=$('scene').getBoundingClientRect();poke(r.left+r.width/2,r.top+r.height/2)}});
 document.querySelector('.tabs').addEventListener('click',e=>{
   const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
@@ -468,12 +486,13 @@ let resetArmed=0;
 $('panel').addEventListener('click',e=>{
   const b=e.target.closest('[data-buy]');
   if(b){
-    if(b.dataset.buy==='tap'){const c=tapCost();if(S.e>=c){S.e-=c;S.tapLvl++}}
+    if(b.dataset.buy==='snooze'){S.snoozeUntil=Date.now()+SNOOZE_MS;updateShop.sk='';say('好，九小時。你走吧，我自己會長。')}
+    else if(b.dataset.buy==='tap'){const c=tapCost();if(S.e>=c){S.e-=c;S.tapLvl++}}
     else{const i=+b.dataset.buy,c=genCost(i);if(S.e>=c){S.e-=c;S.g[i]++}}
     updateTop();updateShop();checkAch();save();return;
   }
   if(e.target.id==='reset'){
-    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();drawScene(0);closeEvent();$('hint').hidden=false;renderTab();updateTop();toast('一切歸零。棉被縮回一坨。')}
+    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();drawScene(0);closeEvent();$('hint').hidden=false;renderTab();updateTop();toast('一切歸零。我縮回一坨了。')}
     else{resetArmed=Date.now();e.target.textContent='再按一次確認清除進度'}
   }
 });
@@ -488,16 +507,17 @@ function tick(){
   if(S.buff&&S.buff.until<=S.t)S.buff=null;
   if(!curEvent&&$('event').hidden&&S.t>=S.nextEv)showEvent();
   checkStage();updateTop();
-  if(acc>=.3){acc=0;updateShop();checkAch()}
+  if(acc>=.3){acc=0;updateShop();checkAch();renderFace()}
   if(saveAcc>=5){saveAcc=0;save()}
 }
 function start(data){
   load(data);
   if(S.nextEv<S.t)S.nextEv=S.t+15;
   drawScene(S.stage);renderTab();updateTop();
+  applyAway(S.ts);
   if(S.taps>0)$('hint').hidden=true;
   last=Date.now();setInterval(tick,100);
-  document.addEventListener('visibilitychange',()=>{last=Date.now();if(document.hidden)save()});
+  document.addEventListener('visibilitychange',()=>{last=Date.now();if(document.hidden)save();else{applyAway(S.ts);S.ts=Date.now()}});
   addEventListener('pagehide',save);
   try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}
 }

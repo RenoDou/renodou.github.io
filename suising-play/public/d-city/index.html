@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<!--
+  棉被蓋城練兵
+  slug：d-city
+  類型：單機蓋城練兵＋戰役地圖（直式）
+  存檔鍵：suising-d-city-save-v1（靜音鍵 suising-d-city-mute）
+  數值表：script 開頭「一、數值表」的 CFG 物件（建築、兵種、據點、魔王、任務全部在那）
+  程式分段：一、數值表　二、純邏輯（node 可跑）　三、畫圖　四、聲音　五、畫面與操作
+  未做事項：沒有敵人反攻我方城池；沒有科技樹（用打呼學院等級代替）；魔王圖像六選六但小兵只有三種外型；
+            出征路上不能撤回；沒有成就頁。
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>棉被蓋城練兵｜棉被怪遊樂場</title>
+<meta name="theme-color" content="#F8EFDF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="/account.js" data-game="d-city" data-keys="suising-d-city-save-v1" data-score="total"></script>
+<style>
+:root{--bg:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;
+  --mint:#A8D5BA;--sky:#A9C9E8;--coral:#EE9C85;--line:rgba(90,58,46,.12)}
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;font-size:15px;line-height:1.4;
+  display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+.num,b.n{font-family:"Baloo 2","Chiron GoRound TC",sans-serif;font-weight:800}
+button{font:inherit;color:inherit;margin:0}
+svg{display:block}
+
+/* 頂列（之後會被站方共用列取代，獨立一個元素） */
+#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--patch);box-shadow:0 1px 0 var(--line)}
+#topbar a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 6px;min-width:64px}
+#topbar b{font-weight:900;letter-spacing:.05em}
+#mute{min-width:64px;height:32px;display:flex;align-items:center;justify-content:flex-end;background:none;border:0;padding:0 6px}
+
+#game{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));gap:6px;max-width:462px;width:100%;margin:0 auto}
+
+/* 資源列 */
+#resbar{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.res{display:flex;align-items:center;gap:4px;background:var(--patch);border-radius:12px;padding:4px 8px 4px 5px;box-shadow:0 2px 0 var(--line);min-width:0;border:0;height:34px}
+.res svg{flex:0 0 22px}
+.res .num{font-size:16px;white-space:nowrap}
+.res.full{background:#FBE3D9}
+.res.bump{animation:bump .3s}
+@keyframes bump{40%{transform:scale(1.12)}}
+
+#goal{flex:0 0 auto;display:flex;align-items:center;gap:8px;text-align:left;background:var(--patch);border:0;border-radius:12px;padding:5px 10px;box-shadow:0 2px 0 var(--line);height:34px;overflow:hidden}
+#goal .tag{flex:0 0 auto}
+#goal span.t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:14px}
+#goal i{font-style:normal;color:var(--soft);font-weight:900}
+.tag{display:inline-block;background:#FBE1E6;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag.y{background:#FCEBB9}.tag.m{background:#D9EEDF}.tag.s{background:#DCE9F5}.tag.c{background:#FBE3D9}.tag.g{background:#EFE5D3;color:var(--soft)}
+
+/* 主畫面 */
+#view{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
+#view svg.scene{flex:1 1 auto;min-height:0;width:100%;height:100%;touch-action:none}
+.pane{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:4px;touch-action:pan-y}
+.card{background:var(--patch);border-radius:14px;padding:10px 12px;box-shadow:0 2px 0 var(--line)}
+.card h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:6px}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+small,.sm{font-size:12px;color:var(--soft)}
+.maphead{flex:0 0 auto;display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:2px}
+.maphead .ttl{flex:1;text-align:center;font-weight:900}
+.maphead .ttl small{display:block;font-weight:400}
+
+/* 按鈕：2px 深棕實線＋扁平陰影；一個畫面只有一顆暖黃主按鈕 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 16px;border:2px solid var(--ink);border-radius:14px;background:var(--patch);
+  font-weight:900;font-size:16px;box-shadow:0 3px 0 rgba(90,58,46,.25);cursor:pointer;white-space:nowrap}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
+.btn.main{background:var(--yellow)}
+.btn.sm{min-height:34px;padding:2px 10px;font-size:13px;border-radius:11px;color:var(--ink)}
+.btn.sq{min-width:44px;padding:0}
+.btn[disabled],.btn.off{opacity:.45;box-shadow:0 3px 0 rgba(90,58,46,.12)}
+.btn.wide{width:100%}
+
+/* 進行中的事（工班、練兵、出征） */
+#queue{flex:0 0 38px;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;align-items:center;scrollbar-width:none;touch-action:pan-x}
+#queue::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;display:flex;align-items:center;gap:5px;height:34px;border:0;border-radius:12px;background:var(--patch);box-shadow:0 2px 0 var(--line);padding:0 9px;font-size:13px;font-weight:700;position:relative;overflow:hidden}
+.chip .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--pink);width:0}
+.chip .num{font-size:14px;min-width:30px;text-align:right}
+.chip.idle{background:none;box-shadow:none;color:var(--soft);font-weight:400;padding:0 2px}
+
+/* 分頁 */
+#tabs{flex:0 0 52px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#tabs button{position:relative;border:2px solid var(--ink);border-radius:14px;background:var(--patch);font-weight:900;font-size:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;gap:1px;padding:0}
+#tabs button.on{background:var(--pink)}
+#tabs button .dot{position:absolute;top:4px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--coral);border:2px solid var(--ink)}
+.hl{animation:hl 1s infinite}
+@keyframes hl{0%,100%{box-shadow:0 3px 0 rgba(90,58,46,.25),0 0 0 0 rgba(232,134,155,.9)}50%{box-shadow:0 3px 0 rgba(90,58,46,.25),0 0 0 7px rgba(232,134,155,.35)}}
+
+/* 場景裡的動畫 */
+.bob{animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-2px)}}
+.breath{animation:breath 3s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+@keyframes breath{50%{transform:scale(1.03,.97)}}
+.wob{animation:wob .5s ease-in-out infinite;transform-origin:50% 80%;transform-box:fill-box}
+@keyframes wob{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+.ring{fill:none;stroke:var(--pinkd);stroke-width:3;animation:ring 1s ease-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes ring{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.25);opacity:0}}
+.pulse{animation:pulse 1.1s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes pulse{50%{transform:scale(1.15)}}
+.pop{animation:pop .35s ease-out;transform-origin:50% 100%;transform-box:fill-box}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}}
+.lbl{font-family:"Chiron GoRound TC","Noto Sans TC",sans-serif;font-weight:700;font-size:11.5px;fill:var(--ink)}
+.lbl.n{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:12px}
+
+/* 底部彈出的補丁卡 */
+#shade{position:absolute;inset:0;background:rgba(90,58,46,.35);z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
+#sheet{background:var(--bg);border-radius:20px 20px 0 0;padding:12px 16px 0;max-height:calc(100% - 12px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;animation:up .2s ease-out;touch-action:pan-y}
+@keyframes up{from{transform:translateY(30px);opacity:.3}}
+#sheet h2{margin:0;font-size:19px;display:flex;align-items:center;gap:8px}
+#sheet h2 .x{margin-left:auto}
+#sheet p{margin:0}
+/* 卡片最下面那一塊永遠黏在底部（主按鈕不會被捲走） */
+.foot{position:sticky;bottom:0;background:var(--bg);padding:6px 0 calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;margin-top:-2px}
+.quip{color:var(--soft);font-size:13px}
+.cost{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cost span{display:inline-flex;align-items:center;gap:3px;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:15px}
+.cost span.no{color:#C9583C}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+.kv b{font-weight:700}
+.kv .up{color:#3F8F5F;font-weight:700}
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tier{border:0;background:var(--patch);border-radius:12px;padding:4px 2px 5px;display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;box-shadow:0 2px 0 var(--line);line-height:1.2;min-height:74px}
+.tier.on{box-shadow:inset 0 0 0 3px var(--pink)}
+.tier.lock{opacity:.45}
+.tier .num{font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:none;margin:0;touch-action:pan-x}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#EADBC4}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#EADBC4}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:var(--pink);border:2px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--pink);border:2px solid var(--ink)}
+.pick{display:grid;grid-template-columns:30px 1fr 40px;align-items:center;gap:6px;background:var(--patch);border-radius:12px;padding:0 8px 0 4px;box-shadow:0 2px 0 var(--line)}
+.pick input[type=range]{height:24px}
+.pick .nm{font-size:12px;font-weight:700;display:flex;justify-content:space-between;line-height:1.1;margin-top:3px}
+.pick .num{font-size:18px;text-align:right}
+.foes{display:flex;flex-wrap:wrap;gap:6px}
+.foe{display:flex;align-items:center;gap:4px;background:var(--patch);border-radius:12px;padding:2px 9px 2px 3px;font-size:12.5px;font-weight:700;box-shadow:0 2px 0 var(--line)}
+.mech{background:#FBE3D9;border-radius:12px;padding:6px 10px;font-size:13px}
+.hint{background:#D9EEDF;border-radius:12px;padding:6px 10px;font-size:13px}
+
+/* 戰報 */
+.arena{display:grid;grid-template-columns:1fr 54px 1fr;gap:4px;align-items:center;background:var(--patch);border-radius:14px;padding:8px;box-shadow:0 2px 0 var(--line)}
+.arena .mid{text-align:center;font-size:12px;color:var(--soft);line-height:1.2}
+.arena .mid b{display:block;font-size:26px;color:var(--ink);font-family:"Baloo 2",sans-serif;line-height:1}
+.side{display:flex;flex-direction:column;gap:4px}
+.side h4{margin:0;font-size:12px;color:var(--soft);font-weight:700}
+.side.them h4{text-align:right}
+.lrow{display:flex;align-items:center;gap:4px;height:34px}
+.side.them .lrow{flex-direction:row-reverse}
+.lrow .hp{flex:1;height:12px;border-radius:6px;background:#EADBC4;overflow:hidden;display:flex}
+.side.them .hp{justify-content:flex-end}
+.lrow .hp i{display:block;height:100%;border-radius:6px;background:var(--pink);transition:width .4s}
+.side.them .hp i{background:var(--coral)}
+.lrow.hit{animation:shake .3s}
+.lrow.dead{opacity:.35}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.notes{min-height:20px;font-size:13px;text-align:center;color:#C9583C;font-weight:700}
+.verdict{font-size:24px;font-weight:900;text-align:center;animation:pop .4s ease-out}
+.stars{display:flex;justify-content:center;gap:4px}
+.tips{display:flex;flex-direction:column;gap:4px}
+.tip{display:flex;gap:6px;align-items:flex-start;background:var(--patch);border-radius:12px;padding:6px 10px;font-size:13px;box-shadow:0 2px 0 var(--line)}
+.tip svg{flex:0 0 16px;margin-top:2px}
+
+/* 兵力頁 */
+.ucell{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;line-height:1.15;text-align:center}
+.ucell .num{font-size:16px}
+.ucell.zero{opacity:.4}
+.ugrid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.tri{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:900}
+.tri i{font-style:normal;color:var(--soft)}
+.qrow{display:flex;align-items:center;gap:8px}
+.qbar{height:8px;border-radius:4px;background:#EADBC4;overflow:hidden;margin-top:3px}
+.qbar i{display:block;height:100%;background:var(--pink);border-radius:4px}
+
+/* 教學小卡、吐司、飄字 */
+#tutor{flex:0 0 auto;background:var(--patch);border-radius:14px;padding:6px 10px;box-shadow:0 3px 0 rgba(90,58,46,.18);display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+#toast{position:absolute;left:24px;right:24px;top:96px;z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.toast{background:var(--ink);color:var(--patch);border-radius:14px;padding:7px 14px;font-size:14px;font-weight:700;animation:toast 2.8s forwards;max-width:100%;text-align:center}
+@keyframes toast{0%{opacity:0;transform:translateY(8px)}8%,85%{opacity:1;transform:none}100%{opacity:0}}
+.fly{position:absolute;z-index:45;pointer-events:none;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:18px;color:var(--ink);text-shadow:0 2px 0 var(--patch);animation:fly .9s ease-out forwards;white-space:nowrap}
+@keyframes fly{to{transform:translateY(-44px);opacity:0}}
+
+/* 開始畫面 */
+#start{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 24px;text-align:center}
+#start h1{margin:0;font-size:32px;font-weight:900;letter-spacing:.04em}
+#start p{margin:0;color:var(--soft);max-width:300px}
+#start .btns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:260px;margin-top:6px}
+#start svg{width:min(100%,300px);height:auto;max-height:38vh}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header id="topbar"><a href="/">‹ 首頁</a><b>蓋城練兵</b><button id="mute" aria-label="靜音"></button></header>
+<main id="game">
+  <div id="resbar"></div>
+  <button id="goal" data-act="goal"></button>
+  <section id="view"></section>
+  <div id="tutor" hidden></div>
+  <div id="queue"></div>
+  <nav id="tabs"></nav>
+  <div id="toast"></div>
+  <div id="shade" hidden><div id="sheet"></div></div>
+  <div id="start"></div>
+</main>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+ * 一、數值表（所有可調數值都在 CFG）
+ * ===================================================================== */
+const CFG = {
+  saveKey: 'suising-d-city-save-v1',
+  muteKey: 'suising-d-city-mute',
+  maxWait: 120,        // 任何蓋／練的等待上限（秒）
+  cocoaCut: 60,        // 一杯熱可可砍掉幾秒
+  offlineCap: 7200,    // 離線最多算幾秒的產量
+  start: { res: [400, 150, 0], cocoa: 3 },
+  trickle: [0.5, 0.3], // 主堡自己掉的棉絮／布屑（每秒），保證不會卡死
+  prodBase: [1.8, 1.6], prodGrow: 1.25,   // 棉花田／織布機 1 級每秒產量與每級成長
+  landBonus: 0.02,     // 每佔一個據點，產量 +2%
+  costGrow: 1.3,       // 建築每級花費成長
+  capBase: 1200, capGrow: 1.33,            // 衣櫃容量
+  marchBase: 20, marchPer: 12,            // 出征上限 = 20 + 12 × 集合廣場等級
+  healBase: 0.15, healPer: 0.03,          // 補眠室把傷兵叫醒的比例
+  schoolPer: 0.02,     // 打呼學院每級 攻擊／體力 +2%
+  cocoaEvery: 240, cocoaEveryPer: 12, cocoaCap: 4, // 熱可可攤：每 (240-12L) 秒一杯，最多屯 4+L 杯
+  queue2At: 6,         // 主堡幾級開第二條工班
+  march2At: 8,         // 主堡幾級可以同時出兩隊
+  /* 戰鬥 */
+  dmgK: 0.5, strong: 1.5, weak: 0.7, rounds: 10, rnd: 0.08,
+  star3: 0.15, star2: 0.4,                // 損兵比例低於這個數拿三星／兩星
+  raidCd: 45, raidPay: 0.3,               // 回頭掃蕩：冷卻秒數、獎勵比例
+  marchTime: [4, 0.35, 14],               // 行軍秒數 = 4 + 0.35×據點編號，上限 14
+  /* 兵種：三系互剋 擋→衝→射→擋 */
+  lineTag: ['擋', '衝', '射'],
+  lineName: ['枕頭系', '毛毯系', '襪子系'],
+  lineColor: ['#F6CE6B', '#A9C9E8', '#A8D5BA'],
+  camp: ['pillow', 'blanket', 'sock'],
+  base: [{ atk: 8, hp: 36, cost: [12, 0] }, { atk: 11, hp: 26, cost: [9, 5] }, { atk: 14, hp: 18, cost: [6, 8] }],
+  tierMul: [1, 1.9, 3.5, 6.2],            // 各階攻擊與體力倍率
+  tierCost: [1, 1.8, 3.2, 5.5],            // 各階花費倍率
+  tierTime: [0.5, 0.8, 1.2, 1.8],         // 各階每隻訓練秒數
+  tierCamp: [1, 4, 8, 12],                // 各階需要的兵營等級
+  unitName: [['小枕頭兵', '蕎麥枕衛兵', '記憶枕重兵', '羽絨枕禁衛'],
+             ['毛巾衝鋒兵', '毛毯突擊隊', '電毯飛騎', '天鵝絨大毯'],
+             ['臭襪彈弓手', '眼罩飛鏢手', '耳塞砲兵', '暖暖包投石車']],
+  foeName: [['小鐵捲門兵', '雙層鐵門兵', '電動鐵門兵', '防火鐵門兵'],
+            ['小鬧鐘兵', '雙鈴鬧鐘兵', '電子鬧鐘兵', '雞啼鬧鐘兵'],
+            ['小喇叭兵', '大聲公兵', '重低音兵', '擴音塔兵']],
+  /* 建築：unlock=主堡幾級可蓋；c/cl/bt=1 級花費（棉花／布料／鈕扣）；tk=時間倍率 */
+  B: {
+    keep:    { name: '被窩主堡', unlock: 0, c: 240, cl: 160,  bt: 4, tk: 1.5, desc: '我住的地方。升級才能開新建築、把別的建築蓋更高。' },
+    farm:    { name: '棉花田',   unlock: 1, c: 80,  cl: 0,   bt: 0, tk: 1,   desc: '種棉花。棉被的原料，也是一切的原料。' },
+    pillow:  { name: '枕頭營',   unlock: 1, c: 100,  cl: 40,  bt: 0, tk: 1,   desc: '練「擋」系枕頭兵。皮厚，專門擋住亂衝的。' },
+    loom:    { name: '織布機',   unlock: 2, c: 100,  cl: 20,  bt: 0, tk: 1,   desc: '把棉花織成布料。會吵，但這個吵我忍。' },
+    sock:    { name: '襪子靶場', unlock: 2, c: 100,  cl: 80,  bt: 0, tk: 1,   desc: '練「射」系襪子兵。遠遠地臭死皮厚的。' },
+    plaza:   { name: '集合廣場', unlock: 3, c: 160,  cl: 120,  bt: 2, tk: 1,   desc: '一次能帶多少兵出門，看這裡多大。' },
+    blanket: { name: '毛毯營',   unlock: 3, c: 120,  cl: 80,  bt: 0, tk: 1,   desc: '練「衝」系毛毯兵。衝過去把射手整個蓋住。' },
+    closet:  { name: '大衣櫃',   unlock: 4, c: 120,  cl: 80,  bt: 0, tk: 1,   desc: '棉花和布料塞得下多少，看衣櫃。' },
+    nap:     { name: '補眠室',   unlock: 4, c: 120,  cl: 120,  bt: 1, tk: 1,   desc: '打輸躺平的兵，在這裡睡一下就回來。' },
+    school:  { name: '打呼學院', unlock: 5, c: 200, cl: 200, bt: 2, tk: 1.2, desc: '教全軍用丹田打呼。攻擊和體力一起加。' },
+    cocoa:   { name: '熱可可攤', unlock: 6, c: 160,  cl: 160,  bt: 2, tk: 1.2, desc: '定時煮一杯熱可可。喝了工班會動快一點。' }
+  },
+  order: ['farm', 'loom', 'closet', 'pillow', 'keep', 'blanket', 'sock', 'plaza', 'nap', 'school', 'cocoa'],
+  maxLevel: 15,
+  /* 戰役：30 個據點，每 5 個一個魔王 */
+  nodes: 30,
+  nodeLine: [1, 1, 0, 0, 1,  2, 0, 1, 2, 0,  1, 2, 0, 1, 2,  0, 2, 1, 0, 1,  2, 1, 0, 2, 0,  1, 0, 2, 1, 0],
+  foeCount: [4, 8, 12, 22, 26,  38, 46, 70, 60, 50,  62, 72, 64, 110, 124,  126, 106, 120, 110, 112,  100, 160, 165, 178, 156,  186, 172, 192, 180, 171], // 各據點敵軍數量（用難度表反推）
+  foeTierLag: 3, foeTierStep: 8, // 第 3 個據點後，每 8 個據點敵軍升一階
+  bossMinion: 0.5, bossAtk: 0.45, bossHp: 0.9,
+  rewardBase: 220, rewardGrow: 1.11, rewardCloth: 0.75, rewardBtn: [6, 3],
+  regions: ['鬧鐘巷', '割草公園', '裝潢大樓', '里民廣場', '宣傳車大道', '天亮山丘'],
+  nodeName: ['巷口鬧鐘攤', '貪睡鍵壞掉的窩', '早鳥鬧鐘隊', '整點報時屋', '鬧鐘隊長的鐘樓',
+             '假日早晨草皮', '吹葉機小隊', '修樹鋸木場', '灑水器陣地', '割草機大叔的車庫',
+             '樓上敲牆組', '拆磁磚工班', '午休電鑽隊', '鷹架上的收音機', '電鑽工頭的工地',
+             '晨操音響組', '卡拉OK涼亭', '廟口鞭炮攤', '收驚鑼鼓隊', '里長的廣播塔',
+             '路口大聲公', '叭叭叭車陣', '改管機車行', '夜市叫賣隊', '宣傳車總部',
+             '公雞合唱團', '日出敲鐘人', '窗簾拉開隊', '起床號樂隊', '天亮大魔王的日晷'],
+  boss: {
+    4:  { key: 'ramp',  name: '鬧鐘隊長',   text: '連環鈴：第 3 回合起，他每回合多痛 25%。拖越久越慘，火力要夠。', v: 0.25 },
+    9:  { key: 'mow',   name: '割草機大叔', text: '橫掃：每回合開頭，把你人數最多的那一系割掉 10%。三系平均帶才划算。', v: 0.10 },
+    14: { key: 'armor', name: '電鑽工頭',   text: '安全帽：一階小兵打他只有一半傷害。帶二階以上的來。', v: 0.5 },
+    19: { key: 'regen', name: '里長廣播塔', text: '重複播放：魔王每回合回 6% 血。要一口氣灌爆他。', v: 0.06 },
+    24: { key: 'shift', name: '宣傳車車王', text: '換歌：每 2 回合換一種系別（擋→衝→射）。單一系會被剋死，要混編。', v: 2 },
+    29: { key: 'dawn',  name: '天亮大魔王', text: '天亮倒數：只有 6 回合，而且他每回合多痛 15%。全力梭哈。', v: 0.15 }
+  },
+  /* 每日任務池（每天挑 3 個） */
+  quests: [
+    { id: 'train', text: '練兵 {n} 隻', n: 30, perKeep: 10 },
+    { id: 'win',   text: '打贏 {n} 場', n: 3 },
+    { id: 'up',    text: '蓋或升級建築 {n} 次', n: 4 },
+    { id: 'clock', text: '拍扁迷路的小鬧鐘 {n} 隻', n: 6 },
+    { id: 'cocoa', text: '喝掉熱可可 {n} 杯', n: 2 },
+    { id: 'star',  text: '拿下三星戰果 {n} 次', n: 1 }
+  ],
+  questPay: { cocoa: 2, btn: 6, btnPerKeep: 2 },
+  strayPay: 8,         // 拍扁一隻迷路鬧鐘 = 幾秒的棉花產量（至少 15）
+  strayCocoaEvery: 6   // 每拍 6 隻送一杯熱可可
+};
+
+/* =====================================================================
+ * 二、純邏輯（node 可跑，不碰畫面）
+ * ===================================================================== */
+function mulberry(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const r5 = x => Math.max(0, Math.round(x / 5) * 5);
+const zeros = n => Array(n).fill(0);
+const sum = a => a.reduce((x, y) => x + y, 0);
+
+function newState(now) {
+  return {
+    v: 1, total: 0, wins: 0, t: now,
+    res: CFG.start.res.slice(), cocoa: CFG.start.cocoa, cf: 0,
+    b: { keep: 1, pillow: 1 },      // 建築等級
+    bq: [],                         // 工班佇列 [{id,end,dur}]
+    tq: {},                         // 各兵營的訓練 {camp:{u,n,end,dur}}
+    u: zeros(12),                   // 在家的兵（line*4+tier）
+    stars: zeros(CFG.nodes),        // 各據點最佳星數，0=還沒佔
+    march: [],                      // 出征中的隊伍 [{node,army,end,dur}]
+    cd: {},                         // 掃蕩冷卻 {據點:結束時間}
+    daily: null, tut: 0, stray: 0, seed: (now % 2147483647) | 0,
+    st: { bat: 0, tr: 0, up: 0 }
+  };
+}
+const lv = (S, id) => S.b[id] || 0;
+const landCount = S => S.stars.filter(x => x > 0).length;
+const starCount = S => sum(S.stars);
+const nextNode = S => { const i = S.stars.indexOf(0); return i < 0 ? CFG.nodes : i; };
+const keepNeed = L => Math.max(0, 2 * (L - 1) - 1);   // 主堡升到 L 級要先佔幾個據點
+
+function rates(S) {
+  const k = 1 + CFG.landBonus * landCount(S);
+  const f = lv(S, 'farm'), l = lv(S, 'loom');
+  return [(CFG.trickle[0] + (f ? CFG.prodBase[0] * Math.pow(CFG.prodGrow, f - 1) : 0)) * k,
+          (CFG.trickle[1] + (l ? CFG.prodBase[1] * Math.pow(CFG.prodGrow, l - 1) : 0)) * k];
+}
+const capOf = S => Math.round(CFG.capBase * Math.pow(CFG.capGrow, lv(S, 'closet')) / 10) * 10;
+const marchCap = S => CFG.marchBase + CFG.marchPer * lv(S, 'plaza');
+const marchSlots = S => lv(S, 'keep') >= CFG.march2At ? 2 : 1;
+const queueSlots = S => lv(S, 'keep') >= CFG.queue2At ? 2 : 1;
+const healRate = S => Math.min(0.6, CFG.healBase + CFG.healPer * lv(S, 'nap'));
+const schoolMul = S => 1 + CFG.schoolPer * lv(S, 'school');
+const cocoaInterval = L => CFG.cocoaEvery - CFG.cocoaEveryPer * L;
+
+function upCost(id, L) {
+  const b = CFG.B[id], g = Math.pow(CFG.costGrow, L - 1);
+  return [r5(b.c * g), r5(b.cl * g), b.bt * (id === 'keep' ? L - 1 : L)];
+}
+function upTime(id, L) {
+  return Math.min(CFG.maxWait, Math.round((3 + 6 * (L - 1)) * (CFG.B[id].tk || 1)));
+}
+const canPay = (S, c) => S.res[0] >= c[0] && S.res[1] >= c[1] && S.res[2] >= c[2];
+function pay(S, c) { for (let i = 0; i < 3; i++) S.res[i] -= c[i]; }
+
+/* 這棟現在能不能蓋／升級；回傳 {ok, why, cost, time, to} */
+function upInfo(S, id) {
+  const b = CFG.B[id], cur = lv(S, id), to = cur + 1, keep = lv(S, 'keep');
+  const o = { ok: false, why: '', to, cost: upCost(id, to), time: upTime(id, to) };
+  if (cur >= CFG.maxLevel) { o.why = '已經蓋到頂了'; o.max = true; return o; }
+  if (S.bq.some(q => q.id === id)) { o.why = '正在施工'; o.busy = true; return o; }
+  if (id !== 'keep' && keep < b.unlock) { o.why = '主堡 ' + b.unlock + ' 級才能蓋'; o.locked = true; return o; }
+  if (id !== 'keep' && to > keep) { o.why = '不能比主堡高，先升主堡'; return o; }
+  if (id === 'keep' && landCount(S) < keepNeed(to)) { o.why = '要先佔領 ' + keepNeed(to) + ' 個據點（現在 ' + landCount(S) + '）'; o.need = true; return o; }
+  if (S.bq.length >= queueSlots(S)) { o.why = '工班都在忙'; o.full = true; return o; }
+  if (!canPay(S, o.cost)) { o.why = '資源不夠'; o.poor = true; return o; }
+  o.ok = true; return o;
+}
+function startUp(S, id, now) {
+  const o = upInfo(S, id);
+  if (!o.ok) return o;
+  pay(S, o.cost);
+  S.bq.push({ id, end: now + o.time * 1000, dur: o.time });
+  return o;
+}
+
+/* 兵 */
+const uLine = u => u >> 2, uTier = u => u & 3;
+function unitStat(u, mul) {
+  const b = CFG.base[uLine(u)], m = CFG.tierMul[uTier(u)] * (mul || 1);
+  return { atk: b.atk * m, hp: b.hp * m };
+}
+function unitCost(u, n) {
+  const b = CFG.base[uLine(u)], m = CFG.tierCost[uTier(u)];
+  return [Math.ceil(b.cost[0] * m * n), Math.ceil(b.cost[1] * m * n), 0];
+}
+const unitOpen = (S, u) => lv(S, CFG.camp[uLine(u)]) >= CFG.tierCamp[uTier(u)];
+function unitTime(S, u) {
+  const L = lv(S, CFG.camp[uLine(u)]);
+  return CFG.tierTime[uTier(u)] * Math.max(0.55, 1 - 0.03 * (L - 1));
+}
+function maxTrain(S, u) {
+  const c = unitCost(u, 1);
+  let n = Math.floor(CFG.maxWait / unitTime(S, u));
+  if (c[0]) n = Math.min(n, Math.floor(S.res[0] / c[0]));
+  if (c[1]) n = Math.min(n, Math.floor(S.res[1] / c[1]));
+  while (n > 0 && !canPay(S, unitCost(u, n))) n--;
+  return Math.max(0, n);
+}
+function startTrain(S, u, n, now) {
+  const camp = CFG.camp[uLine(u)];
+  if (!unitOpen(S, u)) return { ok: false, why: '兵營等級不夠' };
+  if (S.tq[camp]) return { ok: false, why: '這個兵營正在練' };
+  n = Math.floor(n);
+  if (n < 1 || n > maxTrain(S, u)) return { ok: false, why: '資源不夠' };
+  const dur = Math.max(1, Math.min(CFG.maxWait, Math.round(unitTime(S, u) * n)));
+  pay(S, unitCost(u, n));
+  S.tq[camp] = { u, n, end: now + dur * 1000, dur };
+  return { ok: true, dur };
+}
+/* 喝熱可可加速：kind 'b' 工班第 k 條、't' 兵營 k */
+function useCocoa(S, kind, k) {
+  const q = kind === 'b' ? S.bq[k] : S.tq[k];
+  if (!q || S.cocoa < 1) return false;
+  S.cocoa--; q.end -= CFG.cocoaCut * 1000;
+  questAdd(S, 'cocoa', 1);
+  return true;
+}
+
+/* 據點定義（由編號算出來，不佔存檔） */
+function nodeDef(i) {
+  const n = i + 1, boss = CFG.boss[i] || null;
+  const tf = Math.max(1, Math.min(4, 1 + (n - CFG.foeTierLag) / CFG.foeTierStep)), t0 = Math.min(3, Math.floor(tf) - 1), fr = t0 >= 3 ? 0 : tf - Math.floor(tf);
+  const mul = CFG.tierMul[t0] * (1 - fr) + (CFG.tierMul[Math.min(3, t0 + 1)]) * fr;
+  const cnt = CFG.foeCount[i];
+  const dom = CFG.nodeLine[i], sec = (dom + 1) % 3, groups = [];
+  const add = (line, tier, k) => {
+    k = Math.round(k); if (k < 1) return;
+    const b = CFG.base[line], m = CFG.tierMul[tier];
+    groups.push({ line, tier, atk: b.atk * m, hp: b.hp * m, n: k, name: CFG.foeName[line][tier] });
+  };
+  const minions = boss ? cnt * CFG.bossMinion : cnt;
+  [[dom, 0.7], [sec, 0.3]].forEach(p => { add(p[0], t0, minions * p[1] * (1 - fr)); if (fr > 0) add(p[0], t0 + 1, minions * p[1] * fr); });
+  if (boss) groups.unshift({ line: dom, tier: 3, solid: true, boss: true, n: 1, name: boss.name,
+    atk: Math.round(cnt * CFG.bossAtk * 11 * mul), hp: Math.round(cnt * CFG.bossHp * 27 * mul) });
+  const rw = CFG.rewardBase * Math.pow(CFG.rewardGrow, n);
+  return {
+    i, n, name: CFG.nodeName[i], region: Math.floor(i / 5), boss, mech: boss ? boss.key : '', groups, dom,
+    reward: { res: [r5(rw), r5(rw * CFG.rewardCloth), (CFG.rewardBtn[0] + CFG.rewardBtn[1] * n) * (boss ? 2 : 1)], cocoa: boss ? 3 : (n % 2 ? 1 : 0) },
+    time: Math.min(CFG.marchTime[2], Math.round(CFG.marchTime[0] + CFG.marchTime[1] * n))
+  };
+}
+function armyGroups(S, army) {
+  const g = [], m = schoolMul(S);
+  for (let u = 0; u < 12; u++) if (army[u] > 0) {
+    const s = unitStat(u, m);
+    g.push({ line: uLine(u), tier: uTier(u), atk: s.atk, hp: s.hp, n: army[u], u, name: CFG.unitName[uLine(u)][uTier(u)] });
+  }
+  return g;
+}
+
+/* 自動戰鬥。A=我方群組、D=敵方群組；seed 為 null 時不帶亂數（預測用）。
+ * 回傳 {win, timeUp, rounds:[{a:[3],d:[3],notes}], lostA:[每群損失], stat} */
+function battle(A, D, mech, seed) {
+  const rng = seed == null ? () => 0.5 : mulberry(seed);
+  const prep = g => Object.assign({}, g, { pool: g.n * g.hp, max: g.n * g.hp });
+  A = A.map(prep); D = D.map(prep);
+  const bossG = D.find(g => g.boss), bossLine0 = bossG ? bossG.line : 0;
+  const mv = mech ? Object.values(CFG.boss).find(b => b.key === mech).v : 0;
+  const maxR = mech === 'dawn' ? 6 : CFG.rounds;
+  const linePool = G => [0, 1, 2].map(l => sum(G.filter(g => g.line === l).map(g => g.pool)));
+  const stat = { raw: [0, 0], real: [0, 0], gain: [zeros(9), zeros(9)], a0: linePool(A), d0: linePool(D), mow: 0, regen: 0 };
+  const volley = (X, Y, side, k) => {
+    const hp = linePool(Y), H = sum(hp), out = [0, 0, 0];
+    if (H <= 0) return out;
+    for (let a = 0; a < 3; a++) {
+      let atk = 0;
+      X.forEach(g => {
+        if (g.line !== a || g.pool <= 0) return;
+        let v = g.solid ? g.atk : g.atk * g.pool / g.hp;
+        if (mech === 'armor' && side === 0 && g.tier === 0) v *= mv;
+        atk += v;
+      });
+      if (atk <= 0) continue;
+      for (let l = 0; l < 3; l++) {
+        if (hp[l] <= 0) continue;
+        const raw = atk * hp[l] / H * CFG.dmgK * k * (1 + (rng() - 0.5) * 2 * CFG.rnd);
+        const m = l === (a + 1) % 3 ? CFG.strong : a === (l + 1) % 3 ? CFG.weak : 1;
+        out[l] += raw * m; stat.raw[side] += raw; stat.real[side] += raw * m; stat.gain[side][a * 3 + l] += raw * (m - 1);
+      }
+    }
+    return out;
+  };
+  const hit = (Y, dmg) => {
+    const hp = linePool(Y);
+    Y.forEach(g => { if (g.pool > 0 && hp[g.line] > 0) g.pool = Math.max(0, g.pool - dmg[g.line] * g.pool / hp[g.line]); });
+  };
+  const rounds = []; let win = false, done = false;
+  for (let r = 1; r <= maxR && !done; r++) {
+    const notes = [];
+    if (mech === 'shift' && bossG) {
+      const nl = (bossLine0 + Math.floor((r - 1) / mv)) % 3;
+      if (nl !== bossG.line) { bossG.line = nl; notes.push('換歌！魔王變成「' + CFG.lineTag[nl] + '」系'); }
+    }
+    if (mech === 'mow') {
+      const cnt = [0, 1, 2].map(l => sum(A.filter(g => g.line === l).map(g => g.pool / g.hp)));
+      const big = cnt.indexOf(Math.max.apply(null, cnt));
+      let cut = 0;
+      A.forEach(g => { if (g.line === big) { cut += g.pool * mv / g.hp; g.pool *= 1 - mv; } });
+      stat.mow += cut;
+      if (cut >= 0.5) notes.push('橫掃！你的' + CFG.lineName[big] + '被割掉 ' + Math.round(cut) + ' 隻');
+    }
+    let k = 1;
+    if (mech === 'ramp' && r >= 3) { k = 1 + mv * (r - 2); notes.push('連環鈴！敵方傷害 ×' + k.toFixed(2)); }
+    if (mech === 'dawn') { k = 1 + mv * (r - 1); if (r > 1) notes.push('天快亮了，敵方傷害 ×' + k.toFixed(2)); }
+    const dA = volley(A, D, 0, 1), dD = volley(D, A, 1, k);
+    hit(D, dA); hit(A, dD);
+    if (mech === 'regen' && bossG && bossG.pool > 0) {
+      const h = Math.min(bossG.max - bossG.pool, bossG.max * mv);
+      bossG.pool += h; stat.regen += h;
+      if (h > 1) notes.push('重複播放，魔王回了 ' + Math.round(h) + ' 血');
+    }
+    const a = linePool(A), d = linePool(D);
+    rounds.push({ a, d, notes, bl: bossG ? bossG.line : -1 });
+    if (sum(d) <= 0.5) { win = true; done = true; } else if (sum(a) <= 0.5) done = true;
+  }
+  const lostA = A.map(g => g.n - Math.min(g.n, Math.round(g.pool / g.hp)));
+  if (!win) { /* 打輸或回合用完 */ }
+  return { win, timeUp: !win && sum(linePool(A)) > 0.5, rounds, lostA, stat, maxR };
+}
+
+/* 戰報講解：為什麼贏、為什麼輸（回傳幾行白話） */
+function explain(res, node) {
+  const T = CFG.lineTag, st = res.stat, tips = [];
+  const pick = (side, sign) => {
+    let best = -1, bv = 0;
+    st.gain[side].forEach((v, k) => { if (v * sign > bv) { bv = v * sign; best = k; } });
+    return best < 0 || bv < Math.max(1, st.real[side] * 0.05) ? null : { a: Math.floor(best / 3), l: best % 3, v: Math.round(bv) };
+  };
+  const g = pick(0, 1), p = pick(0, -1), eg = pick(1, 1);
+  if (g) tips.push({ good: 1, t: '你的「' + T[g.a] + '」系剋他的「' + T[g.l] + '」系，多打了 ' + g.v + ' 傷害。' });
+  if (p) tips.push({ good: 0, t: '你的「' + T[p.a] + '」系撞上他的「' + T[p.l] + '」系被剋，傷害打七折（少 ' + p.v + '）。' });
+  if (eg) tips.push({ good: 0, t: '他的「' + T[eg.a] + '」系剋你的「' + T[eg.l] + '」系，你多挨了 ' + eg.v + ' 傷害。' });
+  if (st.mow >= 1) tips.push({ good: 0, t: '橫掃總共割掉你 ' + Math.round(st.mow) + ' 隻。人數平均一點，被割的就少。' });
+  if (!res.win) {
+    const dom = st.d0.indexOf(Math.max.apply(null, st.d0)), want = (dom + 2) % 3;
+    const net = st.real[0] - st.raw[0];
+    if (res.timeUp) tips.push({ good: 0, t: '回合用完還沒打完。火力不夠：多帶「' + T[want] + '」系或更高階的兵。' });
+    else if (net < 0 || (eg && !g)) tips.push({ good: 0, t: '他的主力是「' + T[dom] + '」系，下次多帶「' + T[want] + '」系（' + CFG.lineName[want] + '）。' });
+    else tips.push({ good: 0, t: '剋制沒問題，就是兵太少或太嫩。升集合廣場、練高階兵再來。' });
+    if (node && node.mech === 'armor') tips.push({ good: 0, t: '記得：一階小兵打電鑽工頭只有一半傷害。' });
+  } else if (!g && !p) tips.push({ good: 1, t: '沒什麼剋不剋，單純用數量輾過去。' });
+  return tips;
+}
+
+/* 幫我配：試幾種排法，用不帶亂數的預測挑最好的 */
+function fillArmy(S, order, cap) {
+  const army = zeros(12); let left = cap;
+  order.forEach(u => { const k = Math.min(S.u[u], left); army[u] = k; left -= k; });
+  return army;
+}
+function forecast(S, i, army) {
+  const nd = nodeDef(i), A = armyGroups(S, army);
+  if (!A.length) return { win: false, lossRate: 1, res: null };
+  const res = battle(A, nd.groups, nd.mech, null);
+  return { win: res.win, lossRate: sum(res.lostA) / Math.max(1, sum(army)), res };
+}
+function autoArmy(S, i) {
+  const cap = marchCap(S), perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  const cands = [];
+  perms.forEach(p => { const o = []; p.forEach(l => { for (let t = 3; t >= 0; t--) o.push(l * 4 + t); }); cands.push(fillArmy(S, o, cap)); });
+  perms.forEach(p => { const o = []; for (let t = 3; t >= 0; t--) p.forEach(l => o.push(l * 4 + t)); cands.push(fillArmy(S, o, cap)); });
+  /* 三系平均（對付橫掃） */
+  const even = zeros(12); let left = cap, moved = true;
+  while (left > 0 && moved) {
+    moved = false;
+    for (let l = 0; l < 3 && left > 0; l++) for (let t = 3; t >= 0; t--) { const u = l * 4 + t; if (even[u] < S.u[u]) { even[u]++; left--; moved = true; break; } }
+  }
+  cands.push(even);
+  let best = null, bs = -1e9;
+  cands.forEach(a => {
+    if (!sum(a)) return;
+    const f = forecast(S, i, a), last = f.res.rounds[f.res.rounds.length - 1];
+    const sc = f.win ? 10 - f.lossRate : -sum(last.d) / sum(f.res.stat.d0);
+    if (sc > bs) { bs = sc; best = a; }
+  });
+  return best || zeros(12);
+}
+
+function nodeState(S, i, now) {
+  if (i > nextNode(S)) return 'locked';
+  if (S.march.some(m => m.node === i)) return 'march';
+  if (S.cd[i] && S.cd[i] > now) return 'cool';
+  return S.stars[i] ? 'own' : 'open';
+}
+function sendMarch(S, i, army, now) {
+  const st = nodeState(S, i, now), n = sum(army);
+  if (st === 'locked') return { ok: false, why: '前面的據點還沒打下來' };
+  if (st === 'march') return { ok: false, why: '已經有一隊在路上了' };
+  if (st === 'cool') return { ok: false, why: '他們還在搬家，等一下再來掃' };
+  if (S.march.length >= marchSlots(S)) return { ok: false, why: '出征隊伍滿了' };
+  if (n < 1) return { ok: false, why: '一隻兵都沒帶，你要自己去喔？' };
+  if (n > marchCap(S)) return { ok: false, why: '超過出征上限 ' + marchCap(S) };
+  for (let u = 0; u < 12; u++) if (army[u] < 0 || army[u] > S.u[u] || army[u] !== Math.floor(army[u])) return { ok: false, why: '兵不夠' };
+  for (let u = 0; u < 12; u++) S.u[u] -= army[u];
+  const dur = nodeDef(i).time;
+  S.march.push({ node: i, army: army.slice(), end: now + dur * 1000, dur });
+  return { ok: true, dur };
+}
+function resolveMarch(S, m, now) {
+  const nd = nodeDef(m.node), A = armyGroups(S, m.army);
+  S.seed = (Math.imul(S.seed, 1103515245) + 12345) & 0x7fffffff;
+  const res = battle(A, nd.groups, nd.mech, S.seed);
+  const lost = zeros(12), healed = zeros(12), hr = healRate(S);
+  A.forEach((g, k) => { lost[g.u] = res.lostA[k]; healed[g.u] = Math.floor(res.lostA[k] * hr); });
+  for (let u = 0; u < 12; u++) S.u[u] += m.army[u] - lost[u] + healed[u];
+  const sent = sum(m.army), lossRate = sum(lost) / sent;
+  const rep = { node: m.node, win: res.win, timeUp: res.timeUp, rounds: res.rounds, a0: res.stat.a0, d0: res.stat.d0, sent, army: m.army,
+    lost, healed, lossRate, tips: explain(res, nd), first: false, stars: 0, gain: [0, 0, 0], cocoa: 0, boss: !!nd.boss };
+  S.st.bat++;
+  if (res.win) {
+    const first = !S.stars[m.node], k = first ? 1 : CFG.raidPay;
+    rep.first = first;
+    rep.stars = lossRate < CFG.star3 ? 3 : lossRate < CFG.star2 ? 2 : 1;
+    rep.gain = nd.reward.res.map(v => Math.ceil(v * k));
+    rep.cocoa = first ? nd.reward.cocoa : 0;
+    for (let j = 0; j < 3; j++) S.res[j] += rep.gain[j];   // 戰利品可以暫時超過衣櫃容量
+    S.cocoa += rep.cocoa;
+    rep.better = rep.stars > S.stars[m.node];
+    S.total += (first ? 20 * nd.n : 5 * nd.n) + Math.max(0, rep.stars - S.stars[m.node]) * 10 * nd.n;
+    S.stars[m.node] = Math.max(S.stars[m.node], rep.stars);
+    S.wins++;
+    S.cd[m.node] = now + CFG.raidCd * 1000;
+    questAdd(S, 'win', 1);
+    if (rep.stars === 3) questAdd(S, 'star', 1);
+  }
+  return rep;
+}
+
+/* 每日任務 */
+function dayKey(now) { const d = new Date(now); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+function questGoal(S, q) { return q.n + (q.perKeep ? q.perKeep * (S.daily.k - 1) : 0); }
+function ensureDaily(S, now) {
+  const d = dayKey(now);
+  if (S.daily && S.daily.d === d) return false;
+  const rng = mulberry(d), ids = CFG.quests.map((q, i) => i);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+  S.daily = { d, k: lv(S, 'keep'), ids: ids.slice(0, 3), p: [0, 0, 0], c: [0, 0, 0] };
+  return true;
+}
+function questAdd(S, id, n) {
+  if (!S.daily) return;
+  S.daily.ids.forEach((qi, k) => { if (CFG.quests[qi].id === id) S.daily.p[k] += n; });
+}
+function questPay(S) { return { cocoa: CFG.questPay.cocoa, btn: CFG.questPay.btn + CFG.questPay.btnPerKeep * S.daily.k }; }
+function claimQuest(S, k) {
+  const q = CFG.quests[S.daily.ids[k]];
+  if (S.daily.c[k] || S.daily.p[k] < questGoal(S, q)) return null;
+  const p = questPay(S);
+  S.daily.c[k] = 1; S.cocoa += p.cocoa; S.res[2] += p.btn; S.total += 30;
+  return p;
+}
+/* 拍扁迷路的小鬧鐘 */
+function hitStray(S) {
+  S.stray++;
+  const gain = Math.max(15, Math.round(rates(S)[0] * CFG.strayPay));
+  S.res[0] += gain; S.total += 1;
+  const cocoa = S.stray % CFG.strayCocoaEvery === 0 ? 1 : 0;
+  S.cocoa += cocoa; questAdd(S, 'clock', 1);
+  return { gain, cocoa };
+}
+
+/* 時間推進：依序處理到期的事件，中間照當時的產量補資源 */
+function produce(S, dt, bud) {
+  dt = Math.min(dt, bud.s); if (dt <= 0) return;
+  bud.s -= dt;
+  const r = rates(S), cap = capOf(S);
+  for (let i = 0; i < 2; i++) if (S.res[i] < cap) S.res[i] = Math.min(cap, S.res[i] + r[i] * dt);
+  const L = lv(S, 'cocoa');
+  if (L) {
+    S.cf += dt / cocoaInterval(L);
+    while (S.cf >= 1) { S.cf -= 1; if (S.cocoa < CFG.cocoaCap + L) S.cocoa++; }
+  }
+}
+function advance(S, now) {
+  const ev = [], bud = { s: CFG.offlineCap };
+  if (now < S.t) S.t = now;
+  for (let guard = 0; guard < 500; guard++) {
+    let e = null;
+    S.bq.forEach(q => { if (q.end <= now && (!e || q.end < e.t)) e = { t: q.end, k: 'b', q }; });
+    Object.keys(S.tq).forEach(c => { const q = S.tq[c]; if (q.end <= now && (!e || q.end < e.t)) e = { t: q.end, k: 't', q, c }; });
+    S.march.forEach(q => { if (q.end <= now && (!e || q.end < e.t)) e = { t: q.end, k: 'm', q }; });
+    if (!e) break;
+    const at = Math.max(S.t, e.t);
+    produce(S, (at - S.t) / 1000, bud); S.t = at;
+    if (e.k === 'b') {
+      S.bq.splice(S.bq.indexOf(e.q), 1);
+      S.b[e.q.id] = lv(S, e.q.id) + 1; S.st.up++;
+      S.total += 5 * S.b[e.q.id];
+      questAdd(S, 'up', 1);
+      ev.push({ k: 'built', id: e.q.id, lv: S.b[e.q.id] });
+    } else if (e.k === 't') {
+      delete S.tq[e.c];
+      S.u[e.q.u] += e.q.n; S.st.tr += e.q.n;
+      S.total += e.q.n * (uTier(e.q.u) + 1);
+      questAdd(S, 'train', e.q.n);
+      ev.push({ k: 'trained', u: e.q.u, n: e.q.n });
+    } else {
+      S.march.splice(S.march.indexOf(e.q), 1);
+      ev.push({ k: 'report', rep: resolveMarch(S, e.q, at) });
+    }
+  }
+  produce(S, (now - S.t) / 1000, bud); S.t = now;
+  Object.keys(S.cd).forEach(k => { if (S.cd[k] <= now) delete S.cd[k]; });
+  if (ensureDaily(S, now)) ev.push({ k: 'daily' });
+  return ev;
+}
+
+/* 現在的大目標（給畫面上那條「目標」用） */
+function goalOf(S) {
+  const keep = lv(S, 'keep'), nx = nextNode(S);
+  if (keep < CFG.maxLevel && landCount(S) >= keepNeed(keep + 1)) return { go: 'city', id: 'keep', text: '把主堡升到 ' + (keep + 1) + ' 級' };
+  if (nx < CFG.nodes) return { go: 'map', id: nx, text: '佔領第 ' + (nx + 1) + ' 個據點「' + CFG.nodeName[nx] + '」' };
+  if (starCount(S) < CFG.nodes * 3) return { go: 'map', id: S.stars.findIndex(s => s < 3), text: '全區安靜了。把三星補滿（' + starCount(S) + '/' + CFG.nodes * 3 + '）' };
+  return { go: 'city', id: 'keep', text: '全部三星。你可以去睡了，我早就睡了。' };
+}
+
+/* 存檔：純 JSON；讀檔時補預設值，舊版欄位缺了也不會壞 */
+function encode(S) {
+  const o = Object.assign({}, S);
+  o.res = S.res.map(x => Math.floor(x)); o.cf = Math.round(S.cf * 100) / 100;
+  o.stars = S.stars.join('');
+  return JSON.stringify(o);
+}
+function decode(str, now) {
+  let o;
+  try { o = JSON.parse(str); } catch (e) { return null; }
+  if (!o || typeof o !== 'object' || typeof o.b !== 'object' || !o.b) return null;
+  const S = newState(now), num = (x, d) => (typeof x === 'number' && isFinite(x) ? x : d);
+  S.total = Math.max(0, num(o.total, 0)); S.wins = Math.max(0, num(o.wins, 0));
+  S.t = Math.min(now, num(o.t, now));
+  if (Array.isArray(o.res)) for (let i = 0; i < 3; i++) S.res[i] = Math.max(0, num(o.res[i], 0));
+  S.cocoa = Math.max(0, num(o.cocoa, 0)); S.cf = num(o.cf, 0);
+  S.b = {}; CFG.order.forEach(id => { const L = Math.floor(num(o.b[id], 0)); if (L > 0) S.b[id] = Math.min(CFG.maxLevel, L); });
+  if (!S.b.keep) S.b.keep = 1;
+  if (Array.isArray(o.bq)) S.bq = o.bq.filter(q => q && CFG.B[q.id] && isFinite(q.end)).slice(0, 2).map(q => ({ id: q.id, end: q.end, dur: num(q.dur, 1) }));
+  if (o.tq && typeof o.tq === 'object') CFG.camp.forEach(c => { const q = o.tq[c]; if (q && q.u >= 0 && q.u < 12 && q.n > 0 && isFinite(q.end)) S.tq[c] = { u: q.u, n: q.n, end: q.end, dur: num(q.dur, 1) }; });
+  if (Array.isArray(o.u)) for (let i = 0; i < 12; i++) S.u[i] = Math.max(0, Math.floor(num(o.u[i], 0)));
+  const st = typeof o.stars === 'string' ? o.stars.split('').map(Number) : Array.isArray(o.stars) ? o.stars : [];
+  for (let i = 0; i < CFG.nodes; i++) S.stars[i] = Math.max(0, Math.min(3, Math.floor(num(st[i], 0))));
+  if (Array.isArray(o.march)) S.march = o.march.filter(m => m && m.node >= 0 && m.node < CFG.nodes && Array.isArray(m.army) && m.army.length === 12 && isFinite(m.end)).slice(0, 2)
+    .map(m => ({ node: m.node, army: m.army.map(x => Math.max(0, Math.floor(num(x, 0)))), end: m.end, dur: num(m.dur, 1) }));
+  if (o.cd && typeof o.cd === 'object') Object.keys(o.cd).forEach(k => { if (isFinite(o.cd[k])) S.cd[k] = o.cd[k]; });
+  if (o.daily && Array.isArray(o.daily.ids) && o.daily.ids.length === 3 && o.daily.ids.every(x => CFG.quests[x])) S.daily = { d: o.daily.d, k: num(o.daily.k, 1), ids: o.daily.ids, p: (o.daily.p || [0, 0, 0]).map(x => num(x, 0)), c: (o.daily.c || [0, 0, 0]).map(x => num(x, 0)) };
+  S.tut = o.tut ? 1 : 0; S.stray = num(o.stray, 0); S.seed = num(o.seed, S.seed) | 0;
+  if (o.st) S.st = { bat: num(o.st.bat, 0), tr: num(o.st.tr, 0), up: num(o.st.up, 0) };
+  return S;
+}
+
+const LOGIC = { CFG, newState, lv, landCount, starCount, nextNode, keepNeed, rates, capOf, marchCap, marchSlots, queueSlots, healRate, schoolMul,
+  upCost, upTime, upInfo, startUp, unitStat, unitCost, unitOpen, unitTime, maxTrain, startTrain, useCocoa, nodeDef, armyGroups, battle, explain,
+  forecast, autoArmy, nodeState, sendMarch, resolveMarch, ensureDaily, questGoal, questAdd, questPay, claimQuest, hitStray, advance, goalOf, encode, decode, dayKey, mulberry };
+
+/* =====================================================================
+ * 三、畫圖（全部自己用 SVG 畫，沒有外部圖）
+ * ===================================================================== */
+const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', YEL = '#F6CE6B', MINT = '#A8D5BA', SKY = '#A9C9E8', CORAL = '#EE9C85', WOOD = '#C99B6B', GREY = '#CFC3B8';
+const SA = 'stroke="' + INK + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+const SJ = 'stroke-linejoin="round" stroke-linecap="round"';
+/* more 裡自己帶 stroke 的話就不套預設的深棕線（HTML 重複屬性只認第一個） */
+const pth = (d, fill, more) => '<path d="' + d + '" fill="' + (fill || 'none') + '" ' + (more && more.indexOf('stroke=') >= 0 ? SJ + ' ' + more : SA + (more ? ' ' + more : '')) + '/>';
+const stitch = (d, more) => '<path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width="1.4" stroke-dasharray="3 3.5" stroke-linecap="round" opacity=".5" ' + (more || '') + '/>';
+const circ = (x, y, r, fill, more) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + (fill || 'none') + '" ' + SA + (more ? ' ' + more : '') + '/>';
+const dot = (x, y, r, fill, more) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + (fill || INK) + '" ' + (more || '') + '/>';
+const rect = (x, y, w, h, r, fill, more) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + (fill || 'none') + '" ' + SA + (more ? ' ' + more : '') + '/>';
+const txt = (x, y, s, cls, more) => '<text x="' + x + '" y="' + y + '" text-anchor="middle" class="' + (cls || 'lbl') + '" ' + (more || '') + '>' + s + '</text>';
+/* 有 transform 又有動畫 class 時包兩層：CSS 動畫的 transform 會蓋掉屬性上的 transform */
+const grp = (body, tf, more) => tf && more ? '<g transform="' + tf + '"><g ' + more + '>' + body + '</g></g>' : '<g' + (tf ? ' transform="' + tf + '"' : '') + (more ? ' ' + more : '') + '>' + body + '</g>';
+const svg = (size, body, vb) => '<svg width="' + size + '" height="' + size + '" viewBox="' + (vb || '-20 -20 40 40') + '" aria-hidden="true">' + body + '</svg>';
+const eyes = (x, y, gap, angry) => dot(x - gap, y, 1.5) + dot(x + gap, y, 1.5) +
+  (angry ? pth('M' + (x - gap - 3) + ',' + (y - 4.5) + 'l4.5,2M' + (x + gap + 3) + ',' + (y - 4.5) + 'l-4.5,2') : '');
+
+/* 兵種階級的頭飾：二階小旗、三階鋼盔、四階皇冠 */
+function tierDeco(t, x, y, foe) {
+  if (t === 1) return grp(pth('M0,0v-6l5,2.5l-5,2.5', foe ? CORAL : PINK), 'translate(' + x + ',' + y + ')');
+  if (t === 2) return grp(pth('M-7,1q7,-10 14,0z', foe ? '#8A6A58' : GREY), 'translate(' + x + ',' + y + ')');
+  if (t === 3) return grp(foe ? pth('M-7,0l-3,-7l6,4M7,0l3,-7l-6,4', CORAL) : pth('M-7,1v-7l3.5,4l3.5,-5l3.5,5l3.5,-4v7z', YEL), 'translate(' + x + ',' + y + ')');
+  return '';
+}
+function unitArt(u) {
+  const l = u >> 2, t = u & 3;
+  if (l === 0) return rect(-12, -10, 24, 20, 7, '#FFF1C4') + stitch('M-8,-6h16M-8,6h16') + pth('M-5,10v5M5,10v5') + eyes(0, -1, 4) + pth('M-2,3q2,2 4,0') +
+    circ(-13, 4, 5, YEL) + dot(-13, 4, 1.2) + tierDeco(t, 0, -11);
+  if (l === 1) return pth('M-18,-3h5M-19,3h5') + pth('M-11,13L-9,-5Q0,-16 9,-5L11,13Q5.5,8 0,13Q-5.5,8 -11,13Z', SKY) + stitch('M-8,5h16') + eyes(0, -3, 3.5) + pth('M-2,1q2,2 4,0') + tierDeco(t, 0, -11);
+  return pth('M-7,-13h10v11q10,1 10,8q0,8 -9,8h-8q-5,0 -4,-6z', MINT) + pth('M-7,-8.5h10') + eyes(-2, -3, 2.6) + pth('M-3.5,1q1.5,1.5 3,0') +
+    pth('M12,-14l3,5l3,-5M15,-9v6') + tierDeco(t, -2, -14);
+}
+const drillArt = () => pth('M-10,7v7h6v-7', GREY) + rect(-14, -7, 17, 14, 4, GREY) + pth('M3,-6l14,6l-14,6z', CORAL) + pth('M8,-3.5v7M12,-2v4') + eyes(-6, 0, 3, 1);
+/* 敵兵三種：擋＝鐵捲門、衝＝鬧鐘、射＝喇叭 */
+function foeArt(l, t) {
+  if (l === 0) return pth('M-7,12v3M7,12v3') + rect(-12, -11, 24, 23, 3, GREY) + pth('M-12,-5h24M-12,6h24', '', 'opacity=".55"') + rect(-14, -14, 28, 5, 2, CORAL) + eyes(0, 1, 3.5, 1) + pth('M-2,5h4') + tierDeco(t, 0, -15, 1);
+  if (l === 1) return circ(-7, -10, 4, CORAL) + circ(7, -10, 4, CORAL) + pth('M-6,11l-2,4M6,11l2,4') + circ(0, 1, 11, CORAL) + circ(0, 1, 7.5, PATCH) + eyes(0, 1, 3, 1) + pth('M-2,5h4') + tierDeco(t, 0, -13, 1);
+  return pth('M10,-5q4,6 0,12M14,-9q7,10 0,20') + pth('M-13,-5h8l11,-9v30l-11,-9h-8z', CORAL) + pth('M-5,-5v12') + eyes(-9, 0, 2.2, 1) + tierDeco(t, -8, -7, 1);
+}
+/* 六個魔王各畫一個（60×60） */
+function bossArt(i) {
+  let b;
+  if (i === 4) b = grp(foeArt(1, 0), 'scale(1.75)') + pth('M-15,-22h30l-4,-11h-22z', INK) + pth('M-13,-25h26', '', 'stroke="' + YEL + '" stroke-width="3"');
+  else if (i === 9) b = pth('M10,2l13,-24h6') + pth('M-22,3h32q7,0 7,8v5h-39z', '#8CC6A3') + rect(-12, -10, 16, 13, 3, CORAL) + eyes(-4, -4, 3, 1) + circ(-14, 18, 6, INK) + circ(9, 18, 6, INK) + pth('M-28,10l-5,-4M-28,15h-6M-27,20l-5,3', '', 'stroke="#3F8F5F" stroke-width="2"');
+  else if (i === 14) b = grp(drillArt(), 'scale(1.75)') + pth('M-25,-12q11,-18 22,0z', YEL) + pth('M-27,-12h26');
+  else if (i === 19) b = pth('M-12,26l9,-44h6l9,44M-8,12h16M-5,0h10') + pth('M-3,-16l-16,-8v14z', CORAL) + pth('M3,-16l16,-8v14z', CORAL) + rect(-8, -6, 16, 12, 3, PATCH) + eyes(0, 0, 3, 1) + pth('M0,-18v-8') + dot(0, -27, 2.5, CORAL);
+  else if (i === 24) b = rect(-27, -8, 36, 22, 4, PATCH) + pth('M-27,0h36M-27,6h36', '', 'stroke="' + CORAL + '" stroke-width="3"') + pth('M9,-2h10l6,8v8h-16z', SKY) + circ(-16, 16, 5.5, INK) + circ(13, 16, 5.5, INK) + pth('M-18,-13h7l9,-7v14l-9,-7', CORAL) + eyes(16, 5, 2.5, 1);
+  else b = [0, 45, 90, 135, 180, 225, 270, 315].map(a => grp(pth('M-5,-19l5,-9l5,9z', CORAL), 'rotate(' + a + ')')).join('') + circ(0, 0, 17, YEL) + eyes(0, -2, 6, 1) + pth('M-5,7q5,-4 10,0') + dot(-11, 4, 2.5, CORAL, 'opacity=".7"') + dot(11, 4, 2.5, CORAL, 'opacity=".7"');
+  return grp(b, '', 'class="bob"');
+}
+/* 棉被怪本人 */
+function monsterArt(awake) {
+  return pth('M11,50C6,50 6,42 10,34C15,18 24,12 32,12C40,12 49,18 54,34C58,42 58,50 53,50Z', PINK, 'class="breath"') +
+    stitch('M14,45C12,41 13,37 16,32C21,21 26,17 32,17C38,17 43,21 48,32C51,37 52,41 50,45') + pth('M31,12c-2,-6 3,-9 6,-6') +
+    (awake ? dot(25, 35, 1.8) + dot(39, 35, 1.8) : pth('M20,35q4,4 8,0M36,35q4,4 8,0')) + pth('M30,41q2,1.5 4,0') +
+    dot(17, 40, 3, '#E8869B', 'opacity=".55"') + dot(47, 40, 3, '#E8869B', 'opacity=".55"');
+}
+/* 建築（以 0,0 為中心，大約 ±40） */
+function tent(color, tag) {
+  return pth('M0,-26v-12') + pth('M0,-38l11,4l-11,4z', color) + pth('M-30,24L0,-26L30,24Z', color) + stitch('M-22,19L0,-17L22,19') + pth('M-8,24L0,7L8,24Z', '#8A6A58') +
+    circ(22, -12, 9, PATCH) + txt(22, -8, tag, 'lbl');
+}
+function bldArt(id, L) {
+  switch (id) {
+    case 'keep': return (L >= 10 ? rect(-52, 2, 15, 24, 5, '#FFF1C4') + rect(37, 2, 15, 24, 5, '#FFF1C4') + pth('M-52,2v-5h5v5M37,2v-5h5v5M-42,2v-5h5M47,2v-5h5') : '') +
+      grp(pth('M-36,26C-42,26 -42,10 -36,-2C-28,-24 -13,-32 0,-32C13,-32 28,-24 36,-2C42,10 42,26 36,26Z', PINK), '', 'class="breath"') +
+      stitch('M-30,21C-34,14 -32,4 -27,-4C-20,-18 -10,-25 0,-25C10,-25 20,-18 27,-4C32,4 34,14 30,21') + pth('M-1,-32c-2,-7 4,-10 7,-6') +
+      pth('M-15,-9q4,4 8,0M7,-9q4,4 8,0') + dot(-20, -2, 3.2, '#E8869B', 'opacity=".55"') + dot(20, -2, 3.2, '#E8869B', 'opacity=".55"') +
+      pth('M-8,26v-11q0,-8 8,-8q8,0 8,8v11z', WOOD) + dot(4, 17, 1.4) + circ(3, 2, 3.6, '#DCEBF7', 'class="pulse"') +
+      (L >= 5 ? pth('M-24,-18v-18') + pth('M-24,-36l13,4l-13,4z', YEL) : '') + (L >= 15 ? pth('M-9,-34v-8l4.5,4l4.5,-6l4.5,6l4.5,-4v8z', YEL) : '');
+    case 'farm': {
+      const spots = [[-22, 2], [0, -2], [22, 2], [-11, 14], [11, 14], [-26, 16], [26, 16]], n = 3 + Math.min(4, Math.floor(L / 3));
+      return rect(-34, -8, 68, 32, 9, '#DDBE92') + stitch('M-28,3h56M-28,14h56') + spots.slice(0, n).map(p => pth('M' + p[0] + ',' + (p[1] + 6) + 'v-6') + circ(p[0] - 3.5, p[1] - 2, 4, '#fff') + circ(p[0] + 3.5, p[1] - 2, 4, '#fff') + circ(p[0], p[1] - 6, 4.2, '#fff')).join('');
+    }
+    case 'loom': return pth('M-24,24v-46M24,24v-46M-29,-22h58') + pth('M-17,-22h34v32q-17,6 -34,0z', SKY) + stitch('M-17,-10h34M-17,1h34') + rect(-20, 15, 40, 9, 4.5, PATCH) + dot(-24, -22, 3, YEL, SA);
+    case 'closet': return pth('M-20,24v4M20,24v4') + rect(-24, -24, 48, 48, 6, WOOD) + pth('M-24,-24q24,-10 48,0', WOOD) + pth('M0,-21v42') + dot(-5, 2, 2) + dot(5, 2, 2) + stitch('M-18,-14v32M18,-14v32') + pth('M8,24v-7q0,-3 4,-3h4v10z', MINT);
+    case 'pillow': return tent(YEL, '擋') + rect(-37, 12, 15, 12, 4, '#FFF1C4');
+    case 'blanket': return tent(SKY, '衝') + pth('M-36,24q4,-12 8,0q4,-12 8,0', SKY);
+    case 'sock': return tent(MINT, '射') + circ(-30, 14, 8, PATCH) + circ(-30, 14, 4.5, CORAL) + dot(-30, 14, 1.5);
+    case 'plaza': return '<ellipse cx="0" cy="13" rx="36" ry="13" fill="#FBD3DA" ' + SA + '/>' + stitch('M-27,13a27,8 0 1 0 54,0a27,8 0 1 0 -54,0') + pth('M0,13v-46') + pth('M0,-33h22l-6,6.5l6,6.5h-22z', YEL) + circ(-19, 5, 7, PATCH) + pth('M-25,3l12,4M-25,7l12,-4') ;
+    case 'nap': return rect(-24, -4, 48, 28, 5, PATCH) + pth('M-31,-2L0,-27L31,-2Z', SKY) + pth('M3,-18a6,6 0 1 0 6,8a5,5 0 0 1 -6,-8z', YEL) + pth('M-6,24v-12q0,-5 6,-5q6,0 6,5v12z', WOOD) + rect(-19, 4, 9, 8, 2, '#DCEBF7') + txt(26, -22, 'z', 'lbl n') + txt(33, -30, 'z', 'lbl n', 'class="lbl n bob"');
+    case 'school': return rect(-28, -2, 56, 24, 2, PATCH) + pth('M-33,-2L0,-25L33,-2Z', YEL) + pth('M-20,2v16M-7,2v16M7,2v16M20,2v16') + pth('M-33,22h66v4h-66z', GREY) + txt(0, -6, 'Zz', 'lbl n');
+    case 'cocoa': return pth('M-26,-8v32M26,-8v32') + rect(-28, 8, 56, 16, 4, WOOD) + pth('M-32,-24h64l-5,15h-54z', PATCH) +
+      pth('M-19,-23l-3,13M-6,-23l-1.5,13M7,-23l1.5,13M20,-23l3,13', '', 'stroke="' + CORAL + '" stroke-width="4"') + pth('M-32,-24h64l-5,15h-54z') +
+      pth('M5,0q7,0 7,3.5q0,3.5 -7,3.5') + rect(-8, -3, 14, 11, 3, PATCH) + pth('M-4,-5q-2,-2 0,-4M2,-5q-2,-2 0,-4', '', 'class="bob" opacity=".6"');
+  }
+  return '';
+}
+/* 小圖示 */
+function ico(k, s) {
+  s = s || 22;
+  const b = {
+    cotton: circ(-6, 4, 7, '#fff') + circ(6, 4, 7, '#fff') + circ(0, -4, 8, '#fff'),
+    cloth: rect(-13, -9, 26, 18, 4, SKY) + stitch('M-9,-3h18M-9,3h18'),
+    btn: circ(0, 0, 12, YEL) + dot(-4, 0, 2) + dot(4, 0, 2) + stitch('M-7,-7a10,10 0 0 1 14,0'),
+    cocoa: pth('M-5,-10q-3,-4 0,-7M3,-10q-3,-4 0,-7', '', 'opacity=".6"') + rect(-12, -6, 20, 18, 5, '#B98558') + pth('M8,-1q8,0 8,6q0,6 -8,6'),
+    star: pth('M0,-14l4.2,8.6l9.4,1.3l-6.8,6.7l1.6,9.4l-8.4,-4.4l-8.4,4.4l1.6,-9.4l-6.8,-6.7l9.4,-1.3z', YEL),
+    star0: pth('M0,-14l4.2,8.6l9.4,1.3l-6.8,6.7l1.6,9.4l-8.4,-4.4l-8.4,4.4l1.6,-9.4l-6.8,-6.7l9.4,-1.3z', '#EADBC4', 'opacity=".7"'),
+    ok: circ(0, 0, 13, MINT) + pth('M-6,0l4,5l8,-9'),
+    no: circ(0, 0, 13, CORAL) + pth('M-5,-5l10,10M5,-5l-10,10'),
+    city: pth('M-13,12v-12l13,-12l13,12v12z', PINK) + pth('M-4,12v-8h8v8'),
+    map: pth('M-8,14v-28') + pth('M-8,-14l18,6l-18,7z', CORAL),
+    army: rect(-12, -9, 24, 19, 6, '#FFF1C4') + dot(-4, 0, 1.6) + dot(4, 0, 1.6),
+    quest: rect(-11, -14, 22, 28, 4, PATCH) + pth('M-6,-5l2.5,3l5,-6M-6,6l2.5,3l5,-6'),
+    snd: pth('M-13,-5h6l8,-7v24l-8,-7h-6z', PATCH) + pth('M6,-6q5,6 0,12M10,-10q9,10 0,20'),
+    mute: pth('M-13,-5h6l8,-7v24l-8,-7h-6z', PATCH) + pth('M6,-6l9,12M15,-6l-9,12'),
+    lock: rect(-9, -2, 18, 14, 4, GREY) + pth('M-5,-2v-5q0,-6 5,-6q5,0 5,6v5')
+  }[k];
+  return svg(s, b, '-18 -18 36 36');
+}
+
+/* =====================================================================
+ * 四、聲音（Web Audio 即時合成，不載音檔）
+ * ===================================================================== */
+const Snd = {
+  ctx: null, mute: false,
+  init() {
+    if (this.ctx || typeof window === 'undefined') return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { this.ctx = new AC(); } catch (e) { this.ctx = null; }
+  },
+  tone(f, d, type, v, to, delay) {
+    const c = this.ctx; if (!c || this.mute) return;
+    try {
+      const t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.03);
+    } catch (e) { /* 沒聲音也不能壞 */ }
+  },
+  noise(d, v, delay, cut) {
+    const c = this.ctx; if (!c || this.mute) return;
+    try {
+      const t = c.currentTime + (delay || 0), n = Math.floor(c.sampleRate * d), buf = c.createBuffer(1, n, c.sampleRate), a = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = cut || 900; g.gain.value = v || 0.2;
+      s.buffer = buf; s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+    } catch (e) { /* 同上 */ }
+  },
+  play(k) {
+    const T = this.tone.bind(this), N = this.noise.bind(this);
+    if (k === 'click') T(620, 0.05, 'triangle', 0.1);
+    else if (k === 'ok') { T(660, 0.09); T(990, 0.14, 'triangle', 0.15, 0, 0.08); }
+    else if (k === 'bad') T(200, 0.22, 'sawtooth', 0.09, 110);
+    else if (k === 'coin') { T(1180, 0.06, 'square', 0.06); T(1570, 0.12, 'square', 0.06, 0, 0.06); }
+    else if (k === 'build') { N(0.12, 0.3, 0, 500); T(160, 0.12, 'sine', 0.2, 90); T(520, 0.08, 'triangle', 0.1, 0, 0.12); T(780, 0.12, 'triangle', 0.1, 0, 0.2); }
+    else if (k === 'train') { T(480, 0.1, 'sine', 0.14, 920); T(700, 0.1, 'sine', 0.12, 1200, 0.11); }
+    else if (k === 'march') { T(294, 0.16, 'sawtooth', 0.07); T(392, 0.16, 'sawtooth', 0.07, 0, 0.16); T(587, 0.3, 'sawtooth', 0.07, 0, 0.32); }
+    else if (k === 'bonk') { N(0.09, 0.28, 0, 700); T(170, 0.09, 'sine', 0.18, 80); }
+    else if (k === 'pop') { T(420, 0.1, 'sine', 0.2, 90); N(0.05, 0.15, 0, 2000); }
+    else if (k === 'star') T(1320, 0.25, 'sine', 0.12);
+    else if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => T(f, 0.22, 'triangle', 0.14, 0, i * 0.11));
+    else if (k === 'lose') [392, 330, 262, 196].forEach((f, i) => T(f, 0.25, 'sawtooth', 0.06, 0, i * 0.14));
+    else if (k === 'cocoa') { T(300, 0.07, 'sine', 0.15, 500); T(400, 0.07, 'sine', 0.15, 650, 0.09); T(520, 0.1, 'sine', 0.15, 800, 0.18); }
+  }
+};
+
+/* =====================================================================
+ * 五、畫面與操作（只在瀏覽器跑）
+ * ===================================================================== */
+function boot() {
+  const L = LOGIC, $ = id => document.getElementById(id);
+  const POS = { farm: [62, 60], loom: [180, 54], closet: [298, 60], pillow: [62, 168], keep: [180, 192], blanket: [298, 168], sock: [62, 278], plaza: [298, 278], nap: [62, 386], school: [180, 386], cocoa: [298, 386] };
+  const NP = [[84, 318], [266, 266], [96, 196], [264, 132], [180, 58]], HOME = [180, 384];
+  const STRAY_AT = [[122, 118], [238, 118], [122, 330], [238, 330], [180, 300], [122, 230], [238, 230]];
+  const TIER = ['一階', '二階', '三階', '四階'], LTAG = ['y', 's', 'm'];
+  const DOODLE = ['M-6,0a6,6 0 1 0 12,0a6,6 0 1 0 -12,0M0,0v-3.5M0,0h3', 'M-5,4l-2,-9M0,4v-12M5,4l2,-9', 'M-9,-4h18v8h-18zM0,-4v8', 'M-10,-5h20M-7,-5l2,6l2,-6M3,-5l2,6l2,-6', 'M-5,5l5,-12l5,12zM-8,5h16', 'M-10,5q10,-14 20,0M-3,-10h6M0,-13v6'];
+  const REG_TINT = ['#FBE3D9', '#D9EEDF', '#EFE5D3', '#FCEBB9', '#DCE9F5', '#FBE1E6'];
+  let S = null, tab = 'city', region = 0, sheet = null, reports = [], tut = 0, stray = null, strayNext = 0, lastSave = 0, started = false, sig = '', resetArm = 0, popId = '', repTimer = 0, lastPd = 0;
+  const now = () => Date.now();
+  const fmt = n => { n = Math.floor(n); return n >= 100000 ? (n / 10000).toFixed(n >= 1e6 ? 0 : 1) + '萬' : n.toLocaleString('en-US'); };
+  const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const lineTag = l => '<span class="tag ' + LTAG[l] + '">' + CFG.lineTag[l] + '</span>';
+  const uName = u => CFG.unitName[u >> 2][u & 3];
+
+  /* ---------- 存檔 ---------- */
+  function load() { try { return L.decode(localStorage.getItem(CFG.saveKey) || '', now()); } catch (e) { return null; } }
+  function save() { if (!S || !started) return; /* 還在開始畫面時不寫，免得蓋掉剛同步下來的存檔 */ try { localStorage.setItem(CFG.saveKey, L.encode(S)); } catch (e) { /* 存不了就算了 */ } lastSave = now(); }
+
+  /* ---------- 小工具 ---------- */
+  function toast(t) {
+    const d = document.createElement('div'); d.className = 'toast'; d.textContent = t;
+    const box = $('toast'); while (box.children.length > 1) box.removeChild(box.firstChild);
+    box.appendChild(d); setTimeout(() => d.remove(), 2900);
+  }
+  function fly(t, x, y) {
+    const g = $('game').getBoundingClientRect(), d = document.createElement('div');
+    d.className = 'fly'; d.textContent = t; d.style.left = Math.max(8, Math.min(g.width - 90, x - g.left - 20)) + 'px'; d.style.top = (y - g.top - 24) + 'px';
+    $('game').appendChild(d); setTimeout(() => d.remove(), 950);
+  }
+  const costHTML = (c, time) => '<div class="cost">' + ['cotton', 'cloth', 'btn'].map((k, i) => c[i] ? '<span class="' + (S.res[i] < c[i] ? 'no' : '') + '">' + ico(k, 18) + fmt(c[i]) + '</span>' : '').join('') +
+    (time ? '<small>要等 ' + clock(time) + '</small>' : '') + '</div>';
+
+  /* ---------- 開始畫面 ---------- */
+  function renderStart() {
+    const has = S && (S.st.up > 0 || S.wins > 0 || S.tut);
+    const scene = '<svg viewBox="0 0 300 170" aria-hidden="true">' + stitch('M10,150h280') +
+      grp(bldArt('keep', 5), 'translate(150,96) scale(1.75)') +
+      grp(unitArt(0), 'translate(52,132) scale(1.25)', 'class="bob"') + grp(unitArt(8), 'translate(88,138) scale(1.1)') + grp(unitArt(4), 'translate(24,140)') +
+      grp(foeArt(1, 0), 'translate(256,130) scale(1.3)', 'class="wob"') + grp(foeArt(2, 0), 'translate(284,140) scale(.9)') + '</svg>';
+    $('start').innerHTML = scene + '<h1>棉被蓋城練兵</h1><p>蓋一座被窩城、練一群寢具兵，出城把吵我睡覺的營地通通拔掉。</p><div class="btns">' +
+      (has ? '<button class="btn main" data-act="start" data-m="cont">繼續玩</button><button class="btn" data-act="start" data-m="tut">新手教學</button>'
+           : '<button class="btn main" data-act="start" data-m="tut">新手教學</button><button class="btn" data-act="start" data-m="play">直接開始玩</button>') +
+      '</div><p class="sm">' + (has ? '主堡 ' + L.lv(S, 'keep') + ' 級・佔了 ' + L.landCount(S) + '/' + CFG.nodes + ' 個據點' : '三步教學，三十秒。我講話很快。') + '</p>';
+  }
+  function startGame(mode) {
+    Snd.init();
+    const t = now();
+    if (!S) { S = L.newState(t); L.ensureDaily(S, t); }
+    const before = S.res.slice(), away = (t - S.t) / 1000;
+    handle(L.advance(S, t), true);
+    started = true; tut = mode === 'tut' ? 1 : 0; tab = 'city'; region = Math.min(5, Math.floor(Math.min(L.nextNode(S), CFG.nodes - 1) / 5));
+    $('start').hidden = true; strayNext = t + 14000;
+    renderAll(); save(); Snd.play('ok');
+    if (away > 60 && (S.res[0] - before[0] > 1 || S.res[1] - before[1] > 1)) toast('你不在的時候我收了 ' + fmt(S.res[0] - before[0]) + ' 棉花、' + fmt(S.res[1] - before[1]) + ' 布料。不用謝。');
+    else if (mode !== 'tut') toast(mode === 'cont' ? '回來啦。城還在，我也還在睡。' : '好，不教。弄壞了不要哭。');
+    if (reports.length && !sheet) openReport();
+  }
+
+  /* ---------- 上方：資源、目標 ---------- */
+  function renderRes() {
+    const cap = L.capOf(S), r = L.rates(S);
+    $('resbar').innerHTML = [['cotton', S.res[0], S.res[0] >= cap], ['cloth', S.res[1], S.res[1] >= cap], ['btn', S.res[2]], ['cocoa', S.cocoa]].map((a, i) =>
+      '<button class="res' + (a[2] ? ' full' : '') + '" data-act="res" data-i="' + i + '">' + ico(a[0]) + '<span class="num" id="r' + i + '">' + fmt(a[1]) + '</span></button>').join('');
+  }
+  function tickRes() {
+    const cap = L.capOf(S), v = [S.res[0], S.res[1], S.res[2], S.cocoa];
+    for (let i = 0; i < 4; i++) { const e = $('r' + i); if (!e) return; const s = fmt(v[i]); if (e.textContent !== s) e.textContent = s; if (i < 2) e.parentNode.classList.toggle('full', v[i] >= cap); }
+  }
+  function bump(i) { const e = $('r' + i); if (!e) return; const p = e.parentNode; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
+  function renderGoal() { $('goal').innerHTML = '<span class="tag y">目標</span><span class="t">' + L.goalOf(S).text + '</span><i>›</i>'; }
+
+  /* 手機比較長的時候，把場景的 viewBox 拉高、物件往下攤開，不要上下留一大片空白 */
+  function tall(base, minus) { const v = $('view'), w = v.clientWidth || 328, h = (v.clientHeight || base) - (minus || 0); return Math.max(base, Math.min(base * 1.3, 360 * h / w)); }
+
+  /* ---------- 城 ---------- */
+  function campIdle(id) {
+    const l = CFG.camp.indexOf(id);
+    return l >= 0 && L.lv(S, id) > 0 && !S.tq[id] && L.maxTrain(S, l * 4) >= 5;
+  }
+  function cityHTML() {
+    const t = now(), tgt = tutTarget(), VH = tall(440), k = VH / 440, Y = y => Math.round(y * k);
+    let h = '<svg class="scene" viewBox="0 0 360 ' + VH.toFixed(0) + '" preserveAspectRatio="xMidYMid meet">';
+    CFG.order.forEach(id => { if (id !== 'keep') h += stitch('M180,' + Y(200) + 'L' + POS[id][0] + ',' + Y(POS[id][1] + 8), 'stroke-width="5" opacity=".13"'); });
+    h += dot(128, Y(286), 13, '#F1E4CC') + dot(236, Y(96), 10, '#F1E4CC') + dot(20, Y(226), 8, '#F1E4CC') + dot(338, Y(224), 9, '#F1E4CC');
+    CFG.order.forEach(id => {
+      const b = CFG.B[id], lvl = L.lv(S, id), p = POS[id], keep = id === 'keep', q = S.bq.find(x => x.id === id), info = L.upInfo(S, id), ly = keep ? 56 : 42;
+      let g = '<rect x="-56" y="-50" width="112" height="106" fill="transparent"/>';
+      if (lvl > 0) g += grp(bldArt(id, lvl), keep ? 'scale(1.3)' : '', popId === id ? 'class="pop"' : '');
+      else if (info.locked) g += rect(-30, -22, 60, 46, 12, '#F3E8D3', 'stroke-dasharray="4 5" stroke-opacity=".45"') + grp(ico('lock', 22).replace('<svg', '<svg x="-11" y="-12"'), '', 'opacity=".5"');
+      else g += rect(-30, -22, 60, 46, 12, PATCH, 'stroke-dasharray="4 5"') + grp(circ(0, 0, 12, YEL) + pth('M-5,0h10M0,-5v10'), '', 'class="pulse"');
+      const label = lvl > 0 ? b.name : info.locked ? '主堡 ' + b.unlock + ' 級' : '蓋' + b.name;
+      const lt = 'Lv' + lvl, w = label.length * 12 + (lvl > 0 ? lt.length * 7 + 18 : 12);
+      g += '<rect x="' + (-w / 2) + '" y="' + (ly - 13) + '" width="' + w + '" height="18" rx="9" fill="' + PATCH + '" opacity="' + (info.locked ? .6 : 1) + '"/>';
+      g += lvl > 0 ? txt(-w / 2 + 7, ly, label, 'lbl', 'style="text-anchor:start"') + txt(w / 2 - 7, ly + 0.5, lt, 'lbl n', 'fill="#C2647A" style="text-anchor:end"') : txt(0, ly, label, 'lbl', info.locked ? 'opacity=".6"' : '');
+      if (q) g += '<rect x="-26" y="' + (keep ? -62 : -47) + '" width="52" height="9" rx="4.5" fill="#EADBC4" ' + SA + '/><rect class="pb" data-end="' + q.end + '" data-dur="' + q.dur + '" data-w="48" x="-24" y="' + (keep ? -60 : -45) + '" width="0" height="5" rx="2.5" fill="' + PINK + '"/>';
+      else if (info.ok && lvl > 0) g += grp(circ(0, 0, 10, YEL) + pth('M0,5v-10M-4,-1l4,-4l4,4'), 'translate(' + (keep ? 46 : 38) + ',' + (keep ? -36 : -34) + ')', 'class="bob"');
+      const tq = S.tq[id];
+      if (tq) g += '<rect x="-26" y="26" width="52" height="7" rx="3.5" fill="#EADBC4"/><rect class="pb" data-end="' + tq.end + '" data-dur="' + tq.dur + '" data-w="52" x="-26" y="26" width="0" height="7" rx="3.5" fill="' + CFG.lineColor[CFG.camp.indexOf(id)] + '"/>';
+      else if (campIdle(id)) g += grp('<rect x="-22" y="-10" width="44" height="18" rx="9" fill="' + PINK + '" ' + SA + '/>' + txt(0, 3.5, '可練兵', 'lbl'), 'translate(-18,-44)', 'class="bob"');
+      if (tgt === id) g += circ(0, 0, 46, '', 'class="ring"');
+      h += '<g data-act="bld" data-id="' + id + '" transform="translate(' + p[0] + ',' + Y(p[1]) + ')">' + g + '</g>';
+    });
+    if (stray && stray.until > t) h += '<g data-act="stray" transform="translate(' + stray.x + ',' + Y(stray.y) + ')"><circle r="26" fill="transparent"/>' + grp(foeArt(1, 0), 'scale(1.15)', 'class="wob"') + txt(0, -24, '拍我', 'lbl', 'fill="#C9583C"') + '</g>';
+    popId = '';
+    return h + '</svg>';
+  }
+
+  /* ---------- 地盤（戰役地圖，一區五個據點） ---------- */
+  function mapHTML() {
+    const t = now(), base = region * 5, tgt = tutTarget(), stars = S.stars.slice(base, base + 5).reduce((a, b) => a + b, 0);
+    let h = '<div class="maphead"><button class="btn sm sq' + (region ? '' : ' off') + '" data-act="reg" data-d="-1">‹</button><div class="ttl">第 ' + (region + 1) + ' 區・' + CFG.regions[region] +
+      '<small>' + stars + '/15 顆星・每佔一個據點，產量 +' + Math.round(CFG.landBonus * 100) + '%</small></div><button class="btn sm sq' + (region < 5 ? '' : ' off') + '" data-act="reg" data-d="1">›</button></div>';
+    const VH = tall(420, 50), k = VH / 420, Y = y => Math.round(y * k);
+    const NPk = NP.map(p => [p[0], Y(p[1])]), HOMEk = [HOME[0], Y(HOME[1])];
+    h += '<svg class="scene" viewBox="0 0 360 ' + VH.toFixed(0) + '" data-k="' + k.toFixed(3) + '" preserveAspectRatio="xMidYMid meet">';
+    h += dot(60, Y(90), 34, REG_TINT[region], 'opacity=".6"') + dot(310, Y(360), 40, REG_TINT[region], 'opacity=".6"') + dot(330, Y(60), 22, REG_TINT[region], 'opacity=".6"') + dot(180, Y(220), 46, REG_TINT[region], 'opacity=".4"');
+    [[40, 200], [150, 120], [320, 210], [170, 300], [60, 380], [300, 300], [110, 30], [240, 40]].forEach(q => { h += grp(pth(DOODLE[region]), 'translate(' + q[0] + ',' + Y(q[1]) + ')', 'opacity=".3"'); });
+    const pts = [HOMEk].concat(NPk);
+    h += stitch('M' + pts.map(p => p.join(',')).join('L'), 'stroke-width="5" opacity=".22"');
+    h += grp(bldArt('keep', 1), 'translate(' + HOMEk[0] + ',' + HOMEk[1] + ') scale(.55)') + txt(HOMEk[0] + 52, HOMEk[1] + 8, '被窩城');
+    for (let k = 0; k < 5; k++) {
+      const i = base + k, nd = L.nodeDef(i), st = L.nodeState(S, i, t), own = S.stars[i] > 0, p = NPk[k], main = nd.groups[nd.boss ? 1 : 0] || nd.groups[0];
+      let g = '<circle r="38" fill="transparent"/>' + circ(0, 0, nd.boss ? 31 : 27, own ? '#FBD3DA' : PATCH) + stitch('M-' + (nd.boss ? 26 : 22) + ',0a1,1 0 0 0 ' + (nd.boss ? 52 : 44) + ',0a1,1 0 0 0 -' + (nd.boss ? 52 : 44) + ',0');
+      g += nd.boss ? grp(bossArt(i), 'scale(.82)') : grp(foeArt(nd.dom, main.tier), 'scale(1.1)');
+      g += circ(-23, -21, 10, own ? PINK : PATCH) + txt(-23, -17, nd.n, 'lbl n');
+      if (own) g += '<g transform="translate(-21,' + (nd.boss ? 46 : 42) + ')">' + [0, 1, 2].map(s => grp(ico(s < S.stars[i] ? 'star' : 'star0', 14).replace('<svg', '<svg x="' + (s * 14) + '" y="-10"'))).join('') + '</g>';
+      else g += txt(0, nd.boss ? 48 : 44, st === 'locked' ? '還沒輪到' : nd.name, 'lbl');
+      if (st === 'cool') g += '<rect x="16" y="12" width="40" height="17" rx="8.5" fill="' + PATCH + '"/>' + txt(36, 25, '', 'lbl n tm', 'data-end="' + S.cd[i] + '"');
+      if (st === 'march') g += '<rect x="2" y="-36" width="50" height="17" rx="8.5" fill="' + YEL + '"/>' + txt(27, -23, '出征中', 'lbl');
+      if (st === 'open') g += circ(0, 0, nd.boss ? 36 : 32, '', 'class="ring" style="stroke:#E3B23C"');
+      if (nd.boss) g += '<rect x="6" y="-42" width="34" height="16" rx="8" fill="' + CORAL + '"/>' + txt(23, -30, '魔王', 'lbl');
+      if (tgt === 'node' + i) g += circ(0, 0, 44, '', 'class="ring"');
+      h += '<g data-act="node" data-i="' + i + '" transform="translate(' + p[0] + ',' + p[1] + ')"' + (st === 'locked' ? ' opacity=".45"' : '') + '>' + g + '</g>';
+    }
+    S.march.forEach(m => {
+      if (Math.floor(m.node / 5) !== region) return;
+      let big = 0; m.army.forEach((n, u) => { if (n > m.army[big]) big = u; });
+      const p = NPk[m.node % 5];
+      h += '<g class="marcher" data-end="' + m.end + '" data-dur="' + m.dur + '" data-x="' + p[0] + '" data-y="' + p[1] + '" data-hy="' + HOMEk[1] + '" pointer-events="none">' + grp(unitArt(big) + pth('M9,-6v-14') + pth('M9,-20l9,3.5l-9,3.5z', PINK), '', 'class="bob"') + '</g>';
+    });
+    return h + '</svg>';
+  }
+
+  /* ---------- 兵力 ---------- */
+  function armyHTML() {
+    let h = '<div class="pane"><div class="card"><div class="tri">' + lineTag(0) + '<i>剋</i>' + lineTag(1) + '<i>剋</i>' + lineTag(2) + '<i>剋</i>' + lineTag(0) + '</div>' +
+      '<p class="sm" style="margin:4px 0 0;text-align:center">剋到人傷害 ×' + CFG.strong + '，被剋只剩 ×' + CFG.weak + '。出征上限 <b class="n">' + L.marchCap(S) + '</b> 隻・躺平的兵 <b class="n">' + Math.round(L.healRate(S) * 100) + '%</b> 會被叫醒' +
+      (L.lv(S, 'school') ? '・全軍 <b class="n">+' + Math.round((L.schoolMul(S) - 1) * 100) + '%</b>' : '') + '</p></div>';
+    for (let l = 0; l < 3; l++) {
+      const camp = CFG.camp[l], cl = L.lv(S, camp), q = S.tq[camp];
+      h += '<div class="card"><h3>' + lineTag(l) + CFG.lineName[l] + '<span class="grow"></span>' +
+        (!cl ? '<span class="tag g">' + CFG.B[camp].name + '還沒蓋</span>' : q ? '<span class="tag">練 ' + q.n + ' 隻・<b class="n tm" data-end="' + q.end + '"></b></span>' : '<button class="btn sm" data-act="bld" data-id="' + camp + '" data-click="1">去練兵</button>') + '</h3><div class="ugrid">';
+      for (let t2 = 0; t2 < 4; t2++) {
+        const u = l * 4 + t2, open = L.unitOpen(S, u), s = L.unitStat(u, L.schoolMul(S));
+        h += '<div class="ucell' + (S.u[u] ? '' : ' zero') + '">' + svg(38, unitArt(u)) + '<span>' + uName(u) + '</span><span class="num">' + (open || S.u[u] ? fmt(S.u[u]) : '—') + '</span><small>' + (open ? '攻' + Math.round(s.atk) + ' 血' + Math.round(s.hp) : '營 ' + CFG.tierCamp[t2] + ' 級') + '</small></div>';
+      }
+      h += '</div></div>';
+    }
+    return h + '</div>';
+  }
+
+  /* ---------- 任務 ---------- */
+  function questHTML() {
+    const pay = L.questPay(S);
+    let h = '<div class="pane"><div class="card"><h3>今日任務<span class="grow"></span><span class="sm">每個送 ' + pay.cocoa + ' 杯可可＋' + pay.btn + ' 顆鈕扣</span></h3>';
+    S.daily.ids.forEach((qi, k) => {
+      const q = CFG.quests[qi], goal = L.questGoal(S, q), p = Math.min(goal, S.daily.p[k]), done = p >= goal;
+      h += '<div class="qrow" style="margin-top:8px"><div class="grow"><b>' + q.text.replace('{n}', goal) + '</b> <span class="sm num">' + p + '/' + goal + '</span><div class="qbar"><i style="width:' + (p / goal * 100) + '%"></i></div></div>' +
+        (S.daily.c[k] ? '<span class="tag g">領過了</span>' : '<button class="btn sm' + (done ? '' : ' off') + '" data-act="claim" data-k="' + k + '" data-click="1">' + (done ? '領獎' : '還沒') + '</button>') + '</div>';
+    });
+    h += '</div><div class="card"><h3>戰役進度</h3><div class="kv"><b>主堡</b><span class="num">' + L.lv(S, 'keep') + ' / ' + CFG.maxLevel + ' 級</span><b>據點</b><span class="num">' + L.landCount(S) + ' / ' + CFG.nodes + '</span><b>星星</b><span class="num">' + L.starCount(S) + ' / ' + CFG.nodes * 3 +
+      '</span><b>打贏</b><span class="num">' + fmt(S.wins) + ' 場</span><b>總分</b><span class="num">' + fmt(S.total) + '</span></div></div>' +
+      '<div class="card"><p class="sm" style="margin:0 0 8px">進度存在這台裝置的瀏覽器。離開的時候田照種、布照織，最多幫你存兩小時的量。</p><div class="row"><button class="btn sm" data-act="retut" data-click="1">重看教學</button><button class="btn sm" data-act="reset" data-click="1">' + (resetArm > now() ? '真的要砍掉重練？再按一次' : '重新開始') + '</button></div></div></div>';
+    return h;
+  }
+  function claimable() { return S.daily.ids.some((qi, k) => !S.daily.c[k] && S.daily.p[k] >= L.questGoal(S, CFG.quests[qi])); }
+
+  function renderView() { $('view').innerHTML = tab === 'city' ? cityHTML() : tab === 'map' ? mapHTML() : tab === 'army' ? armyHTML() : questHTML(); tickUI(); }
+  function renderTabs() {
+    const tg = tutTarget();
+    $('tabs').innerHTML = [['city', '被窩城'], ['map', '地盤'], ['army', '兵力'], ['quest', '任務']].map(a =>
+      '<button class="' + (tab === a[0] ? 'on' : '') + (tg === 'tab-' + a[0] ? ' hl' : '') + '" data-act="tab" data-t="' + a[0] + '">' + ico(a[0], 20) + a[1] + (a[0] === 'quest' && claimable() ? '<span class="dot"></span>' : '') +
+      (a[0] === 'map' && reports.length ? '<span class="dot"></span>' : '') + '</button>').join('');
+  }
+  function renderQueue() {
+    let h = '';
+    const mug = S.cocoa > 0 ? ico('cocoa', 18) : '';
+    S.bq.forEach((q, k) => { h += '<button class="chip" data-act="cocoa" data-k="b' + k + '" data-click="1">' + CFG.B[q.id].name + (L.lv(S, q.id) ? '升級' : '開工') + '<span class="num tm" data-end="' + q.end + '"></span>' + mug + '<span class="bar pb" data-end="' + q.end + '" data-dur="' + q.dur + '"></span></button>'; });
+    CFG.camp.forEach(c => { const q = S.tq[c]; if (q) h += '<button class="chip" data-act="cocoa" data-k="t' + c + '" data-click="1">練' + uName(q.u) + '×' + q.n + '<span class="num tm" data-end="' + q.end + '"></span>' + mug + '<span class="bar pb" data-end="' + q.end + '" data-dur="' + q.dur + '"></span></button>'; });
+    S.march.forEach(m => { h += '<button class="chip" data-act="gomap" data-i="' + m.node + '" data-click="1">出征第 ' + (m.node + 1) + ' 據點<span class="num tm" data-end="' + m.end + '"></span><span class="bar pb" data-end="' + m.end + '" data-dur="' + m.dur + '"></span></button>'; });
+    if (!S.bq.length) h += '<span class="chip idle">' + (h ? '工班閒著。' : '工班在睡、兵營在發呆。派點事給他們做。') + '</span>';
+    $('queue').innerHTML = h;
+  }
+  /* 每 250ms：倒數字與進度條 */
+  function tickUI() {
+    const t = now();
+    document.querySelectorAll('.tm').forEach(e => { const s = clock((+e.dataset.end - t) / 1000); if (e.textContent !== s) e.textContent = s; });
+    document.querySelectorAll('.pb').forEach(e => {
+      const k = Math.max(0, Math.min(1, 1 - (+e.dataset.end - t) / 1000 / +e.dataset.dur));
+      if (e.dataset.w) e.setAttribute('width', (k * +e.dataset.w).toFixed(1)); else e.style.width = (k * 100).toFixed(1) + '%';
+    });
+    document.querySelectorAll('.marcher').forEach(e => {
+      const k = Math.max(0, Math.min(1, 1 - (+e.dataset.end - t) / 1000 / +e.dataset.dur));
+      const hy = +e.dataset.hy - 30;
+      e.setAttribute('transform', 'translate(' + (HOME[0] + (+e.dataset.x - HOME[0]) * k).toFixed(1) + ',' + (hy + (+e.dataset.y - hy) * k).toFixed(1) + ')');
+    });
+  }
+  function renderAll() { renderRes(); renderGoal(); renderTutor(); renderView(); renderQueue(); renderTabs(); sig = signature(); }
+  function signature() {
+    return CFG.order.map(id => { const o = L.upInfo(S, id); return (o.ok ? 1 : 0) + (campIdle(id) ? 'i' : ''); }).join('') + '|' + S.bq.length + Object.keys(S.tq).join('') + S.march.length + Object.keys(S.cd).join(',') + (claimable() ? 'q' : '') + (stray ? 's' : '') + L.nextNode(S) + tut;
+  }
+
+  /* ---------- 教學（三步，在真的遊戲上做） ---------- */
+  const TUT = ['', '第一步：點那塊空地，蓋棉花田。沒棉花我睡什麼。', '第二步：點枕頭營，練 10 隻枕頭兵。對，枕頭會打架。', '第三步：到「地盤」點鬧鐘營地，出征。吵我睡覺的都得搬走。'];
+  function tutTarget() {
+    if (!tut || sheet) return '';
+    if (tut === 1) return tab === 'city' ? 'farm' : 'tab-city';
+    if (tut === 2) return tab === 'city' ? 'pillow' : 'tab-city';
+    const i = Math.min(L.nextNode(S), CFG.nodes - 1);
+    return tab === 'map' && Math.floor(i / 5) === region ? 'node' + i : 'tab-map';
+  }
+  function renderTutor() {
+    const e = $('tutor');
+    e.hidden = !tut;
+    if (tut) e.innerHTML = svg(40, monsterArt(1), '4 4 56 52') + '<span class="grow">' + TUT[tut] + '</span><button class="btn sm" data-act="tutskip">跳過</button>';
+  }
+  function tutDid(what, n) {
+    if (!tut) return;
+    if (tut === 1 && what === 'build') tut = 2;
+    else if (tut === 2 && what === 'train' && n >= 10) tut = 3;
+    else if (tut === 2 && what === 'train') { toast('要 10 隻。' + n + ' 隻不夠塞牙縫，等練完再補。'); return; }
+    else if (tut === 3 && what === 'march') { tut = 0; S.tut = 1; toast('教學結束。剩下的自己來，我要睡了。'); }
+    else return;
+    save();
+  }
+
+  /* ---------- 彈出卡 ---------- */
+  function openSheet(o) { clearInterval(repTimer); sheet = o; $('shade').hidden = false; renderSheet(); renderTutor(); renderView(); $('sheet').scrollTop = 0; }
+  function closeSheet() {
+    clearInterval(repTimer); sheet = null; $('shade').hidden = true;
+    if (reports.length) { openReport(); return; }
+    renderAll();
+  }
+  function renderSheet() {
+    if (!sheet) return;
+    $('sheet').innerHTML = sheet.k === 'bld' ? bldSheet() : sheet.k === 'node' ? nodeSheet() : repSheet();
+    if (sheet.k === 'node') nodeDyn();
+    tickUI();
+  }
+  const X = '<button class="btn sm sq x" data-act="close" aria-label="關閉">×</button>';
+
+  function effRows(id, a, b) {
+    const f = {
+      keep: Lv => ['其他建築上限', Lv + ' 級'],
+      farm: Lv => ['棉花產量', '每秒 ' + (CFG.prodBase[0] * Math.pow(CFG.prodGrow, Lv - 1)).toFixed(1)],
+      loom: Lv => ['布料產量', '每秒 ' + (CFG.prodBase[1] * Math.pow(CFG.prodGrow, Lv - 1)).toFixed(1)],
+      closet: Lv => ['棉花、布料容量', fmt(Math.round(CFG.capBase * Math.pow(CFG.capGrow, Lv) / 10) * 10)],
+      plaza: Lv => ['出征上限', (CFG.marchBase + CFG.marchPer * Lv) + ' 隻'],
+      nap: Lv => ['躺平後被叫醒', Math.round(Math.min(0.6, CFG.healBase + CFG.healPer * Lv) * 100) + '%'],
+      school: Lv => ['全軍攻擊與體力', '+' + Math.round(CFG.schoolPer * Lv * 100) + '%'],
+      cocoa: Lv => ['煮一杯熱可可', '每 ' + (CFG.cocoaEvery - CFG.cocoaEveryPer * Lv) + ' 秒（屯 ' + (CFG.cocoaCap + Lv) + ' 杯）']
+    }[id] || (Lv => { let t = 0; CFG.tierCamp.forEach((n, i) => { if (Lv >= n) t = i; }); return ['可以練到', TIER[t] + '・練兵快 ' + Math.round((1 - Math.max(0.55, 1 - 0.03 * (Lv - 1))) * 100) + '%']; });
+    const zero = id === 'closet' ? ['棉花、布料容量', fmt(CFG.capBase)] : id === 'plaza' ? ['出征上限', CFG.marchBase + ' 隻'] : id === 'nap' ? ['躺平後被叫醒', Math.round(CFG.healBase * 100) + '%'] : null;
+    const cur = a > 0 ? f(a) : zero, nx = b <= CFG.maxLevel ? f(b) : null;
+    let h = '<b>' + (nx || cur)[0] + '</b><span>' + (cur ? cur[1] : '—') + (nx && (!cur || nx[1] !== cur[1]) ? ' <span class="up">→ ' + nx[1] + '</span>' : '') + '</span>';
+    if (id === 'keep' && b <= CFG.maxLevel) {
+      const opens = CFG.order.filter(x => CFG.B[x].unlock === b).map(x => CFG.B[x].name);
+      if (b === CFG.queue2At) opens.push('第二條工班'); if (b === CFG.march2At) opens.push('同時出兩隊');
+      if (opens.length) h += '<b>' + b + ' 級解鎖</b><span class="up">' + opens.join('、') + '</span>';
+    }
+    return h;
+  }
+  function bldSheet() {
+    const id = sheet.id, b = CFG.B[id], lvl = L.lv(S, id), info = L.upInfo(S, id), q = S.bq.find(x => x.id === id), line = CFG.camp.indexOf(id), camp = line >= 0 && lvl > 0, tq = S.tq[id];
+    let h = '<h2>' + svg(46, lvl ? bldArt(id, lvl) : rect(-30, -22, 60, 46, 12, PATCH, 'stroke-dasharray="4 5"'), '-56 -46 112 84') + b.name + (lvl ? '<span class="tag">Lv ' + lvl + '</span>' : '') + X + '</h2><p class="quip">' + b.desc + '</p>';
+    h += '<div class="card"><div class="kv">' + effRows(id, lvl, lvl + 1) + '</div></div>';
+    let trainMain = false, foot = '';
+    if (camp) {
+      if (tq) h += '<div class="card"><div class="row"><span class="grow">正在練 <b>' + uName(tq.u) + ' ×' + tq.n + '</b>　<b class="n tm" data-end="' + tq.end + '"></b></span><button class="btn sm' + (S.cocoa ? '' : ' off') + '" data-act="cocoa" data-k="t' + id + '">' + ico('cocoa', 18) + '−' + CFG.cocoaCut + ' 秒</button></div><div class="qbar"><i class="pb" data-end="' + tq.end + '" data-dur="' + tq.dur + '"></i></div></div>';
+      else {
+        if (sheet.u == null || !L.unitOpen(S, sheet.u)) { sheet.u = line * 4; for (let t2 = 3; t2 > 0; t2--) if (L.unitOpen(S, line * 4 + t2)) { sheet.u = line * 4 + t2; break; } }
+        const u = sheet.u, mx = L.maxTrain(S, u);
+        if (sheet.n == null) sheet.n = tut === 2 ? Math.min(mx, 10) : mx;
+        sheet.n = Math.max(mx ? 1 : 0, Math.min(mx, sheet.n));
+        h += '<div class="tiers">';
+        for (let t2 = 0; t2 < 4; t2++) { const uu = line * 4 + t2, open = L.unitOpen(S, uu); h += '<button class="tier' + (uu === u ? ' on' : '') + (open ? '' : ' lock') + '" data-act="tier" data-u="' + uu + '">' + svg(34, unitArt(uu)) + uName(uu) + '<span class="sm">' + (open ? '家裡 ' + fmt(S.u[uu]) : '營 ' + CFG.tierCamp[t2] + ' 級') + '</span></button>'; }
+        h += '</div>';
+        const st = L.unitStat(u, L.schoolMul(S));
+        h += '<div class="card"><div class="row"><span class="grow">' + lineTag(line) + ' <b>' + uName(u) + '</b> <span class="sm">攻 ' + Math.round(st.atk) + '・血 ' + Math.round(st.hp) + '・剋「' + CFG.lineTag[(line + 1) % 3] + '」怕「' + CFG.lineTag[(line + 2) % 3] + '」</span></span><b class="n" style="font-size:20px" id="trn">' + sheet.n + '</b></div>' +
+          (mx > 1 ? '<input type="range" id="trs" min="1" max="' + mx + '" value="' + sheet.n + '">' : '') + '<div id="trc">' + costHTML(L.unitCost(u, Math.max(1, sheet.n))) + '</div></div>';
+        foot = '<button class="btn main wide' + (mx ? '' : ' off') + (tut === 2 ? ' hl' : '') + '" data-act="train" id="trb">' + (mx ? '開始練兵' : '資源不夠練') + '</button>';
+        trainMain = true;
+      }
+    }
+    if (q) h += '<div class="card"><div class="row"><span class="grow">' + (lvl ? '升級中' : '施工中') + '　<b class="n tm" data-end="' + q.end + '"></b></span><button class="btn sm' + (S.cocoa ? '' : ' off') + '" data-act="cocoa" data-k="b' + S.bq.indexOf(q) + '">' + ico('cocoa', 18) + '−' + CFG.cocoaCut + ' 秒</button></div><div class="qbar"><i class="pb" data-end="' + q.end + '" data-dur="' + q.dur + '"></i></div></div>';
+    else if (info.max) h += '<p class="quip">蓋到頂了。再高會擋到我曬太陽。</p>';
+    else {
+      const word = lvl ? '升到 Lv ' + info.to : '蓋起來';
+      h += '<div class="card">' + (trainMain ? '<div class="row"><div class="grow">' + costHTML(info.cost, info.time) + (info.ok ? '' : '<small>' + info.why + '</small>') + '</div><button class="btn sm' + (info.ok ? '' : ' off') + '" data-act="up">' + word + '</button></div>'
+        : costHTML(info.cost, info.time) + (info.ok ? '' : '<small>' + info.why + '</small>')) + '</div>';
+      if (!trainMain) foot = '<button class="btn main wide' + (info.ok ? '' : ' off') + (tut === 1 ? ' hl' : '') + '" data-act="up">' + word + '</button>';
+    }
+    return h + '<div class="foot">' + foot + '</div>';
+  }
+
+  function nodeSheet() {
+    const i = sheet.i, nd = L.nodeDef(i), st = L.nodeState(S, i, now()), own = S.stars[i] > 0, cap = L.marchCap(S);
+    if (!sheet.army) sheet.army = L.autoArmy(S, i);
+    for (let u = 0; u < 12; u++) sheet.army[u] = Math.min(sheet.army[u], S.u[u]);
+    let h = '<h2>' + svg(44, nd.boss ? bossArt(i) : foeArt(nd.dom, nd.groups[0].tier), nd.boss ? '-32 -34 64 64' : '') + '<span>' + nd.name + '<br><span class="sm">第 ' + nd.n + ' 據點・' + CFG.regions[nd.region] + (own ? '・已佔領' : '') + '</span></span>' + X + '</h2>';
+    h += '<div class="foes">' + nd.groups.map(g => '<span class="foe">' + svg(26, g.boss ? grp(bossArt(i), 'scale(.6)') : foeArt(g.line, g.tier)) + lineTag(g.line) + g.name + (g.boss ? '' : ' ×' + g.n) + '</span>').join('') + '</div>';
+    if (nd.boss) h += '<div class="mech"><b>魔王招式・</b>' + nd.boss.text + '</div>';
+    const want = (nd.dom + 2) % 3;
+    h += '<div class="hint">他主力是 ' + lineTag(nd.dom) + '，用 ' + lineTag(want) + CFG.lineName[want] + '打最痛。別帶太多 ' + lineTag((nd.dom + 1) % 3) + '，會被剋。</div>';
+    const k = own ? CFG.raidPay : 1;
+    h += '<div class="cost"><small>' + (own ? '回頭掃蕩可拿' : '打下來可拿') + '</small>' + ['cotton', 'cloth', 'btn'].map((r, j) => '<span>' + ico(r, 18) + fmt(Math.ceil(nd.reward.res[j] * k)) + '</span>').join('') + (!own && nd.reward.cocoa ? '<span>' + ico('cocoa', 18) + nd.reward.cocoa + '</span>' : '') + '</div>';
+    const have = []; for (let u = 11; u >= 0; u--) if (S.u[u] > 0) have.push(u);
+    have.sort((a, b) => (a >> 2) - (b >> 2) || (b & 3) - (a & 3));
+    if (!have.length) h += '<p class="quip">家裡一隻兵都沒有。先回兵營練兵。</p>';
+    have.forEach(u => { h += '<div class="pick">' + svg(30, unitArt(u)) + '<div><div class="nm"><span>' + lineTag(u >> 2) + ' ' + uName(u) + '</span><span class="sm">有 ' + fmt(S.u[u]) + '</span></div><input type="range" data-u="' + u + '" min="0" max="' + S.u[u] + '" value="' + sheet.army[u] + '"></div><b class="num" id="pk' + u + '">0</b></div>'; });
+    h += '<div class="foot"><div class="row"><span class="grow">出征 <b class="n" id="mtot"></b> / ' + cap + '　<span id="fc"></span></span><button class="btn sm" data-act="auto">幫我配</button><button class="btn sm" data-act="clear">清空</button></div>';
+    const why = st === 'locked' ? '前面的據點還沒打下來' : st === 'march' ? '已經有一隊在路上' : st === 'cool' ? '他們還在搬家，等 <b class="n tm" data-end="' + S.cd[i] + '"></b>' : S.march.length >= L.marchSlots(S) ? '出征隊伍滿了' : '';
+    h += '<button class="btn main wide' + (why || !have.length ? ' off' : '') + (tut === 3 ? ' hl' : '') + '" data-act="march">' + (why || '出征！（走 ' + nd.time + ' 秒）') + '</button></div>';
+    return h;
+  }
+  function nodeDyn() {
+    if (!sheet || sheet.k !== 'node') return;
+    const a = sheet.army, tot = a.reduce((x, y) => x + y, 0);
+    for (let u = 0; u < 12; u++) { const e = $('pk' + u); if (e) e.textContent = a[u]; }
+    document.querySelectorAll('#sheet input[data-u]').forEach(e => { if (+e.value !== a[+e.dataset.u]) e.value = a[+e.dataset.u]; });
+    $('mtot').textContent = tot;
+    let t = '<span class="tag g">沒帶兵</span>';
+    if (tot) {
+      const f = L.forecast(S, sheet.i, a), last = f.res.rounds[f.res.rounds.length - 1], left = last.d.reduce((x, y) => x + y, 0) / f.res.stat.d0.reduce((x, y) => x + y, 0);
+      t = f.win ? (f.lossRate < CFG.star3 ? '<span class="tag m">參謀：穩贏，三星</span>' : f.lossRate < 0.45 ? '<span class="tag m">參謀：會贏，折 ' + Math.round(f.lossRate * 100) + '% 兵</span>' : '<span class="tag y">參謀：慘勝，五五波</span>')
+        : left < 0.2 ? '<span class="tag y">參謀：差一點，五五波</span>' : '<span class="tag c">參謀：去送頭的</span>';
+    }
+    $('fc').innerHTML = t;
+  }
+
+  /* ---------- 戰報 ---------- */
+  function openReport() { const rep = reports.shift(); renderTabs(); openSheet({ k: 'rep', rep, step: 0, done: false }); startReplay(); }
+  function repSheet() {
+    const rep = sheet.rep, nd = L.nodeDef(rep.node);
+    const dmax = [0, 1, 2].map(l => Math.max(rep.d0[l], Math.max.apply(null, rep.rounds.map(r => r.d[l]))));
+    sheet.dmax = dmax;
+    const mine = l => { let u = -1; for (let t2 = 0; t2 < 4; t2++) if (rep.army[l * 4 + t2] > 0) u = l * 4 + t2; return u; };
+    let h = '<h2><span>' + nd.name + '<br><span class="sm">第 ' + nd.n + ' 據點戰報</span></span>' + (sheet.done ? X : '<button class="btn sm x" data-act="skip">跳過</button>') + '</h2>';
+    h += '<div class="arena"><div class="side me"><h4>我方 ' + rep.sent + ' 隻</h4>' + [0, 1, 2].filter(l => rep.a0[l] > 0).map(l => '<div class="lrow" id="la' + l + '">' + svg(30, unitArt(mine(l))) + lineTag(l) + '<div class="hp"><i style="width:100%"></i></div></div>').join('') + '</div>' +
+      '<div class="mid">回合<b id="rnd">0</b></div><div class="side them"><h4>吵鬧方</h4>' + [0, 1, 2].filter(l => dmax[l] > 0).map(l => { const g = nd.groups.find(x => x.line === l && !x.boss) || nd.groups[0], bs = nd.boss && nd.groups[0].line === l; return '<div class="lrow" id="ld' + l + '">' + (bs ? svg(34, bossArt(rep.node), '-32 -34 64 64') : svg(30, foeArt(l, g.tier))) + lineTag(l) + '<div class="hp"><i style="width:' + (rep.d0[l] / dmax[l] * 100) + '%"></i></div></div>'; }).join('') + '</div></div>';
+    h += '<div class="notes" id="notes"></div><div id="result"' + (sheet.done ? '' : ' hidden') + '>' + resultHTML(rep, nd) + '</div>' + (sheet.done ? '' : '<div class="foot"></div>');
+    return h;
+  }
+  function resultHTML(rep, nd) {
+    const lost = rep.lost.reduce((a, b) => a + b, 0), healed = rep.healed.reduce((a, b) => a + b, 0);
+    let h = '<div style="display:flex;flex-direction:column;gap:8px"><div class="verdict">' + (rep.win ? (rep.first ? '拿下了！這裡安靜了' : '掃蕩成功') : rep.timeUp ? '天亮了，沒打完…' : '全軍躺平…') + '</div>';
+    if (rep.win) h += '<div class="stars">' + [0, 1, 2].map(s => ico(s < rep.stars ? 'star' : 'star0', 30)).join('') + '</div><div class="cost" style="justify-content:center">' + ['cotton', 'cloth', 'btn'].map((r, j) => '<span>' + ico(r, 18) + '+' + fmt(rep.gain[j]) + '</span>').join('') + (rep.cocoa ? '<span>' + ico('cocoa', 18) + '+' + rep.cocoa + '</span>' : '') + '</div>';
+    h += '<p class="sm" style="text-align:center">出征 ' + rep.sent + ' 隻・躺平 ' + lost + ' 隻' + (healed ? '・補眠後叫醒 ' + healed + ' 隻' : '') + (rep.win && rep.stars < 3 ? '・躺平少於 ' + Math.round(CFG.star3 * 100) + '% 才有三星' : '') + '</p>';
+    h += '<div class="tips">' + rep.tips.map(t => '<div class="tip">' + ico(t.good ? 'ok' : 'no', 16) + '<span>' + t.t + '</span></div>').join('') + '</div>';
+    const quip = rep.win ? (rep.boss && rep.first ? '魔王搬走了。今晚終於可以睡到自然醒。' : rep.stars === 3 ? '打得漂亮。我在被窩裡有聽到，只是懶得鼓掌。' : rep.stars === 2 ? '贏了。六十分，不能再多。' : '贏了，但躺一地。下次配兵用點腦。') : '輸了不丟臉，不看戰報才丟臉。';
+    h += '<p class="quip" style="text-align:center">' + quip + '</p></div><div class="foot"><button class="btn main wide" data-act="close">' + (rep.win ? '收工' : '回去練兵') + '</button></div>';
+    return h;
+  }
+  function startReplay() {
+    const rep = sheet.rep;
+    clearInterval(repTimer);
+    repTimer = setInterval(() => {
+      if (!sheet || sheet.k !== 'rep') { clearInterval(repTimer); return; }
+      if (sheet.step >= rep.rounds.length) { finishReplay(); return; }
+      const r = rep.rounds[sheet.step], prev = sheet.step ? rep.rounds[sheet.step - 1] : { a: rep.a0, d: rep.d0 };
+      sheet.step++;
+      $('rnd').textContent = sheet.step;
+      for (let l = 0; l < 3; l++) {
+        [['la', r.a[l], rep.a0[l], prev.a[l]], ['ld', r.d[l], sheet.dmax[l], prev.d[l]]].forEach(x => {
+          const e = $(x[0] + l); if (!e) return;
+          e.querySelector('i').style.width = (x[2] ? x[1] / x[2] * 100 : 0) + '%';
+          e.classList.remove('hit'); if (x[1] < x[3] - 0.5) { void e.offsetWidth; e.classList.add('hit'); }
+          e.classList.toggle('dead', x[1] <= 0.5);
+        });
+      }
+      $('notes').textContent = r.notes.join('　');
+      Snd.play('bonk');
+    }, 520);
+  }
+  function finishReplay() {
+    clearInterval(repTimer);
+    if (!sheet || sheet.k !== 'rep' || sheet.done) return;
+    sheet.done = true; sheet.step = sheet.rep.rounds.length;
+    renderSheet();
+    const rep = sheet.rep, last = rep.rounds[rep.rounds.length - 1];
+    $('rnd').textContent = rep.rounds.length;
+    for (let l = 0; l < 3; l++) [['la', last.a[l], rep.a0[l]], ['ld', last.d[l], sheet.dmax[l]]].forEach(x => { const e = $(x[0] + l); if (e) { e.querySelector('i').style.width = (x[2] ? x[1] / x[2] * 100 : 0) + '%'; e.classList.toggle('dead', x[1] <= 0.5); } });
+    Snd.play(rep.win ? 'win' : 'lose');
+    if (rep.win && rep.stars === 3) setTimeout(() => Snd.play('star'), 500);
+    renderRes(); renderGoal();
+    if (rep.win && rep.first && rep.node % 5 === 4 && rep.node < CFG.nodes - 1) region = Math.min(5, Math.floor(rep.node / 5) + 1);
+    if (rep.win && rep.first && rep.node === CFG.nodes - 1) setTimeout(() => toast('三十個據點全拔光了。全世界安靜。晚安。'), 800);
+  }
+
+  /* ---------- 事件處理 ---------- */
+  function handle(ev, quiet) {
+    let dirty = false;
+    ev.forEach(e => {
+      dirty = true;
+      if (e.k === 'built') { popId = e.id; if (!quiet) { Snd.play('build'); toast(e.lv === 1 ? CFG.B[e.id].name + '蓋好了。' + (e.id === 'farm' ? '去種啊，看我幹嘛。' : '又多一棟要掃。') : CFG.B[e.id].name + '升到 ' + e.lv + ' 級。' + (e.id === 'keep' ? '我的房間變大了。' : '')); } }
+      else if (e.k === 'trained') { if (!quiet) { Snd.play('train'); toast(e.n + ' 隻' + uName(e.u) + '練好了，排排站。'); } }
+      else if (e.k === 'report') reports.push(e.rep);
+      else if (e.k === 'daily' && !quiet && started) toast('新的一天，新的任務。我一樣不想起床。');
+    });
+    return dirty;
+  }
+  function tick() {
+    if (!started) return;
+    const t = now(), dirty = handle(L.advance(S, t));
+    if (tut === 0 && !stray && t > strayNext && tab === 'city' && !sheet) { const p = STRAY_AT[Math.floor(Math.random() * STRAY_AT.length)]; stray = { x: p[0], y: p[1], until: t + 9000 }; }
+    if (stray && t > stray.until) { stray = null; strayNext = t + 9000 + Math.random() * 6000; }
+    if (reports.length && (!sheet || sheet.k !== 'rep')) { sheet = null; openReport(); }
+    const s2 = signature();
+    if (dirty || s2 !== sig) {
+      renderAll();
+      if (sheet && sheet.k === 'bld') { const y = $('sheet').scrollTop, drag = document.activeElement && document.activeElement.id === 'trs'; if (!drag || dirty) { renderSheet(); $('sheet').scrollTop = y; } }
+    } else { tickRes(); tickUI(); }
+    if (t - lastSave > 5000) save();
+  }
+
+  function act(el, e) {
+    const a = el.dataset.act, d = el.dataset, t = now();
+    if (el.classList.contains('off') && a !== 'up' && a !== 'train' && a !== 'march' && a !== 'cocoa' && a !== 'claim') { Snd.play('bad'); return; }
+    switch (a) {
+      case 'start': startGame(d.m); return;
+      case 'mute': Snd.mute = !Snd.mute; try { localStorage.setItem(CFG.muteKey, Snd.mute ? '1' : '0'); } catch (er) { /* 忽略 */ } renderMute(); Snd.init(); Snd.play('click'); return;
+      case 'tab': tab = d.t; if (tab === 'map' && !sheet) region = Math.min(5, Math.floor(Math.min(L.nextNode(S), CFG.nodes - 1) / 5)); Snd.play('click'); renderAll(); return;
+      case 'reg': region = Math.max(0, Math.min(5, region + +d.d)); Snd.play('click'); renderView(); return;
+      case 'goal': { const g = L.goalOf(S); Snd.play('click'); if (g.go === 'map') { tab = 'map'; region = Math.floor(g.id / 5); renderAll(); openSheet({ k: 'node', i: g.id }); } else { tab = 'city'; renderAll(); openSheet({ k: 'bld', id: g.id }); } return; }
+      case 'gomap': tab = 'map'; region = Math.floor(+d.i / 5); Snd.play('click'); renderAll(); return;
+      case 'res': { const r = L.rates(S), i = +d.i; Snd.play('click');
+        toast(i === 0 ? '棉花：每秒 +' + r[0].toFixed(1) + '，衣櫃裝 ' + fmt(L.capOf(S)) : i === 1 ? '布料：每秒 +' + r[1].toFixed(1) + '，衣櫃裝 ' + fmt(L.capOf(S)) : i === 2 ? '鈕扣：打據點、掃蕩、每日任務才有。' : '熱可可：點下面進行中的工班就喝，一杯快 ' + CFG.cocoaCut + ' 秒。'); return; }
+      case 'bld': Snd.play('click'); if (tab !== 'city' && tab !== 'army') return; openSheet({ k: 'bld', id: d.id }); return;
+      case 'node': Snd.play('click'); openSheet({ k: 'node', i: +d.i }); return;
+      case 'close': Snd.play('click'); closeSheet(); return;
+      case 'up': {
+        const id = sheet.id, o = L.startUp(S, id, t);
+        if (!o.ok) { Snd.play('bad'); toast(o.why + (o.poor ? '。去打據點或等田長。' : '。')); return; }
+        Snd.play('coin'); tutDid('build'); save(); closeSheet(); return;
+      }
+      case 'tier': if (!L.unitOpen(S, +d.u)) { Snd.play('bad'); toast('兵營要 ' + CFG.tierCamp[+d.u & 3] + ' 級才會教這個。'); return; } Snd.play('click'); sheet.u = +d.u; sheet.n = null; renderSheet(); return;
+      case 'train': {
+        const o = L.startTrain(S, sheet.u, sheet.n, t);
+        if (!o.ok) { Snd.play('bad'); toast(o.why + '。'); return; }
+        Snd.play('coin'); tutDid('train', sheet.n); save(); closeSheet(); return;
+      }
+      case 'cocoa': {
+        const kind = d.k[0], key = kind === 'b' ? +d.k.slice(1) : d.k.slice(1);
+        if (S.cocoa < 1) { Snd.play('bad'); toast('熱可可喝完了。打據點、做任務、拍小鬧鐘都會有。'); return; }
+        if (L.useCocoa(S, kind, key)) { Snd.play('cocoa'); bump(3); handle(L.advance(S, now())); renderAll(); if (sheet) renderSheet(); save(); }
+        return;
+      }
+      case 'auto': Snd.play('click'); sheet.army = L.autoArmy(S, sheet.i); nodeDyn(); return;
+      case 'clear': Snd.play('click'); sheet.army = Array(12).fill(0); nodeDyn(); return;
+      case 'march': {
+        const o = L.sendMarch(S, sheet.i, sheet.army, t);
+        if (!o.ok) { Snd.play('bad'); toast(o.why + '。'); return; }
+        Snd.play('march'); tab = 'map'; region = Math.floor(sheet.i / 5); tutDid('march'); save(); closeSheet(); return;
+      }
+      case 'skip': Snd.play('click'); finishReplay(); return;
+      case 'claim': { const p = L.claimQuest(S, +d.k); if (!p) { Snd.play('bad'); toast('還沒做完。我有在看。'); return; } Snd.play('ok'); toast('領到 ' + p.cocoa + ' 杯熱可可、' + p.btn + ' 顆鈕扣。'); save(); renderAll(); return; }
+      case 'stray': { const r = L.hitStray(S); stray = null; strayNext = t + 9000 + Math.random() * 6000; Snd.play('pop'); fly('+' + r.gain + ' 棉花' + (r.cocoa ? '＋可可' : ''), e.clientX, e.clientY); bump(0); renderAll(); return; }
+      case 'tutskip': tut = 0; S.tut = 1; save(); Snd.play('click'); toast('好，跳過。不懂的建築點一下就有說明。'); renderAll(); return;
+      case 'retut': tut = 1; tab = 'city'; Snd.play('click'); renderAll(); return;
+      case 'reset':
+        if (resetArm > t) { S = L.newState(t); L.ensureDaily(S, t); reports = []; stray = null; tut = 0; tab = 'city'; region = 0; resetArm = 0; save(); renderAll(); toast('砍掉重練。城沒了，我還在。'); }
+        else { resetArm = t + 3000; renderView(); setTimeout(() => { if (tab === 'quest' && !sheet) renderView(); }, 3100); }
+        return;
+    }
+  }
+  function renderMute() { $('mute').innerHTML = ico(Snd.mute ? 'mute' : 'snd', 26); $('mute').dataset.act = 'mute'; }
+
+  document.addEventListener('pointerdown', e => {
+    Snd.init(); if (Snd.ctx && Snd.ctx.state === 'suspended' && !document.hidden) Snd.ctx.resume().catch(() => {});
+    if (e.target.id === 'shade') { if (sheet && (sheet.k !== 'rep' || sheet.done)) { lastPd = performance.now(); closeSheet(); } return; }
+    const el = e.target.closest('[data-act]');
+    if (!el || el.dataset.click) return;
+    lastPd = performance.now();
+    act(el, e);
+  });
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || !el.dataset.click || performance.now() - lastPd < 350) return;
+    act(el, e);
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!sheet || el.type !== 'range') return;
+    if (el.id === 'trs') { sheet.n = +el.value; $('trn').textContent = sheet.n; $('trc').innerHTML = costHTML(L.unitCost(sheet.u, sheet.n)); }
+    else if (el.dataset.u) {
+      const u = +el.dataset.u, others = sheet.army.reduce((a, b) => a + b, 0) - sheet.army[u];
+      sheet.army[u] = Math.max(0, Math.min(+el.value, L.marchCap(S) - others, S.u[u]));
+      nodeDyn();
+    }
+  });
+  /* 防放大：只攔手勢與雙擊 */
+  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(k => document.addEventListener(k, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { save(); if (Snd.ctx && Snd.ctx.state === 'running') Snd.ctx.suspend().catch(() => {}); }
+    else { if (Snd.ctx && started) Snd.ctx.resume().catch(() => {}); tick(); }
+  });
+  window.addEventListener('pagehide', save);
+  window.addEventListener('resize', () => { if (started) renderView(); });
+
+  try { Snd.mute = localStorage.getItem(CFG.muteKey) === '1'; } catch (e) { /* 忽略 */ }
+  S = load();
+  renderMute(); renderStart();
+  setInterval(tick, 250);
+  window.__dcity = { get S() { return S; }, L, save, tick };
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = LOGIC;
+})();
+</script>
+</body>
+</html>

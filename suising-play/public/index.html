@@ -11,7 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* 一塊奶油色的布，上面縫著幾張補丁卡片。像手機桌面的圖示格：每格一個遊戲，點了從下方升起說明卡，再決定要不要玩。單一主題。 */
+/* 框線規則（GAMES.md 第 9 節）：針腳虛線只留給棉被怪和圖示；會按的東西是實線加一條平的底影；標籤用淡色底、不畫框。
+   一塊奶油色的布，上面縫著幾張補丁卡片。像手機桌面的圖示格：每格一個遊戲，點了從下方升起說明卡，再決定要不要玩。單一主題。 */
 :root{
   --cloth:#F8EFDF;
   --patch:#FFF9EE;
@@ -48,14 +49,26 @@ main{width:100%;max-width:560px;margin:0 auto;flex:1 0 auto;padding:28px 16px 48
 .quilt{fill:none;stroke:var(--pink-deep);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:4 6}
 .ink{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .games{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 14px;list-style:none;padding:4px 4px 0}
-.tile{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.games li{min-width:0}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;min-width:0;font:inherit;color:inherit;text-decoration:none;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* 排行標籤：短名下面一顆小膠囊。排行榜用暖黃、「Reno 指定」用棉被粉；實線細框；一行，太長就截斷。
+   沒有排行的格子也留同樣高度的空位（.rank.none），三欄才會對齊。膠囊可以比圖示左右各寬 6px（用掉一點欄距），
+   360px 寬的手機上「日本付費下載第5」這種八個字的才放得下、看得到名次。 */
+.tile .rank{display:block;max-width:calc(100% + 12px);margin:0 -6px;height:21px;font-size:10.5px;font-weight:900;line-height:18px;padding:0 6px;border-radius:999px;border:1.5px solid var(--ink);background:var(--yellow);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .rank.reno,.ranks li.reno{background:var(--pink)}
+.tile .rank.none{visibility:hidden}
+.rank-head{font-size:13px;font-weight:900;color:var(--soft)}
+.ranks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ranks li{font-size:12px;font-weight:900;line-height:19px;background:var(--yellow);border:1.5px solid var(--ink);border-radius:999px;padding:0 10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-note{font-size:12px!important;color:var(--soft);overflow-wrap:anywhere}
+.rank-head[hidden],.ranks[hidden],.rank-note[hidden]{display:none}
 .tile .art{width:100%;max-width:112px;aspect-ratio:1;border-radius:24%;box-shadow:0 4px 0 rgba(90,58,46,.18);overflow:hidden;display:flex;align-items:center;justify-content:center;transition:transform .12s}
 .tile .art img{width:100%;height:100%;display:block}
 .tile .art svg,.big svg{width:62%;height:62%}
 .tile .art svg *,.big svg *{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .tile:active .art{transform:translateY(3px);box-shadow:0 1px 0 rgba(90,58,46,.18)}
 .tile:focus-visible{outline:none}.tile:focus-visible .art{outline:3px solid var(--ink);outline-offset:3px}
-.tile b{font-size:14px;font-weight:900;line-height:1.2;text-align:center}
+.tile b{font-size:14px;font-weight:900;line-height:1.2;text-align:center;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 短名固定一行，格子才會一樣高 */
 .i-pink{background:var(--pink)}.i-yellow{background:var(--yellow)}.i-cream{background:var(--patch);box-shadow:inset 0 0 0 2.5px var(--ink)}
 .soon{color:var(--soft);font-size:13px;font-weight:700;text-align:center}
 .dim{position:fixed;inset:0;z-index:20;background:rgba(90,58,46,.4);display:flex;flex-direction:column;justify-content:flex-end}
@@ -67,14 +80,16 @@ main{width:100%;max-width:560px;margin:0 auto;flex:1 0 auto;padding:28px 16px 48
 .big img{width:100%;height:100%;display:block}
 .card h2{font-size:21px;font-weight:900;line-height:1.25;text-wrap:balance}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.tags span{font-size:12px;font-weight:700;border:2px dashed var(--ink);border-radius:999px;padding:0 9px}
+.tags span{font-size:12px;font-weight:700;background:rgba(90,58,46,.1);border-radius:999px;padding:1px 10px}
 .card p{font-size:15px}
 .card .hold{font-size:13px;font-weight:700;color:var(--soft)}
 .acts{display:flex;gap:10px}
-.acts button,.acts a{font:inherit;font-weight:900;font-size:16px;text-align:center;text-decoration:none;color:var(--ink);padding:12px 0;border-radius:999px;border:2.5px dashed var(--ink);background:var(--patch);cursor:pointer}
-.acts button{flex:1}.acts a{flex:1.8;background:var(--yellow)}
+.acts{padding-bottom:4px}
+.acts button,.acts a{font:inherit;font-weight:900;font-size:16px;text-align:center;text-decoration:none;color:var(--ink);padding:12px 0;border-radius:999px;border:2px solid var(--ink);background:var(--patch);cursor:pointer;box-shadow:0 4px 0 rgba(90,58,46,.22)}
+.acts button{flex:1}.acts a{flex:1.8;background:var(--yellow);box-shadow:0 4px 0 var(--ink)}
+.acts button:active,.acts a:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 .acts button:focus-visible,.acts a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-main>footer{font-size:13px;color:var(--soft);text-align:center}
+main>.note{font-size:13px;color:var(--soft);text-align:center}
 /* 水星計畫的頁尾：整條深色，放在奶油布內容的後面。只有首頁有，遊戲頁沒有。 */
 .site-foot{background:#0B0C10;color:#C9CCD4;font-family:system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;font-size:14px;line-height:1.7;padding:32px 16px calc(24px + env(safe-area-inset-bottom,0px));overflow-wrap:anywhere}
 .site-foot .in{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
@@ -111,11 +126,37 @@ main>footer{font-size:13px;color:var(--soft);text-align:center}
 
   <div data-sa-card hidden></div>
 
-  <ul class="games" id="games"></ul>
+  <!-- 遊戲格子直接寫在 HTML 裡（搜尋引擎看得到）；由 tools/home-tiles.mjs 依 games.json 產生，頁面載入後 script 再接手 -->
+  <ul class="games" id="games">
+    <!-- tiles:start -->
+    <li><a class="tile" id="tile-duvet" href="/duvet" aria-label="棉被點點樂，看介紹"><span class="art"><img src="/icons/duvet.svg" alt="" loading="lazy" decoding="async"></span><b>點點樂</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-duvet-coin" href="/duvet-coin" aria-label="棉被推幣機，看介紹"><span class="art"><img src="/icons/duvet-coin.svg" alt="" loading="lazy" decoding="async"></span><b>推幣機</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-snooze" href="/d-snooze" aria-label="棉被膽小鬼，看介紹"><span class="art"><img src="/icons/d-snooze.svg" alt="" loading="lazy" decoding="async"></span><b>膽小鬼</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-ludo" href="/d-ludo" aria-label="棉被飛行棋，看介紹"><span class="art"><img src="/icons/d-ludo.svg" alt="" loading="lazy" decoding="async"></span><b>飛行棋</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-war" href="/d-war" aria-label="棉被保衛戰，看介紹"><span class="art"><img src="/icons/d-war.svg" alt="" loading="lazy" decoding="async"></span><b>保衛戰</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-duvet-alarm" href="/duvet-alarm" aria-label="棉被擋鬧鐘，看介紹"><span class="art"><img src="/icons/duvet-alarm.svg" alt="" loading="lazy" decoding="async"></span><b>擋鬧鐘</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-block" href="/d-block" aria-label="棉被方塊，看介紹"><span class="art"><img src="/icons/d-block.svg" alt="" loading="lazy" decoding="async"></span><b>方塊</b><span class="rank" title="同類玩法：全球下載第2" aria-label="同類玩法：全球下載第2">全球下載第2</span></a></li>
+    <li><a class="tile" id="tile-d-jam" href="/d-jam" aria-label="棉被塞車，看介紹"><span class="art"><img src="/icons/d-jam.svg" alt="" loading="lazy" decoding="async"></span><b>塞車</b><span class="rank" title="同類玩法：全球下載第5" aria-label="同類玩法：全球下載第5">全球下載第5</span></a></li>
+    <li><a class="tile" id="tile-d-flow" href="/d-flow" aria-label="棉被輸送帶，看介紹"><span class="art"><img src="/icons/d-flow.svg" alt="" loading="lazy" decoding="async"></span><b>輸送帶</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-sort" href="/d-sort" aria-label="棉被分類王，看介紹"><span class="art"><img src="/icons/d-sort.svg" alt="" loading="lazy" decoding="async"></span><b>分類王</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-doku" href="/d-doku" aria-label="棉被數獨，看介紹"><span class="art"><img src="/icons/d-doku.svg" alt="" loading="lazy" decoding="async"></span><b>數獨</b><span class="rank" title="同類玩法：韓國下載第2" aria-label="同類玩法：韓國下載第2">韓國下載第2</span></a></li>
+    <li><a class="tile" id="tile-d-agent" href="/d-agent" aria-label="棉被特工，看介紹"><span class="art"><img src="/icons/d-agent.svg" alt="" loading="lazy" decoding="async"></span><b>特工</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-cook" href="/d-cook" aria-label="棉被早餐店，看介紹"><span class="art"><img src="/icons/d-cook.svg" alt="" loading="lazy" decoding="async"></span><b>早餐店</b><span class="rank" title="同類玩法：台灣下載第3" aria-label="同類玩法：台灣下載第3">台灣下載第3</span></a></li>
+    <li><a class="tile" id="tile-d-tidy" href="/d-tidy" aria-label="棉被收納整理，看介紹"><span class="art"><img src="/icons/d-tidy.svg" alt="" loading="lazy" decoding="async"></span><b>收納</b><span class="rank" title="同類玩法：台灣下載第1" aria-label="同類玩法：台灣下載第1">台灣下載第1</span></a></li>
+    <li><a class="tile" id="tile-d-army" href="/d-army" aria-label="棉被大軍，看介紹"><span class="art"><img src="/icons/d-army.svg" alt="" loading="lazy" decoding="async"></span><b>大軍</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-reel" href="/d-reel" aria-label="棉被轉筒對花色，看介紹"><span class="art"><img src="/icons/d-reel.svg" alt="" loading="lazy" decoding="async"></span><b>對花色</b><span class="rank" title="同類玩法：台灣付費第1" aria-label="同類玩法：台灣付費第1">台灣付費第1</span></a></li>
+    <li><a class="tile" id="tile-d-maple" href="/d-maple" aria-label="棉被之谷，看介紹"><span class="art"><img src="/icons/d-maple.svg" alt="" loading="lazy" decoding="async"></span><b>棉被谷</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-lane" href="/d-lane" aria-label="棉被單線英雄戰，看介紹"><span class="art"><img src="/icons/d-lane.svg" alt="" loading="lazy" decoding="async"></span><b>推塔</b><span class="rank" title="同類玩法：全球付費第4" aria-label="同類玩法：全球付費第4">全球付費第4</span></a></li>
+    <li><a class="tile" id="tile-d-run" href="/d-run" aria-label="棉被跑酷，看介紹"><span class="art"><img src="/icons/d-run.svg" alt="" loading="lazy" decoding="async"></span><b>跑酷</b><span class="rank reno">Reno 指定</span></a></li>
+    <li><a class="tile" id="tile-d-dice" href="/d-dice" aria-label="棉被擲骰蓋房，看介紹"><span class="art"><img src="/icons/d-dice.svg" alt="" loading="lazy" decoding="async"></span><b>擲骰蓋房</b><span class="rank" title="同類玩法：全球付費第2" aria-label="同類玩法：全球付費第2">全球付費第2</span></a></li>
+    <li><a class="tile" id="tile-d-merge" href="/d-merge" aria-label="棉被合成訂單，看介紹"><span class="art"><img src="/icons/d-merge.svg" alt="" loading="lazy" decoding="async"></span><b>合成</b><span class="rank" title="同類玩法：韓國付費第2" aria-label="同類玩法：韓國付費第2">韓國付費第2</span></a></li>
+    <li><a class="tile" id="tile-d-paint" href="/d-paint" aria-label="棉被漆彈射擊，看介紹"><span class="art"><img src="/icons/d-paint.svg" alt="" loading="lazy" decoding="async"></span><b>轉身噴漆</b><span class="rank" title="同類玩法：台灣下載第4" aria-label="同類玩法：台灣下載第4">台灣下載第4</span></a></li>
+    <!-- tiles:end -->
+  </ul>
 
   <p class="soon">點圖示看介紹。下一個遊戲還在睡，醒了會出現在這裡。</p>
 
-  <footer>不登入也能玩，進度存在這台裝置的瀏覽器裡。<span id="acct-note" hidden>登入後會另外保存一份。<a href="/privacy" style="color:inherit">隱私權說明</a></span></footer>
+  <p class="note">不登入也能玩，進度存在這台裝置的瀏覽器裡。<span id="acct-note" hidden>登入後會另外保存一份。<a href="/privacy" style="color:inherit">隱私權說明</a></span></p>
 </main>
 
 <footer class="site-foot">
@@ -124,8 +165,8 @@ main>footer{font-size:13px;color:var(--soft);text-align:center}
     <section>
       <h2>法律聲明</h2>
       <ul>
-        <li><a href="https://suising.com/terms">服務條款</a></li>
-        <li><a href="https://suising.com/privacy">隱私權政策</a></li>
+        <li><a href="/privacy">使用規則</a></li>
+        <li><a href="/privacy">隱私權說明</a></li>
       </ul>
     </section>
     <section>
@@ -136,7 +177,6 @@ main>footer{font-size:13px;color:var(--soft);text-align:center}
     <section>
       <h2>聯絡我們 | Contact</h2>
       <p>Email: <a href="mailto:support@suising.com">support@suising.com</a> 或 <a href="mailto:Support@RenoLab.tv">Support@RenoLab.tv</a></p>
-      <p>Facebook: <a href="https://www.facebook.com/magedotfund" target="_blank" rel="noopener noreferrer">facebook.com/magedotfund</a></p>
     </section>
     <p class="copy">© 2026 Suising 水星計畫. All rights reserved.</p>
   </div>
@@ -149,6 +189,9 @@ main>footer{font-size:13px;color:var(--soft);text-align:center}
       <div><h2 id="c-title"></h2><div class="tags" id="c-tags"></div></div>
     </div>
     <p id="c-desc"></p>
+    <p class="rank-head" id="c-rank-head" hidden>同類玩法的榜上位置（2026/12 調查）</p>
+    <ul class="ranks" id="c-rank" hidden></ul>
+    <p class="rank-note" id="c-rank-note" hidden></p>
     <p class="hold" id="c-hold"></p>
     <div class="acts"><button type="button" id="c-back">返回</button><a id="c-play" href="/">開始玩</a></div>
   </div>
@@ -159,21 +202,27 @@ main>footer{font-size:13px;color:var(--soft);text-align:center}
 document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});
 ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});
 /* 遊戲清單來自 /games.json，新增遊戲只要在那個檔案加一筆。讀不到時用下面這份內建清單。 */
-var FALLBACK=[{"slug": "duvet", "title": "棉被點點樂", "desc": "戳一坨不想起床的棉被，把牠養到包住整座城市。", "tags": ["放置", "點擊", "九小時回來一次"], "color": "pink", "icon": ["M11 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 53 50Z", "M31 12c-2-6 3-9 6-6", "M20 36q4 4 8 0M36 36q4 4 8 0", "M48 12h7l-7 8h7"], "short": "點點樂", "hold": "直式", "art": "/icons/duvet.svg"}, {"slug": "duvet-coin", "title": "棉被推幣機", "desc": "投幣、推幣、把東西推下去。順便把睡著的人也推下去。", "tags": ["3D", "推幣機", "拉霸"], "color": "yellow", "icon": ["M15 22a17 8 0 1 0 34 0a17 8 0 1 0 -34 0", "M15 22v8c0 4.4 7.6 8 17 8s17-3.6 17-8v-8", "M15 30v8c0 4.4 7.6 8 17 8s17-3.6 17-8v-8", "M27 19h10l-10 6h10", "M32 50v8M27 54l5 5 5-5"], "short": "推幣機", "hold": "直式", "art": "/icons/duvet-coin.svg"}, {"slug": "d-war", "title": "棉被保衛戰", "desc": "床鋪對房門。花睡意派寢具小兵，擋住所有想叫你起床的東西。", "tags": ["推線對戰", "十關", "魔王"], "color": "pink", "icon": ["M10 50V22", "M10 40h44v10", "M54 40v-7c0-3-2-5-5-5H25v12", "M14 33a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M44 12h8l-8 8h8"], "short": "保衛戰", "hold": "橫式", "art": "/icons/d-war.svg"}, {"slug": "duvet-alarm", "title": "棉被擋鬧鐘", "desc": "鬧鐘、公雞、手機輪番來吵。在牠醒來之前一個一個按掉。", "tags": ["反應", "一分鐘一局"], "color": "yellow", "icon": ["M18 36a14 14 0 1 0 28 0a14 14 0 1 0 -28 0", "M32 28v8l6 4", "M18 20l-6 6M46 20l6 6", "M24 50l-3 5M40 50l3 5"], "short": "擋鬧鐘", "hold": "直式", "art": "/icons/duvet-alarm.svg"}, {"slug": "d-agent", "title": "棉被特工", "desc": "拇指只管移動，棉被怪自己丟枕頭、甩拖鞋，擋掉一波波鬧鐘、蚊子和電鑽。二十種武器、十九種進化，十五關。", "tags": ["自動射擊", "二十種武器", "進化", "十五關"], "color": "cream", "icon": ["M14 48C10 48 10 41 13 35C17 23 24 18 32 18C40 18 47 23 51 35C54 41 54 48 50 48Z", "M24 36q3 3 6 0M34 36q3 3 6 0", "M8 16l6 4M56 16l-6 4M32 6v6", "M6 30h5M53 30h5"], "short": "特工", "hold": "直式", "art": "/icons/d-agent.svg"}, {"slug": "d-block", "title": "棉被方塊", "desc": "把布塊拖到床上拼被子，湊滿一排或一列就縫好消掉。無盡模式加四十關。", "tags": ["方塊消除", "無盡", "四十關"], "short": "方塊", "hold": "直式", "color": "pink", "icon": ["M12 12h40v40H12z", "M12 32h40M32 12v40", "M17 17h10v10H17z", "M37 37h10v10H37z", "M38 18l8 8M46 18l-8 8"], "art": "/icons/d-block.svg"}, {"slug": "d-snooze", "title": "棉被膽小鬼", "desc": "兩到六個人連線比膽量。每一步偷偷選再睡或起床，睡越久賺越多，被媽媽抓到就歸零。", "tags": ["多人連線", "2–6 人", "可自己練習"], "short": "膽小鬼", "hold": "直式", "art": "/icons/d-snooze.svg", "color": "cream", "icon": ["M14 22h36a6 6 0 0 1 6 6v14a6 6 0 0 1 -6 6H14a6 6 0 0 1 -6 -6V28a6 6 0 0 1 6 -6z", "M22 30h8l-8 10h8", "M36 30h8l-8 10h8", "M20 16h24"]}, {"slug": "d-jam", "title": "棉被塞車", "desc": "地板上躺滿小棉被。點一隻，前面沒人擋牠才走得出去，同色湊滿三隻被車就開走。板凳坐滿就全體睡回去。", "tags": ["解謎", "排序", "六十關"], "short": "塞車", "hold": "直式", "art": "/icons/d-jam.svg", "color": "cream", "icon": ["M10 26h36a6 6 0 0 1 6 6v12H10z", "M16 44a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M38 44a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M16 32h8M30 32h8", "M52 36h6"]}, {"slug": "d-flow", "title": "棉被輸送帶", "desc": "毛線團繞著被子轉，看到同色的格子就拆一格。把線團送上輸送帶，把整張圖拆乾淨，托盤別塞滿。", "tags": ["解謎", "輸送帶", "五十關"], "short": "輸送帶", "hold": "直式", "art": "/icons/d-flow.svg", "color": "cream", "icon": ["M10 20h44a8 8 0 0 1 0 16H10a8 8 0 0 1 0 -16z", "M18 28a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M38 28a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", "M14 46h8v8h-8zM28 46h8v8h-8zM42 46h8v8h-8z"]}, {"slug": "d-maple", "title": "棉被之谷", "desc": "邊睡邊走，拿枕頭把吵的東西打回去。十八關，三隻魔王。", "tags": ["橫向破關", "十八關", "魔王"], "short": "棉被谷", "hold": "橫式", "art": "/icons/d-maple.svg", "color": "pink", "icon": ["M11 52C6 52 6 45 10 38C14 26 22 20 30 20C38 20 46 26 50 38C54 45 54 52 49 52Z", "M20 40q3 3 6 0M33 40q3 3 6 0", "M40 14l14-6 4 9-14 6z", "M8 58h48"]}, {"slug": "d-sort", "title": "棉被分類王", "desc": "棉被怪床底下的襪子全塞錯抽屜，一次搬一疊，把同款湊滿一格。", "tags": ["解謎", "分類", "60 關以上"], "short": "分類王", "hold": "直式", "art": "/icons/d-sort.svg", "color": "yellow", "icon": ["M14 18v28a6 6 0 0 0 12 0V18", "M30 18v28a6 6 0 0 0 12 0V18", "M46 18v28a6 6 0 0 0 12 0V18", "M16 44h8M32 36h8M32 44h8"]}, {"slug": "d-doku", "title": "棉被數獨", "desc": "棉被怪在整理床鋪，每一排、每一列、每一區都不能放兩個一樣的寢具。", "tags": ["益智", "數獨", "三種大小"], "short": "數獨", "hold": "直式", "art": "/icons/d-doku.svg", "color": "cream", "icon": ["M12 12h40v40H12z", "M25.300 12v40M38.700 12v40M12 25.300h40M12 38.700h40", "M16 17h6l-6 6h6", "M29 44h6"]}, {"slug": "d-run", "title": "棉被跑酷", "desc": "媽媽來掀被子了，棉被怪捲成一捲往走廊滾，換道、跳、趴扁，別被那隻手抓到。", "tags": ["跑酷", "反應", "三線道", "升級"], "short": "跑酷", "hold": "直式", "art": "/icons/d-run.svg", "color": "yellow", "icon": ["M10 54L24 10M54 54L40 10", "M32 40m-12 0a12 12 0 1 0 24 0a12 12 0 1 0 -24 0", "M32 34a6 6 0 1 1 -6 6", "M12 30H6M14 40H4"]}, {"slug": "d-army", "title": "棉被大軍", "desc": "棉被怪在夢裡帶一隊小棉被衝向床，左右拖、挑好的門簾讓隊伍變大，打倒星期一。", "tags": ["選門", "射擊", "無限關卡"], "short": "大軍", "hold": "直式", "art": "/icons/d-army.svg", "color": "yellow", "icon": ["M18 54L26 10M46 54L38 10", "M10 16h20v14H10zM34 16h20v14H34z", "M24 48c-3 0-3-4-1-7c2-5 4-7 7-7s5 2 7 7c2 3 2 7-1 7z"]}, {"slug": "d-ludo", "title": "棉被飛行棋", "desc": "半夜大家都起來上廁所，四隻棉被怪擲骰子繞著大床搶回被窩，踩到別人就送牠回床位。", "tags": ["擲骰棋", "2–4 人", "可對電腦", "輪流玩"], "short": "飛行棋", "hold": "直式", "art": "/icons/d-ludo.svg", "color": "cream", "icon": ["M14 14h28a6 6 0 0 1 6 6v22a6 6 0 0 1 -6 6H14a6 6 0 0 1 -6 -6V20a6 6 0 0 1 6 -6z", "M18 24h.5M38 24h.5M28 31h.5M18 38h.5M38 38h.5", "M46 56c-3 0-3-4-1-7c2-5 4-7 7-7s5 2 7 7c2 3 2 7-1 7z"]}];
+var FALLBACK=[{"slug":"duvet","title":"棉被點點樂","desc":"戳一坨不想起床的棉被，把牠養到包住整座城市。","tags":["Reno 指定","放置","點擊","九小時回來一次"],"color":"pink","icon":["M11 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 53 50Z","M31 12c-2-6 3-9 6-6","M20 36q4 4 8 0M36 36q4 4 8 0","M48 12h7l-7 8h7"],"short":"點點樂","hold":"直式","art":"/icons/duvet.svg","rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"duvet-coin","title":"棉被推幣機","desc":"投幣、推幣、把東西推下去。順便把睡著的人也推下去。","tags":["Reno 指定","3D","推幣機","拉霸"],"color":"yellow","icon":["M15 22a17 8 0 1 0 34 0a17 8 0 1 0 -34 0","M15 22v8c0 4.4 7.6 8 17 8s17-3.6 17-8v-8","M15 30v8c0 4.4 7.6 8 17 8s17-3.6 17-8v-8","M27 19h10l-10 6h10","M32 50v8M27 54l5 5 5-5"],"short":"推幣機","hold":"直式","art":"/icons/duvet-coin.svg","rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-snooze","title":"棉被膽小鬼","desc":"兩到六個人連線比膽量。每一步偷偷選再睡或起床，睡越久賺越多，被媽媽抓到就歸零。","tags":["Reno 指定","多人連線","2–6 人","可自己練習"],"short":"膽小鬼","hold":"直式","art":"/icons/d-snooze.svg","color":"cream","icon":["M14 22h36a6 6 0 0 1 6 6v14a6 6 0 0 1 -6 6H14a6 6 0 0 1 -6 -6V28a6 6 0 0 1 6 -6z","M22 30h8l-8 10h8","M36 30h8l-8 10h8","M20 16h24"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-ludo","title":"棉被飛行棋","desc":"半夜大家都起來上廁所，四隻棉被怪擲骰子繞著大床搶回被窩，踩到別人就送牠回床位。","tags":["Reno 指定","擲骰棋","2–4 人","可對電腦"],"short":"飛行棋","hold":"直式","art":"/icons/d-ludo.svg","color":"cream","icon":["M14 14h28a6 6 0 0 1 6 6v22a6 6 0 0 1 -6 6H14a6 6 0 0 1 -6 -6V20a6 6 0 0 1 6 -6z","M18 24h.5M38 24h.5M28 31h.5M18 38h.5M38 38h.5","M46 56c-3 0-3-4-1-7c2-5 4-7 7-7s5 2 7 7c2 3 2 7-1 7z"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-war","title":"棉被保衛戰","desc":"床鋪對房門。花睡意派寢具小兵，擋住所有想叫你起床的東西。","tags":["Reno 指定","推線對戰","十關","魔王"],"color":"pink","icon":["M10 50V22","M10 40h44v10","M54 40v-7c0-3-2-5-5-5H25v12","M14 33a4 4 0 1 0 8 0a4 4 0 1 0 -8 0","M44 12h8l-8 8h8"],"short":"保衛戰","hold":"橫式","art":"/icons/d-war.svg","rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"duvet-alarm","title":"棉被擋鬧鐘","desc":"鬧鐘、公雞、手機輪番來吵。在牠醒來之前一個一個按掉。","tags":["Reno 指定","反應","一分鐘一局"],"color":"yellow","icon":["M18 36a14 14 0 1 0 28 0a14 14 0 1 0 -28 0","M32 28v8l6 4","M18 20l-6 6M46 20l6 6","M24 50l-3 5M40 50l3 5"],"short":"擋鬧鐘","hold":"直式","art":"/icons/duvet-alarm.svg","rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-block","title":"棉被方塊","desc":"把布塊拖到床上拼被子，湊滿一排或一列就縫好消掉。無盡模式加四十關。","tags":["全球下載第2","方塊消除","無盡","四十關"],"short":"方塊","hold":"直式","color":"pink","icon":["M12 12h40v40H12z","M12 32h40M32 12v40","M17 17h10v10H17z","M37 37h10v10H37z","M38 18l8 8M46 18l-8 8"],"art":"/icons/d-block.svg","rank":"全球下載第2","rankAll":["全球下載第2","日本年度下載第1","台灣年度下載第2"]},{"slug":"d-jam","title":"棉被塞車","desc":"地板上躺滿小棉被。點一隻，前面沒人擋牠才走得出去，同色湊滿三隻被車就開走。板凳坐滿就全體睡回去。","tags":["全球下載第5","解謎","排序","六十關"],"short":"塞車","hold":"直式","art":"/icons/d-jam.svg","color":"cream","icon":["M10 26h36a6 6 0 0 1 6 6v12H10z","M16 44a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M38 44a4 4 0 1 0 8 0a4 4 0 1 0 -8 0","M16 32h8M30 32h8","M52 36h6"],"rank":"全球下載第5","rankAll":["全球下載第5"]},{"slug":"d-flow","title":"棉被輸送帶","desc":"毛線團繞著被子轉，看到同色的格子就拆一格。把線團送上輸送帶，把整張圖拆乾淨，托盤別塞滿。","tags":["Reno 指定","解謎","輸送帶","五十關"],"short":"輸送帶","hold":"直式","art":"/icons/d-flow.svg","color":"cream","icon":["M10 20h44a8 8 0 0 1 0 16H10a8 8 0 0 1 0 -16z","M18 28a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M38 28a4 4 0 1 0 8 0a4 4 0 1 0 -8 0","M14 46h8v8h-8zM28 46h8v8h-8zM42 46h8v8h-8z"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-sort","title":"棉被分類王","desc":"襪子全塞錯抽屜：180 關、每 5 關一個魔王，把同款湊滿一格牠才肯繼續睡。","tags":["Reno 指定","解謎","180 關","魔王關"],"short":"分類王","hold":"直式","art":"/icons/d-sort.svg","color":"yellow","icon":["M14 18v28a6 6 0 0 0 12 0V18","M30 18v28a6 6 0 0 0 12 0V18","M46 18v28a6 6 0 0 0 12 0V18","M16 44h8M32 36h8M32 44h8"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-doku","title":"棉被數獨","desc":"棉被怪在整理床鋪，每一排、每一列、每一區都不能放兩個一樣的寢具。27 間房、135 題，每間最後一題是魔王題。","tags":["韓國下載第2","數獨","135 題","魔王題"],"short":"數獨","hold":"直式","art":"/icons/d-doku.svg","color":"cream","icon":["M12 12h40v40H12z","M25.300 12v40M38.700 12v40M12 25.300h40M12 38.700h40","M16 17h6l-6 6h6","M29 44h6"],"rank":"韓國下載第2","rankAll":["韓國下載第2","日本下載第4","日本11月下載第1","日本年度下載第2","台灣年度下載第3","Reno 指定"]},{"slug":"d-agent","title":"棉被特工","desc":"拇指只管移動，棉被怪自己丟枕頭、甩拖鞋，擋掉一波波鬧鐘、蚊子和電鑽。二十種武器、三十關、每天一題。","tags":["Reno 指定","自動射擊","二十種武器","三十關"],"color":"cream","icon":["M14 48C10 48 10 41 13 35C17 23 24 18 32 18C40 18 47 23 51 35C54 41 54 48 50 48Z","M24 36q3 3 6 0M34 36q3 3 6 0","M8 16l6 4M56 16l-6 4M32 6v6","M6 30h5M53 30h5"],"short":"特工","hold":"直式","art":"/icons/d-agent.svg","rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-cook","title":"棉被早餐店","desc":"牠不想起床，但早餐店得開。把料拖上烤架煎台，剛好熟就裝盤送出去。","tags":["台灣下載第3","料理","經營","限時"],"short":"早餐店","hold":"直式","art":"/icons/d-cook.svg","color":"yellow","icon":["M6 32C6 46 16 52 28 52C40 52 50 46 50 32Z","M50 33H60V38H50Z","M16 30C14 22 22 16 30 18C40 18 44 24 40 30Z","M26 24A4 4 0 1 0 34 24A4 4 0 1 0 26 24Z","M20 12Q16 8 20 4M32 12Q28 8 32 4"],"rank":"台灣下載第3","rankAll":["台灣下載第3","韓國付費下載第4"],"rankNote":"榜上是多人合作，我們做成一人快手"},{"slug":"d-tidy","title":"棉被收納整理","desc":"房間亂成一團，把東西拖回洗衣籃、書架、水槽，壓在底下的還要翻出來。","tags":["台灣下載第1","拖放","整理","找東西"],"short":"收納","hold":"直式","art":"/icons/d-tidy.svg","color":"pink","icon":["M10 30H54L49 56H15Z","M14 38H50M16 46H48","M26 30V12H36V24L44 28Q48 31 45 35","M40 8H52V26H40Z"],"rank":"台灣下載第1","rankAll":["台灣下載第1","韓國下載第1","日本下載第1","日本下載第2","韓國下載第3"]},{"slug":"d-army","title":"棉被大軍","desc":"棉被怪在夢裡帶一大隊小棉被衝向床，挑好的門簾讓隊伍變大，閃過九種魔王的招式。","tags":["Reno 指定","跑酷","選門","射擊"],"short":"大軍","hold":"直式","art":"/icons/d-army.svg","color":"yellow","icon":["M18 54L26 10M46 54L38 10","M10 16h20v14H10zM34 16h20v14H34z","M24 48c-3 0-3-4-1-7c2-5 4-7 7-7s5 2 7 7c2 3 2 7-1 7z"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-reel","title":"棉被轉筒對花色","desc":"曬衣架上的布筒一直轉，看準時機一筒一筒按停，把花色對成上面題目那一排。","tags":["台灣付費第1","看準按停","解謎","60題"],"short":"對花色","hold":"直式","art":"/icons/d-reel.svg","color":"yellow","icon":["M8 12H56","M14 18h14a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4Z","M36 18h14a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H36a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4Z","M8 36H56","M17 28q4-4 8 0"],"rank":"台灣付費第1","rankAll":["台灣付費第1","日本付費下載第1","日本付費下載第4"],"rankNote":"榜上是機台類，我們做成不下注的看準按停"},{"slug":"d-maple","title":"棉被之谷","desc":"棉被怪拿枕頭一路打回床上，九個世界五十四關，每關最後都有魔王。","tags":["Reno 指定","動作","橫向捲軸","魔王"],"short":"棉被谷","hold":"橫式","art":"/icons/d-maple.svg","color":"pink","icon":["M11 52C6 52 6 45 10 38C14 26 22 20 30 20C38 20 46 26 50 38C54 45 54 52 49 52Z","M20 40q3 3 6 0M33 40q3 3 6 0","M40 14l14-6 4 9-14 6z","M8 58h48"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-lane","title":"棉被單線英雄戰","desc":"一條路 3 打 3：操作一隻寢具英雄帶小兵推塔，把對面的大鬧鐘按掉。","tags":["全球付費第4","英雄推塔","打電腦","段位"],"short":"推塔","hold":"橫式","art":"/icons/d-lane.svg","color":"pink","icon":["M8 32H56","M14 40V24h8v16","M42 40V24h8v16","M28 34a4 4 0 1 0 8 0a4 4 0 1 0-8 0","M10 48c8-4 36-4 44 0"],"rank":"全球付費第4","rankAll":["全球付費第4"],"rankNote":"榜上是 5 對 5 連線，我們做成一條路 3 對 3 打電腦"},{"slug":"d-run","title":"棉被跑酷","desc":"九個路段從家裡滾到辦公室，每段尾巴躲魔王、撿枕頭丟回去；也有無盡模式。","tags":["Reno 指定","跑酷","關卡","魔王"],"short":"跑酷","hold":"直式","art":"/icons/d-run.svg","color":"yellow","icon":["M10 54L24 10M54 54L40 10","M32 40m-12 0a12 12 0 1 0 24 0a12 12 0 1 0 -24 0","M32 34a6 6 0 1 1 -6 6","M12 30H6M14 40H4"],"rank":"Reno 指定","rankAll":["Reno 指定"]},{"slug":"d-dice","title":"棉被擲骰蓋房","desc":"擲骰子繞床一圈，踩格子收棉絮，把房間一件一件蓋好，還有三個愛搗蛋的鄰居。","tags":["全球付費第2","擲骰","蓋房","收集"],"short":"擲骰蓋房","hold":"直式","art":"/icons/d-dice.svg","color":"pink","icon":["M8 30L32 10L56 30","M14 28V54H50V28","M26 54V42H38V54","M20 34h6v6h-6ZM38 34h6v6h-6Z"],"rank":"全球付費第2","rankAll":["全球付費第2"]},{"slug":"d-merge","title":"棉被合成訂單","desc":"兩個一樣的拖在一起變高一級，湊出鬧鐘、公雞要的東西交單，用星星把房間修好。","tags":["韓國付費第2","合成","訂單","修房間"],"short":"合成","hold":"直式","art":"/icons/d-merge.svg","color":"pink","icon":["M10 54C6 54 6 44 10 36C15 22 23 16 32 16C41 16 49 22 54 36C58 44 58 54 54 54Z","M22 38q4 4 8 0M34 38q4 4 8 0","M14 10a6 6 0 1 1 12 0a6 6 0 1 1-12 0Z","M38 10h10M44 5l5 5-5 5"],"rank":"韓國付費第2","rankAll":["韓國付費第2","全球付費第3","台灣付費第5","日本年度下載第5"]},{"slug":"d-paint","title":"棉被漆彈射擊","desc":"站在房間中央，左右拖著轉一圈，找出躲在家具後面探頭的鬧鐘、公雞和手機，瞄準就噴漆。看到紅色驚嘆號就按住蹲，躲進棉被裡。","tags":["台灣下載第4","射擊","環景","反應"],"short":"轉身噴漆","hold":"直式","art":"/icons/d-paint.svg","color":"pink","icon":["M32 14a18 18 0 1 0 0 36a18 18 0 1 0 0-36z","M32 6v14M32 44v14M6 32h14M44 32h14","M32 28a4 4 0 1 0 0 8a4 4 0 1 0 0-8z"],"rank":"台灣下載第4","rankAll":["台灣下載第4"],"rankNote":"榜上要開相機，我們改成手指拖著轉身"}];
 var NS='http://www.w3.org/2000/svg',lastTile=null;
 function artInto(box,g){
   box.textContent='';box.className=box.className.replace(/ i-\w+/g,'');
-  if(typeof g.art==='string'&&/^\/icons\/[a-z0-9-]+\.svg$/.test(g.art)){var im=document.createElement('img');im.alt='';im.onerror=function(){var o={};for(var k in g)o[k]=g[k];o.art=null;artInto(box,o)};im.src=g.art;box.appendChild(im);return}
+  if(typeof g.art==='string'&&/^\/icons\/[a-z0-9-]+\.svg$/.test(g.art)){var im=document.createElement('img');im.alt='';im.loading='lazy';im.decoding='async';im.onerror=function(){var o={};for(var k in g)o[k]=g[k];o.art=null;artInto(box,o)};im.src=g.art;box.appendChild(im);return}
   box.className+=' i-'+(['pink','yellow','cream'].indexOf(g.color)>=0?g.color:'cream');
   var svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');
   (Array.isArray(g.icon)?g.icon:[]).slice(0,12).forEach(function(d){if(typeof d!=='string'||!/^[MmLlHhVvCcSsQqTtAaZz0-9\s,.\-]+$/.test(d))return;var p=document.createElementNS(NS,'path');p.setAttribute('d',d);svg.appendChild(p)});
   box.appendChild(svg);
 }
+/* 排行：games.json 的 rank（格子上只顯示這個）、rankAll（說明卡列出全部）、rankNote（選填的一句話）。沒有就什麼都不畫。 */
+function rankOf(g){return typeof g.rank==='string'&&g.rank.trim()?g.rank.trim().slice(0,16):''}
 function openCard(g,tile){
   lastTile=tile;artInto(document.getElementById('c-art'),g);
   document.getElementById('c-title').textContent=String(g.title||g.slug);
-  var tg=document.getElementById('c-tags');tg.textContent='';(Array.isArray(g.tags)?g.tags:[]).slice(0,4).forEach(function(t){var s=document.createElement('span');s.textContent=String(t);tg.appendChild(s)});
+  var tg=document.getElementById('c-tags');tg.textContent='';var rank=rankOf(g);(Array.isArray(g.tags)?g.tags:[]).filter(function(t){return !rank||String(t).trim()!==rank}).slice(0,4).forEach(function(t){var s=document.createElement('span');s.textContent=String(t);tg.appendChild(s)});   /* 和排行一樣的標籤不重複顯示 */
   document.getElementById('c-desc').textContent=String(g.desc||'');
+  var rk=document.getElementById('c-rank'),all=(Array.isArray(g.rankAll)?g.rankAll:rank?[rank]:[]).filter(function(t){return typeof t==='string'&&t.trim()}).slice(0,12);
+  rk.textContent='';all.forEach(function(t){var li=document.createElement('li');t=t.trim().slice(0,20);li.textContent=t;if(/^Reno/i.test(t))li.className='reno';rk.appendChild(li)});
+  rk.hidden=document.getElementById('c-rank-head').hidden=!all.length;
+  var rn=document.getElementById('c-rank-note');rn.textContent=typeof g.rankNote==='string'?g.rankNote.trim().slice(0,80):'';rn.hidden=!rn.textContent||!all.length;
   document.getElementById('c-hold').textContent=g.hold==='橫式'?'這款要把手機轉橫著玩。':'手機直著拿就能玩。';
   document.getElementById('c-play').href='/'+g.slug;
   document.getElementById('dim').hidden=false;document.getElementById('c-play').focus();
@@ -182,20 +231,24 @@ function closeCard(){document.getElementById('dim').hidden=true;if(lastTile)last
 document.getElementById('c-back').addEventListener('click',closeCard);
 document.getElementById('dim').addEventListener('click',function(e){if(e.target===this)closeCard()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.getElementById('dim').hidden)closeCard()});
+/* 格子是真的連結（<a href="/slug">）：沒有 JavaScript 的爬蟲看得到；一般點擊或按 Enter 會被攔下來改成打開說明卡，
+   說明卡上的「開始玩」才是真正前往遊戲。按住 Ctrl／⌘ 點或按滑鼠中鍵照樣可以開新分頁。 */
 function drawGames(list){
   var ul=document.getElementById('games');ul.textContent='';
   list.forEach(function(g){
     if(!g||!/^[a-z0-9][a-z0-9-]{1,23}$/.test(g.slug||''))return;
-    var li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='tile';b.id='tile-'+g.slug;
+    var li=document.createElement('li'),b=document.createElement('a');b.href='/'+g.slug;b.className='tile';b.id='tile-'+g.slug;
     var art=document.createElement('span');art.className='art';artInto(art,g);
     var nm=document.createElement('b');nm.textContent=String(g.short||g.title||g.slug);
-    b.setAttribute('aria-label',String(g.title||g.slug)+'，看介紹');
-    b.appendChild(art);b.appendChild(nm);b.addEventListener('click',function(){openCard(g,b)});
+    b.setAttribute('aria-label',String(g.title||g.slug)+'，看介紹');b.setAttribute('aria-haspopup','dialog');
+    var r=rankOf(g),rk=document.createElement('span');rk.className='rank'+(r?(/^Reno/i.test(r)?' reno':''):' none');if(r){rk.textContent=r;if(!/^Reno/i.test(r)){rk.title='同類玩法：'+r;rk.setAttribute('aria-label','同類玩法：'+r)}}else rk.setAttribute('aria-hidden','true');   /* 排行是「同類玩法」在榜上的位置，不是這個遊戲本身 */
+    b.appendChild(art);b.appendChild(nm);b.appendChild(rk);
+    b.addEventListener('click',function(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();openCard(g,b)});
     li.appendChild(b);ul.appendChild(li);
   });
 }
 drawGames(FALLBACK);
-fetch('/games.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(l){if(Array.isArray(l)&&l.length)drawGames(l)}).catch(function(){});
+fetch('/games.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(l){if(Array.isArray(l)&&l.length&&JSON.stringify(l)!==JSON.stringify(FALLBACK))drawGames(l)}).catch(function(){});
 </script>
 <script src="/account.js"></script>
 <script>SuisingAccount.ready.then(function(ok){if(ok){document.querySelector("[data-sa-card]").hidden=false;document.getElementById("acct-note").hidden=false}});</script>

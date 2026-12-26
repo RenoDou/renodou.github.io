@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import worker from '../src/worker.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import worker, { serveWithAccount, handleAccount, injectHead, resetGameListCache } from '../src/worker.js';
 import { makeEnv, fakeCredential, google } from '../devserver.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public');
@@ -68,7 +70,8 @@ T('登入：壞憑證全部 401，而且不寫入資料庫', async () => {
   for (const c of bad) { const r = await call(env, 'POST', '/api/login', { body: { credential: c } }); assert.equal(r.status, 401, 'should be 401: ' + c.slice(0, 30)); }
   assert.equal(one(env, 'SELECT COUNT(*) n FROM users').n, 0); assert.equal(one(env, 'SELECT COUNT(*) n FROM sessions').n, 0); assert.equal(one(env, 'SELECT COUNT(*) n FROM login_tokens').n, 0);
   const off = newEnv({ GOOGLE_CLIENT_ID: '' });   // 沒設定用戶端 ID：登入一律失敗
-  assert.equal((await call(off, 'POST', '/api/login', { body: { credential: await fakeCredential(amy) } })).status, 401);
+  const f0 = google.fetches, offLogin = await call(off, 'POST', '/api/login', { body: { credential: await fakeCredential(amy) } });
+  assert.equal(offLogin.status, 403); assert.equal(offLogin.data.error, 'signin_disabled'); assert.equal(google.fetches, f0, '登入沒開：不會去抓 Google 的公鑰');
   assert.equal((await call(off, 'GET', '/api/me')).data.clientId, '');
 });
 
@@ -330,7 +333,10 @@ T('刪除帳號：存檔、所有裝置的登入狀態、禮物、同意紀錄�
     assert.equal(one(env, 'SELECT COUNT(*) n FROM ' + t + ' WHERE ' + col + " = '111'").n, 0, t + ' 還有殘留');
   }
   assert.equal(one(env, "SELECT COUNT(*) n FROM consent_log WHERE email LIKE '%amy%'").n, 0);
-  assert.deepEqual({ ...one(env, "SELECT user_id, email, action FROM consent_log WHERE action='account_deleted'") }, { user_id: '', email: '', action: 'account_deleted' });
+  // 只留一筆不含姓名和信箱的稽核紀錄：識別碼的雜湊、刪除當下的行銷狀態和文字版本
+  const audit = { ...one(env, "SELECT user_id, email, action, wording_ver, source, at FROM consent_log WHERE action='account_deleted'") };
+  assert.match(audit.user_id, /^del:[a-f0-9]{32}$/); assert.equal(audit.user_id.includes('111'), false); assert.equal(audit.email, ''); assert.equal(audit.source, 'account_panel:explicit'); assert.equal(audit.wording_ver, '3'); assert.ok(audit.at > 0);
+  assert.equal(one(env, "SELECT COUNT(*) n FROM consent_log").n, 1 + one(env, "SELECT COUNT(*) n FROM consent_log WHERE user_id='222'").n, '這個人其他的同意紀錄都刪了');
   assert.equal(one(env, "SELECT v FROM meta WHERE k='users'").v, 1);
   assert.equal(one(env, "SELECT COUNT(*) n FROM saves WHERE user_id='222'").n, 1, '別人的資料不受影響');
   assert.equal((await call(env, 'GET', '/api/me', { cookie: laptop.cookie })).data.user, null);
@@ -428,6 +434,182 @@ T('管理匯出：三份 CSV 的人剛好對；公式開頭的儲存格被加上
   // 名字最長 40 個字
   await signIn(env, { sub: 'long', email: 'long@example.com', given_name: 'x'.repeat(200) });
   assert.equal(one(env, "SELECT name FROM users WHERE id='long'").name.length, 40);
+});
+
+T('自動插入 account.js：只有 games.json 裡的遊戲頁會被插入、只插一次；其他路徑完全不動；標頭保留', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-inject-'));
+  const page = (body) => '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<script>var early=1</script>\n</head>\n<body>' + body + '</body></html>';
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  put('games.json', JSON.stringify([{ slug: 'g-plain', title: '純遊戲 & <測試>', desc: '第一句話。第二句不要。', art: '/icons/g-plain.svg' }, { slug: 'g-seo', title: 'SEO', start: false }, { slug: 'g-hasstart' }, { slug: 'g-tuned', start: false, account: { keys: ['k1', 'k"2'], score: 'total,drops', home: 'bottom-left:52', chip: 'none', reward: '500 枚<金幣>', other: 'x' } },
+    { slug: 'g-static', start: false }, { slug: 'g-dynamic', start: false }, { slug: 'g-nohead', start: false }, { slug: 'g-missing' }, { slug: 'g-data' }]));
+  // SEO 工具處理過的頁面：<head> 裡有用註解標出來的區塊、<title> 被改寫、<body> 開頭有 noscript
+  const seoPage = '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<!-- seo:start -->\n<meta name="description" content="x">\n<link rel="canonical" href="https://play.suising.com/g-seo">\n<!-- seo:end -->\n<meta charset="utf-8">\n<title>SEO 標題</title>\n</head>\n<body><noscript><p>介紹</p></noscript><script>game()</script></body></html>';
+  put('g-seo/index.html', seoPage); put('g-hasstart/index.html', page('x').replace('<title>', '<script src="/start.js" data-game="g-hasstart"></script><title>'));
+  put('index.html', page('home <a href="/g-plain">go</a>')); put('admin/index.html', page('admin')); put('privacy/index.html', page('privacy')); put('about/index.html', page('not a game'));
+  put('g-plain/index.html', page('<a href="/">回遊樂場</a><script>game()</script>')); put('g-plain/extra.html', page('sub page')); put('g-tuned/index.html', page('tuned'));
+  put('g-static/index.html', page('x').replace('<title>', '<script src="/account.js" data-game="g-static" data-keys="k"></script><title>'));
+  put('g-dynamic/index.html', page("<script>var sc=document.createElement('script');sc.src='/account.js';document.body.appendChild(sc)</script>"));
+  put('g-nohead/index.html', '<!doctype html><title>x</title><p>no head tag</p><script>go()</script>'); put('g-data/index.html', page('x')); put('g-data.json', '{"a":1}');
+  put('account.js', '// stub'); put('_headers', fs.readFileSync(path.join(ROOT, '_headers'), 'utf8'));
+  resetGameListCache(); const env = makeEnv(root);
+  const get = async (p, headers = {}) => { const res = await worker.fetch(new Request(ORIGIN + p, { headers }), env); return { res, status: res.status, text: await res.text(), h: res.headers }; };
+  const count = (t) => (t.match(/\/account\.js/g) || []).length;
+
+  let r = await get('/g-plain');
+  assert.equal(r.status, 200); assert.equal(count(r.text), 1);
+  const A = '<script src="/account.js" data-game="g-plain" data-auto="1"></script>', S = '<script src="/start.js" data-game="g-plain" data-title="純遊戲 &amp; &lt;測試&gt;" data-tagline="第一句話。" data-icon="/icons/g-plain.svg" data-auto="1"></script>';
+  assert.ok(r.text.includes('<head>\n' + A + '\n' + S + '\n<meta charset="utf-8">'), '緊接在 <head> 後面：先 account.js、再 start.js\n' + r.text.slice(0, 500));
+  assert.ok(r.text.indexOf('/start.js') < r.text.indexOf('var early=1')); assert.equal((r.text.match(/\/start\.js/g) || []).length, 1);
+  assert.equal(r.text.replace('\n' + A + '\n' + S, ''), fs.readFileSync(path.join(root, 'g-plain/index.html'), 'utf8'), '其餘內容一個字都沒變');
+  assert.equal(r.h.get('content-type'), 'text/html; charset=utf-8', '編碼寫在標頭裡（插入的標籤排在 <meta charset> 前面）');
+  assert.equal(count((await get('/g-plain/')).text), 1, '結尾有斜線也一樣');
+  assert.equal(injectHead(r.text, '<script src="/account.js"></script>', '/account.js'), r.text, '已經插過的不會再插');
+  const twice = await get('/g-plain'); assert.equal(twice.text, r.text);
+  // 標頭：_headers 的 CSP 只有一份、快取設定保留、沒有錯的 content-length、ETag 是我們自己的
+  const direct = await env.ASSETS.fetch(new Request(ORIGIN + '/g-plain'));
+  assert.equal(r.h.get('content-security-policy'), direct.headers.get('content-security-policy')); assert.match(r.h.get('content-security-policy'), /^default-src 'self'/); assert.equal(r.h.get('content-security-policy').includes(', default-src'), false);
+  assert.equal(r.h.get('cache-control'), direct.headers.get('cache-control')); assert.equal(r.h.get('x-content-type-options'), 'nosniff'); assert.match(r.h.get('content-type'), /text\/html/);
+  assert.ok(!r.h.get('content-length') || Number(r.h.get('content-length')) === Buffer.byteLength(r.text));
+  assert.match(r.h.get('etag'), /^"sa-[a-f0-9]{20}"$/);
+  const again = await get('/g-plain', { 'if-none-match': r.h.get('etag') }); assert.equal(again.status, 304); assert.equal(again.text, '');
+  assert.equal((await get('/g-plain', { 'if-none-match': '"something-else"' })).status, 200);
+
+  r = await get('/g-tuned');   // games.json 的 account 欄位 → data- 屬性（有跳脫；不認得的欄位忽略）
+  assert.ok(r.text.includes('<script src="/account.js" data-game="g-tuned" data-auto="1" data-keys="k1,k&quot;2" data-score="total,drops" data-home="bottom-left:52" data-chip="none" data-reward="500 枚&lt;金幣&gt;"></script>'), r.text.slice(0, 400));
+  assert.notEqual(r.h.get('etag'), (await get('/g-plain')).h.get('etag'));
+  for (const g of ['g-static', 'g-dynamic']) { r = await get('/' + g); assert.equal(r.text, fs.readFileSync(path.join(root, g, 'index.html'), 'utf8'), g + '：已經自己接了，不重複插入'); assert.equal(count(r.text), 1); }
+  r = await get('/g-nohead'); assert.equal(count(r.text), 1); assert.ok(r.text.startsWith('<!doctype html>\n<script src="/account.js" data-game="g-nohead" data-auto="1"></script><title>'));
+  // SEO 區塊：插入點在 <head> 正後面、區塊之前，區塊本身原封不動；"start": false 就不插 start.js
+  r = await get('/g-seo');
+  assert.ok(r.text.includes('<head>\n<script src="/account.js" data-game="g-seo" data-auto="1"></script>\n<!-- seo:start -->\n<meta name="description" content="x">\n<link rel="canonical" href="https://play.suising.com/g-seo">\n<!-- seo:end -->'), r.text.slice(0, 400));
+  assert.equal(r.text.includes('/start.js'), false); assert.equal((r.text.match(/<title>/g) || []).length, 1); assert.ok(r.text.includes('<body><noscript><p>介紹</p></noscript>'));
+  r = await get('/g-hasstart'); assert.equal((r.text.match(/\/start\.js/g) || []).length, 1, '頁面自己已經有 start.js：不重複'); assert.equal(count(r.text), 1);
+  assert.equal((await get('/g-missing')).status, 404, '清單裡有、但檔案不存在：照原樣回 404');
+  // 不是遊戲頁的一律不動
+  for (const p of ['/', '/admin', '/privacy', '/about', '/g-plain/extra', '/account.js', '/games.json', '/g-data.json']) {
+    r = await get(p); assert.equal(r.status, 200, p); assert.equal(r.text.includes('data-auto'), false, p + ' 不該被插入');
+    assert.equal(await serveWithAccount(new Request(ORIGIN + p), env), null, p + '：serveWithAccount 要回傳 null，讓原本的路由處理');
+  }
+  assert.equal(await serveWithAccount(new Request(ORIGIN + '/g-plain', { method: 'POST' }), env), null);
+  assert.equal(await serveWithAccount(new Request(ORIGIN + '/ws/room1'), env), null); assert.equal(await handleAccount(new Request(ORIGIN + '/g-plain'), env), null); assert.equal(await handleAccount(new Request(ORIGIN + '/ws/room1'), env), null);
+  assert.ok((await handleAccount(new Request(ORIGIN + '/api/status'), env)) instanceof Response);
+  // ASSETS 的回應沒有帶到 _headers 的 CSP 時（線上環境不確定），worker 自己補同一份
+  fs.rmSync(path.join(root, '_headers')); const bare = makeEnv(root);
+  const b = await worker.fetch(new Request(ORIGIN + '/g-plain'), bare);
+  const rule = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8').split('\n').find((l, i, a) => a.slice(0, i).some((x) => x.trim() === '/*') && /^\s+Content-Security-Policy:/.test(l)).replace(/^\s+Content-Security-Policy:\s*/, '').trim();
+  assert.equal(b.headers.get('content-security-policy'), rule, 'worker 裡的備用 CSP 要和 public/_headers 的 /* 規則一字不差');
+  assert.equal(b.headers.get('x-content-type-options'), 'nosniff'); assert.equal(b.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  fs.rmSync(root, { recursive: true, force: true }); resetGameListCache();
+});
+
+T('流量限制：/api/login、/api/me、/api/unsub 依 IP（和登入狀態）限次數，被擋的請求不碰資料庫', async () => {
+  const env = newEnv();
+  const seen = []; const prep = env.DB.prepare; env.DB.prepare = (x) => { seen.push(x); return prep(x); };
+  const from = (ip) => ({ 'cf-connecting-ip': ip });
+  let codes = []; for (let i = 0; i < 25; i++) codes.push((await call(env, 'POST', '/api/login', { headers: from('203.0.113.1'), body: { credential: 'a.b.c' } })).status);
+  assert.deepEqual([codes.filter((c) => c === 401).length, codes.filter((c) => c === 429).length], [20, 5], '登入：每個 IP 每分鐘 20 次');
+  const blocked = await call(env, 'POST', '/api/login', { headers: from('203.0.113.1'), body: { credential: await fakeCredential(amy) } });
+  assert.equal(blocked.status, 429); assert.equal(blocked.data.error, 'rate_limited'); assert.ok(blocked.data.retryAfter >= 1 && blocked.data.retryAfter <= 60);
+  assert.equal((await call(env, 'POST', '/api/login', { headers: from('203.0.113.2'), body: { credential: await fakeCredential(amy) } })).status, 200, '別的 IP 不受影響');
+  seen.length = 0; codes = []; for (let i = 0; i < 250; i++) codes.push((await call(env, 'GET', '/api/me', { headers: from('203.0.113.3') })).status);
+  assert.deepEqual([codes.filter((c) => c === 200).length, codes.filter((c) => c === 429).length], [240, 10], '/api/me：每個 IP 每分鐘 240 次');
+  assert.equal(seen.length, 240, '被擋掉的請求一次資料庫查詢都沒有');
+  codes = []; for (let i = 0; i < 35; i++) codes.push((await call(env, 'GET', '/api/unsub?t=' + 'a'.repeat(32), { headers: from('203.0.113.4') })).status);
+  assert.deepEqual([codes.filter((c) => c === 200).length, codes.filter((c) => c === 429).length], [30, 5], '取消訂閱：每個 IP 每分鐘 30 次');
+  // 同一個登入狀態（cookie）也有上限，換 IP 也一樣
+  const { cookie } = await signIn(env, { sub: 'rl', email: 'rl@example.com' });
+  codes = []; for (let i = 0; i < 125; i++) codes.push((await call(env, 'GET', '/api/me?game=duvet', { cookie, headers: from('198.51.100.' + (i % 200)) })).status);
+  assert.deepEqual([codes.filter((c) => c === 200).length, codes.filter((c) => c === 429).length], [120, 5]);
+  // 過了一分鐘就恢復
+  const realNow = Date.now; Date.now = () => realNow() + 61000;
+  try { assert.equal((await call(env, 'GET', '/api/me', { headers: from('203.0.113.3') })).status, 200); } finally { Date.now = realNow; }
+  env.DB.prepare = prep;
+});
+
+T('驗證順序：aud 不對、過期、沒驗證信箱的憑證在連網抓公鑰之前就被拒絕', async () => {
+  const env = newEnv(); await signIn(env, amy);   // 先讓公鑰進快取，再把快取「放到過期」，看下面的請求會不會去抓
+  const realNow = Date.now; Date.now = () => realNow() + 2 * 3600 * 1000;
+  try {
+    const before = google.fetches, exp = Math.floor(Date.now() / 1000) + 600;
+    for (const c of [await fakeCredential({ ...amy, exp, aud: 'someone-else' }), await fakeCredential({ ...amy, exp: 5 }), await fakeCredential({ ...amy, exp, email_verified: false }), await fakeCredential({ ...amy, exp, iss: 'https://evil.example' })]) {
+      assert.equal((await call(env, 'POST', '/api/login', { body: { credential: c } })).status, 401);
+      assert.equal((await call(env, 'GET', '/api/admin/users', { bearer: c })).status, 401);
+    }
+    assert.equal(google.fetches, before, '一次都沒有去抓 Google 的公鑰');
+    assert.equal((await call(env, 'POST', '/api/login', { body: { credential: await fakeCredential({ ...amy, exp }) } })).status, 200); assert.equal(google.fetches, before + 1, '正常的憑證才會去抓');
+  } finally { Date.now = realNow; }
+});
+
+T('管理：GET /api/admin/users 不寫資料庫；名額計數對不上時用 POST /api/admin/recount 校正', async () => {
+  const env = newEnv(); const tok = await fakeCredential({ sub: '999', email: 'boss@example.com' });
+  await signIn(env, amy); await signIn(env, { sub: '222', email: 'bo@example.com' });
+  env.DB.raw.exec("UPDATE meta SET v = 7 WHERE k = 'users'");
+  const seen = []; const prep = env.DB.prepare; env.DB.prepare = (x) => { seen.push(x); return prep(x); };
+  const r = await call(env, 'GET', '/api/admin/users', { bearer: tok });
+  assert.equal(r.data.users.length, 2); assert.equal(r.data.counter, 7); assert.equal(r.data.marketingMode, 'notice');
+  assert.equal(seen.filter((x) => /^\s*(INSERT|UPDATE|DELETE)/i.test(x)).length, 0, 'GET 沒有任何寫入'); assert.equal(one(env, "SELECT v FROM meta WHERE k='users'").v, 7);
+  env.DB.prepare = prep;
+  assert.equal((await call(env, 'POST', '/api/admin/recount', { cookie: 'x=1' })).status, 401);
+  assert.equal((await call(env, 'POST', '/api/admin/recount', { bearer: await fakeCredential(amy) })).status, 403);
+  const fix = await call(env, 'POST', '/api/admin/recount', { bearer: tok }); assert.equal(fix.data.users, 2); assert.equal(one(env, "SELECT v FROM meta WHERE k='users'").v, 2);
+});
+
+T('MARKETING_MODE：預設 notice；optin 模式新帳號是 none、只有勾選的人進名單', async () => {
+  const tok = await fakeCredential({ sub: '999', email: 'boss@example.com' });
+  const def = newEnv(); assert.equal((await call(def, 'GET', '/api/me')).data.marketingMode, 'notice'); assert.equal((await call(def, 'GET', '/api/status')).data.marketingMode, 'notice'); assert.equal((await call(def, 'GET', '/api/me')).data.ageGate, false);
+  const env = newEnv({ MARKETING_MODE: 'optin' });
+  assert.equal((await call(env, 'GET', '/api/me')).data.marketingMode, 'optin');
+  const a = await signIn(env, amy, { ver: '4' }); assert.equal(a.me.user.marketing, 'none');
+  assert.deepEqual(sql(env, "SELECT action, wording_ver FROM consent_log WHERE user_id='111'").map((x) => x.action + x.wording_ver), ['none4']);
+  const b = await signIn(env, { sub: '222', email: 'bo@example.com' }, { marketing: true }); assert.equal(b.me.user.marketing, 'explicit');
+  const c = await signIn(env, { sub: '333', email: 'cy@example.com' }); await call(env, 'POST', '/api/marketing', { cookie: c.cookie, body: { state: 'off', ver: '4' } });
+  env.DB.raw.prepare("INSERT INTO users (id,email,created_at,unsub_token,marketing) VALUES ('old','legacy-notice@example.com',1,'tt','notice')").run();   // 之前在 notice 模式註冊的人
+  assert.equal((await signIn(env, amy)).me.user.marketing, 'none', '再登入（沒勾）還是 none');
+  assert.equal((await call(env, 'POST', '/api/reward/duvet', { cookie: a.cookie })).data.error, 'no_consent');
+  for (const list of ['explicit', 'contact']) {
+    const t = (await call(env, 'GET', '/api/admin/export?list=' + list, { bearer: tok })).text;
+    assert.ok(t.includes('bo@example.com')); for (const e of ['amy@', 'cy@', 'legacy-notice@']) assert.equal(t.includes(e), false, list + ' 不該有 ' + e);
+  }
+  assert.match((await call(env, 'GET', '/api/admin/export?list=all', { bearer: tok })).text, /未同意/);
+  assert.equal((await call(env, 'POST', '/api/marketing', { cookie: a.cookie, body: { state: 'explicit', ver: '4' } })).data.marketing, 'explicit', '面板打開 → explicit');
+  assert.deepEqual((await call(env, 'POST', '/api/reward/duvet', { cookie: a.cookie })).data, { ok: true, reward: 'duvet' });
+  // notice 模式的名單：contact = explicit + notice，沒有 none / off
+  const n = newEnv(); await signIn(n, amy); await signIn(n, { sub: '222', email: 'bo@example.com' }, { marketing: true });
+  n.DB.raw.prepare("INSERT INTO users (id,email,created_at,unsub_token,marketing) VALUES ('nn','none-user@example.com',1,'tt','none')").run();
+  const ct = (await call(n, 'GET', '/api/admin/export?list=contact', { bearer: tok })).text; assert.ok(ct.includes('amy@') && ct.includes('bo@') && !ct.includes('none-user@'));
+});
+
+T('AGE_GATE：關閉（預設）時不收也不存年齡；打開時 13–17 歲不能被開啟通知、不能領禮物、不進任何名單', async () => {
+  const tok = await fakeCredential({ sub: '999', email: 'boss@example.com' });
+  const off = newEnv();
+  const o = await signIn(off, amy, { ageBand: 'teen', marketing: true });   // 關閉時送了也沒用
+  assert.equal(o.me.user.teen, false); assert.equal(o.me.user.marketing, 'explicit'); assert.equal(one(off, 'SELECT teen FROM users').teen, 0);
+  const env = newEnv({ AGE_GATE: 'on' });
+  assert.equal((await call(env, 'GET', '/api/me')).data.ageGate, true); assert.equal((await call(env, 'GET', '/api/status')).data.ageGate, true);
+  for (const band of [undefined, 'child', 2010, 'TEEN']) { const r = await call(env, 'POST', '/api/login', { body: { credential: await fakeCredential(amy), ageBand: band } }); assert.equal(r.status, 400); assert.equal(r.data.error, 'age_required'); }
+  assert.equal(one(env, 'SELECT COUNT(*) n FROM users').n, 0); assert.equal(one(env, 'SELECT COUNT(*) n FROM login_tokens').n, 0, '沒有年齡分類：不驗證、不寫入');
+  // 13–17：就算請求裡硬塞 marketing:true 也是 none
+  const t = await signIn(env, { sub: 'teen1', email: 'teen1@example.com' }, { ageBand: 'teen', marketing: true });
+  assert.equal(t.me.user.teen, true); assert.equal(t.me.user.marketing, 'none');
+  assert.deepEqual({ ...one(env, "SELECT teen, marketing FROM users WHERE id='teen1'") }, { teen: 1, marketing: 'none' });
+  assert.equal(JSON.stringify(sql(env, 'SELECT * FROM users')).match(/20\d\d-|birth|year/i), null, '不存出生年');
+  let r = await call(env, 'POST', '/api/marketing', { cookie: t.cookie, body: { state: 'explicit', ver: '4' } }); assert.equal(r.status, 403); assert.equal(r.data.error, 'teen');
+  assert.equal((await call(env, 'POST', '/api/reward/duvet', { cookie: t.cookie })).data.error, 'no_consent');
+  env.DB.raw.exec("UPDATE users SET marketing = 'explicit' WHERE id = 'teen1'");   // 就算資料被改成 explicit（不該發生），名單和禮物仍然排除
+  assert.equal((await call(env, 'POST', '/api/reward/duvet', { cookie: t.cookie })).data.ok, false); assert.equal(one(env, 'SELECT COUNT(*) n FROM rewards').n, 0);
+  env.DB.raw.exec("UPDATE users SET marketing = 'none' WHERE id = 'teen1'");
+  const again = await signIn(env, { sub: 'teen1', email: 'teen1@example.com' }, { ageBand: 'adult', marketing: true });   // 之後改選成年也不會解除
+  assert.equal(again.me.user.teen, true); assert.equal(again.me.user.marketing, 'none');
+  // 18 以上：照常；之後有一次選了 13–17 → 轉成 teen，明確同意被收回並留紀錄
+  const a = await signIn(env, { sub: 'ad1', email: 'ad1@example.com' }, { ageBand: 'adult', marketing: true }); assert.equal(a.me.user.marketing, 'explicit'); assert.equal(a.me.user.teen, false);
+  const n = await signIn(env, { sub: 'ad2', email: 'ad2@example.com' }, { ageBand: 'adult' }); assert.equal(n.me.user.marketing, 'notice');
+  for (const list of ['explicit', 'contact']) { const x = (await call(env, 'GET', '/api/admin/export?list=' + list, { bearer: tok })).text; assert.ok(x.includes('ad1@')); assert.equal(x.includes('teen1@'), false, list); }
+  const flip = await signIn(env, { sub: 'ad1', email: 'ad1@example.com' }, { ageBand: 'teen' });
+  assert.equal(flip.me.user.teen, true); assert.equal(flip.me.user.marketing, 'none');
+  assert.deepEqual(sql(env, "SELECT action FROM consent_log WHERE user_id='ad1' ORDER BY id").map((x) => x.action), ['grant', 'teen']);
+  assert.equal((await call(env, 'GET', '/api/admin/export?list=explicit', { bearer: tok })).text.includes('ad1@'), false);
+  assert.match((await call(env, 'GET', '/api/admin/export?list=all', { bearer: tok })).text, /13–17 歲/);
+  assert.equal((await call(env, 'GET', '/api/admin/users', { bearer: tok })).data.users.find((u) => u.email === 'teen1@example.com').teen, true);
 });
 
 let pass = 0; const failed = [];

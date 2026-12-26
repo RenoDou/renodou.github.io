@@ -41,7 +41,7 @@ td.n{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;te
 th.n{text-align:right}
 tr:last-child td{border-bottom:0}
 .pill{display:inline-block;font-size:12px;font-weight:900;border-radius:999px;padding:0 9px;border:2px solid var(--ink)}
-.pill.explicit{background:var(--yellow)}.pill.notice{background:var(--patch)}.pill.off{border-style:dashed;color:var(--soft);border-color:var(--soft)}
+.pill.explicit{background:var(--yellow)}.pill.notice,.pill.none{background:var(--patch)}.pill.none{border-color:var(--soft)}.pill.off{border-style:dashed;color:var(--soft);border-color:var(--soft)}
 button.small{font-size:12px;padding:3px 10px}
 button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;color:var(--soft);text-decoration:underline}
 .who{font-size:13px;color:var(--soft);font-weight:700}
@@ -66,7 +66,7 @@ button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;c
       <div class="tiles">
         <div class="tile"><b id="t-users">0</b><span id="t-cap">已註冊 / 100 名額</span></div>
         <div class="tile"><b id="t-explicit">0</b><span>明確同意</span></div>
-        <div class="tile"><b id="t-notice">0</b><span>未拒絕</span></div>
+        <div class="tile"><b id="t-notice">0</b><span id="t-notice-label">未拒絕</span></div>
         <div class="tile"><b id="t-off">0</b><span>已拒絕</span></div>
         <div class="tile"><b id="t-active">0</b><span>最近 7 天有存檔</span></div>
         <div class="tile"><b id="t-new">0</b><span>最近 7 天新註冊</span></div>
@@ -77,7 +77,7 @@ button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;c
         <button id="csv-contact" type="button">下載可聯絡名單</button>
         <button id="reload" type="button">重新整理</button>
       </div>
-      <p class="note" id="list-note">「明確同意名單」只有勾選同意的人：可以上傳到 Meta、Google 等廣告平台當受眾，也可以寄信。「可聯絡名單」是明確同意加上未拒絕的人：只能用來寄信，而且每封信都要附名單裡的取消連結，不能上傳廣告平台。已拒絕的人兩份都不會出現。每次使用前重新下載，舊檔刪掉。</p>
+      <p class="note" id="list-note"></p>
       <div class="wrap">
         <table>
           <thead><tr id="head"></tr></thead>
@@ -85,7 +85,7 @@ button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;c
         </table>
       </div>
       <p class="note">地區是登入當下由連線推得的大概位置（國家和城市），不是對方填的資料，用 VPN 的人會不準。遊戲欄位是各遊戲回報的分數，沒有回報的遊戲顯示「有存檔」。
-        <button class="plain" id="csv-all" type="button">下載全部名單（留存用，含已拒絕的人，不能拿來寄信或投廣告）</button>　<a href="/">回遊樂場</a></p>
+        <button class="plain" id="csv-all" type="button">下載全部名單（留存用，含已拒絕的人，不能拿來寄信）</button>　<button class="plain" id="recount" type="button" hidden>重新計算名額</button>　<a href="/">回遊樂場</a></p>
       <p class="note" id="msg" role="status"></p>
     </div>
   </div>

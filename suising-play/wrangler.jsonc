@@ -5,6 +5,8 @@
   //   1. 建立資料庫：    npx wrangler d1 create suising-play --location apac
   //      把指令印出來的 database_id 填到下面 d1_databases 的 "database_id"。
   //   2. 建立資料表：    npx wrangler d1 migrations apply suising-play --remote
+  //      （之後每次 migrations/ 多了新檔案，都要在部署新版 worker「之前」再跑一次這個指令。
+  //        目前有 0001_init、0002_teen；已經套用過的不會重複套用。）
   //   3. 把 Google OAuth 用戶端 ID 填到 vars.GOOGLE_CLIENT_ID（這是公開資訊，不是密鑰）。
   //      留空字串＝登入功能關閉：頁面上不會出現登入按鈕，遊戲照常能玩。
   //      Google Cloud Console 的「已授權的 JavaScript 來源」要有 https://play.suising.com。
@@ -20,9 +22,11 @@
     "binding": "ASSETS",
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page",
-    // 只有 /api/* 會進到 worker，其餘直接給靜態檔，不耗用 worker 請求數。
-    // 靜態檔的安全標頭（CSP）在 public/_headers。
-    "run_worker_first": ["/api/*"]
+    // 遊戲頁（/<slug>）要先進 worker，worker 才能自動加上 account.js（登入、存檔、首頁按鈕）。
+    // 下面的寫法：全部先進 worker，但明顯是靜態檔的（圖示、.js、.json、圖片…）直接給檔案，不耗用 worker 請求數。
+    // 不確定排除規則有沒有生效也沒關係：沒被排除的請求進了 worker 也只是原樣交回給靜態檔。最簡單的寫法是 "run_worker_first": true。
+    // 靜態檔的安全標頭（CSP）在 public/_headers；worker 改寫過的遊戲頁如果沒帶到 CSP，worker 會自己補上同一份。
+    "run_worker_first": ["/*", "!/icons/*", "!/*.js", "!/*.json", "!/*.css", "!/*.svg", "!/*.png", "!/*.jpg", "!/*.webp", "!/*.ico", "!/*.mp3", "!/*.woff2"]
   },
   "d1_databases": [
     {
@@ -38,7 +42,11 @@
     // 可以用 /admin 的 Google 信箱，多個用逗號分隔。留空＝沒有人能用管理頁。
     "ADMIN_EMAILS": "",
     // 開放的註冊名額
-    "USER_CAP": "100"
+    "USER_CAP": "100",
+    // 沒勾通知的人怎麼算："notice"＝登入說明寫了會寄遊戲消息、可隨時關閉（和目前上線的隱私頁一致）；"optin"＝只聯絡有勾選的人
+    "MARKETING_MODE": "notice",
+    // "off"＝登入面板只寫一行「登入限 13 歲以上。未滿 18 歲請不要勾選通知。」；"on"＝登入前先選出生年（13 歲以下不能登入、13–17 歲不能開通知）
+    "AGE_GATE": "off"
   },
   "workers_dev": false,
   "preview_urls": false,

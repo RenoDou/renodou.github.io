@@ -139,5 +139,9 @@ T('20 restore the local backup after choosing the cloud copy: one reload, old lo
 T('21 server omitted the data (have == rev) but this device is signed in to a different account with the same rev -> real pull, no false "in sync"', async () => { const s = new Server(), a = new Device(s, 'A');
   a.user = 'u1'; await a.load(); await a.play(5); await a.hide(); s.rows.set('u2/g', { rev: 1, h: 'zz', playedAt: 5, data: { [KEY]: JSON.stringify({ total: 99, ts: 1 }) } });
   a.user = 'u2'; a.scoreFn = (snap) => JSON.parse(snap[KEY]).total; const p = a.open(); await p.sync.sync('load', { ok: true, save: { rev: 1, h: 'zz', playedAt: 5 } }); await settle(a); assert.equal(a.total(), 99); });
+T('22 an idle second device re-stamps the save (game rewrites it on load) while the first device keeps playing -> first device wins without a prompt, no score needed', async () => { const s = new Server(), a = new Device(s, 'A'), b = new Device(s, 'B'); a.user = b.user = 'u1'; b.writesOnLoad = true;
+  await a.load(); await a.play(5); await a.hide(); tick(60e3); await b.load(); await b.hide(); /* B adopted, then its game rewrote the save: uploaded as a new rev with no human play */ assert.ok(s.rows.get('u1/g').rev >= 2);
+  tick(60e3); await a.play(3); await a.hide(); assert.equal(a.asked + b.asked, 0); assert.equal(cloudTotal(s), 32); assert.equal(a.reloads, 0);
+  tick(60e3); await b.load(); assert.equal(b.total(), 32); assert.equal(a.asked + b.asked, 0); });
 
 (async () => { let bad = 0; for (const [n, f] of tests) { try { await f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + '\n     ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n     ')); } } console.log(bad ? bad + ' failed' : 'all ' + tests.length + ' passed'); process.exit(bad ? 1 : 0); })();

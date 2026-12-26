@@ -8,7 +8,12 @@
   var token = null;                       // Google ID token：只存在這個變數裡，不寫進 cookie 或 localStorage
   var users = [], games = [], cap = 100, sortK = 'created', sortDir = -1, clientId = '', gsiReady = false;
   var DAY = 86400000;
-  var MKT = { explicit: '明確同意', notice: '未拒絕', off: '已拒絕' }, MKT_ORDER = { explicit: 2, notice: 1, off: 0 };
+  var MKT = { explicit: '明確同意', notice: '未拒絕', none: '未同意', off: '已拒絕' }, MKT_ORDER = { explicit: 3, notice: 2, none: 1, off: 0 }, mode = 'notice', counter = 0;
+  // 名單說明跟著伺服器的 MARKETING_MODE 走
+  var NOTES = {
+    notice: '「明確同意名單」只有勾選同意的人，是同意程度最高的一份。「可聯絡名單」是明確同意加上未拒絕的人（登入時的說明寫了會寄遊戲消息、可以隨時關閉）：只用來寄信，而且每封信都要附名單裡的取消連結。已拒絕、未同意和 13–17 歲的人兩份都不會出現。每次使用前重新下載，舊檔刪掉。',
+    optin: '目前是「只聯絡勾選同意的人」模式：兩份名單內容相同，都只有明確同意的人；每封信都要附名單裡的取消連結。未同意、已拒絕和 13–17 歲的人不會出現。每次使用前重新下載，舊檔刪掉。'
+  };
 
   function fmtT(t) { return t ? new Date(t).toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—'; }
   function fmtN(n) {
@@ -60,7 +65,7 @@
     list.forEach(function (u) {
       var tr = el('tr');
       tr.appendChild(el('td', null, u.name || '—')); tr.appendChild(el('td', null, u.email)); tr.appendChild(el('td', null, place(u)));
-      var td = el('td'); td.appendChild(el('span', 'pill ' + (MKT[u.marketing] ? u.marketing : 'off'), MKT[u.marketing] || u.marketing)); td.title = fmtT(u.marketingAt); tr.appendChild(td);
+      var td = el('td'); td.appendChild(el('span', 'pill ' + (MKT[u.marketing] ? u.marketing : 'off'), (MKT[u.marketing] || u.marketing) + (u.teen ? '・13–17 歲' : ''))); td.title = fmtT(u.marketingAt); tr.appendChild(td);
       tr.appendChild(el('td', null, fmtT(u.created))); tr.appendChild(el('td', null, fmtT(u.lastLogin))); tr.appendChild(el('td', null, fmtT(u.updated)));
       games.forEach(function (g) { var s = u.games[g.slug]; tr.appendChild(el('td', 'n', s ? (s.score == null ? '有存檔' : fmtN(s.score)) : '—')); });
       var act = el('td'), rm = el('button', 'small', '移除'); rm.type = 'button'; var armed = 0;
@@ -73,7 +78,10 @@
     if (!list.length) { var tr = el('tr'), td = el('td', null, users.length ? '沒有符合的人。' : '還沒有人註冊。'); td.colSpan = cols.length + 1; td.style.color = 'var(--soft)'; tr.appendChild(td); tb.appendChild(tr); }
     var now = Date.now(), count = function (f) { return users.filter(f).length; };
     $('t-users').textContent = users.length; $('t-cap').textContent = '已註冊 / ' + cap + ' 名額';
-    ['explicit', 'notice', 'off'].forEach(function (k) { $('t-' + k).textContent = count(function (u) { return u.marketing === k; }); });
+    $('t-explicit').textContent = count(function (u) { return u.marketing === 'explicit'; }); $('t-off').textContent = count(function (u) { return u.marketing === 'off'; });
+    $('t-notice').textContent = count(function (u) { return u.marketing === 'notice' || u.marketing === 'none'; }); $('t-notice-label').textContent = mode === 'optin' ? '未同意' : '未拒絕';
+    $('list-note').textContent = NOTES[mode] || NOTES.notice;
+    $('recount').hidden = counter === users.length;   // 名額計數和實際人數不一樣時才出現
     $('t-active').textContent = count(function (u) { return u.updated && now - u.updated < 7 * DAY; });
     $('t-new').textContent = count(function (u) { return now - u.created < 7 * DAY; });
   }
@@ -84,7 +92,7 @@
       if (denied(r)) return;
       return r.json().then(function (d) {
         if (!d.ok) { state(d.message || '讀不到名單。'); return; }
-        users = d.users; games = d.games; cap = d.cap; $('who').textContent = '管理者：' + d.admin;
+        users = d.users; games = d.games; cap = d.cap; mode = d.marketingMode || 'notice'; counter = d.counter; $('who').textContent = '管理者：' + d.admin;
         $('state').hidden = true; $('board').hidden = false; render();
       });
     }).catch(function () { state('連不上伺服器，晚點再試。'); });
@@ -129,6 +137,7 @@
   $('csv-contact').addEventListener('click', function () { download('contact'); });
   $('csv-all').addEventListener('click', function () { download('all'); });
   $('reload').addEventListener('click', load);
+  $('recount').addEventListener('click', function () { api('/api/admin/recount', {}).then(function (r) { if (!denied(r)) { $('msg').textContent = '名額已經重新計算。'; load(); } }); });
   $('head').addEventListener('click', function (e) {
     var th = e.target.closest('th'); if (!th || !th.dataset.k) return;
     if (sortK === th.dataset.k) sortDir = -sortDir; else { sortK = th.dataset.k; sortDir = ['name', 'email', 'place'].indexOf(sortK) >= 0 ? 1 : -1; }

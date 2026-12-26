@@ -6,6 +6,9 @@
 //   ADMIN_EMAILS       可以用管理頁的 Google 信箱，多個用逗號分隔
 //   USER_CAP           開放的註冊名額（預設 100）
 //   SAVE_GAP_MS        （選填，測試用）同一遊戲兩次寫入的最短間隔，預設 5000
+//   MARKETING_MODE     （選填）notice（預設）＝登入即可寄遊戲消息、可隨時關閉，勾選是明確同意；
+//                      optin＝只有勾選的人才會被聯絡（新帳號的狀態是 none）
+//   AGE_GATE           （選填）off（預設）＝登入面板只寫一行「登入限 13 歲以上」；on＝登入前先選出生年（見 login）
 //
 // 重點規則：
 //   - 存檔一個人一個遊戲一列，寫入時伺服器比對 rev，舊分頁蓋不掉新進度（回 409 並附上目前那份）。
@@ -22,7 +25,30 @@ const MAX_SESSIONS = 10;                   // 一個帳號最多同時登入幾�
 const COOKIE = '__Host-sp_session';        // __Host- 前綴：其他 *.suising.com 的站塞不進這個 cookie
 const GOOGLE_CERTS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISS = ['accounts.google.com', 'https://accounts.google.com'];
-// 行銷狀態 users.marketing：explicit 明確同意｜notice 未拒絕（依登入說明）｜off 已拒絕
+// 行銷狀態 users.marketing：explicit 明確同意（勾選）｜notice 未拒絕（依登入說明，可聯絡）｜none 未同意（不聯絡）｜off 已拒絕
+const modeOf = (env) => (env.MARKETING_MODE === 'optin' ? 'optin' : 'notice');
+const gateOn = (env) => env.AGE_GATE === 'on';
+
+/* ---------- 流量限制（第一道防線） ---------- */
+// 記在這個 isolate 的記憶體裡，不耗任何 D1 讀寫。每個 isolate 各算各的，所以實際上限會比下面的數字寬鬆；
+// 要嚴格的全站上限，請在 Cloudflare 後台對 /api/* 再加一條 rate-limiting 規則。
+// 會寫入資料庫的動作另外有資料庫層的限制：存檔（每個遊戲 5 秒一次、每天 1000 次）、登入憑證只能用一次、每個帳號最多 10 個登入狀態。
+const LIMITS = {            // [次數, 幾秒內]
+  login: [20, 60],          // 每個 IP 每分鐘 20 次登入嘗試
+  me: [240, 60],            // 每個 IP 每分鐘 240 次 /api/me、/api/status
+  session: [120, 60],       // 每個登入狀態（cookie）每分鐘 120 次 /api/me
+  unsub: [30, 60],          // 每個 IP 每分鐘 30 次取消訂閱
+};
+const buckets = new Map();
+function limited(kind, id, now) {   // 回傳 0＝放行；否則＝還要等幾秒
+  if (!id) return 0;                // 沒有 CF-Connecting-IP（本機測試）就不算 IP 的限制
+  const max = LIMITS[kind][0], win = LIMITS[kind][1] * 1000, key = kind + ':' + id;
+  let b = buckets.get(key);
+  if (!b || now - b.t >= win) { if (buckets.size > 20000) buckets.clear(); b = { t: now, n: 0 }; buckets.set(key, b); }
+  b.n++;
+  return b.n > max ? Math.max(1, Math.ceil((b.t + win - now) / 1000)) : 0;
+}
+const tooMany = (wait) => fail(429, 'rate_limited', '太頻繁了，等一下再試。', { retryAfter: wait });
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -66,6 +92,11 @@ async function verifyGoogle(credential, env) {
   try { header = b64urlJson(parts[0]); payload = b64urlJson(parts[1]); } catch (e) { return null; }
   if (!header || !payload || typeof header !== 'object' || typeof payload !== 'object') return null;
   if (header.alg !== 'RS256') return null;
+  // 不用連網就能判斷的先檢查（沒設定用戶端 ID、aud 不對、過期…），都過了才去抓 Google 的公鑰
+  if (!env.GOOGLE_CLIENT_ID || payload.aud !== env.GOOGLE_CLIENT_ID) return null;
+  if (!GOOGLE_ISS.includes(payload.iss)) return null;
+  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+  if (!payload.sub || !payload.email || payload.email_verified !== true) return null;
   let jwk = (await googleKeys(false)).find((k) => k.kid === header.kid);
   if (!jwk) jwk = (await googleKeys(true)).find((k) => k.kid === header.kid);
   if (!jwk) return null;
@@ -75,11 +106,6 @@ async function verifyGoogle(credential, env) {
     ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
   } catch (e) { return null; }
   if (!ok) return null;
-  const now = Math.floor(Date.now() / 1000);
-  if (!env.GOOGLE_CLIENT_ID || payload.aud !== env.GOOGLE_CLIENT_ID) return null;
-  if (!GOOGLE_ISS.includes(payload.iss)) return null;
-  if (!payload.exp || payload.exp < now) return null;
-  if (!payload.sub || !payload.email || payload.email_verified !== true) return null;
   return payload;
 }
 
@@ -92,11 +118,13 @@ async function gameList(env, url) {
     const res = await env.ASSETS.fetch(new Request(url.origin + '/games.json'));
     const arr = await res.json();
     const list = (Array.isArray(arr) ? arr : []).filter((g) => g && typeof g.slug === 'string' && GAME_ID.test(g.slug))
-      .map((g) => ({ slug: g.slug, title: String(g.short || g.title || g.slug).slice(0, 24) }));
+      .map((g) => ({ slug: g.slug, title: String(g.short || g.title || g.slug).slice(0, 24), account: g.account && typeof g.account === 'object' ? g.account : null,
+        name: String(g.title || g.slug).slice(0, 40), desc: String(g.desc || '').slice(0, 200), art: typeof g.art === 'string' && /^\/icons\/[a-z0-9-]+\.svg$/.test(g.art) ? g.art : '', start: g.start !== false }));
     if (list.length) gamesCache = { at: Date.now(), list };
   } catch (e) { /* 讀不到就沿用上一份；完全沒有就一律拒絕 */ }
   return gamesCache.list || [];
 }
+export function resetGameListCache() { gamesCache = { at: 0, list: null }; }   // 只有測試會用：換一份 games.json 時清掉記憶
 const knownGame = async (env, url, slug) => typeof slug === 'string' && GAME_ID.test(slug) && (await gameList(env, url)).some((g) => g.slug === slug);
 
 /* ---------- 登入狀態（cookie） ---------- */
@@ -111,7 +139,7 @@ async function currentUser(request, env, now) {
   const token = readCookie(request);
   if (!token) return null;
   const tokenHash = await sha256(token);
-  const user = await q(env, 'SELECT u.id, u.email, u.name, u.marketing FROM sessions x JOIN users u ON u.id = x.user_id WHERE x.token_hash = ?1 AND x.expires_at > ?2', tokenHash, now).first();
+  const user = await q(env, 'SELECT u.id, u.email, u.name, u.marketing, u.teen FROM sessions x JOIN users u ON u.id = x.user_id WHERE x.token_hash = ?1 AND x.expires_at > ?2', tokenHash, now).first();
   return user ? { user, tokenHash } : null;
 }
 const saveView = (row, withData) => {
@@ -122,12 +150,12 @@ const saveView = (row, withData) => {
 };
 
 // /api/me 和登入共用的回覆：設定、名額、使用者、這個遊戲的存檔。一次查詢。
-const ME_COLS = "u.id, u.email, u.name, u.marketing, (SELECT v FROM meta WHERE k='users') AS used, s.rev, s.h, s.played_at, s.updated_at, s.prev_at, " +
+const ME_COLS = "u.id, u.email, u.name, u.marketing, u.teen, (SELECT v FROM meta WHERE k='users') AS used, s.rev, s.h, s.played_at, s.updated_at, s.prev_at, " +
   'CASE WHEN s.rev IS NOT ?3 THEN s.data END AS data, (SELECT 1 FROM rewards r WHERE r.user_id = u.id AND r.game = ?2) AS rewarded';
 async function meReply(env, url, now, who, gameParam, have) {
   const cap = capOf(env);
   const game = (await knownGame(env, url, gameParam)) ? gameParam : '';
-  const base = { ok: true, now, clientId: env.GOOGLE_CLIENT_ID || '', cap };
+  const base = { ok: true, now, clientId: env.GOOGLE_CLIENT_ID || '', cap, marketingMode: modeOf(env), ageGate: gateOn(env) };
   if (gameParam && !game) base.gameUnknown = true;       // 這個 slug 不在 games.json 裡：不會同步
   let row = null;
   if (who && who.userId) {
@@ -140,7 +168,7 @@ async function meReply(env, url, now, who, gameParam, have) {
     return { ...base, left: Math.max(0, cap - used), user: null, save: null };
   }
   const out = { ...base, left: Math.max(0, cap - row.used), save: null,
-    user: { uid: (await sha256('uid:' + row.id)).slice(0, 16), name: row.name, email: row.email, marketing: row.marketing } };
+    user: { uid: (await sha256('uid:' + row.id)).slice(0, 16), name: row.name, email: row.email, marketing: row.marketing, teen: !!row.teen } };
   if (game) { out.save = saveView(row, true); out.rewarded = !!row.rewarded; }
   else {
     // 首頁：只給每個遊戲的摘要，不給存檔內容
@@ -155,19 +183,21 @@ async function meReply(env, url, now, who, gameParam, have) {
 // 先寫紀錄、再改狀態，兩句放在同一個 batch（同一筆交易）；狀態沒變就兩句都不會動。
 function marketingStatements(env, userId, state, action, ver, source, now) {
   return [
-    q(env, 'INSERT INTO consent_log (user_id, email, action, wording_ver, source, at) SELECT id, email, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND marketing <> ?2', userId, state, action, ver, source, now),
-    q(env, 'UPDATE users SET marketing = ?2, marketing_at = ?4, marketing_ver = ?3 WHERE id = ?1 AND marketing <> ?2', userId, state, ver, now),
+    q(env, "INSERT INTO consent_log (user_id, email, action, wording_ver, source, at) SELECT id, email, ?3, ?4, ?5, ?6 FROM users WHERE id = ?1 AND marketing <> ?2 AND (?2 <> 'explicit' OR teen = 0)", userId, state, action, ver, source, now),
+    q(env, "UPDATE users SET marketing = ?2, marketing_at = ?4, marketing_ver = ?3 WHERE id = ?1 AND marketing <> ?2 AND (?2 <> 'explicit' OR teen = 0)", userId, state, ver, now),
   ];
 }
 
-// 刪除一個帳號在伺服器上的所有資料（存檔、所有裝置的登入狀態、禮物紀錄、同意紀錄），只留一筆不含個資的「已刪除」。
+// 刪除一個帳號在伺服器上的所有資料（存檔、所有裝置的登入狀態、禮物紀錄、含信箱的同意紀錄）。
+// 只留一筆不含姓名和信箱的稽核紀錄：帳號識別碼的雜湊、刪除時間、刪除當下的行銷狀態和文字版本（用來說明「這個人當時的狀態、何時刪除」）。
 async function removeUser(env, userId, source, now) {
+  const hashed = 'del:' + (await sha256('deleted:' + userId)).slice(0, 32);
   const res = await env.DB.batch([
     q(env, 'DELETE FROM saves WHERE user_id = ?1', userId),
     q(env, 'DELETE FROM sessions WHERE user_id = ?1', userId),
     q(env, 'DELETE FROM rewards WHERE user_id = ?1', userId),
     q(env, 'DELETE FROM consent_log WHERE user_id = ?1', userId),
-    q(env, "INSERT INTO consent_log (user_id, email, action, source, at) SELECT '', '', 'account_deleted', ?2, ?3 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1)", userId, source, now),
+    q(env, "INSERT INTO consent_log (user_id, email, action, wording_ver, source, at) SELECT ?4, '', 'account_deleted', marketing_ver, ?2 || ':' || marketing, ?3 FROM users WHERE id = ?1", userId, source, now, hashed),
     q(env, "UPDATE meta SET v = MAX(0, v - 1) WHERE k = 'users' AND EXISTS (SELECT 1 FROM users WHERE id = ?1)", userId),
     q(env, 'DELETE FROM users WHERE id = ?1', userId),
   ]);
@@ -175,7 +205,13 @@ async function removeUser(env, userId, source, now) {
 }
 
 /* ---------- 登入 ---------- */
+// AGE_GATE=on 時，登入面板會先問出生年，只把「13–17 歲（teen）」或「18 歲以上（adult）」這個分類送來，出生年不送也不存。
+// teen：帳號記上 teen=1，行銷狀態固定是 none，不能開通知、不能領勾選禮物、不進任何名單。未滿 13 歲在瀏覽器端就不會出現登入按鈕。
 async function login(request, env, url, body, now) {
+  if (!env.GOOGLE_CLIENT_ID) return fail(403, 'signin_disabled', '登入功能還沒開放。');   // 沒開登入：不驗證、不連 Google
+  const gate = gateOn(env), band = gate ? body.ageBand : null;
+  if (gate && band !== 'teen' && band !== 'adult') return fail(400, 'age_required', '請先選出生年。');
+  const teen = band === 'teen' ? 1 : 0;
   const p = await verifyGoogle(body.credential, env);
   if (!p) return fail(401, 'bad_credential', 'Google 登入沒有成功，再試一次。');
   // 同一張憑證只能用一次：重播不會多開登入狀態，也幾乎不耗寫入額度
@@ -185,19 +221,20 @@ async function login(request, env, url, body, now) {
   const cap = capOf(env);
   const name = String(p.given_name || p.name || '').slice(0, 40);
   const email = String(p.email).slice(0, 254);
-  const tick = body.marketing === true;                    // 有勾＝明確同意；沒勾＝依登入說明（notice）
+  const tick = body.marketing === true && !teen;           // 有勾＝明確同意
+  const start = teen ? 'none' : tick ? 'explicit' : modeOf(env) === 'notice' ? 'notice' : 'none';   // 新帳號一開始的行銷狀態
   const ver = String(body.ver || '').slice(0, 16);
   const cf = request.cf || {};
   const country = String(cf.country || '').slice(0, 8), city = String(cf.city || '').slice(0, 60);
   const unsub = randomHex(16);
   // 註冊：名額檢查和寫入是同一句 SQL，人數計數在同一筆交易裡 +1，不會超收
   const reg = await env.DB.batch([
-    q(env, "INSERT INTO users (id, email, name, created_at, last_login, country, city, marketing, marketing_at, marketing_ver, unsub_token) " +
-      "SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?4, ?8, ?9 WHERE (SELECT v FROM meta WHERE k='users') < ?10 ON CONFLICT(id) DO NOTHING",
-      p.sub, email, name, now, country, city, tick ? 'explicit' : 'notice', ver, unsub, cap),
+    q(env, "INSERT INTO users (id, email, name, created_at, last_login, country, city, marketing, marketing_at, marketing_ver, unsub_token, teen) " +
+      "SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?4, ?8, ?9, ?11 WHERE (SELECT v FROM meta WHERE k='users') < ?10 ON CONFLICT(id) DO NOTHING",
+      p.sub, email, name, now, country, city, start, ver, unsub, cap, teen),
     q(env, "UPDATE meta SET v = v + 1 WHERE k = 'users' AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND unsub_token = ?2)", p.sub, unsub),
     q(env, "INSERT INTO consent_log (user_id, email, action, wording_ver, source, at) SELECT id, email, ?3, ?4, 'login_sheet', ?5 FROM users WHERE id = ?1 AND unsub_token = ?2",
-      p.sub, unsub, tick ? 'grant' : 'notice', ver, now),
+      p.sub, unsub, start === 'explicit' ? 'grant' : start, ver, now),
   ]);
   if (reg[0].meta.changes !== 1) {
     const exists = await q(env, 'SELECT id FROM users WHERE id = ?1', p.sub).first();
@@ -206,6 +243,7 @@ async function login(request, env, url, body, now) {
     await env.DB.batch([
       q(env, "UPDATE users SET email = ?2, name = CASE WHEN name = '' THEN ?3 ELSE name END, last_login = ?4, " +
         "country = CASE WHEN ?5 <> '' THEN ?5 ELSE country END, city = CASE WHEN ?5 <> '' THEN ?6 ELSE city END WHERE id = ?1", p.sub, email, name, now, country, city),
+      ...(teen ? [q(env, 'UPDATE users SET teen = 1 WHERE id = ?1 AND teen = 0', p.sub), ...marketingStatements(env, p.sub, 'none', 'teen', ver, 'login_sheet', now)] : []),
       ...(tick ? marketingStatements(env, p.sub, 'explicit', 'grant', ver, 'login_sheet', now) : []),
     ]);
   }
@@ -277,12 +315,12 @@ async function unsubscribe(request, env, url, now) {
   const t = url.searchParams.get('t') || '';
   if (!/^[a-f0-9]{32}$/.test(t)) return page('連結不對', '<p>這個取消連結不完整。請從信件裡的連結再點一次，或登入後在帳號面板關閉。</p>');
   if (request.method === 'GET') {
-    return page('不想再收到消息？', '<p>按下面的按鈕後，我們不會再寄遊戲與活動消息給你，你的信箱之後也不會再用於廣告投放。帳號和遊戲進度不受影響。</p>' +
+    return page('不想再收到消息？', '<p>按下面的按鈕後，我們不會再寄遊戲與活動消息給你。帳號和遊戲進度不受影響。</p>' +
       '<form method="post" action="/api/unsub?t=' + t + '"><p><button type="submit">確定取消</button></p></form>');
   }
   const user = await q(env, 'SELECT id, marketing_ver FROM users WHERE unsub_token = ?1', t).first();
   if (user) await env.DB.batch(marketingStatements(env, user.id, 'off', 'unsubscribe_link', user.marketing_ver, 'email_link', now));
-  return page('已經取消', '<p>好，不會再寄消息給你，信箱之後也不會再用於廣告投放；已經上傳到廣告平台的名單會在下次更新時移除。之後想再收到，登入後在帳號面板打開就可以。</p>');
+  return page('已經取消', '<p>好，不會再寄消息給你。之後想再收到，登入後在帳號面板打開就可以。</p>');
 }
 
 /* ---------- 管理（只認 Bearer ID token，不看 cookie） ---------- */
@@ -297,7 +335,7 @@ async function adminAuth(request, env) {
 }
 async function adminData(env, url) {
   const games = await gameList(env, url);
-  const users = (await q(env, 'SELECT id, email, name, created_at, last_login, country, city, marketing, marketing_at, marketing_ver, unsub_token FROM users ORDER BY created_at DESC').all()).results || [];
+  const users = (await q(env, 'SELECT id, email, name, created_at, last_login, country, city, marketing, marketing_at, marketing_ver, unsub_token, teen FROM users ORDER BY created_at DESC').all()).results || [];
   const saves = (await q(env, 'SELECT user_id, game, score, updated_at FROM saves').all()).results || [];
   const byUser = new Map(users.map((u) => [u.id, u]));
   for (const u of users) { u.games = {}; u.updated = 0; }
@@ -309,8 +347,8 @@ async function adminData(env, url) {
     u.updated = Math.max(u.updated, s.updated_at);
     if (!slugs.has(s.game)) { slugs.add(s.game); games.push({ slug: s.game, title: s.game }); }   // 已下架的遊戲也列出來
   }
-  await q(env, "UPDATE meta SET v = ?1 WHERE k = 'users' AND v <> ?1", users.length).run();       // 順手校正人數計數
-  return { games, users };
+  const counter = (await q(env, "SELECT v FROM meta WHERE k='users'").first('v')) || 0;   // 只讀不寫；和實際人數不一樣時，管理頁會出現「重新計算名額」按鈕
+  return { games, users, counter };
 }
 // CSV：以 = + - @ 開頭的文字前面加單引號，避免在試算表裡被當成公式執行
 function csvCell(c) {
@@ -320,7 +358,9 @@ function csvCell(c) {
   return '"' + c.replace(/"/g, '""') + '"';
 }
 const taipei = (t) => (t ? new Date(t + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '');
-const MKT_LABEL = { explicit: '明確同意', notice: '未拒絕', off: '已拒絕' };
+const MKT_LABEL = { explicit: '明確同意', notice: '未拒絕', none: '未同意', off: '已拒絕' };
+// 可以聯絡誰：明確同意的人；notice 模式再加上「未拒絕」的人。13–17 歲（teen）和已拒絕、未同意的人不在任何名單裡。
+const contactable = (env, u, list) => !u.teen && (u.marketing === 'explicit' || (list === 'contact' && modeOf(env) === 'notice' && u.marketing === 'notice'));
 async function adminExport(env, url, admin, now) {
   const list = url.searchParams.get('list');
   if (!['explicit', 'contact', 'all'].includes(list)) return fail(400, 'bad_list', '沒有這份名單。');
@@ -330,10 +370,10 @@ async function adminExport(env, url, admin, now) {
   if (list === 'all') {
     picked = users;
     rows = [['名字', '信箱', '地區', '行銷狀態', '狀態時間（台北）', '註冊時間（台北）', '上次登入（台北）', '上次存檔（台北）', ...games.map((g) => g.title)]];
-    for (const u of picked) rows.push([u.name, u.email, [u.country, u.city].filter(Boolean).join(' '), MKT_LABEL[u.marketing] || u.marketing, taipei(u.marketing_at),
+    for (const u of picked) rows.push([u.name, u.email, [u.country, u.city].filter(Boolean).join(' '), (MKT_LABEL[u.marketing] || u.marketing) + (u.teen ? '（13–17 歲）' : ''), taipei(u.marketing_at),
       taipei(u.created_at), taipei(u.last_login), taipei(u.updated), ...games.map((g) => (u.games[g.slug] && u.games[g.slug].score != null ? u.games[g.slug].score : ''))]);
   } else {
-    picked = users.filter((u) => u.marketing === 'explicit' || (list === 'contact' && u.marketing === 'notice'));
+    picked = users.filter((u) => contactable(env, u, list));
     rows = [['信箱', '名字', '行銷狀態', '狀態時間（台北）', '文字版本', '取消連結']];
     for (const u of picked) rows.push([u.email, u.name, MKT_LABEL[u.marketing], taipei(u.marketing_at), u.marketing_ver, link(u)]);
   }
@@ -348,7 +388,11 @@ async function adminExport(env, url, admin, now) {
 async function handleApi(request, env, url) {
   const path = url.pathname, now = Date.now(), method = request.method;
   if (!['GET', 'POST'].includes(method)) return fail(405, 'method', '不支援這個請求方式。');
-  if (path === '/api/unsub') return unsubscribe(request, env, url, now);
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  let wait = 0;
+  if (path === '/api/unsub') { if ((wait = limited('unsub', ip, now))) return tooMany(wait); return unsubscribe(request, env, url, now); }
+  if (path === '/api/me' || path === '/api/status') { if ((wait = limited('me', ip, now))) return tooMany(wait); }
+  if (path === '/api/login') { if ((wait = limited('login', ip, now))) return tooMany(wait); }
 
   // 管理：GET 也要帶 Bearer。這裡完全不讀 cookie。
   const isAdminPath = path.startsWith('/api/admin/');
@@ -358,18 +402,20 @@ async function handleApi(request, env, url) {
   if (method === 'GET') {
     if (path === '/api/admin/users') {
       const d = await adminData(env, url);
-      return json({ ok: true, now, cap: capOf(env), admin: admin.email, games: d.games, users: d.users.map((u) => ({ id: u.id, name: u.name, email: u.email, marketing: u.marketing,
+      return json({ ok: true, now, cap: capOf(env), admin: admin.email, marketingMode: modeOf(env), counter: d.counter, games: d.games.map((g) => ({ slug: g.slug, title: g.title })),
+        users: d.users.map((u) => ({ id: u.id, name: u.name, email: u.email, marketing: u.marketing, teen: !!u.teen,
         marketingAt: u.marketing_at, created: u.created_at, lastLogin: u.last_login, updated: u.updated, country: u.country, city: u.city, games: u.games })) });
     }
     if (path === '/api/admin/export') return adminExport(env, url, admin, now);
     if (path === '/api/me') {
       const token = readCookie(request);
+      if (token && (wait = limited('session', token.slice(0, 24), now))) return tooMany(wait);
       const have = /^-?\d+$/.test(url.searchParams.get('have') || '') ? Number(url.searchParams.get('have')) : -1;
       return json(await meReply(env, url, now, token ? { tokenHash: await sha256(token) } : null, url.searchParams.get('game') || '', have));
     }
     if (path === '/api/status') {   // 管理頁和舊版頁面用：只讀一列計數，不列出任何清單
       const cap = capOf(env), used = (await q(env, "SELECT v FROM meta WHERE k='users'").first('v')) || 0;
-      return json({ ok: true, now, cap, used, left: Math.max(0, cap - used), clientId: env.GOOGLE_CLIENT_ID || '' });
+      return json({ ok: true, now, cap, used, left: Math.max(0, cap - used), clientId: env.GOOGLE_CLIENT_ID || '', marketingMode: modeOf(env), ageGate: gateOn(env) });
     }
     const cur = await currentUser(request, env, now);
     if (!cur) return fail(401, 'not_signed_in', '還沒登入。');
@@ -407,6 +453,10 @@ async function handleApi(request, env, url) {
     if (typeof body.id !== 'string' || !body.id) return fail(400, 'bad_id', '沒有指定帳號。');
     return json({ ok: true, removed: await removeUser(env, body.id, 'admin', now) });
   }
+  if (path === '/api/admin/recount') {  // 名額計數和實際人數對不上時，由管理者按按鈕校正（GET 不寫資料庫）
+    await q(env, "UPDATE meta SET v = (SELECT COUNT(*) FROM users) WHERE k = 'users'").run();
+    return json({ ok: true, users: (await q(env, "SELECT v FROM meta WHERE k='users'").first('v')) || 0 });
+  }
   if (isAdminPath) return fail(404, 'no_route', '沒有這個功能。');
   if (path === '/api/login') return login(request, env, url, body, now);
 
@@ -422,6 +472,7 @@ async function handleApi(request, env, url) {
     // 使用者只能把狀態設成「明確同意」或「已拒絕」；「未拒絕」只會出現在註冊當下
     const state = body.state;
     if (state !== 'explicit' && state !== 'off') return fail(400, 'bad_state', '資料格式不對。');
+    if (user.teen) return fail(403, 'teen', '這個帳號不能開啟通知。');
     const source = body.source === 'login_sheet' ? 'login_sheet' : 'account_panel';
     await env.DB.batch(marketingStatements(env, user.id, state, state === 'off' ? 'withdraw' : 'grant', String(body.ver || '').slice(0, 16), source, now));
     const m = await q(env, 'SELECT marketing FROM users WHERE id = ?1', user.id).first('marketing');
@@ -438,39 +489,97 @@ async function handleApi(request, env, url) {
     if (sm[1] === 'save') return sm[3] ? restoreSave(env, user, game, now) : writeSave(env, user, game, body, now);
     if (sm[3]) return fail(404, 'no_route', '沒有這個功能。');
     // 禮物：目前是「明確同意」而且這個遊戲還沒領過才會成功。一個帳號一個遊戲一次，之後取消同意也不收回。
-    const got = await q(env, "INSERT INTO rewards (user_id, game, at) SELECT ?1, ?2, ?3 WHERE (SELECT marketing FROM users WHERE id = ?1) = 'explicit' ON CONFLICT(user_id, game) DO NOTHING", user.id, game, now).run();
+    const got = await q(env, "INSERT INTO rewards (user_id, game, at) SELECT ?1, ?2, ?3 WHERE (SELECT marketing FROM users WHERE id = ?1 AND teen = 0) = 'explicit' ON CONFLICT(user_id, game) DO NOTHING", user.id, game, now).run();
     if (got.meta.changes === 1) return json({ ok: true, reward: game });
     const m = await q(env, 'SELECT marketing FROM users WHERE id = ?1', user.id).first('marketing');
-    return m === 'explicit' ? fail(409, 'already_claimed', '這個遊戲的禮物已經領過了。') : fail(403, 'no_consent', '要先勾選同意才有禮物。');
+    return m === 'explicit' && !user.teen ? fail(409, 'already_claimed', '這個遊戲的禮物已經領過了。') : fail(403, 'no_consent', '要先勾選同意才有禮物。');
   }
   return fail(404, 'no_route', '沒有這個功能。');
 }
 
-// 給已經有自己 worker 的站用：把 /api/* 交給這個函式，其他路徑它回傳 null，由原本的程式處理。
-//   import { handleAccount } from './account-api.js';
-//   const r = await handleAccount(request, env); if (r) return r;
+/* ---------- 自動幫每個遊戲頁加上 account.js 和 start.js（遊戲作者什麼都不用做） ---------- */
+// 網址剛好是 /<slug>（games.json 裡有的）而且回來的是 HTML，就在 <head> 開頭標籤的正後面插入：
+//   <script src="/account.js" data-game="<slug>" data-auto="1"></script>      （頁面裡還沒有提到 /account.js 時）
+//   <script src="/start.js" data-game="<slug>" data-title=… data-tagline=… data-icon=… data-auto="1"></script>
+//                                                                              （頁面裡還沒有提到 /start.js，而且 games.json 沒有寫 "start": false 時）
+// games.json 該遊戲的選填欄位 "account": { "keys", "score", "home", "chip", "reward", "mount" } 會變成 account.js 那一行的 data- 屬性。
+// 首頁、/admin、/privacy、其他路徑一律不動（回傳 null，交給原本的程式）。
+// 為了判斷「頁面是不是已經自己接了」，一定要先讀完整頁，所以這裡用字串處理而不是 HTMLRewriter；
+// Workers 和本機測試跑的是同一段程式。遊戲頁最大約 125 KB，處理時間遠低於 1 毫秒。
+// 插入點固定在 <head…> 的正後面，所以不會落在別的工具用註解標出來的區塊（例如 <!-- seo:start --> … <!-- seo:end -->）裡面。
+const SECURITY_HEADERS = {
+  // 和 public/_headers 的 /* 規則同一份（測試會比對兩邊是否一致）。只有在 ASSETS 的回應沒有帶 CSP 時才補上。
+  'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+};
+const attr = (v) => String(v).slice(0, 300).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function accountTag(game) {
+  let tag = '<script src="/account.js" data-game="' + game.slug + '" data-auto="1"';
+  const a = game.account || {};
+  for (const k of ['keys', 'score', 'home', 'chip', 'reward', 'mount']) {
+    const v = Array.isArray(a[k]) ? a[k].join(',') : a[k];
+    if (typeof v === 'string' && v) tag += ' data-' + k + '="' + attr(v) + '"';
+  }
+  return tag + '></script>';
+}
+function startTag(game) {
+  const first = (/^[^。！？!?]*[。！？!?]?/.exec(game.desc || '') || [''])[0];     // 介紹的第一句
+  return '<script src="/start.js" data-game="' + game.slug + '" data-title="' + attr(game.name || game.slug) + '"' +
+    (first ? ' data-tagline="' + attr(first) + '"' : '') + (game.art ? ' data-icon="' + attr(game.art) + '"' : '') + ' data-auto="1"></script>';
+}
+// 把一段標籤插在 <head…> 正後面；頁面裡已經出現 needle（例如 '/account.js'，靜態標籤或程式動態載入都算）就不插。
+// 沒有 <head> 就放在 <html…> 或 <!doctype…> 後面，都沒有就放最前面。
+export function injectHead(html, tag, needle) {
+  if (needle && html.includes(needle)) return html;
+  const m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /<!doctype[^>]*>/i.exec(html);
+  const at = m ? m.index + m[0].length : 0;
+  return html.slice(0, at) + '\n' + tag + html.slice(at);
+}
+export async function serveWithAccount(request, env) {
+  if (request.method !== 'GET') return null;
+  const url = new URL(request.url);
+  const m = /^\/([a-z0-9][a-z0-9-]{1,23})\/?$/.exec(url.pathname);
+  if (!m) return null;
+  const game = (await gameList(env, url)).find((g) => g.slug === m[1]);
+  if (!game) return null;
+  // 不把瀏覽器的 If-None-Match 轉給靜態檔：內容被我們改過，要用自己的 ETag 判斷
+  const res = await env.ASSETS.fetch(new Request(url.toString(), { headers: { accept: request.headers.get('accept') || '*/*' } }));
+  if (res.status !== 200 || !/text\/html/i.test(res.headers.get('content-type') || '')) return res;   // 轉址、404 等照原樣回
+  const tags = accountTag(game) + (game.start ? startTag(game) : '');
+  let html = await res.text();
+  if (game.start) html = injectHead(html, startTag(game), '/start.js');     // 後插的會排在前面，所以先插 start.js
+  html = injectHead(html, accountTag(game), '/account.js');                 // 結果：<head> → account.js → start.js → 原本的內容
+  const headers = new Headers(res.headers);                         // 原本的標頭（快取、_headers 的 CSP 等）全部保留
+  headers.delete('content-length'); headers.delete('content-encoding');
+  headers.set('content-type', 'text/html; charset=utf-8');          // 插入的標籤排在 <meta charset> 前面，所以編碼直接寫在標頭裡
+  for (const k of Object.keys(SECURITY_HEADERS)) if (!headers.has(k)) headers.set(k, SECURITY_HEADERS[k]);
+  if (!headers.has('cache-control')) headers.set('cache-control', 'public, max-age=0, must-revalidate');
+  const etag = '"sa-' + (await sha256((res.headers.get('etag') || String(html.length)) + tags)).slice(0, 20) + '"';
+  headers.set('etag', etag);
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
+  return new Response(html, { status: 200, headers });
+}
+
+// 給已經有自己 worker 的站用（例如還有 /ws/* 的多人遊戲）：在它的 fetch 最前面加這兩行。
+// 兩個函式遇到不歸自己管的路徑都回傳 null，原本的路由照常執行。
+//   import { handleAccount, serveWithAccount } from './account-api.js';
+//   const r = (await handleAccount(request, env)) || (await serveWithAccount(request, env)); if (r) return r;
+// wrangler 設定要讓遊戲頁的請求先進 worker：assets.run_worker_first 設成 true，
+// 或用陣列（見 wrangler.jsonc）；只設 ["/api/*"] 的話遊戲頁不會經過這裡，就不會自動加上 account.js。
 export async function handleAccount(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/api/')) return null;
   try {
     return await handleApi(request, env, url);
   } catch (e) {
-    console.error('api error', url.pathname, e && e.message);
+    console.error('api error', url.pathname, e && e.message);   // 用 wrangler tail 看得到
     return fail(500, 'server', '伺服器睡著了，晚點再試。');
   }
 }
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) {
-      try {
-        return await handleApi(request, env, url);
-      } catch (e) {
-        console.error('api error', url.pathname, e && e.message);   // 用 wrangler tail 看得到
-        return fail(500, 'server', '伺服器睡著了，晚點再試。');
-      }
-    }
-    return env.ASSETS.fetch(request);
+    return (await handleAccount(request, env)) || (await serveWithAccount(request, env)) || env.ASSETS.fetch(request);
   },
 };

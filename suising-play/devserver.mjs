@@ -30,7 +30,8 @@ class Stmt {
 }
 export function makeD1() {
   const db = new DatabaseSync(':memory:');
-  db.exec(fs.readFileSync(path.join(HERE, 'migrations/0001_init.sql'), 'utf8'));
+  const dir = path.join(HERE, 'migrations');                // 和線上一樣：照檔名順序把每個 migration 都套用
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
   return {
     raw: db,                                                 // 測試直接查資料用
     prepare: (sql) => new Stmt(db, sql),

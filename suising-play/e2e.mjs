@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { startServer, fakeCredential } from './devserver.mjs';
 import { buildSite, launch, wire, LINES } from './tests/fixture.mjs';
+const SHOTS = process.env.SHOTS || '';   // 設了就把自動接上的遊戲各截一張圖，人工看按鈕有沒有蓋到遊戲的介面
 
 const site = buildSite();
 const S = await startServer({ root: site, port: 8788, vars: { SAVE_GAP_MS: '0' } });
@@ -18,7 +19,7 @@ async function device(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 780 }, hasTouch: true, isMobile: true, acceptDownloads: true });
   const seen = await wire(ctx);
   const open = async (path, init) => {
-    const p = await ctx.newPage(); p.loads = 0; p.errors = [];
+    const p = await ctx.newPage(); p.loads = 0; p.errors = []; p.setDefaultTimeout(10000);
     p.on('domcontentloaded', () => { p.loads++; });
     p.on('pageerror', (e) => p.errors.push(e.message));
     p.on('console', (m) => { const t = m.text(); if (/Content Security Policy|Refused to/i.test(t)) csp.push(path + ': ' + t.slice(0, 200)); });
@@ -66,10 +67,10 @@ T('首頁：未登入卡片寫明名額和剩餘數；沒有「首頁」按鈕�
   assert.match(await p.textContent('[data-sa-card]'), /不登入也能玩。目前暫時只開放 100 個名額，還剩 \d+ 個。/);
   assert.equal(await p.locator('#sa-home').count(), 0, '首頁不該有「首頁」按鈕');
   const foot = p.locator('footer.site-foot');
-  assert.match(await foot.textContent(), /我們致力於打造快速可靠的軟體服務。[\s\S]*法律聲明[\s\S]*Proactive AI SaaS LLC[\s\S]*Sheridan, Wyoming, USA[\s\S]*support@suising\.com[\s\S]*Support@RenoLab\.tv[\s\S]*© 2026 Suising 水星計畫/);
-  assert.doesNotMatch(await foot.textContent(), /Bitfinex|更名|投資/);
-  assert.equal(await foot.locator('a[href="https://suising.com/terms"]').count(), 1); assert.equal(await foot.locator('a[href="https://suising.com/privacy"]').count(), 1);
-  assert.equal(await foot.locator('a[href="https://www.facebook.com/magedotfund"][target="_blank"][rel="noopener noreferrer"]').count(), 1);
+  assert.match(await foot.textContent(), /我們致力於打造快速可靠的軟體服務。[\s\S]*法律聲明[\s\S]*使用規則[\s\S]*隱私權說明[\s\S]*Proactive AI SaaS LLC[\s\S]*Sheridan, Wyoming, USA[\s\S]*support@suising\.com[\s\S]*Support@RenoLab\.tv[\s\S]*© 2026 Suising 水星計畫/);
+  assert.doesNotMatch(await foot.textContent(), /Bitfinex|更名|投資|Facebook|服務條款/);
+  assert.deepEqual(await foot.evaluate((f) => [...f.querySelectorAll('a')].map((a) => a.getAttribute('href'))), ['/privacy', '/privacy', 'mailto:support@suising.com', 'mailto:Support@RenoLab.tv']);
+  assert.equal(await p.evaluate(() => document.querySelectorAll('footer').length), 1, '整頁只有一個 <footer>（SEO 工具用它當定位點）'); assert.equal(await p.evaluate(() => document.querySelectorAll('title').length), 1);
   assert.equal(await foot.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(11, 12, 16)');
   for (const w of [360, 430]) {
     await p.setViewportSize({ width: w, height: 740 });
@@ -94,15 +95,20 @@ T('首頁：未登入卡片寫明名額和剩餘數；沒有「首頁」按鈕�
 T('登入面板：順序、勾選框預設不勾、禮物標籤、可展開的說明、條款連結；登入後面板的開關和三種狀態', async () => {
   const d = await device(); const p = await d.open('/noscore');
   await p.evaluate(() => SuisingAccount.open());
-  const kids = await p.evaluate(() => [...document.querySelector('.sa-sheet').children].map((e) => e.id || e.tagName + ':' + e.className));
-  assert.deepEqual(kids, ['sa-title', 'P:', 'DIV:sa-box', 'sa-google', 'sa-msg', 'sa-terms', 'sa-later']);
+  const kids = (sel) => p.evaluate((sel) => [...document.querySelector(sel).children].map((e) => e.id || e.tagName + ':' + e.className), sel);
+  assert.deepEqual(await kids('.sa-sheet'), ['DIV:sa-main', 'DIV:sa-actions']);
+  assert.deepEqual(await kids('.sa-main'), ['sa-title', 'P:', 'DIV:sa-box']);                              // 說明這一塊：標題、一句話、名額和同意
+  assert.deepEqual(await kids('.sa-actions'), ['sa-google', 'sa-msg', 'sa-terms', 'sa-later']);           // 按鈕這一塊：永遠看得到
+  assert.deepEqual(await kids('.sa-box'), ['sa-slots', 'LABEL:sa-check', 'BUTTON:sa-link sa-more', 'P:sa-soft sa-small sa-disc', 'sa-age-note']);
+  assert.equal(await p.textContent('#sa-age-note'), '登入限 13 歲以上。未滿 18 歲請不要勾選通知。'); assert.equal(await p.locator('#sa-age').count(), 0, '預設沒有出生年那一步');
   assert.match(await p.textContent('#sa-slots'), /目前暫時只開放 100 個名額，還剩 \d+ 個。/);
   assert.equal(await p.isChecked('#sa-mkt-new'), false, '預設不勾');
   assert.equal((await p.textContent('.sa-check')).trim(), '有新遊戲和好康時通知我勾了送禮物');
   assert.equal(await p.locator('.sa-disc').isVisible(), false, '說明預設收起來');
-  await p.click('.sa-more'); assert.match(await p.textContent('.sa-disc'), /^勾選代表你明確同意：.*Meta、Google 等廣告平台.*隨時可以在帳號面板關閉。$/);
-  assert.equal(await p.textContent('#sa-terms'), '登入即表示同意服務條款與隱私權說明，包含收到我們的遊戲與活動消息；可以隨時在帳號面板關閉。');
-  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sa-terms a')].map((a) => a.getAttribute('href'))), ['https://suising.com/terms', '/privacy']);
+  await p.click('.sa-more'); assert.equal(await p.textContent('.sa-disc'), '勾選代表你明確同意收到新遊戲與活動通知。沒勾也能登入和存檔；我們仍可能偶爾寄遊戲消息給你，你隨時可以在帳號面板關閉。');
+  assert.doesNotMatch(await p.textContent('.sa-sheet'), /Meta|廣告|suising\.com/);
+  assert.equal(await p.textContent('#sa-terms'), '登入即表示同意隱私權說明與使用規則，包含收到我們的遊戲與活動消息；可以隨時在帳號面板關閉。');
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.sa-sheet a')].map((a) => a.getAttribute('href'))), ['/privacy']);
   assert.equal(await p.textContent('#sa-later'), '先不要');
   await p.evaluate(() => SuisingAccount.open('remind')); assert.equal(await p.textContent('#sa-title'), '玩到這裡了，要不要把進度存起來？'); assert.equal(await p.textContent('#sa-later'), '先不要，繼續玩');
   await p.click('#sa-later');
@@ -110,7 +116,7 @@ T('登入面板：順序、勾選框預設不勾、禮物標籤、可展開的�
   await signIn(p, { sub: 'ui1', email: 'ui1@example.com', given_name: '小安' });
   const state = () => db.prepare("SELECT marketing, marketing_ver FROM users WHERE id='ui1'").get();
   const logN = () => db.prepare("SELECT COUNT(*) n FROM consent_log WHERE user_id='ui1'").get().n;
-  assert.equal(state().marketing, 'notice'); assert.equal(state().marketing_ver, '3'); assert.equal(logN(), 1);
+  assert.equal(state().marketing, 'notice'); assert.equal(state().marketing_ver, '4'); assert.equal(logN(), 1);
   assert.match(await p.textContent('[data-sa-slot]'), /已保存 · 小安/);
   await p.click('[data-sa-slot] button');
   assert.equal(await p.isChecked('#sa-mkt'), true); assert.equal(await p.textContent('#sa-mkt-status'), '依登入說明接收，可隨時關閉');
@@ -150,6 +156,7 @@ T('名額滿了：面板和首頁卡片都寫清楚；Google 用戶端 ID 沒設
   assert.match(await p.textContent('[data-sa-card]'), /目前 3 個名額已滿/);
   await p.click('[data-sa-card] button'); assert.match(await p.textContent('#sa-slots'), /目前暫時只開放 3 個名額，已經滿了。之前登入過的人仍然可以登入。/);
   await p.goto(full.url + '/noscore', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => SuisingAccount.ready);
+  await sleep(1300); await p.click('#tap');   // 要有進度才會問
   await p.click('#sa-home'); assert.match(await p.textContent('#sa-home-full'), /已經滿了/); assert.equal(await p.locator('#sa-home-go').count(), 1); assert.equal(await p.locator('#sa-home-stay').count(), 1);
   await ctx.close(); await full.close();
 
@@ -157,7 +164,7 @@ T('名額滿了：面板和首頁卡片都寫清楚；Google 用戶端 ID 沒設
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 780 } }); await wire(ctx2);
   const q = await ctx2.newPage(); await q.goto(off.url + '/', { waitUntil: 'domcontentloaded' });
   assert.equal(await q.evaluate(() => SuisingAccount.ready), false); assert.equal(await q.locator('[data-sa-card]').isVisible(), false);
-  await q.goto(off.url + '/duvet', { waitUntil: 'domcontentloaded' }); await q.waitForFunction(() => window.SuisingAccount); await q.evaluate(() => SuisingAccount.ready);
+  await q.goto(off.url + '/duvet?start=play', { waitUntil: 'domcontentloaded' }); await q.waitForFunction(() => window.SuisingAccount); await q.evaluate(() => SuisingAccount.ready);
   assert.equal(await q.locator('[data-sa-slot] button').count(), 0, '登入功能關閉時沒有登入按鈕'); assert.equal(await q.locator('#sa-home').count(), 1);
   await q.click('#sa-home'); await q.waitForURL(off.url + '/'); assert.equal(await q.locator('#sa-back').count(), 0, '直接回首頁，不問');
   await ctx2.close(); await off.close();
@@ -175,7 +182,9 @@ T('「首頁」按鈕：API 連不上時照樣出現、按了直接回首頁', a
 
 T('「首頁」按鈕：未登入會問要不要存；繼續玩／直接回首頁（存檔不動）／登入並保存（伺服器有存檔後才回首頁）', async () => {
   const d = await device(); const p = await d.open('/noscore');
-  await p.click('#tap'); await p.click('#tap'); await p.click('#tap');
+  await p.click('#sa-home'); await p.waitForURL(B + '/');   // 還沒有任何進度：不問，直接回首頁
+  await p.goto(B + '/noscore', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => SuisingAccount.ready);
+  await sleep(1300); await p.click('#tap'); await p.click('#tap'); await p.click('#tap');   // 開頁面一秒之後的操作才算「有人在玩」
   await p.click('#sa-home');
   assert.equal(await p.textContent('#sa-title'), '要回首頁了，進度要存起來嗎？');
   assert.match(await p.textContent('.sa-sheet'), /現在的進度只存在這台裝置的瀏覽器裡。登入後會另外保存一份，換手機也拿得回來。/);
@@ -244,9 +253,10 @@ T('一行接法 × 線上的 d-war（橫式）：進度跟著帳號走，剛好�
   assert.equal(await pb.textContent('#fluffNum'), '777'); assert.equal(pb.loads, 2);
   assert.equal(await pb.locator('#stageList > *').nth(2).evaluate((e) => /lock|鎖/.test(e.className + e.textContent) && !/過了才會響/.test(e.textContent) ? 'locked' : e.textContent.includes('過了才會響') ? 'locked' : 'open'), 'open', '第三關解鎖了');
   await sleep(2000); assert.equal(pb.loads, 2); assert.equal(cloud('dw1', 'd-war').rev, 1);
-  // 首頁按鈕和帳號按鈕都在，且沒有蓋到下方的操作按鈕
-  const hb = await pb.locator('#sa-home').boundingBox(), dock = await pb.locator('.dock').boundingBox(), big = await pb.locator('#bigBtn').boundingBox();
-  assert.ok(hb.y + hb.height < dock.y && hb.y + hb.height < big.y, '首頁按鈕沒有蓋到下方按鈕');
+  // d-war 自己有「回遊樂場」連結：不會再多一顆首頁按鈕；帳號按鈕沒有蓋到下方的操作按鈕
+  assert.equal(await pb.locator('#sa-home').count(), 0); assert.equal(await pb.locator('a.home[href="/"]').count(), 1);
+  const cb = await pb.locator('.sa-float [data-sa-slot]').boundingBox(), dock = await pb.locator('.dock').boundingBox(), big = await pb.locator('#bigBtn').boundingBox();
+  assert.ok(cb.y + cb.height < dock.y && cb.y + cb.height < big.y, '帳號按鈕沒有蓋到下方按鈕');
   assert.deepEqual(pa.errors.concat(pb.errors), []);
   await A.close(); await Bd.close();
 });
@@ -288,7 +298,7 @@ T('一行接法 × 會在關頁時存檔的遊戲（zc-duvet）：關頁時的�
 T('進階接法 × duvet（SuisingGame）：舊的本機存檔照樣能用；第二台裝置不用重新整理就拿到進度；禮物＝一小時產量；首頁按鈕；清單可以用手指捲', async () => {
   const KEY = 'blanket-monster-save-v1', me = { sub: 'dv1', email: 'dv1@example.com', given_name: 'Amy' };
   const big = { e: 5200, total: 60000, taps: 39, tapLvl: 1, g: [5, 3, 1, 0, 0, 0, 0, 0, 0, 0], stage: 3, t: 100, nextEv: 4000, ts: Date.now() };
-  const A = await device(); const pa = await A.open('/duvet', seed(KEY, big));
+  const A = await device(); const pa = await A.open('/duvet?start=play', seed(KEY, big));
   assert.notEqual(await pa.textContent('#stageName'), '一坨棉被', '原本的 localStorage 存檔照樣讀得到');
   assert.equal(await pa.locator('[data-sa-home] #sa-home').count(), 1); assert.equal(await pa.locator('.sa-float').count(), 0, 'duvet 的按鈕放在自己的頂列，不浮動');
   const perSec = await pa.evaluate(() => basePerSec()); assert.ok(perSec > 0);   // 送禮前的每秒產量
@@ -301,10 +311,10 @@ T('進階接法 × duvet（SuisingGame）：舊的本機存檔照樣能用；第
   assert.ok(await pa.evaluate(() => S.e) >= 5200 + perSec * 3600 - 1, '能量多了一小時的產量');
   await pa.evaluate(() => SuisingAccount.sync());
   const afterGift = cloud('dv1', 'duvet').data.total;
-  await pa.reload({ waitUntil: 'domcontentloaded' }); await pa.waitForFunction(() => window.SuisingAccount); await pa.evaluate(() => SuisingAccount.ready); await sleep(800);
+  await pa.reload({ waitUntil: 'domcontentloaded' }); await pa.waitForFunction(() => window.SuisingAccount);   // 網址還帶著 ?start=play await pa.evaluate(() => SuisingAccount.ready); await sleep(800);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM rewards WHERE user_id='dv1'").get().n, 1); assert.ok(await pa.evaluate(() => S.total) < afterGift + perSec * 600, '重新整理不會再送一次');
 
-  const Bd = await device(); const pb = await Bd.open('/duvet');
+  const Bd = await device(); const pb = await Bd.open('/duvet?start=play');
   await pb.waitForFunction(() => window.SuisingAccount);
   assert.equal(await pb.textContent('#stageName'), '一坨棉被');
   await signIn(pb, me);
@@ -417,7 +427,7 @@ T('管理頁：只有遊樂場的登入狀態（cookie）看不到任何東西�
   const heads = await p.evaluate(() => [...document.querySelectorAll('#head th')].map((t) => t.textContent));
   assert.deepEqual(heads.slice(0, 7), ['名字', '信箱', '地區', '行銷狀態', '註冊時間', '上次登入', '上次存檔']);
   for (const g of ['點點樂', '推幣機', 'noscore']) assert.ok(heads.includes(g), '遊戲欄位由 games.json 產生：' + g);
-  assert.match(await p.textContent('#list-note'), /明確同意名單.*廣告平台.*可聯絡名單.*取消連結.*已拒絕的人兩份都不會出現/);
+  assert.match(await p.textContent('#list-note'), /明確同意名單.*同意程度最高.*可聯絡名單.*取消連結.*兩份都不會出現/); assert.doesNotMatch(await p.textContent('main'), /廣告平台|Meta/);
   await p.fill('#q', 'ad3@'); assert.equal(await p.locator('#rows tr').count(), 1); assert.equal(await p.textContent('#rows .pill'), '已拒絕'); await p.fill('#q', '');
   await p.click('th[data-k="email"]'); assert.equal(await p.getAttribute('th[data-k="email"]', 'aria-sort'), 'ascending');
   const grab = async (id) => { const [dl] = await Promise.all([p.waitForEvent('download'), p.click(id)]); return { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') }; };
@@ -446,6 +456,299 @@ T('CSP：duvet-coin 的 jsDelivr 模組沒有被擋；加了一行後頁面其�
   assert.doesNotMatch(priv, /__[A-Z_]+__/); assert.match(priv, /Proactive AI SaaS LLC/); assert.match(priv, /support@suising\.com/); assert.match(priv, /https:\/\/suising\.com\/privacy/); assert.match(priv, /https:\/\/suising\.com\/terms/);
   assert.equal((await p.request.get(B + '/_headers')).status(), 404);
   await d.close();
+});
+
+/* ---------- 自動接上（伺服器插入 data-auto 標籤）：線上遊戲的最新複本，一個字都沒改 ---------- */
+const AUTO = [
+  { slug: 'd-maple', key: 'blanket-quest-save-v1', vp: { width: 780, height: 390 }, writesOnLoad: false, ownCard: true,
+    play: async (p) => { await p.click('#iGo'); await sleep(600); await p.click('#pauseBtn'); await p.click('#pQuit'); await sleep(300); } },   // 進關卡 → 暫停 → 回地圖（遊戲這時才存檔）
+  { slug: 'd-sort', key: 'suising-d-sort-save-v1', vp: { width: 390, height: 780 }, writesOnLoad: true, ownCard: true,
+    play: async (p) => { await p.click('#playBtn'); await sleep(300); },
+    bump: (o) => ({ ...o, cleared: 3, total: 3 }), pick: (x) => { const o = JSON.parse(x); return o.cleared + '/' + o.tip; } },   // 這個遊戲開頁面時會把存檔重寫一次，所以只比有意義的欄位
+  { slug: 'd-ludo', key: 'suising-d-ludo-save-v1', vp: { width: 390, height: 780 }, writesOnLoad: false, ownCard: true,
+    play: async (p) => { await p.click('#goBtn'); await sleep(400); await p.click('#dice'); await sleep(1500); } },
+  { slug: 'd-snooze', key: 'suising-d-snooze-name-v1', vp: { width: 390, height: 780 }, writesOnLoad: false, raw: true, ownCard: false,   // 這個遊戲沒有自己的開始卡片：會出現共用的開始畫面
+    play: async (p) => { await p.fill('#nameIn', '小安安'); await p.locator('#nameIn').blur(); await sleep(200); }, shows: async (p) => (await p.inputValue('#nameIn')) === '小安安' },
+];
+for (const g of AUTO) T('自動接上 × 線上的 ' + g.slug + '（沒有人改過它的 HTML）：回首頁連結被接管、認得存檔 key、第二台裝置第一次來就拿到進度且只重新整理一次', async () => {
+  const me = { sub: 'auto-' + g.slug, email: g.slug + '@example.com', given_name: '阿自' }, KEYS = 'suising-keys:' + g.slug;
+  const cloudVal = () => { const c = cloud(me.sub, g.slug); return c && c.data.ls ? c.data.ls[g.key] : null; };
+  const A = await device({ viewport: g.vp }); const pa = await A.open('/' + g.slug);
+  // 伺服器插入的標籤：只有一個、在 <head> 裡、是自動模式
+  assert.deepEqual(await pa.evaluate(() => { const t = document.querySelectorAll('script[src="/account.js"]'); return [t.length, t[0].dataset.game, t[0].dataset.auto, !!t[0].closest('head'), t[0].dataset.keys]; }), [1, g.slug, '1', true, undefined]);
+  assert.equal((await dbg(pa)).mode, 'mirror');
+  assert.equal((await lsJson(pa, KEYS)) !== null, g.writesOnLoad, '第一次來：遊戲還沒存檔之前不認得任何 key');
+  // 共用的開始畫面（start.js 也是伺服器自動插入的）：遊戲自己有「新手教學／直接開始玩」卡片時不出現，但事件和 SuisingStart 照樣有
+  const enter = async (p) => { await sleep(600); if (await p.locator('#ss-play').count()) { await p.click('#ss-play'); await sleep(350); } };
+  await sleep(1300);
+  const ss = await pa.evaluate(() => ({ tags: document.querySelectorAll('script[src="/start.js"][data-auto]').length, api: !!window.SuisingStart, own: !!(window.SuisingStart && SuisingStart.own), mode: window.SuisingStart && SuisingStart.mode, shown: !!document.getElementById('ss-screen'), title: (document.querySelector('#ss-title') || {}).textContent || '' }));
+  if (g.ownCard) assert.deepEqual(ss, { tags: 1, api: true, own: true, mode: 'play', shown: false, title: '' }, '遊戲有自己的開始卡片：共用的開始畫面讓位');
+  else {
+    assert.deepEqual([ss.tags, ss.api, ss.own, ss.mode, ss.shown], [1, true, false, null, true], '遊戲沒有自己的開始卡片：出現共用的開始畫面');
+    assert.equal(ss.title, (await (await fetch(B + '/games.json')).json()).find((x) => x.slug === g.slug).title, '標題來自 games.json');
+    if (SHOTS) await pa.screenshot({ path: SHOTS + '/auto-start-' + g.slug + '.png' });
+    await pa.click('#ss-play'); await sleep(350);
+    assert.deepEqual(await pa.evaluate(() => [!!document.getElementById('ss-screen'), SuisingStart.mode]), [false, 'play']);
+  }
+  assert.equal(await pa.locator('#sa-home').count(), 0, '遊戲自己有回首頁連結：不再多加一顆'); assert.ok(await pa.locator('a[href="/"]').count() >= 1);
+  await g.play(pa);
+  assert.deepEqual(await lsJson(pa, KEYS), [g.key], '遊戲一存檔就認得它的 key');
+  if (SHOTS) await pa.screenshot({ path: SHOTS + '/auto-' + g.slug + '.png' });
+  // 帳號按鈕沒有蓋到遊戲裡看得到的按鈕、連結
+  const chip = await pa.locator('.sa-float [data-sa-slot]').boundingBox();
+  if (chip) assert.equal(await pa.locator('.sa-float [data-sa-slot] button').isVisible(), true, '帳號按鈕看得到（沒有被開始畫面的樣式藏起來）');
+  if (chip) assert.deepEqual(await pa.evaluate((c) => [...document.querySelectorAll('button,a,input')].filter((e) => !e.closest('.sa-float,.sa-back') && e.offsetParent).map((e) => [e, e.getBoundingClientRect()])
+    .filter(([e, r]) => r.width > 1 && r.left < c.x + c.width && r.right > c.x && r.top < c.y + c.height && r.bottom > c.y && getComputedStyle(e).visibility !== 'hidden').map(([e]) => e.id || e.textContent.trim().slice(0, 10)), chip), [], '帳號按鈕蓋到了遊戲的元件');
+  // 未登入按遊戲自己的「回遊樂場」：被接管，問要不要存
+  const link = pa.locator('a[href="/"]').first();
+  await link.click(); await until(() => pa.locator('#sa-home-stay').isVisible(), 'home sheet');
+  assert.equal(await pa.textContent('#sa-title'), '要回首頁了，進度要存起來嗎？'); assert.equal(pa.url(), B + '/' + g.slug);
+  await pa.click('#sa-home-stay'); assert.equal(await pa.locator('#sa-back').isVisible(), false);
+  const before = await pa.evaluate((k) => localStorage.getItem(k), g.key);
+  await link.click(); await pa.click('#sa-home-go'); await pa.waitForURL(B + '/');
+  if (!g.onHide) assert.equal(await pa.evaluate((k) => localStorage.getItem(k), g.key) !== null, true, '本機存檔還在');
+  assert.equal(cloud(me.sub, g.slug), null);
+  // 回到遊戲（第二次來：key 已經認得）→ 登入 → 上傳
+  await pa.goto(B + '/' + g.slug, { waitUntil: 'domcontentloaded' }); await pa.evaluate(() => SuisingAccount.ready); await enter(pa);
+  const loadsA = pa.loads;
+  await signIn(pa, me);
+  await until(async () => cloudVal() !== null, 'uploaded'); assert.equal(pa.loads, loadsA, '只有本機有進度：上傳，不重新整理');
+  assert.deepEqual(Object.keys(cloud(me.sub, g.slug).data.ls), [g.key]);
+  const valA = cloudVal(), same = (x) => g.raw ? x : g.pick ? g.pick(x) : JSON.stringify({ ...JSON.parse(x), ts: 0 });
+
+  // 第二台裝置，從來沒開過這個遊戲：登入時從雲端那份認得 key，拿到進度，剛好重新整理一次
+  const Bd = await device({ viewport: g.vp }); const pb = await Bd.open('/' + g.slug);
+  await sleep(500); await signIn(pb, me);
+  assert.equal(pb.loads, 2, '剛好重新整理一次');
+  assert.equal(same(await pb.evaluate((k) => localStorage.getItem(k), g.key)), same(valA), '進度到了第二台裝置');
+  assert.deepEqual(await lsJson(pb, KEYS), [g.key]);
+  if (g.shows) assert.equal(await g.shows(pb), true, '遊戲畫面用的是載回來的進度');
+  await sleep(2500); assert.equal(pb.loads, 2, '沒有一直重新整理');
+  await pb.reload({ waitUntil: 'domcontentloaded' }); await pb.evaluate(() => SuisingAccount.ready); await sleep(1200);
+  assert.equal(pb.loads, 3); assert.equal((await dbg(pb)).state, 'idle');
+  // A 繼續玩並同步；B 第二次之後來（key 已經認得）：開頁面就載回，也是只重新整理一次
+  const cur = g.raw ? null : JSON.parse(await pa.evaluate((k) => localStorage.getItem(k), g.key));
+  const next = g.raw ? '阿被被' : JSON.stringify(g.bump ? g.bump(cur) : { ...cur, saTest: 42 });
+  await pa.mouse.click(3, 3); await pa.evaluate(([k, v]) => localStorage.setItem(k, v), [g.key, next]); await pa.evaluate(() => SuisingAccount.sync());
+  await until(async () => cloudVal() === next, 'A second upload');
+  await pb.goto(B + '/' + g.slug, { waitUntil: 'domcontentloaded' }); await sleep(900); await pb.waitForLoadState('domcontentloaded'); await pb.evaluate(() => SuisingAccount.ready); await sleep(400);
+  assert.equal(pb.loads, 5, '開頁面一次＋載回新進度重新整理一次');
+  assert.equal(same(await pb.evaluate((k) => localStorage.getItem(k), g.key)), same(next));
+  await sleep(2000); assert.equal(pb.loads, 5);
+  // 已登入按遊戲自己的回首頁連結：先上傳再走
+  // （這台剛開頁面，遊戲的說明卡還蓋著，所以直接對連結送出點擊事件）
+  const revB = cloud(me.sub, g.slug).rev;
+  //  共用的開始畫面開著時，底下遊戲的連結點不到，要點開始畫面上的「回首頁」；它一樣會被接管）
+  await pb.evaluate(() => (document.getElementById('ss-home') || document.querySelector('a[href="/"]')).click()); await pb.waitForURL(B + '/');
+  assert.ok(cloud(me.sub, g.slug).rev >= revB);
+  assert.deepEqual(pa.errors.concat(pb.errors), []);
+  await A.close(); await Bd.close();
+});
+
+T('自動接上：這台裝置本來就有進度（這支程式還不認得那個 key）→ 登入時不會被雲端默默蓋掉，而是問「哪一份要留？」', async () => {
+  for (const [slug, key, old] of [['d-ludo', 'suising-d-ludo-save-v1', null], ['d-sort', 'suising-d-sort-save-v1', { cleared: 9, best: {}, cur: 10, tip: true, total: 9, ts: 5 }]]) {
+    const me = { sub: 'auto-' + slug, email: slug + '@example.com' };   // 上一組測試留下的帳號，雲端已經有進度
+    const mine = old || { ...JSON.parse(cloud(me.sub, slug).data.ls[key]), stats: { wins: 7, games: 9 } };
+    const C = await device(); const pc = await C.open('/' + slug, seed(key, mine));
+    await sleep(600);
+    if (slug === 'd-ludo') assert.equal(await lsJson(pc, 'suising-keys:' + slug), null, 'd-ludo 開頁面不會存檔：這時還不認得 key');
+    const rev = cloud(me.sub, slug).rev;
+    await pc.evaluate(async (c) => { SuisingAccount._onCredential(c); }, await fakeCredential(me));
+    await until(() => pc.locator('#sa-pick-later').isVisible(), slug + ' fork sheet');
+    assert.equal(await pc.textContent('#sa-title'), '哪一份要留？'); assert.equal(pc.loads, 1);
+    assert.equal(cloud(me.sub, slug).rev, rev, '雲端沒被動'); assert.equal((await lsJson(pc, key)).stats ? (await lsJson(pc, key)).stats.wins : (await lsJson(pc, key)).cleared, old ? 9 : 7, '本機沒被動');
+    await pc.click('#sa-pick-local'); await until(async () => cloud(me.sub, slug).rev > rev, 'local kept and uploaded');
+    assert.ok(cloud(me.sub, slug).prev, '被換掉的雲端那份留著可以還原'); assert.equal(pc.loads, 1);
+    await C.close();
+  }
+});
+
+T('自動標籤先跑、頁面後來才設定 SuisingGame：只剩進階接法一種；同步的是 SuisingGame 的資料', async () => {
+  const me = { sub: 'aa1', email: 'aa1@example.com' };
+  const d = await device(); const p = await d.open('/autoapi');
+  assert.equal(await p.evaluate(() => document.querySelectorAll('script[src="/account.js"]').length), 1);
+  assert.equal((await dbg(p)).mode, 'api');
+  await sleep(1300); await p.click('#tap'); await p.click('#tap');
+  await signIn(p, me);
+  assert.deepEqual(cloud('aa1', 'autoapi').data, { total: 2 }, '存的是 SuisingGame.get() 的物件，不是 localStorage 的複本'); assert.equal(cloud('aa1', 'autoapi').score, 2);
+  const d2 = await device(); const p2 = await d2.open('/autoapi'); await signIn(p2, me);
+  assert.equal(await p2.evaluate(() => S.total), 2); assert.equal(p2.loads, 1, '進階接法：不用重新整理');
+  assert.equal(await p.locator('#sa-home').count(), 1, '頁面沒有自己的回首頁連結：有浮動的首頁按鈕');
+  await d.close(); await d2.close();
+});
+
+/* ---------- 橫式遊戲：面板要整張用得到（一般橫拿 844×390；手機直拿、遊戲把自己轉 90 度的 390×844） ---------- */
+// 「用得到」＝面板裡每一顆指定的按鈕都完整在螢幕內，而且真的點得到（最上層就是它）。
+const usable = (p, ids) => p.evaluate((ids) => ids.map((id) => {
+  const e = document.getElementById(id); if (!e) return id + ': 不存在';
+  const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  if (r.width < 8 || r.height < 8) return id + ': 看不到';
+  if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return id + ': 超出螢幕 ' + [r.left, r.top, r.right, r.bottom].map(Math.round);
+  const top = document.elementFromPoint(x, y); return top && (top === e || e.contains(top) || top.contains(e) && top.closest('.sa-sheet')) ? '' : id + ': 被 ' + (top ? top.id || top.className || top.tagName : '?') + ' 蓋住';
+}).filter(Boolean), ids);
+for (const [w, h, rotated] of [[844, 390, false], [390, 844, true]]) T('橫式遊戲 ' + w + '×' + h + (rotated ? '（直拿，遊戲自己轉 90 度）' : '') + '：d-maple 和 d-war 的登入面板、回首頁面板、「哪一份要留」都整張用得到', async () => {
+  const tag = w + 'x' + h, shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/land-' + name + '-' + tag + '.png' }); };
+  const inRoot = (p) => p.evaluate(() => { const b = document.getElementById('sa-back'); return [b.classList.contains('sa-in'), b.classList.contains('sa-wide'), b.parentNode === document.body]; });
+  const want = rotated ? [true, true, false] : [false, true, true];   // 轉過的：放進遊戲的根節點；兩種都用兩欄版面
+  // ---- d-maple（伺服器自動接上；沒有分數，所以會出現「哪一份要留」）----
+  const me = { sub: 'land-' + tag, email: 'land' + tag + '@example.com' };
+  const mapleSave = async (p) => { await sleep(1300); await p.click('#iGo'); await sleep(600); await p.click('#pauseBtn'); await p.click('#pQuit'); await sleep(300); };
+  const A = await device({ viewport: { width: w, height: h } }); const pa = await A.open('/d-maple');
+  assert.equal(await pa.evaluate(() => /^matrix\(0, 1, -1, 0/.test(getComputedStyle(document.getElementById('root') || document.body.firstElementChild).transform)), rotated, '這個尺寸下遊戲' + (rotated ? '有' : '沒有') + '把自己轉 90 度');
+  await mapleSave(pa);
+  await pa.evaluate(() => SuisingAccount.open()); await sleep(400);
+  assert.deepEqual(await inRoot(pa), want); assert.deepEqual(await usable(pa, ['fake-google', 'sa-later', 'sa-mkt-new']), [], '登入面板');
+  assert.match(await pa.textContent('#sa-terms'), /登入即表示同意/); await pa.click('.sa-more'); assert.deepEqual(await usable(pa, ['fake-google', 'sa-later']), [], '展開說明後按鈕還是按得到');
+  await shot(pa, 'maple-signin'); await pa.click('#sa-later'); assert.equal(await pa.locator('#sa-back').isVisible(), false);
+  await pa.locator('a[href="/"]').first().click(); await until(() => pa.locator('#sa-home-stay').isVisible(), 'home sheet');
+  await sleep(350); assert.deepEqual(await inRoot(pa), want); assert.deepEqual(await usable(pa, ['sa-home-login', 'sa-home-go', 'sa-home-stay']), [], '回首頁面板'); await shot(pa, 'maple-home');
+  await pa.click('#sa-home-login'); await sleep(300); assert.deepEqual(await usable(pa, ['fake-google', 'sa-home-go', 'sa-later']), [], '「登入並保存」那一張'); await shot(pa, 'maple-home-signin');
+  await pa.click('#sa-later');
+  const chip = await pa.locator('.sa-float [data-sa-slot] button').boundingBox();
+  if (chip) assert.ok(chip.x >= 0 && chip.y >= 0 && chip.x + chip.width <= w && chip.y + chip.height <= h, '浮動的帳號按鈕在螢幕內');
+  await signIn(pa, me); await until(async () => cloud(me.sub, 'd-maple'), 'A uploaded');
+  const Bd = await device({ viewport: { width: w, height: h } }); const pb = await Bd.open('/d-maple'); await mapleSave(pb);
+  await pb.mouse.click(w - 5, h - 5); await pb.evaluate(() => { const k = 'blanket-quest-save-v1', o = JSON.parse(localStorage.getItem(k)); o.saTest = 1; localStorage.setItem(k, JSON.stringify(o)); });
+  await pb.evaluate(async (c) => { SuisingAccount._onCredential(c); }, await fakeCredential(me));
+  await until(() => pb.locator('#sa-pick-later').isVisible(), 'fork sheet'); await sleep(350);
+  assert.deepEqual(await inRoot(pb), want); assert.deepEqual(await usable(pb, ['sa-pick-cloud', 'sa-pick-local', 'sa-pick-later']), [], '「哪一份要留？」'); await shot(pb, 'maple-fork');
+  await pb.click('#sa-pick-local'); await until(async () => cloud(me.sub, 'd-maple').rev >= 2, 'local kept');
+  assert.equal(await pb.locator('#sa-back').isVisible(), false);
+  // ---- d-war（線上版自己接的 account.js）----
+  const C = await device({ viewport: { width: w, height: h } }); const pc = await C.open('/d-war-live', seed('duvet_defense_v1', { fluff: 777, cleared: { 1: 3 }, ts: 1 }));
+  await pc.waitForFunction(() => window.SuisingAccount); await pc.evaluate(() => SuisingAccount.ready); await sleep(900);
+  assert.equal(await pc.evaluate(() => /^matrix\(0, 1, -1, 0/.test(getComputedStyle(document.getElementById('app')).transform)), rotated);
+  await pc.evaluate(() => SuisingAccount.open()); await sleep(400);
+  assert.deepEqual(await inRoot(pc), want); assert.deepEqual(await usable(pc, ['fake-google', 'sa-later', 'sa-mkt-new']), [], 'd-war 登入面板'); await shot(pc, 'war-signin'); await pc.click('#sa-later');
+  await pc.evaluate(() => document.querySelector('a[href="/"]').click()); await until(() => pc.locator('#sa-home-stay').isVisible(), 'd-war home sheet');
+  await sleep(350); assert.deepEqual(await usable(pc, ['sa-home-login', 'sa-home-go', 'sa-home-stay']), [], 'd-war 回首頁面板'); await shot(pc, 'war-home');
+  await pc.keyboard.press('Escape'); assert.equal(await pc.locator('#sa-back').isVisible(), false);
+  assert.deepEqual(pa.errors.concat(pb.errors, pc.errors), []);
+  await A.close(); await Bd.close(); await C.close();
+});
+
+T('直式的小螢幕（360×560）：面板不會超出螢幕，說明太長時自己捲，按鈕一直按得到', async () => {
+  const d = await device({ viewport: { width: 360, height: 560 } }); const p = await d.open('/noscore');
+  await p.evaluate(() => SuisingAccount.open()); await sleep(350); await p.click('.sa-more');
+  assert.deepEqual(await usable(p, ['fake-google', 'sa-later']), []);
+  const box = await p.locator('.sa-sheet').boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 560.5, '面板整張在螢幕內');
+  assert.equal(await p.evaluate(() => { const m = document.querySelector('.sa-main'); return m.scrollHeight >= m.clientHeight && getComputedStyle(m).overflowY; }), 'auto');
+  await d.close();
+});
+
+T('連點不會被吃掉：120ms 間隔連點五下，duvet 的購買按鈕買五次；帳號面板裡的按鈕也算五下', async () => {
+  const KEY = 'blanket-monster-save-v1', rich = { e: 1e12, total: 1e12, taps: 50, tapLvl: 0, g: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], stage: 0, t: 100, nextEv: 9e9, ts: Date.now() };
+  const d = await device(); const p = await d.open('/duvet?start=play', seed(KEY, rich));
+  await p.waitForFunction(() => window.SuisingAccount); await sleep(500);
+  const tapFive = async (sel) => { const b = await p.locator(sel).boundingBox(); for (let i = 0; i < 5; i++) { await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await sleep(120); } await sleep(200); };
+  assert.equal(await p.evaluate(() => S.tapLvl), 0);
+  await tapFive('[data-buy="tap"]');
+  assert.equal(await p.evaluate(() => S.tapLvl), 5, '連點五下買到五級');
+  assert.equal(await p.evaluate(() => /touchend/.test(document.documentElement.innerHTML.replace(/\/\*[\s\S]*?\*\//g, ''))), false, 'duvet 已經沒有 touchend 那一層');
+  await p.evaluate(() => { SuisingAccount.open(); window.__n = 0; document.getElementById('sa-later').addEventListener('click', (e) => { e.stopImmediatePropagation(); window.__n++; }, true); document.getElementById('sa-mkt-new').addEventListener('change', () => { window.__c = (window.__c || 0) + 1; }); }); await sleep(350);
+  await tapFive('#sa-later');
+  assert.equal(await p.evaluate(() => window.__n), 5, '面板裡的按鈕連點五下算五下');
+  await tapFive('#sa-mkt-new'); assert.equal(await p.evaluate(() => window.__c), 5); assert.equal(await p.isChecked('#sa-mkt-new'), true, '勾選框點五下：最後是勾著的');
+  assert.equal(await p.evaluate(() => { const t = (id) => new Touch({ identifier: id, target: document.body, clientX: 60 * id, clientY: 300 }); return document.body.dispatchEvent(new TouchEvent('touchstart', { touches: [t(1), t(2)], cancelable: true, bubbles: true })); }), false, '兩指觸碰仍然被擋掉');
+  await d.close();
+});
+
+T('MARKETING_MODE=optin：條款那一行不提收消息；沒勾登入後開關是關的', async () => {
+  const srv = await startServer({ root: site, port: 8789, vars: { MARKETING_MODE: 'optin', SAVE_GAP_MS: '0' } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } }); await wire(ctx);
+  const p = await ctx.newPage(); await p.goto(srv.url + '/noscore', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => SuisingAccount.ready);
+  await p.evaluate(() => SuisingAccount.open());
+  assert.equal(await p.textContent('#sa-terms'), '登入即表示同意隱私權說明與使用規則。');
+  await p.click('.sa-more'); assert.equal(await p.textContent('.sa-disc'), '勾選代表你明確同意收到新遊戲與活動通知。沒勾也能登入和存檔，你隨時可以在帳號面板關閉。');
+  await p.evaluate((c) => SuisingAccount._onCredential(c), await fakeCredential({ sub: 'op1', email: 'op1@example.com' })); await sleep(600);
+  assert.equal(srv.env.DB.raw.prepare("SELECT marketing FROM users WHERE id='op1'").get().marketing, 'none');
+  await p.evaluate(() => SuisingAccount.open());
+  assert.equal(await p.isChecked('#sa-mkt'), false); assert.equal(await p.textContent('#sa-mkt-status'), '沒有開啟：不會寄消息給你。');
+  await p.check('#sa-mkt'); await until(async () => srv.env.DB.raw.prepare("SELECT marketing FROM users WHERE id='op1'").get().marketing === 'explicit', 'explicit');
+  await ctx.close(); await srv.close();
+});
+
+T('AGE_GATE=on：先選出生年才有登入按鈕；未滿 13 不能登入且 24 小時內不重問；13–17 沒有通知勾選；18 以上照常', async () => {
+  const srv = await startServer({ root: site, port: 8789, vars: { AGE_GATE: 'on', SAVE_GAP_MS: '0' } }), gdb = srv.env.DB.raw, year = new Date().getFullYear();
+  const fresh = async () => { const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } }); await wire(ctx); const p = await ctx.newPage(); p.logins = [];
+    p.on('request', (r) => { if (r.url().includes('/api/login')) p.logins.push(r.postData()); });
+    await p.goto(srv.url + '/noscore', { waitUntil: 'domcontentloaded' }); await p.evaluate(() => SuisingAccount.ready); await p.evaluate(() => SuisingAccount.open()); return p; };
+  // 一開始：只有出生年，沒有登入按鈕、沒有勾選框，也沒有任何年齡門檻的字
+  let p = await fresh();
+  assert.equal(await p.textContent('.sa-check'), '你是哪一年出生的？請選擇' + [...Array(101)].map((_, i) => year - i).join(''));
+  assert.equal(await p.inputValue('#sa-age'), '', '沒有預設選項');
+  assert.deepEqual([await p.locator('#sa-google').count(), await p.locator('#sa-mkt-new').count(), await p.locator('#sa-terms').count(), await p.locator('#sa-later').count()], [0, 0, 0, 1]);
+  assert.doesNotMatch((await p.textContent('.sa-sheet')).replace(/\d{4}/g, ''), /13|18|歲|未滿|成年/, '畫面上沒有透露門檻');
+  // 18 以上
+  await p.selectOption('#sa-age', String(year - 30)); await until(() => p.locator('#fake-google').count(), 'google');
+  assert.deepEqual([await p.locator('#sa-mkt-new').count(), await p.locator('.sa-tag').count(), await p.locator('#sa-age-note').count()], [1, 1, 0]);
+  await p.check('#sa-mkt-new'); await p.evaluate((c) => { window.__cred = c; }, await fakeCredential({ sub: 'ag-adult', email: 'adult@example.com' })); await p.click('#fake-google'); await until(() => p.evaluate(() => !!SuisingAccount.user()), 'adult signed in');
+  assert.deepEqual({ ...gdb.prepare("SELECT teen, marketing FROM users WHERE id='ag-adult'").get() }, { teen: 0, marketing: 'explicit' });
+  assert.equal(JSON.parse(p.logins[0]).ageBand, 'adult'); assert.doesNotMatch(p.logins[0], new RegExp(String(year - 30)), '出生年沒有送出去');
+  // 13–17：可以登入，但沒有通知勾選、沒有禮物標籤；帳號面板也沒有開關
+  p = await fresh(); await p.selectOption('#sa-age', String(year - 15)); await until(() => p.locator('#fake-google').count(), 'google');
+  assert.deepEqual([await p.locator('#sa-mkt-new').count(), await p.locator('.sa-tag').count(), await p.locator('.sa-more').count()], [0, 0, 0]);
+  await p.evaluate((c) => { window.__cred = c; }, await fakeCredential({ sub: 'ag-teen', email: 'teen@example.com' })); await p.click('#fake-google'); await until(() => p.evaluate(() => !!SuisingAccount.user()), 'teen signed in');
+  assert.deepEqual({ ...gdb.prepare("SELECT teen, marketing FROM users WHERE id='ag-teen'").get() }, { teen: 1, marketing: 'none' }); assert.equal(JSON.parse(p.logins[0]).ageBand, 'teen');
+  await sleep(500); assert.equal(gdb.prepare("SELECT COUNT(*) n FROM rewards WHERE user_id='ag-teen'").get().n, 0);
+  await p.evaluate(() => SuisingAccount.open()); assert.equal(await p.locator('#sa-mkt').count(), 0); assert.equal(await p.textContent('#sa-mkt-status'), '這個帳號不會收到遊戲與活動消息。');
+  assert.equal(await p.evaluate(() => fetch('/api/marketing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"state":"explicit"}' }).then((r) => r.status)), 403, '直接打 API 也開不了');
+  // 未滿 13：沒有登入按鈕；什麼都沒送到伺服器；24 小時內再打開還是同一句話、不重問
+  p = await fresh(); await p.selectOption('#sa-age', String(year - 9)); await until(() => p.locator('#sa-age-no').count(), 'child message');
+  assert.equal(await p.textContent('#sa-age-no'), '你可以不登入繼續玩，進度會留在這台裝置上。');
+  assert.deepEqual([await p.locator('#sa-google').count(), await p.locator('#fake-google').count(), await p.locator('#sa-age').count(), await p.locator('#sa-later').count()], [0, 0, 0, 1]);
+  await p.click('#sa-later'); await p.evaluate(() => SuisingAccount.open());
+  assert.equal(await p.locator('#sa-age-no').count(), 1); assert.equal(await p.locator('#sa-age').count(), 0, '不重問');
+  await p.reload({ waitUntil: 'domcontentloaded' }); await p.evaluate(() => SuisingAccount.ready); await p.evaluate(() => SuisingAccount.open());
+  assert.equal(await p.locator('#sa-age-no').count(), 1, '重新整理後也一樣'); assert.equal(await p.locator('#sa-age').count(), 0);
+  assert.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), new RegExp(String(year - 9)), '出生年沒有存在裝置上');
+  await p.keyboard.press('Escape'); await sleep(1300); await p.click('#tap'); await p.click('#sa-home');   // 回首頁的「登入並保存」也一樣
+  await p.click('#sa-home-login'); assert.equal(await p.locator('#sa-age-no').count(), 1); assert.equal(await p.locator('#sa-home-go').count(), 1);
+  assert.deepEqual(p.logins, []); assert.equal(gdb.prepare('SELECT COUNT(*) n FROM users').get().n, 2);
+  await p.evaluate(() => localStorage.setItem('suising-age-wait', String(Date.now() - 25 * 3600 * 1000))); await p.evaluate(() => SuisingAccount.open());
+  assert.equal(await p.locator('#sa-age').count(), 1, '過了 24 小時才會再問');
+  await srv.close();
+});
+
+T('首頁：遊戲格子是寫在 HTML 裡的真連結；Enter 打開說明卡；排行膠囊；48 個遊戲時格子仍然整齊', async () => {
+  const raw = await (await fetch(B + '/')).text();
+  const slugs = JSON.parse(fs.readFileSync(site + '/games.json', 'utf8')).map((g) => g.slug).filter((x) => !['zc-duvet', 'noscore', 'autoapi', 'd-war-live'].includes(x));
+  assert.deepEqual([...raw.matchAll(/<a class="tile" id="tile-[a-z0-9-]+" href="\/([a-z0-9-]+)"/g)].map((m) => m[1]), slugs, '原始碼裡就有每個遊戲的連結（不用跑 JavaScript）');
+  assert.equal((raw.match(/<title>/g) || []).length, 1); assert.equal((raw.match(/<footer/g) || []).length, 1); assert.ok(raw.indexOf('<!-- tiles:end -->') < raw.indexOf('<footer'));
+  // 鍵盤：Tab 到格子、按 Enter → 打開說明卡（不直接跳走），卡片上的「開始玩」才是連結
+  const d = await device({ viewport: { width: 360, height: 740 } }); const p = await d.open('/');
+  await p.focus('#tile-d-sort'); await p.keyboard.press('Enter'); await until(() => p.locator('#dim').isVisible(), 'card');
+  assert.equal(p.url(), B + '/'); assert.equal(await p.getAttribute('#c-play', 'href'), '/d-sort'); assert.equal(await p.evaluate(() => document.activeElement.id), 'c-play');
+  { const hasRank = !!JSON.parse(fs.readFileSync(new URL('./public/games.json', import.meta.url), 'utf8')).find((g) => g.slug === 'd-sort').rank; assert.equal(await p.locator('#c-rank-head').isVisible(), hasRank, '有排行資料才畫，沒有就什麼都不畫'); }
+  await p.keyboard.press('Escape'); assert.equal(await p.evaluate(() => document.activeElement.id), 'tile-d-sort', '關掉後焦點回到格子');
+  assert.equal(await p.getAttribute('#tile-d-sort', 'href'), '/d-sort'); assert.equal(await p.getAttribute('#tile-duvet img', 'loading'), 'lazy');
+  await d.close();
+  // 48 個遊戲、各種長度的排行
+  const base = JSON.parse(fs.readFileSync(site + '/games.json', 'utf8')).slice(0, 12), ranks = ['全球下載第3', '台灣付費第12', '日本付費下載第5', '韓國年度下載第8', '日本11月下載第2', 'Reno 指定', '', '這是一個故意寫得非常非常長的排行說明文字超過上限'];
+  const many = [...Array(48)].map((_, i) => ({ ...base[i % 12], slug: 'fake-' + i, title: '假遊戲 ' + i, short: i % 7 === 0 ? '很長的短名字測試' : '遊戲' + i, rank: ranks[i % ranks.length] || undefined,
+    rankAll: i === 0 ? ['全球下載第3', ...[...Array(20)].map((_, k) => '美國下載第' + (k + 1))] : ranks[i % ranks.length] ? [ranks[i % ranks.length], '台灣下載第9'] : undefined,
+    rankNote: i === 0 ? '這是替代版本：原作沒有授權，所以做了玩法相近的版本。' + 'x'.repeat(120) : undefined, tags: [ranks[i % ranks.length] || '標籤', '益智'] }));
+  for (const vw of [360, 430]) {
+    const d2 = await device({ viewport: { width: vw, height: 780 } }); await d2.ctx.route('**/games.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(many) }));
+    const q = await d2.open('/'); await until(async () => (await q.locator('#games .tile').count()) === 48, '48 tiles');
+    const info = await q.evaluate(() => { const t = [...document.querySelectorAll('#games .tile')]; return { heights: [...new Set(t.map((e) => Math.round(e.getBoundingClientRect().height)))], lefts: [...new Set(t.map((e) => Math.round(e.getBoundingClientRect().left)))].length,
+      over: document.documentElement.scrollWidth > innerWidth, pills: t.map((e) => { const r = e.querySelector('.rank'); return r.className + '|' + r.textContent; }).slice(0, 8), fit: t.every((e) => { const a = e.getBoundingClientRect(), r = e.querySelector('.rank').getBoundingClientRect(); return r.left >= a.left - 6.5 && r.right <= a.right + 6.5; }), full: t.slice(0, 5).every((e) => { const r = e.querySelector('.rank'); return r.scrollWidth <= r.clientWidth + 1; }),
+      lazy: t.every((e) => !e.querySelector('img') || e.querySelector('img').loading === 'lazy'), style: (() => { const c = getComputedStyle(t[0].querySelector('.rank')); return [c.backgroundColor, c.borderTopStyle, c.borderTopWidth, c.whiteSpace, c.textOverflow]; })(), reno: getComputedStyle(t[5].querySelector('.rank')).backgroundColor }; });
+    assert.equal(info.heights.length, 1, '每個格子一樣高（有沒有排行都一樣）：' + info.heights); assert.equal(info.lefts, 3, '三欄'); assert.equal(info.over, false, '沒有橫向溢出 @' + vw); assert.equal(info.fit, true, '膠囊最多比格子左右各寬 6px（不會碰到隔壁）'); assert.equal(info.full, true, '規格裡的五種排行字樣都完整顯示、沒有被截斷 @' + vw); assert.equal(info.lazy, true);
+    assert.deepEqual(info.pills, ['rank|全球下載第3', 'rank|台灣付費第12', 'rank|日本付費下載第5', 'rank|韓國年度下載第8', 'rank|日本11月下載第2', 'rank reno|Reno 指定', 'rank none|', 'rank|這是一個故意寫得非常非常長的排行']);
+    assert.match(info.style[2], /^1(\.5)?px$/); info.style[2] = '1.5px';   // 1.5px 在一倍螢幕上會算成 1px
+    assert.deepEqual(info.style, ['rgb(246, 206, 107)', 'solid', '1.5px', 'nowrap', 'ellipsis']); assert.equal(info.reno, 'rgb(246, 166, 181)');
+    if (SHOTS) await q.screenshot({ path: SHOTS + '/home-48-' + vw + '.png', fullPage: true });
+    await q.click('#tile-fake-0'); await until(() => q.locator('#dim').isVisible(), 'card'); await sleep(400);
+    assert.equal(await q.textContent('#c-rank-head'), '同類玩法的榜上位置（2026/12 調查）'); assert.deepEqual(await q.evaluate(() => [document.querySelector('#tile-fake-0 .rank').title, document.querySelector('#tile-fake-0 .rank').getAttribute('aria-label'), document.querySelector('#tile-fake-5 .rank').title]), ['同類玩法：全球下載第3', '同類玩法：全球下載第3', '']); assert.equal(await q.locator('#c-rank li').count(), 12, '最多 12 筆');
+    assert.equal((await q.textContent('#c-rank-note')).length, 80); assert.deepEqual(await q.evaluate(() => [...document.querySelectorAll('#c-tags span')].map((x) => x.textContent)), ['益智'], '和排行一樣的標籤不重複顯示');
+    assert.equal(await q.evaluate(() => { const c = document.querySelector('#dim .card').getBoundingClientRect(), b = document.getElementById('c-play').getBoundingClientRect(); return c.top >= 0 && b.bottom <= innerHeight && c.right <= innerWidth + 0.5; }), true, '說明卡整張在螢幕內');
+    if (SHOTS) await q.screenshot({ path: SHOTS + '/home-card-' + vw + '.png' });
+    await q.click('#c-back'); await q.click('#tile-fake-6'); await until(() => q.locator('#dim').isVisible(), 'card 6'); assert.equal(await q.locator('#c-rank-head').isVisible(), false); await q.click('#c-back');
+    await q.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(200);
+    assert.equal(await q.evaluate(() => Math.round(document.querySelector('footer.site-foot').getBoundingClientRect().bottom) <= innerHeight + 1), true, '捲到底看得到頁尾');
+    assert.deepEqual(q.errors, []); await d2.close();
+  }
 });
 
 let pass = 0; const failed = [];

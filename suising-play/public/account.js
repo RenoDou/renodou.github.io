@@ -5,13 +5,17 @@
    A. 一行就好：在 <head> 裡、遊戲自己的 script 之前放
         <script src="/account.js" data-game="slug" data-keys="localStorage 的 key" data-score="欄位"></script>
       這支程式會自己看管那些 localStorage key：登入後上傳、換裝置時載回（必要時重新整理頁面一次）。
+   0. 什麼都不做也可以：伺服器會自動在每個遊戲頁的 <head> 插入 <script src="/account.js" data-game="slug" data-auto="1">。
+      自動模式沒有 data-keys：這支程式會記下「這一頁寫過哪些 localStorage key」（存在 suising-keys:<slug>），下次開頁面就照這份清單同步。
    B. 進階：載入前先設定 window.SuisingGame = { game, get, set, score }，雲端進度會直接套用、不用重新整理。
    頁面上有 [data-sa-slot] 會放進一顆帳號按鈕（沒有就自動浮在角落）；[data-sa-card] 會放進首頁用的帳號卡片。
 
    行銷同意的文字版本（MKT_VER）。畫面上的字只要改了就加一版，舊版留在這裡當紀錄：
      1、2（沒有上線過）：只寄信的版本；單一勾選框加長說明的版本。
-     3：勾選框「有新遊戲和好康時通知我」＋下面 DISCLOSURE 那段說明＝明確同意（explicit）；
-        沒勾＝依登入說明 NOTICE 接收遊戲與活動消息（notice），可隨時關閉（off）。 */
+     3（沒有上線過）：說明裡有「信箱加密後提供給廣告平台」那一句的版本。
+     4：勾選框「有新遊戲和好康時通知我」＋下面 disclosureText() 那段說明＝明確同意（explicit）。沒有提到廣告平台。
+        伺服器的 MARKETING_MODE 決定沒勾的人怎麼算：notice（預設）＝依登入說明可以寄遊戲消息、可隨時關閉；optin＝不聯絡（none）。
+        年齡：預設只寫一行「登入限 13 歲以上。未滿 18 歲請不要勾選通知。」；伺服器 AGE_GATE=on 時改成登入前先選出生年。 */
 (function () {
   'use strict';
 
@@ -53,6 +57,8 @@
     if (cloud.rev === rev) return dirty ? { act: 'push', base: rev, acked: acked } : { act: acked ? 'fastfwd' : 'noop' };
     if (cloud.h === localH) return { act: 'fastfwd' };
     if (!dirty) return { act: 'adopt' };
+    // 雲端那份自從這台上次同步之後沒有人玩過（只是別台裝置開著頁面、遊戲自己重寫了存檔），而這台有人玩：直接以這台為準，不用問
+    if (meta.bp != null && (cloud.playedAt || 0) <= meta.bp && (meta.playedAt || 0) > meta.bp) return { act: 'push', base: cloud.rev, keep: true };
     if ((meta.playedAt || 0) <= (cloud.playedAt || 0) && (meta.unsyncedMs || 0) < TRIVIAL_MS) return { act: 'adopt', backup: true };  // 放著沒關的舊分頁
     return { act: 'conflict', kind: 'fork' };
   }
@@ -79,7 +85,7 @@
       var ok = H(adapter.read()) === H(p.snap);
       if (ok && p.local) {                                             // 還原本機備份：內容換了，還沒上傳
         meta = meta || blank(true); meta.playedAt = env.now(); meta.unsyncedMs = TRIVIAL_MS; meta.seenH = H(p.snap); meta.legacy = true; saveMeta();
-      } else if (ok) { meta = { uid: p.uid, rev: p.rev, h: H(p.snap), seenH: H(p.snap), playedAt: p.playedAt || 0, unsyncedMs: 0, sent: null, sc: adapter.score ? adapter.score(p.snap) : null }; saveMeta(); }
+      } else if (ok) { meta = { uid: p.uid, rev: p.rev, h: H(p.snap), seenH: H(p.snap), playedAt: p.playedAt || 0, bp: p.playedAt || 0, unsyncedMs: 0, sent: null, sc: adapter.score ? adapter.score(p.snap) : null }; saveMeta(); }
       put(env.ls, K.pend, null);
       if (!ok) state = 'broken';                                       // 這台裝置寫不進去：停止同步，絕不重複重新整理
     }
@@ -100,7 +106,7 @@
       if (adapter.live) {                                              // 進階接法：遊戲自己重畫，不用重新整理
         adapter.apply(cloud.data);
         var h = H(adapter.read());
-        meta = { uid: uid, rev: cloud.rev, h: h, seenH: h, playedAt: cloud.playedAt || 0, unsyncedMs: 0, sent: null, sc: adapter.score ? adapter.score(adapter.read()) : null };
+        meta = { uid: uid, rev: cloud.rev, h: h, seenH: h, playedAt: cloud.playedAt || 0, bp: cloud.playedAt || 0, unsyncedMs: 0, sent: null, sc: adapter.score ? adapter.score(adapter.read()) : null };
         saveMeta(); last = 'adopted'; return;
       }
       var n = get(env.ss, K.rl) || { rev: -1, n: 0 }, count = n.rev === cloud.rev ? n.n : 0;   // 同一份雲端進度、同一個分頁最多重新整理 2 次
@@ -110,8 +116,8 @@
       adapter.apply(cloud.data);
       state = 'reloading'; last = 'reload'; env.reload();
     }
-    function push(base, force, depth) {
-      var c = observe(), uid = env.uid(), snap = c.snap, keep = false;
+    function push(base, force, depth, keepPrev) {
+      var c = observe(), uid = env.uid(), snap = c.snap, keep = !!keepPrev;
       if (!c.has) {                                                    // key 被刪掉＝玩家按了重置：已同步過的裝置才把「空的」傳上去
         if (!adapter.empty || !(meta.uid === uid && meta.rev > 0)) { last = 'noop'; return Promise.resolve(); }
         snap = adapter.empty; keep = true;
@@ -120,9 +126,10 @@
       if (sc && meta.sc && cmpScore(sc, meta.sc) < 0) keep = true;     // 分數變少也當作重置：伺服器留著上一份
       if (env.tooBig && env.tooBig(snap)) { state = 'toobig'; last = 'toobig'; return Promise.resolve(); }
       meta.sent = { base: base, h: c.h }; saveMeta();
-      return env.net.push(g, { base: base, force: !!force, keep: keep, h: c.h, playedAt: meta.playedAt || 0, score: sc ? sc[0] : null, data: snap }).then(function (r) {
+      var sentPlayed = meta.playedAt || 0;
+      return env.net.push(g, { base: base, force: !!force, keep: keep, h: c.h, playedAt: sentPlayed, score: sc ? sc[0] : null, data: snap }).then(function (r) {
         if (!r) { last = 'push-lost'; return; }                        // 斷線或頁面正在關：留著 sent，下次靠它認出是自己傳的
-        if (r.ok) { meta.uid = uid; meta.rev = r.rev; meta.h = c.h; meta.sc = sc; meta.unsyncedMs = 0; meta.sent = null; saveMeta(); last = 'pushed'; return; }
+        if (r.ok) { meta.uid = uid; meta.rev = r.rev; meta.h = c.h; meta.sc = sc; meta.bp = sentPlayed; meta.unsyncedMs = 0; meta.sent = null; saveMeta(); last = 'pushed'; return; }
         meta.sent = null; saveMeta(); last = 'push-err:' + r.error;
         if (r.error === 'conflict') return resolve(r.save || null, (depth || 0) + 1);
         if (r.error === 'too_soon' && env.retry) env.retry(r.retryAfter || 5);
@@ -131,16 +138,19 @@
       });
     }
     function resolve(cloud, depth) {
+      if (!meta) meta = blank(false);
+      // 自動模式：先從雲端那份認得有哪些 key；如果這台裝置上本來就有同名的存檔，那是「以前玩的進度」，不能默默蓋掉
+      if (cloud && adapter.prepare && adapter.prepare(cloud.data)) { meta.legacy = true; saveMeta(); }
       var c = observe(), uid = env.uid();
       var d = decide({ cloud: cloud, meta: meta, localH: c.h, hasLocal: c.has, uid: uid });
       if (d.act === 'noop') { last = 'noop'; return Promise.resolve(); }
       if (d.act === 'fastfwd') {
-        meta = { uid: uid, rev: cloud.rev, h: cloud.h === c.h ? c.h : meta.sent.h, seenH: c.h, playedAt: Math.max(meta.playedAt || 0, cloud.playedAt || 0), unsyncedMs: 0, sent: null, sc: adapter.score && c.has ? adapter.score(c.snap) : null, legacy: meta.legacy };
+        meta = { uid: uid, rev: cloud.rev, h: cloud.h === c.h ? c.h : meta.sent.h, seenH: c.h, playedAt: Math.max(meta.playedAt || 0, cloud.playedAt || 0), bp: Math.max(meta.playedAt || 0, cloud.playedAt || 0), unsyncedMs: 0, sent: null, sc: adapter.score && c.has ? adapter.score(c.snap) : null, legacy: meta.legacy };
         saveMeta(); last = 'noop'; return Promise.resolve();
       }
       if (d.act === 'push') {
         if (d.acked) { meta.rev = cloud.rev; meta.h = meta.sent.h; meta.sent = null; saveMeta(); }
-        return depth > 2 ? Promise.resolve() : push(d.base, false, depth);
+        return depth > 2 ? Promise.resolve() : push(d.base, false, depth, d.keep);
       }
       if (d.act === 'adopt') {
         if (kindNow === 'local-only' && env.playing && env.playing()) {  // 正在玩：不打斷，改成請玩家自己點
@@ -205,6 +215,7 @@
       forget: function () { if (meta) { meta.uid = null; meta.rev = 0; meta.h = null; meta.sent = null; meta.legacy = true; saveMeta(); } },   // 刪除帳號後：下次登入當作第一次
       reloadMeta: function () { var m = get(env.ls, K.meta); if (m) meta = m; },                                                           // 別的分頁更新了紀錄
       played: function () { return !!meta && (meta.playedAt > 0 || !!meta.legacy); },
+      markLegacy: function () { if (!meta) meta = blank(true); meta.legacy = true; saveMeta(); },
       get state() { return state; }, get meta() { return meta; }, get last() { return last; }
     };
   }
@@ -220,11 +231,13 @@
   var G = window.SuisingGame || null;                         // 有 SuisingGame 就用進階接法，data-keys 會被忽略
   var GAME = String((G && G.game) || ds.game || '');
   var KEYS = String(ds.keys || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-  var MODE = G ? 'api' : GAME && KEYS.length ? 'mirror' : 'none';
+  // 自動模式（伺服器插入的標籤）：沒有 data-keys，靠「記下這一頁寫過哪些 key」。有 data-keys 或 SuisingGame 時以它們為準。
+  var AUTO = !G && !!GAME && !KEYS.length && ds.auto != null;
+  var MODE = G ? 'api' : GAME && (KEYS.length || AUTO) ? 'mirror' : 'none';
   var REWARD = String((G && typeof G.reward === 'string' && G.reward) || ds.reward || '');   // 這個遊戲送什麼禮物（給面板顯示）
-  var MKT_VER = '3';
+  var MKT_VER = '4';
   var MAX_SAVE_BYTES = 32 * 1024;
-  var OWN_KEYS = /^suising-(sync|pending|backup|rl):|^suising-remind-at$/;     // 這支程式自己的 key，永遠不當成遊戲存檔
+  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait)$/;     // 這支程式自己（和 start.js）的 key，永遠不當成遊戲存檔
 
   var LS = null, SS = null;
   try { LS = window.localStorage; SS = window.sessionStorage; LS.getItem('suising-x'); } catch (e) { LS = null; SS = null; }
@@ -240,6 +253,32 @@
   function lsGet(k) { return ls.getItem(k); }
   function lsSet(k, v) { try { ls.setItem(k, v); } catch (e) {} }
 
+  /* ---- 自動模式：學這一頁用了哪些 key ---- */
+  var KEYLIST = 'suising-keys:' + GAME, claimed = {}, learnT = 0, MAX_LEARNED = 12;
+  if (AUTO) {
+    try {
+      var known = JSON.parse(lsGet(KEYLIST) || '[]');
+      if (Array.isArray(known)) KEYS = known.filter(function (k) { return typeof k === 'string' && !OWN_KEYS.test(k); }).slice(0, MAX_LEARNED);
+      for (var i0 = 0; i0 < LS.length; i0++) {   // 別的遊戲已經認領的 key 不算這個遊戲的
+        var kk = LS.key(i0);
+        if (kk && kk.indexOf('suising-keys:') === 0 && kk !== KEYLIST) (JSON.parse(LS.getItem(kk)) || []).forEach(function (x) { claimed[x] = 1; });
+      }
+    } catch (e) {}
+  }
+  function learn(k) {   // 回傳 true 表示新學到一個 key
+    if (!AUTO || KEYS.length >= MAX_LEARNED || k.length > 120 || OWN_KEYS.test(k) || claimed[k] === 1 || KEYS.indexOf(k) >= 0) return false;
+    KEYS.push(k);
+    try { rawSet.call(LS, KEYLIST, JSON.stringify(KEYS)); } catch (e) {}
+    return true;
+  }
+  function onGameWrite(key) {   // 遊戲寫了一個還不認得的 key
+    var had = false; try { had = LS.getItem(key) != null; } catch (e) {}
+    if (!learn(key)) return;
+    if (had && engine) engine.markLegacy();                    // 這個 key 在這支程式認得它之前就有內容：是以前玩的進度
+    clearTimeout(learnT);
+    learnT = setTimeout(function () { if (engine) engine.sync('local-only').then(afterSync); }, 1500);   // 第一次認得存檔：登入中的話馬上同步一次
+  }
+
   /* ---- 一行接法：看管宣告的 localStorage key ---- */
   function isSaveKey(k) {
     if (OWN_KEYS.test(k)) return false;
@@ -254,13 +293,13 @@
   // data-score="total,drops" 或 "key:total"：存檔 JSON 裡「越大代表玩越多」的欄位；是物件就把裡面的數字加起來
   var SCORE = String(ds.score || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
     var i = s.indexOf(':'), key = i > 0 && KEYS.indexOf(s.slice(0, i)) >= 0 ? s.slice(0, i) : null;
-    return { key: key || KEYS[0], path: (key ? s.slice(i + 1) : s).split('.') };
+    return { key: key, path: (key ? s.slice(i + 1) : s).split('.') };   // 沒寫 key 就用第一個 key
   });
   function mirrorScore(snap) {
     if (!snap || !snap.ls) return null;
     return SCORE.map(function (sp) {
       try {
-        var o = JSON.parse(snap.ls[sp.key]);
+        var o = JSON.parse(snap.ls[sp.key || KEYS[0]]);
         sp.path.forEach(function (p) { o = o == null ? o : o[p]; });
         if (typeof o === 'number' && isFinite(o)) return o;
         if (o && typeof o === 'object') { var sum = 0; Object.keys(o).forEach(function (k) { if (typeof o[k] === 'number' && isFinite(o[k])) sum += o[k]; }); return sum; }
@@ -272,8 +311,15 @@
     game: GAME, live: false, empty: { ls: {} },
     isEmpty: function (s) { return !s || !s.ls || !Object.keys(s.ls).length; },
     read: function () { var o = {}, n = 0; presentKeys().forEach(function (k) { var v = lsGet(k); if (v != null) { o[k] = v; n++; } }); return n ? { ls: o } : null; },
-    apply: function (snap) {   // 只會寫宣告過的 key；雲端資料裡多出來的 key 一律忽略
+    // 自動模式：雲端那份（別台裝置學到的）裡有哪些 key，這台也跟著認得。回傳 true 表示其中有 key 在這台本來就有內容。
+    prepare: function (snap) {
+      var pre = false;
+      if (AUTO && snap && snap.ls) Object.keys(snap.ls).forEach(function (k) { var had = lsGet(k) != null; if (learn(k) && had) pre = true; });
+      return pre;
+    },
+    apply: function (snap) {   // 只會寫宣告過（或學到）的 key；雲端資料裡多出來的 key 一律忽略
       var want = (snap && snap.ls) || {};
+      this.prepare(snap);
       try {
         presentKeys().forEach(function (k) { if (!(k in want)) rawRemove.call(LS, k); });
         Object.keys(want).forEach(function (k) { if (isSaveKey(k)) rawSet.call(LS, k, String(want[k])); });
@@ -282,22 +328,35 @@
     score: SCORE.length ? mirrorScore : null
   };
   /* ---- 進階接法：window.SuisingGame ---- */
-  var apiAdapter = G && {
-    game: GAME, live: true,
-    read: function () { try { var s = G.get(); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } },
-    apply: function (d) { try { G.set(d); } catch (e) {} },
-    score: typeof G.score === 'function' ? function (s) { var n = 0; try { n = Number(G.score(s)) || 0; } catch (e) {} return [n]; } : null,
-    legacy: function () { var s = this.read(); return this.score ? this.score(s)[0] > 0 : s != null; }
-  };
+  function makeApi(G) {
+    return {
+      game: GAME, live: true,
+      read: function () { try { var s = G.get(); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } },
+      apply: function (d) { try { G.set(d); } catch (e) {} },
+      score: typeof G.score === 'function' ? function (s) { var n = 0; try { n = Number(G.score(s)) || 0; } catch (e) {} return [n]; } : null,
+      legacy: function () { var s = this.read(); return this.score ? this.score(s)[0] > 0 : s != null; }
+    };
+  }
+  var apiAdapter = G && makeApi(G);
 
   // 寫入凍結：把雲端進度寫進 localStorage 之後、重新整理之前，擋掉遊戲對這些 key 的寫入（遊戲關頁時會把舊進度存回去）
-  var frozen = false;
-  function freeze() {
-    if (frozen) return; frozen = true;
-    Storage.prototype.setItem = function (k) { if (this === LS && isSaveKey(String(k))) return; return rawSet.apply(this, arguments); };
-    Storage.prototype.removeItem = function (k) { if (this === LS && isSaveKey(String(k))) return; return rawRemove.apply(this, arguments); };
-    Storage.prototype.clear = function () { if (this === LS) return; return rawClear.apply(this, arguments); };
+  // 同一組包裝也負責自動模式的「記下遊戲寫了哪些 key」。
+  var frozen = false, patched = false;
+  function patch() {
+    if (patched) return; patched = true;
+    Storage.prototype.setItem = function (k) {
+      if (this === LS) {
+        var key = String(k);
+        if (frozen && isSaveKey(key)) return;
+        if (AUTO && KEYS.indexOf(key) < 0) onGameWrite(key);
+      }
+      return rawSet.apply(this, arguments);
+    };
+    Storage.prototype.removeItem = function (k) { if (frozen && this === LS && isSaveKey(String(k))) return; return rawRemove.apply(this, arguments); };
+    Storage.prototype.clear = function () { if (frozen && this === LS) return; return rawClear.apply(this, arguments); };
   }
+  function freeze() { frozen = true; patch(); }
+  if (AUTO) patch();
 
   /* ================= 3. 和伺服器說話 ================= */
   var st = { info: null, user: null, gsi: null, busy: false };
@@ -335,6 +394,13 @@
   };
   var engine = MODE === 'none' ? null : createSync(env, MODE === 'api' ? apiAdapter : mirror);
   if (engine) engine.boot();   // 一行接法放在 <head>：這一步會早於遊戲讀存檔
+  // 自動標籤先跑、遊戲後來才設定 SuisingGame：改用進階接法，只留一種接法（不再記 key）
+  if (AUTO) onReady(function () {
+    if (G || !window.SuisingGame) return;
+    G = window.SuisingGame; AUTO = false; MODE = 'api'; apiAdapter = makeApi(G);
+    if (typeof G.reward === 'string' && G.reward) REWARD = G.reward;
+    engine = createSync(env, apiAdapter); engine.boot();
+  });
 
   /* ================= 4. 畫面（和遊戲同一套：奶油布、針腳、補丁） ================= */
   // 浮動按鈕的位置：data-chip / data-home ＝ "top-left"、"bottom-right"…，後面可以加「:數字」再往畫面裡面推幾 px（避開遊戲自己的 HUD）
@@ -348,8 +414,8 @@
   function onReady(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); }
   var css = document.createElement('style');
   css.textContent = [
-    '.sa-chip{font:inherit;font-weight:900;font-size:12px;line-height:1.3;padding:4px 12px;border-radius:999px;border:2px dashed #5A3A2E;background:#F6CE6B;color:#5A3A2E;cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
-    '.sa-chip.in{background:#FFF9EE}',
+    '.sa-chip{font:inherit;font-weight:900;font-size:12px;line-height:1.3;padding:4px 12px;border-radius:999px;border:2px solid #5A3A2E;background:#F6CE6B;color:#5A3A2E;cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
+    '.sa-chip.in{background:#FFF9EE;border-color:transparent;box-shadow:0 2px 0 rgba(90,58,46,.14)}',
     '.sa-chip:focus-visible,.sa-btn:focus-visible,.sa-link:focus-visible{outline:3px solid #5A3A2E;outline-offset:2px}',
     '.sa-float{position:fixed;z-index:40;max-width:60%;font-family:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}',
     '.sa-float.top-right{top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}',
@@ -357,21 +423,37 @@
     '.sa-float.bottom-right{bottom:calc(6px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px))}',
     '.sa-float.bottom-left{bottom:calc(6px + env(safe-area-inset-bottom,0px));left:calc(8px + env(safe-area-inset-left,0px))}',
     '.sa-float .sa-chip{font-size:11px;padding:3px 10px;opacity:.94}',
-    '.sa-home{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 13px 0 10px;border-radius:999px;border:2px dashed #5A3A2E;background:rgba(255,249,238,.88);color:#5A3A2E;font:inherit;font-weight:900;font-size:13px;line-height:1;text-decoration:none;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}',
+    '.sa-home{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 13px 0 10px;border-radius:999px;border:2px solid #5A3A2E;background:rgba(255,249,238,.92);color:#5A3A2E;font:inherit;font-weight:900;font-size:13px;line-height:1;text-decoration:none;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}',
     '.sa-home svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:#5A3A2E;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
     '.sa-home:focus-visible{outline:3px solid #5A3A2E;outline-offset:2px}',
     '.sa-back{position:fixed;inset:0;z-index:50;background:rgba(60,36,26,.45);display:flex;flex-direction:column;justify-content:flex-end;font-family:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#5A3A2E;line-height:1.55;text-align:left}',
     '.sa-back[hidden]{display:none}',
-    '.sa-sheet{background:#F8EFDF;border-radius:24px 24px 0 0;width:100%;max-width:520px;margin:0 auto;padding:18px 16px 22px;max-height:88%;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:12px;animation:sa-up .22s ease-out}',
+    '.sa-back,.sa-back *,.sa-float,.sa-float *,.sa-toast{box-sizing:border-box}',   // 有些遊戲沒有設 border-box：面板自己管好，不然會比螢幕寬
+    // 面板：高度不超過畫面（含瀏海、底部橫條）；上半部（說明）自己捲，下半部（按鈕）永遠看得到
+    '.sa-sheet{background:#F8EFDF;border-radius:24px 24px 0 0;width:100%;max-width:520px;margin:0 auto;padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:88%;max-height:min(88dvh,calc(100% - env(safe-area-inset-top,0px) - 8px));overflow:hidden;display:flex;flex-direction:column;gap:12px;animation:sa-up .22s ease-out;outline:none}',
+    '.sa-main{display:flex;flex-direction:column;gap:12px;flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}',
+    '.sa-actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto;max-height:70%;overflow-y:auto;touch-action:pan-y;padding-bottom:1px}',
     '.sa-sheet *{touch-action:pan-y}',
+    '.sa-actions>.sa-btn,.sa-actions>.sa-box{flex:0 0 auto}',
     '@keyframes sa-up{from{transform:translateY(40px);opacity:0}}',
+    // 橫的、又矮的畫面（橫式遊戲）：改成置中的兩欄卡片，左邊說明、右邊按鈕，不用捲就按得到
+    '.sa-back.sa-wide{justify-content:center;align-items:center;padding:8px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px))}',
+    '.sa-wide .sa-sheet{flex-direction:row;align-items:stretch;gap:16px;max-width:780px;max-height:100%;border-radius:22px;padding:14px 16px}',
+    '.sa-wide .sa-main{flex:1.3 1 0;gap:8px}',
+    '.sa-wide .sa-actions{flex:1 1 0;max-height:none;justify-content:center}',
+    '.sa-wide .sa-sheet h2{font-size:17px}',
+    '.sa-wide .sa-sheet p{font-size:13px}',
+    // 放進遊戲指定的容器、或被遊戲轉了 90 度的根節點裡：跟著容器走，不再貼著瀏覽器視窗
+    '.sa-in.sa-back,.sa-in.sa-float,.sa-in.sa-toast{position:absolute}',
+    '.sa-in.sa-float{z-index:2147483000}.sa-in.sa-back{z-index:2147483100}.sa-in.sa-toast{z-index:2147483200}',
+    '.sa-age{font:inherit;font-size:16px;font-weight:700;min-height:44px;padding:6px 12px;border-radius:14px;border:2px solid #5A3A2E;background:#FFF9EE;color:#5A3A2E;width:100%}',
     '.sa-sheet h2{font-size:19px;font-weight:900;margin:0}',
     '.sa-sheet h3{font-size:15px;font-weight:900;margin:0}',
     '.sa-sheet p{font-size:14px;margin:0}',
     '.sa-soft{color:#A08876}',
     '.sa-small{font-size:12px!important}',
     '.sa-small a,.sa-soft a{color:inherit}',
-    '.sa-box{background:#FFF9EE;border:2px dashed #5A3A2E;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}',
+    '.sa-box{background:#FFF9EE;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 0 rgba(90,58,46,.14)}',
     '.sa-slots{font-weight:900;font-size:14px}',
     '.sa-slots b{font-family:"Baloo 2","Chiron GoRound TC",sans-serif;font-size:20px}',
     '.sa-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;cursor:pointer;flex-wrap:wrap}',
@@ -380,28 +462,63 @@
     '.sa-tag{flex:0 0 auto!important;font-size:11px;font-weight:900;background:#F6CE6B;border:2px solid #5A3A2E;border-radius:999px;padding:0 8px;white-space:nowrap}',
     '.sa-g{min-height:44px;display:flex;justify-content:center}',
     '.sa-row{display:flex;gap:8px;flex-wrap:wrap}',
-    '.sa-btn{font:inherit;font-weight:900;font-size:14px;padding:9px 16px;border-radius:999px;border:2px dashed #5A3A2E;background:#FFF9EE;color:#5A3A2E;cursor:pointer;flex:1 1 auto}',
-    '.sa-btn.main{background:#F6CE6B}',
+    '.sa-btn{font:inherit;font-weight:900;font-size:14px;min-height:44px;padding:8px 16px;margin-bottom:3px;border-radius:999px;border:2px solid #5A3A2E;background:#FFF9EE;color:#5A3A2E;cursor:pointer;flex:1 1 auto;box-shadow:0 3px 0 rgba(90,58,46,.22)}',
+    '.sa-btn.main{background:#F6CE6B;box-shadow:0 3px 0 #5A3A2E}',
+    '.sa-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #5A3A2E}',
     '.sa-link{font:inherit;font-size:12px;color:#A08876;text-decoration:underline;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;align-self:flex-start}',
     '.sa-msg{font-size:13px;font-weight:700;min-height:1.2em}',
-    '.sa-card{display:flex;align-items:center;gap:14px;background:#FFF9EE;border-radius:24px;padding:16px 18px;position:relative}',
-    '.sa-card::after{content:"";position:absolute;inset:7px;border:2.5px dashed #5A3A2E;border-radius:18px;pointer-events:none}',
+    '.sa-card{display:flex;align-items:center;gap:14px;background:#FFF9EE;border-radius:22px;padding:14px 16px;position:relative;box-shadow:0 3px 0 rgba(90,58,46,.14)}',
     '.sa-card>div{flex:1;min-width:0;position:relative;z-index:1}',
     '.sa-card h3{font-size:16px;font-weight:900;margin:0}',
     '.sa-card p{font-size:13px;color:#A08876;margin:2px 0 0}',
     '.sa-card .sa-btn{flex:0 0 auto;position:relative;z-index:1}',
     '.sa-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;background:#5A3A2E;color:#FFF9EE;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;border:0;max-width:calc(100% - 32px);text-align:center;pointer-events:none;font-family:"Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif}',
-    '.sa-toast.act{pointer-events:auto;cursor:pointer;text-decoration:underline;border:2px dashed #F6CE6B}',
+    '.sa-toast.act{pointer-events:auto;cursor:pointer;text-decoration:underline;border:2px solid #F6CE6B}',
     '.sa-toast[hidden]{display:none}',
     '@media not all{.sa-sheet{animation:none}}'
   ].join('\n');
   (document.head || document.documentElement).appendChild(css);
 
+  /* ---------- 放在哪個容器裡 ---------- */
+  // 一般是 <body>。橫式遊戲在手機直拿時會把自己的根節點轉 90 度：面板和按鈕要放進那個根節點，才會跟遊戲同一個方向。
+  // 遊戲也可以自己指定：script 標籤的 data-mount="#選擇器"，或在某個元素上加 data-sa-mount。
+  function rotatedRoot() {
+    var kids = document.body ? document.body.children : [], w = window.innerWidth, h = window.innerHeight;
+    for (var i = 0; i < kids.length; i++) {
+      var e = kids[i]; if (/^sa-/.test(e.className || '') || e.id === 'ss-screen') continue;
+      var m = /^matrix\(([^)]+)\)/.exec(getComputedStyle(e).transform || ''); if (!m) continue;
+      var v = m[1].split(',').map(Number);
+      if (Math.abs(v[0]) > 0.02 || Math.abs(v[3]) > 0.02 || Math.abs(Math.abs(v[1]) - 1) > 0.02 || Math.abs(Math.abs(v[2]) - 1) > 0.02) continue;   // 不是轉 ±90 度
+      var r = e.getBoundingClientRect();
+      if (r.width >= w * 0.9 && r.height >= h * 0.9) return e;
+    }
+    return null;
+  }
+  function mountEl() {
+    var e = null;
+    try { e = ds.mount ? document.querySelector(ds.mount) : null; } catch (x) {}
+    return e || document.querySelector('[data-sa-mount]') || rotatedRoot() || document.body;
+  }
+  function place(node) {   // 把我們的元件放進（或搬到）目前該在的容器
+    var m = mountEl();
+    if (node.parentNode !== m) m.appendChild(node);
+    node.classList.toggle('sa-in', m !== document.body);
+    if (m !== document.body && getComputedStyle(m).position === 'static') m.style.position = 'relative';
+    return m;
+  }
+  function replaceAll() {  // 畫面轉向、遊戲重新排版之後：浮動按鈕、面板、提示都搬到對的容器，面板重新判斷要不要用兩欄
+    var list = document.querySelectorAll('.sa-float,.sa-toast');
+    for (var i = 0; i < list.length; i++) place(list[i]);
+    if (back.parentNode) fitSheet();
+  }
+  var replaceT = 0;
+  ['resize', 'orientationchange'].forEach(function (t) { window.addEventListener(t, function () { clearTimeout(replaceT); replaceT = setTimeout(replaceAll, 400); }); });
+
   var toastT;
   function toast(text, action) {   // action：點了要做的事（這時不會自動消失）
     onReady(function () {
       var old = document.querySelector('.sa-toast'); if (old) old.remove();
-      var t = document.body.appendChild(el(action ? 'button' : 'div', 'sa-toast' + (action ? ' act' : ''), text));
+      var t = el(action ? 'button' : 'div', 'sa-toast' + (action ? ' act' : ''), text); place(t);
       clearTimeout(toastT);
       if (action) { t.type = 'button'; t.addEventListener('click', function () { t.remove(); action(); }); }
       else toastT = setTimeout(function () { t.remove(); }, 3200);
@@ -426,17 +543,35 @@
     if (onDismiss) { var f = onDismiss; onDismiss = null; f(); }
     if (was && lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} } lastFocus = null;
   }
-  function mount() { if (!back.parentNode) document.body.appendChild(back); }
+  function mount() { fitSheet(); }
+  // 面板的內容分兩塊：.sa-main（說明，太長時自己捲）和 .sa-actions（按鈕，永遠看得到）。建立時用 act() 標記哪些是按鈕那一塊。
+  function act(node) { node.classList.add('sa-act'); return node; }
+  function arrange() {
+    if (sheet.firstElementChild && sheet.firstElementChild.classList.contains('sa-main')) return;
+    var main = el('div', 'sa-main'), acts = el('div', 'sa-actions');
+    Array.prototype.slice.call(sheet.children).forEach(function (c) { (c.classList.contains('sa-act') ? acts : main).appendChild(c); });
+    sheet.appendChild(main); if (acts.firstChild) sheet.appendChild(acts);
+  }
+  function fitSheet() {   // 放進對的容器，並依容器的形狀決定用直排還是兩欄
+    var m = place(back), w = m === document.body ? window.innerWidth : m.clientWidth, h = m === document.body ? window.innerHeight : m.clientHeight;
+    back.classList.toggle('sa-wide', h <= 520 && w >= h * 1.25);
+  }
   function show() {   // 打開面板：記住原本的焦點，把焦點移進面板；Esc 可以關
+    arrange(); fitSheet();
     if (back.hidden) lastFocus = document.activeElement;
-    back.hidden = false; sheet.tabIndex = -1; sheet.scrollTop = 0;
+    back.hidden = false; sheet.tabIndex = -1;
+    var main = sheet.querySelector('.sa-main'); if (main) main.scrollTop = 0;
     try { sheet.focus({ preventScroll: true }); } catch (e) {}
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !back.hidden) { e.stopPropagation(); close(); } }, true);
   function link(text, id, fn) { var b = el('button', 'sa-link', text); b.type = 'button'; if (id) b.id = id; b.addEventListener('click', fn); return b; }
   function button(text, cls, id, fn) { var b = el('button', 'sa-btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; if (id) b.id = id; b.addEventListener('click', fn); return b; }
 
-  var DISCLOSURE = '勾選代表你明確同意：我們會寄新遊戲與活動通知給你，也可能把你的信箱加密後提供給 Meta、Google 等廣告平台，用來顯示相關廣告或尋找相似的受眾。沒勾也能登入和存檔；我們仍可能偶爾寄遊戲消息給你，你隨時可以在帳號面板關閉。';
+  function mode() { return st.info && st.info.marketingMode === 'optin' ? 'optin' : 'notice'; }
+  function disclosureText() {
+    return mode() === 'optin' ? '勾選代表你明確同意收到新遊戲與活動通知。沒勾也能登入和存檔，你隨時可以在帳號面板關閉。'
+      : '勾選代表你明確同意收到新遊戲與活動通知。沒勾也能登入和存檔；我們仍可能偶爾寄遊戲消息給你，你隨時可以在帳號面板關閉。';
+  }
   // 勾選框＋「勾了送禮物」標籤＋可展開的完整說明（預設收起來）
   function consentBlock(box, id, checked, onChange) {
     var lab = el('label', 'sa-check'), cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = !!checked;
@@ -449,13 +584,20 @@
   function disclosure(box) {
     var more = link('了解我們怎麼使用你的信箱', null, function () { text.hidden = !text.hidden; more.setAttribute('aria-expanded', String(!text.hidden)); });
     more.className += ' sa-more'; more.setAttribute('aria-expanded', 'false');
-    var text = el('p', 'sa-soft sa-small sa-disc', DISCLOSURE); text.hidden = true;
+    var text = el('p', 'sa-soft sa-small sa-disc', disclosureText()); text.hidden = true;
     box.appendChild(more); box.appendChild(text);
+  }
+  /* ---- 年齡（伺服器 AGE_GATE=on 時才有這一步）：只問出生年，不暗示任何門檻；出生年不送出也不保存 ---- */
+  var AGE_WAIT_KEY = 'suising-age-wait', ageBand = null, ageYear = '';
+  function ageBlocked() { return Date.now() - Number(lsGet(AGE_WAIT_KEY) || 0) < 24 * 3600 * 1000; }
+  function bandOf(year) {   // 只有年份，所以取保守的一邊：今年滿 18 的人可能還是 17 歲，算 13–17 那一組
+    var d = new Date().getFullYear() - year;
+    return d < 13 ? 'child' : d <= 18 ? 'teen' : 'adult';
   }
   function setMarketing(state, okText) {
     return req('/api/marketing', { state: state, ver: MKT_VER, source: 'account_panel' }).then(function (r) {
       if (!r || !r.ok) { toast('沒有改成功，晚點再試。'); render(); return; }
-      st.user.marketing = r.marketing; toast(okText); render(); maybeReward();
+      st.user.marketing = r.marketing; toast(okText); render(); show(); maybeReward();
     });
   }
 
@@ -463,55 +605,86 @@
     sheet.textContent = '';
     var s = st.info, u = st.user;
     if (u) { renderAccount(u); return; }
-    // ---- 登入面板：標題、一句話、名額、同意區塊、Google 按鈕、條款、先不要 ----
+    // ---- 登入面板：標題、一句話、名額、（出生年）、同意區塊 ｜ Google 按鈕、條款、先不要 ----
+    var gate = !!(s && s.ageGate), later = reason === 'remind' || reason === 'home' ? '先不要，繼續玩' : '先不要';
     var t = el('h2', null, reason === 'remind' ? '玩到這裡了，要不要把進度存起來？' : reason === 'home' ? '登入並保存' : '登入保存進度'); t.id = 'sa-title'; sheet.appendChild(t);
+    if (gate && (ageBand === 'child' || ageBlocked())) {   // 未滿 13：不出現登入按鈕，24 小時內再打開也一樣，不重問
+      var no = el('p', null, '你可以不登入繼續玩，進度會留在這台裝置上。'); no.id = 'sa-age-no'; sheet.appendChild(no);
+      if (reason === 'home') sheet.appendChild(act(button('直接回首頁', null, 'sa-home-go', goHome)));
+      sheet.appendChild(act(button('好', 'main', 'sa-later', close)));
+      arrange(); return;
+    }
     sheet.appendChild(el('p', null, '不登入也能玩，但進度只存在這台裝置；用 Google 登入後，換手機也拿得回來。'));
     var slots = el('div', 'sa-box');
     var line = el('div', 'sa-slots'); line.id = 'sa-slots';
     if (s && s.left > 0) { line.appendChild(document.createTextNode('目前暫時只開放 ' + s.cap + ' 個名額，還剩 ')); line.appendChild(el('b', null, String(s.left))); line.appendChild(document.createTextNode(' 個。')); }
     else line.textContent = '目前暫時只開放 ' + (s ? s.cap : 100) + ' 個名額，已經滿了。之前登入過的人仍然可以登入。';
     slots.appendChild(line);
-    consentBlock(slots, 'sa-mkt-new', false, null);
+    if (gate) {
+      var lab = el('label', 'sa-check'); lab.style.flexDirection = 'column'; lab.style.gap = '6px'; lab.appendChild(el('span', null, '你是哪一年出生的？'));
+      var sel = el('select', 'sa-age'); sel.id = 'sa-age';
+      sel.appendChild(el('option', null, '請選擇')).value = '';
+      for (var y = new Date().getFullYear(), n = 0; n <= 100; n++) sel.appendChild(el('option', null, String(y - n))).value = String(y - n);
+      sel.value = ageYear;
+      sel.addEventListener('change', function () {
+        ageYear = sel.value; ageBand = ageYear ? bandOf(Number(ageYear)) : null;
+        if (ageBand === 'child') { lsSet(AGE_WAIT_KEY, String(Date.now())); ageYear = ''; }
+        render(reason); show();
+      });
+      lab.appendChild(sel); slots.appendChild(lab);
+    }
+    var ready = !gate || ageBand === 'teen' || ageBand === 'adult';
+    if (ready && ageBand !== 'teen') {
+      consentBlock(slots, 'sa-mkt-new', false, null);
+      if (!gate) { var age = el('p', 'sa-soft sa-small', '登入限 13 歲以上。未滿 18 歲請不要勾選通知。'); age.id = 'sa-age-note'; slots.appendChild(age); }
+    }
     sheet.appendChild(slots);
-    var g = el('div', 'sa-g'); g.id = 'sa-google'; sheet.appendChild(g);
-    var m = el('p', 'sa-msg'); m.id = 'sa-msg'; sheet.appendChild(m);
-    var note = el('p', 'sa-soft sa-small'); note.id = 'sa-terms';
-    var a1 = el('a', null, '服務條款'); a1.href = 'https://suising.com/terms'; a1.target = '_blank'; a1.rel = 'noopener';
-    var a2 = el('a', null, '隱私權說明'); a2.href = '/privacy';
-    note.appendChild(document.createTextNode('登入即表示同意')); note.appendChild(a1); note.appendChild(document.createTextNode('與')); note.appendChild(a2);
-    note.appendChild(document.createTextNode('，包含收到我們的遊戲與活動消息；可以隨時在帳號面板關閉。'));
-    sheet.appendChild(note);
-    if (reason === 'home') sheet.appendChild(button('不用，直接回首頁', null, 'sa-home-go', goHome));
-    sheet.appendChild(button(reason === 'remind' || reason === 'home' ? '先不要，繼續玩' : '先不要', null, 'sa-later', function () { lsSet(REMIND_KEY, String(Date.now())); close(); }));
-    loadGoogle().then(function () {
-      if (!st.gsi || !document.getElementById('sa-google')) { m.textContent = 'Google 登入按鈕載入失敗，重新整理頁面再試。'; return; }
-      google.accounts.id.renderButton(g, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW' });
-    });
+    if (ready) {
+      var g = act(el('div', 'sa-g')); g.id = 'sa-google'; sheet.appendChild(g);
+      var m = act(el('p', 'sa-msg')); m.id = 'sa-msg'; sheet.appendChild(m);
+      var note = act(el('p', 'sa-soft sa-small')); note.id = 'sa-terms';
+      var a2 = el('a', null, '隱私權說明與使用規則'); a2.href = '/privacy';
+      note.appendChild(document.createTextNode('登入即表示同意')); note.appendChild(a2);
+      note.appendChild(document.createTextNode(mode() === 'optin' ? '。' : '，包含收到我們的遊戲與活動消息；可以隨時在帳號面板關閉。'));
+      sheet.appendChild(note);
+      loadGoogle().then(function () {
+        if (!st.gsi || !document.getElementById('sa-google')) { m.textContent = 'Google 登入按鈕載入失敗，重新整理頁面再試。'; return; }
+        google.accounts.id.renderButton(g, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW' });
+      });
+    }
+    if (reason === 'home') sheet.appendChild(act(button('不用，直接回首頁', null, 'sa-home-go', goHome)));
+    sheet.appendChild(act(button(later, null, 'sa-later', function () { lsSet(REMIND_KEY, String(Date.now())); close(); })));
+    arrange();
   }
   function renderAccount(u) {
     var h = el('h2', null, '嗨，' + (u.name || '賴床的人')); h.id = 'sa-title'; sheet.appendChild(h);
     sheet.appendChild(el('p', null, '進度會自動保存，換手機用同一個 Google 帳號登入就拿得回來。'));
     var box = el('div', 'sa-box');
     box.appendChild(el('p', 'sa-soft', '登入信箱：' + u.email));
-    var on = u.marketing !== 'off';
-    var lab = el('label', 'sa-check'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'sa-mkt'; cb.checked = on;
-    lab.appendChild(cb); lab.appendChild(el('span', null, '接收遊戲與活動消息'));
-    cb.addEventListener('change', function () {
-      cb.disabled = true;
-      if (cb.checked) setMarketing('explicit', '好，有新遊戲和好康會通知你。');
-      else setMarketing('off', '好，不會再寄消息給你，信箱也不會用於廣告。');
-    });
-    box.appendChild(lab);
-    var status = el('p', 'sa-soft sa-small', u.marketing === 'explicit' ? '你已勾選同意' : u.marketing === 'notice' ? '依登入說明接收，可隨時關閉' : '已關閉：不會寄消息給你，信箱也不會用於廣告。');
-    status.id = 'sa-mkt-status'; box.appendChild(status);
-    if (u.marketing === 'notice') consentBlock(box, 'sa-mkt-up', false, function (c) { c.disabled = true; setMarketing('explicit', '好，有新遊戲和好康會通知你。'); });
-    else disclosure(box);
-    if (REWARD) { var rw = el('p', 'sa-small', '這個遊戲的禮物：' + REWARD + (st.info && st.info.rewarded ? '（已經送出）' : u.marketing === 'explicit' ? '' : '（勾選「有新遊戲和好康時通知我」後送出）')); rw.id = 'sa-reward'; box.appendChild(rw); }
+    if (u.teen) { var tn = el('p', 'sa-soft sa-small', '這個帳號不會收到遊戲與活動消息。'); tn.id = 'sa-mkt-status'; box.appendChild(tn); }
+    else {
+      // 開關：明確同意、未拒絕＝開；未同意、已拒絕＝關。關掉＝已拒絕；打開＝明確同意（是使用者自己選的）。
+      var on = u.marketing === 'explicit' || u.marketing === 'notice';
+      var lab = el('label', 'sa-check'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'sa-mkt'; cb.checked = on;
+      lab.appendChild(cb); lab.appendChild(el('span', null, '接收遊戲與活動消息'));
+      if (!on) lab.appendChild(el('span', 'sa-tag', '勾了送禮物'));
+      cb.addEventListener('change', function () {
+        cb.disabled = true;
+        if (cb.checked) setMarketing('explicit', '好，有新遊戲和好康會通知你。');
+        else setMarketing('off', '好，不會再寄消息給你。');
+      });
+      box.appendChild(lab);
+      var status = el('p', 'sa-soft sa-small', u.marketing === 'explicit' ? '你已勾選同意' : u.marketing === 'notice' ? '依登入說明接收，可隨時關閉' : u.marketing === 'off' ? '已關閉：不會寄消息給你。' : '沒有開啟：不會寄消息給你。');
+      status.id = 'sa-mkt-status'; box.appendChild(status);
+      if (u.marketing === 'notice') consentBlock(box, 'sa-mkt-up', false, function (c) { c.disabled = true; setMarketing('explicit', '好，有新遊戲和好康會通知你。'); });
+      else disclosure(box);
+      if (REWARD) { var rw = el('p', 'sa-small', '這個遊戲的禮物：' + REWARD + (st.info && st.info.rewarded ? '（已經送出）' : u.marketing === 'explicit' ? '' : '（勾選通知後送出）')); rw.id = 'sa-reward'; box.appendChild(rw); }
+    }
     sheet.appendChild(box);
-    var msg = el('p', 'sa-msg'); msg.id = 'sa-msg'; sheet.appendChild(msg);
+    var msg = act(el('p', 'sa-msg')); msg.id = 'sa-msg'; sheet.appendChild(msg);
     if (engine && engine.state === 'broken') msg.textContent = '這台裝置無法同步（瀏覽器不讓網站存資料）。';
     if (engine && engine.state === 'toobig') msg.textContent = '存檔太大，無法同步。';
-    var row = el('div', 'sa-row');
+    var row = act(el('div', 'sa-row'));
     row.appendChild(button('現在存一次', 'main', 'sa-save-now', function () {
       if (!engine) { msg.textContent = '進到遊戲裡才有進度可以存。'; return; }
       engine.resume();
@@ -554,8 +727,12 @@
   function homeClick(e) {
     flushGame();
     if (!st.info || !st.info.clientId) return;                 // 沒有登入功能：讓連結照常回首頁
+    if (!st.user) {
+      if (engine) engine.observe();
+      if (!hasProgress()) return;                              // 還沒有任何進度：不用問，直接回首頁
+      e.preventDefault(); openHomeSheet(); return;
+    }
     e.preventDefault();
-    if (!st.user) { openHomeSheet(); return; }
     if (!engine || engine.state !== 'idle') { goHome(); return; }
     // 已登入：先上傳一次（照一般規則比對 rev），最多等 3 秒
     var gone = false, leave = function (text, wait) { if (gone) return; gone = true; toast(text); setTimeout(goHome, wait); };
@@ -572,26 +749,91 @@
     var t = el('h2', null, '要回首頁了，進度要存起來嗎？'); t.id = 'sa-title'; sheet.appendChild(t);
     sheet.appendChild(el('p', null, '現在的進度只存在這台裝置的瀏覽器裡。登入後會另外保存一份，換手機也拿得回來。'));
     var s = st.info;
-    if (s.left > 0) sheet.appendChild(button('登入並保存', 'main', 'sa-home-login', function () { render('home'); homeAfterLogin = true; show(); }));
-    else { var full = el('div', 'sa-box'); full.id = 'sa-home-full'; full.appendChild(el('div', 'sa-slots', '目前暫時只開放 ' + s.cap + ' 個名額，已經滿了。之前登入過的人仍然可以登入。'));
+    if (s.left > 0) sheet.appendChild(act(button('登入並保存', 'main', 'sa-home-login', function () { render('home'); homeAfterLogin = true; show(); })));
+    else { var full = act(el('div', 'sa-box')); full.id = 'sa-home-full'; full.appendChild(el('div', 'sa-slots', '目前暫時只開放 ' + s.cap + ' 個名額，已經滿了。之前登入過的人仍然可以登入。'));
       full.appendChild(button('我之前登入過', null, 'sa-home-login', function () { render('home'); homeAfterLogin = true; show(); })); sheet.appendChild(full); }
-    sheet.appendChild(button('不用，直接回首頁', null, 'sa-home-go', goHome));
-    sheet.appendChild(button('繼續玩', null, 'sa-home-stay', close));
+    sheet.appendChild(act(button('不用，直接回首頁', null, 'sa-home-go', goHome)));
+    sheet.appendChild(act(button('繼續玩', null, 'sa-home-stay', close)));
     show();
   }
+  // 遊戲自己的「回首頁」連結（href="/" 或 https://play.suising.com/）：不另外加按鈕，直接攔下來走同一套流程。
+  // 用 document 的捕獲階段監聽，遊戲之後才加進頁面的連結也算。
+  function isHomeLink(a) {
+    try {
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return false;
+      var u = new URL(a.getAttribute('href'), location.href);
+      return (u.origin === location.origin || u.hostname === 'play.suising.com') && u.pathname === '/' && !u.search;
+    } catch (e) { return false; }
+  }
+  if (GAME) document.addEventListener('click', function (e) {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (a && isHomeLink(a)) homeClick(e);
+  }, true);
+  function hasHomeLink() {
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) if (as[i].id !== 'sa-home' && !as[i].closest('.ss-screen') && isHomeLink(as[i])) return true;   // 開始畫面上的「回首頁」不算，那張畫面會收起來
+    return false;
+  }
+  // 浮動按鈕放哪個角落：沒有指定時，看四個角落哪個沒有被遊戲的畫面元件佔住（滿版的背景、畫布不算）。
+  var CORNER = /^(top|bottom)-(left|right)(?::\d{1,3})?$/;
+  // 做法：把畫面上「看得到的小元件」（文字、按鈕、圖）的位置量一遍，看按鈕要放的那一塊有沒有疊到。
+  // 不用 elementsFromPoint：遊戲開著說明卡時，底下的介面常被設成點不到，會被誤判成空的。
+  function visibleBoxes() {
+    var out = [], w = window.innerWidth, h = window.innerHeight, all = document.body.querySelectorAll('*');
+    for (var i = 0; i < all.length && i < 3000; i++) {
+      var e = all[i], leaf = !e.firstElementChild || /^(A|BUTTON|INPUT|SELECT|TEXTAREA|CANVAS|IMG|svg|VIDEO)$/.test(e.tagName);
+      if (!leaf) { for (var n = e.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) { leaf = true; break; } }
+      if (!leaf || /^(SCRIPT|STYLE|TEMPLATE)$/.test(e.tagName) || e.closest('.ss-screen,.ss-tut,.sa-back,.sa-probe')) continue;
+      var r = e.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.width * r.height >= 0.35 * w * h) continue;      // 看不到的、或滿版的背景和畫布
+      if (r.bottom < 0 || r.right < 0 || r.top > h || r.left > w) continue;
+      var cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      out.push(r);
+    }
+    return out;
+  }
+  // 先試四個角落；都被佔住就沿著邊往畫面裡面推（每次 52px，最多推到畫面高度的四成）。都不行回傳 null。
+  function pickCorner(order) {
+    var probe = null;
+    try {
+      var boxes = visibleBoxes(), m = mountEl(), w = window.innerWidth, h = window.innerHeight;
+      var mh = m === document.body ? h : m.clientHeight;
+      // 用一顆看不見的假按鈕實際擺上去量位置：容器被轉了 90 度時，角落對應到螢幕上的哪裡也跟著對
+      probe = floater('top-left', 'top-left'); probe.className += ' sa-probe'; probe.style.cssText = 'visibility:hidden;width:100px;height:48px;max-width:none'; place(probe);
+      for (var off = 0; off <= mh * 0.4; off += 52) {
+        for (var i = 0; i < order.length; i++) {
+          var c = order[i], top = c.indexOf('top') === 0;
+          probe.className = 'sa-float sa-probe ' + c + (m !== document.body ? ' sa-in' : ''); probe.style.marginTop = top ? off + 'px' : ''; probe.style.marginBottom = top ? '' : off + 'px';
+          var p = probe.getBoundingClientRect(), free = p.left >= 0 && p.top >= 0 && p.right <= w && p.bottom <= h;
+          for (var j = 0; j < boxes.length && free; j++) { var r = boxes[j]; if (r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top) free = false; }
+          if (free) { probe.remove(); return c + (off ? ':' + off : ''); }
+        }
+      }
+    } catch (e) {}
+    if (probe) probe.remove();
+    return null;
+  }
+  var placeDone, placed = new Promise(function (r) { placeDone = r; });
   function mountHome() {
-    if (!GAME) return;                                         // 只有遊戲頁才有；首頁、管理頁、隱私頁沒有
+    if (!GAME) { placeDone(); return; }                        // 只有遊戲頁才有；首頁、管理頁、隱私頁沒有
+    var slot = document.querySelector('[data-sa-home]');
+    if (!slot && hasHomeLink()) { placeDone(); return; }       // 遊戲已經有自己的回首頁連結：只攔截，不加第二顆
     var a = el('a', 'sa-home'); a.href = '/'; a.id = 'sa-home'; a.setAttribute('aria-label', '返回首頁');
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10M10.5 19.5v-5h3v5'); svg.appendChild(path);
     a.appendChild(svg); a.appendChild(el('span', null, '首頁'));
-    a.addEventListener('click', homeClick);
     ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) { a.addEventListener(t, function (e) { e.stopPropagation(); }); });
-    var slot = document.querySelector('[data-sa-home]');
-    if (!slot) { slot = floater(ds.home, 'top-left'); slot.style.maxWidth = 'none'; document.body.appendChild(slot); }
+    if (!slot) {
+      slot = floater(CORNER.test(ds.home || '') ? ds.home : pickCorner(['top-left', 'top-right', 'bottom-left', 'bottom-right']), 'top-left');
+      slot.style.maxWidth = 'none'; place(slot);
+    }
     slot.textContent = ''; slot.appendChild(a);
+    placeDone();
   }
-  onReady(mountHome);
+  // 有指定位置就馬上放；沒指定就等畫面出來（遊戲通常在載入時才把介面畫好）再挑角落
+  onReady(function () { if (!GAME || document.querySelector('[data-sa-home]') || CORNER.test(ds.home || '')) mountHome(); else setTimeout(mountHome, 350); });
 
   // 兩邊都有進度、又沒有分數可以比：問玩家。沒被選到的那份會留著，可以還原。
   function askFork(info) {
@@ -601,15 +843,15 @@
         var done = function (v) { onDismiss = null; back.hidden = true; resolve(v); };
         var t = el('h2', null, '哪一份要留？'); t.id = 'sa-title'; sheet.appendChild(t);
         sheet.appendChild(el('p', null, info.kind === 'first' ? '你的帳號裡已經有一份進度，這台裝置上也有一份。' : '這台裝置和帳號裡的進度各自往前玩了，內容不一樣。'));
-        var a = el('div', 'sa-box'); a.id = 'sa-fork-cloud';
+        var a = act(el('div', 'sa-box')); a.id = 'sa-fork-cloud';
         a.appendChild(el('h3', null, '帳號裡的進度')); a.appendChild(el('p', 'sa-soft', '上次遊玩：' + fmtWhen(info.cloud.playedAt || info.cloud.updatedAt) + '（別台裝置存的）'));
         a.appendChild(button('用帳號裡的進度', 'main', 'sa-pick-cloud', function () { done('cloud'); }));
-        var b = el('div', 'sa-box'); b.id = 'sa-fork-local';
+        var b = act(el('div', 'sa-box')); b.id = 'sa-fork-local';
         b.appendChild(el('h3', null, '這台裝置的進度')); b.appendChild(el('p', 'sa-soft', '上次遊玩：' + (info.localPlayedAt ? fmtWhen(info.localPlayedAt) : '登入之前')));
         b.appendChild(button('用這台裝置的進度', 'main', 'sa-pick-local', function () { done('local'); }));
         sheet.appendChild(a); sheet.appendChild(b);
         sheet.appendChild(el('p', 'sa-soft sa-small', '沒被選到的那一份會先留著，之後可以在帳號面板按「還原上一份進度」換回來。'));
-        sheet.appendChild(button('先不要決定', null, 'sa-pick-later', function () { done('later'); }));
+        sheet.appendChild(act(button('先不要決定', null, 'sa-pick-later', function () { done('later'); })));
         onDismiss = function () { resolve('later'); };
         show();
       });
@@ -635,7 +877,9 @@
     if (st.busy) return Promise.resolve(); st.busy = true;
     var cb = document.getElementById('sa-mkt-new'), msg = document.getElementById('sa-msg');
     if (msg) msg.textContent = '登入中……';
-    return req('/api/login', { credential: credential, marketing: !!(cb && cb.checked && !back.hidden), ver: MKT_VER, game: GAME }).then(function (r) {
+    var body = { credential: credential, marketing: !!(cb && cb.checked && !back.hidden), ver: MKT_VER, game: GAME };
+    if (st.info && st.info.ageGate && (ageBand === 'teen' || ageBand === 'adult')) body.ageBand = ageBand;   // 只送分類，不送出生年
+    return req('/api/login', body).then(function (r) {
       st.busy = false;
       if (!r) { if (msg) msg.textContent = '連不上伺服器，晚點再試。'; return; }
       if (!r.ok) { if (msg) msg.textContent = r.message || '登入沒有成功。'; if (r.error === 'full') refreshInfo(); return; }
@@ -655,11 +899,12 @@
 
   /* ---------- 頁面上的按鈕和卡片 ---------- */
   function changed() {
-    onReady(function () {
+    placed.then(function () {
       if (!st.info || !st.info.clientId) return;   // 登入功能沒開：什麼都不顯示
       if (GAME && ds.chip !== 'none' && !document.querySelector('[data-sa-slot]')) {   // 遊戲沒有留位置：浮在角落
-        var f = floater(ds.chip, 'top-right');
-        f.appendChild(el('span')).setAttribute('data-sa-slot', ''); document.body.appendChild(f);
+        var spot = CORNER.test(ds.chip || '') ? ds.chip : pickCorner(['top-right', 'top-left', 'bottom-right', 'bottom-left']);
+        // 整個畫面都找不到空位就不放浮動的帳號按鈕（登入仍可從「回首頁」的詢問和遊玩中的提醒進去）
+        if (spot) { var f = floater(spot, 'top-right'); f.appendChild(el('span')).setAttribute('data-sa-slot', ''); place(f); }
       }
       var bad = engine && st.user ? (engine.state === 'broken' ? '這台裝置無法同步' : engine.state === 'toobig' ? '存檔太大，無法同步' : '') : '';
       document.querySelectorAll('[data-sa-slot]').forEach(function (slot) {
@@ -693,7 +938,7 @@
   // 一行接法的遊戲要寫了 data-reward（或呼叫過 onReward）才會去領，免得沒有禮物的遊戲白白用掉領取資格；
   // 進階接法（SuisingGame）的遊戲一律會領，遊戲自己聽 suising:reward 事件決定送什麼。
   function maybeReward() {
-    if (!GAME || !st.user || st.user.marketing !== 'explicit' || !st.info || st.info.rewarded || rewardBusy) return;
+    if (!GAME || !st.user || st.user.teen || st.user.marketing !== 'explicit' || !st.info || st.info.rewarded || rewardBusy) return;
     if (MODE !== 'api' && !REWARD && !rewardFns.length) return;
     if (engine && /^(reloading|asking|offer)$/.test(engine.state)) return;   // 進度還沒定下來：等下一次
     rewardBusy = true;
@@ -726,7 +971,7 @@
       if (st.user) { clearInterval(t); return; }
       if (played < REMIND_AFTER_MS || !back.hidden) return;
       if (!st.info || st.info.left <= 0) return;
-      if (Date.now() - Number(lsGet(REMIND_KEY) || 0) < REMIND_EVERY_MS) { clearInterval(t); return; }
+      if (Date.now() - Number(lsGet(REMIND_KEY) || 0) < REMIND_EVERY_MS || (st.info.ageGate && ageBlocked())) { clearInterval(t); return; }
       if (!hasProgress()) return;
       clearInterval(t); lsSet(REMIND_KEY, String(Date.now())); open('remind');
     }, 5000);
@@ -765,7 +1010,7 @@
     st.info = me; st.user = me.user || null;
     if (me.gameUnknown && window.console) console.warn('[account.js] games.json 裡沒有「' + GAME + '」，這個遊戲不會同步。');
     changed();
-    if (st.user && engine) engine.sync('load', me).then(afterSync);
+    onReady(function () { if (st.user && engine) engine.sync('load', me).then(afterSync); });   // 等頁面讀完：自動模式要先確定遊戲有沒有設定 SuisingGame
     scheduleRemind();
     return true;
   }).catch(function () { return false; });   // 沒有後端（例如預覽頁）就當作沒這個功能

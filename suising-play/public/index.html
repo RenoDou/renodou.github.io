@@ -87,6 +87,8 @@ footer{font-size:13px;color:var(--soft);text-align:center}
     </div>
   </header>
 
+  <div data-sa-card hidden></div>
+
   <ul class="games">
     <li><a class="game" href="/duvet">
       <span class="icon i-pink"><svg viewBox="0 0 64 64" aria-hidden="true">
@@ -124,7 +126,9 @@ footer{font-size:13px;color:var(--soft);text-align:center}
     <span>下一個遊戲還在睡。醒了會出現在這裡。</span>
   </div>
 
-  <footer>進度存在你這台裝置的瀏覽器裡，換裝置不會跟著走。</footer>
+  <footer>不登入也能玩，進度存在這台裝置的瀏覽器裡。<span id="acct-note" hidden>登入後會另外保存一份。<a href="/privacy" style="color:inherit">隱私權說明</a></span></footer>
 </main>
+<script src="/account.js"></script>
+<script>SuisingAccount.ready.then(function(ok){if(ok){document.querySelector("[data-sa-card]").hidden=false;document.getElementById("acct-note").hidden=false}});</script>
 </body>
 </html>

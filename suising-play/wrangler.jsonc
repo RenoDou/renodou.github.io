@@ -1,0 +1,32 @@
+{
+  // 水星小遊戲站：獨立於放貸站（lazylend-client）。靜態檔 + /api/* 的 Google 登入與雲端存檔。
+  // 第一次設定：
+  //   1. npx wrangler kv namespace create SAVES，把回傳的 id 填到下面 kv_namespaces。
+  //   2. 把 Google OAuth 用戶端 ID 填到 vars.GOOGLE_CLIENT_ID（這是公開資訊，不是密鑰）。
+  //   3. 把管理者的 Google 信箱填到 vars.ADMIN_EMAILS。
+  // 部署：在本資料夾跑 npx wrangler deploy
+  "name": "suising-play",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-17",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+    // 只有 /api/* 會進到 worker，其餘直接給靜態檔，不耗用 worker 請求數
+    "run_worker_first": ["/api/*"]
+  },
+  "kv_namespaces": [
+    { "binding": "SAVES", "id": "<填入 wrangler kv namespace create SAVES 回傳的 id>" }
+  ],
+  "vars": {
+    "GOOGLE_CLIENT_ID": "<填入 Google OAuth 用戶端 ID，結尾是 .apps.googleusercontent.com>",
+    // 可以看 /admin 的 Google 信箱，多個用逗號分隔
+    "ADMIN_EMAILS": "<填入管理者的 Google 信箱>"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "play.suising.com", "custom_domain": true }
+  ]
+}

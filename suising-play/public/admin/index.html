@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>遊樂場管理頁</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* 管理頁：上面四個數字，下面一張可排序、可搜尋的名單。和遊樂場同一塊奶油布，但以好讀為主。 */
+:root{
+  --cloth:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--yellow:#F6CE6B;--good:#3E8E6B;
+  --font:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--cloth);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 56px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;font-weight:900}
+a{color:inherit}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:var(--patch);border:2px dashed var(--ink);border-radius:18px;padding:12px 14px}
+.tile b{display:block;font-family:var(--num);font-weight:800;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--soft);font-weight:700}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools input{flex:1 1 200px;font:inherit;padding:8px 14px;border-radius:999px;border:2px dashed var(--ink);background:var(--patch);color:var(--ink)}
+button,.btn{font:inherit;font-weight:900;font-size:14px;padding:8px 16px;border-radius:999px;border:2px dashed var(--ink);background:var(--patch);color:var(--ink);cursor:pointer;text-decoration:none}
+button.main{background:var(--yellow)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.wrap{overflow-x:auto;background:var(--patch);border:2px dashed var(--ink);border-radius:18px}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1.5px dashed rgba(90,58,46,.3);white-space:nowrap}
+th{font-size:12px;color:var(--soft);font-weight:900;cursor:pointer;user-select:none}
+th[aria-sort="ascending"]::after{content:" ↑"}th[aria-sort="descending"]::after{content:" ↓"}
+td.n{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+th.n{text-align:right}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;font-size:12px;font-weight:900;border-radius:999px;padding:0 9px;border:2px solid var(--ink)}
+.pill.yes{background:var(--yellow)}.pill.no{border-style:dashed;color:var(--soft);border-color:var(--soft)}
+.state{background:var(--patch);border:2px dashed var(--ink);border-radius:18px;padding:22px;text-align:center;font-weight:700;display:flex;flex-direction:column;gap:12px;align-items:center}
+.note{font-size:13px;color:var(--soft)}
+[hidden]{display:none!important}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>遊樂場管理頁</h1>
+    <span data-sa-slot></span>
+  </header>
+
+  <div class="state" id="state">讀取中……</div>
+
+  <div id="board" hidden>
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="tiles">
+        <div class="tile"><b id="t-users">0</b><span id="t-cap">已註冊 / 100 名額</span></div>
+        <div class="tile"><b id="t-mkt">0</b><span>同意收行銷信</span></div>
+        <div class="tile"><b id="t-active">0</b><span>最近 7 天有存檔</span></div>
+        <div class="tile"><b id="t-new">0</b><span>最近 7 天新註冊</span></div>
+      </div>
+      <div class="tools">
+        <input id="q" type="search" placeholder="搜尋名字、信箱或地區" aria-label="搜尋名字、信箱或地區">
+        <button class="main" id="csv-mkt" type="button">下載行銷名單（只含同意者）</button>
+        <button id="csv-all" type="button">下載全部名單</button>
+        <button id="reload" type="button">重新整理</button>
+      </div>
+      <div class="wrap">
+        <table>
+          <thead><tr>
+            <th data-k="name">名字</th><th data-k="email">信箱</th><th data-k="place">地區</th><th data-k="marketing">行銷信</th>
+            <th data-k="created">註冊時間</th><th data-k="lastLogin">上次登入</th><th data-k="updated">上次存檔</th>
+            <th class="n" data-k="duvet">養成能量</th><th class="n" data-k="coin">推幣累積</th><th class="n" data-k="wins">推幣勝場</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="note">地區是登入當下由連線推得的大概位置（國家和城市），不是對方填的資料，用 VPN 的人會不準。行銷信只能寄給「同意」的人。<a href="/">回遊樂場</a></p>
+    </div>
+  </div>
+</main>
+
+<script src="/account.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let users=[],cap=100,sortK='created',sortDir=-1;
+const day=86400000;
+const fmtT=t=>t?new Date(t).toLocaleString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+const fmtN=n=>{n=Math.floor(n||0);if(n<10000)return n.toLocaleString('en-US');for(const [v,u] of [[1e12,'兆'],[1e8,'億'],[1e4,'萬']])if(n>=v){const x=n/v;return (x>=100?x.toFixed(0):x.toFixed(1))+u}};
+const place=u=>[u.country,u.city].filter(Boolean).join(' · ')||'—';
+const val=(u,k)=>k==='place'?place(u):k==='duvet'?(u.games.duvet||{}).total||0:k==='coin'?(u.games['duvet-coin']||{}).total||0:k==='wins'?(u.games['duvet-coin']||{}).wins||0:k==='marketing'?(u.marketing?1:0):u[k];
+function state(text,withLogin){const s=$('state');s.textContent='';s.appendChild(document.createTextNode(text));
+  if(withLogin){const b=document.createElement('button');b.className='main';b.type='button';b.textContent='用 Google 登入';b.onclick=()=>SuisingAccount.open();s.appendChild(b)}
+  s.hidden=false;$('board').hidden=true}
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=users.filter(u=>!q||(u.name+' '+u.email+' '+place(u)).toLowerCase().includes(q))
+    .sort((a,b)=>{const x=val(a,sortK),y=val(b,sortK);return (typeof x==='string'?x.localeCompare(y,'zh-Hant'):x-y)*sortDir});
+  const tb=$('rows');tb.textContent='';
+  for(const u of list){
+    const tr=document.createElement('tr');
+    const cells=[[u.name||'—'],[u.email],[place(u)],null,[fmtT(u.created)],[fmtT(u.lastLogin)],[fmtT(u.updated)],[fmtN(val(u,'duvet')),'n'],[fmtN(val(u,'coin')),'n'],[String(val(u,'wins')),'n']];
+    cells.forEach(c=>{const td=document.createElement('td');
+      if(!c){const p=document.createElement('span');p.className='pill '+(u.marketing?'yes':'no');p.textContent=u.marketing?'同意':'未同意';td.appendChild(p)}
+      else{td.textContent=c[0];if(c[1])td.className=c[1]}
+      tr.appendChild(td)});
+    tb.appendChild(tr);
+  }
+  if(!list.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=10;td.textContent=users.length?'沒有符合的人。':'還沒有人註冊。';td.style.color='var(--soft)';tr.appendChild(td);tb.appendChild(tr)}
+  document.querySelectorAll('th').forEach(th=>{if(th.dataset.k===sortK)th.setAttribute('aria-sort',sortDir>0?'ascending':'descending');else th.removeAttribute('aria-sort')});
+  const now=Date.now();
+  $('t-users').textContent=users.length;$('t-cap').textContent='已註冊 / '+cap+' 名額';
+  $('t-mkt').textContent=users.filter(u=>u.marketing).length;
+  $('t-active').textContent=users.filter(u=>now-u.updated<7*day).length;
+  $('t-new').textContent=users.filter(u=>now-u.created<7*day).length;
+}
+function csv(onlyMkt){
+  const rows=[['名字','信箱','地區','同意行銷信','同意時間','註冊時間','上次登入','上次存檔','養成能量','推幣累積','推幣勝場']];
+  users.filter(u=>!onlyMkt||u.marketing).forEach(u=>rows.push([u.name,u.email,place(u),u.marketing?'是':'否',u.marketing?fmtT(u.marketingAt):'',fmtT(u.created),fmtT(u.lastLogin),fmtT(u.updated),val(u,'duvet'),val(u,'coin'),val(u,'wins')]));
+  const text='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  a.download=(onlyMkt?'行銷名單':'全部名單')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
+}
+async function load(){
+  if(!SuisingAccount.user()){state('這一頁只有管理者看得到。請先登入。',true);return}
+  state('讀取名單中……');
+  let r;try{r=await (await fetch('/api/admin/users',{credentials:'same-origin'})).json()}catch(e){state('連不上伺服器，晚點再試。');return}
+  if(!r.ok){state(r.error==='not_admin'?'這個帳號沒有管理權限。管理者信箱要設定在 ADMIN_EMAILS。':(r.message||'讀不到名單。'),r.error==='not_signed_in');return}
+  users=r.users;cap=r.cap;$('state').hidden=true;$('board').hidden=false;render();
+}
+$('q').addEventListener('input',render);
+$('csv-mkt').onclick=()=>csv(true);$('csv-all').onclick=()=>csv(false);$('reload').onclick=load;
+document.querySelector('thead').addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;if(sortK===th.dataset.k)sortDir=-sortDir;else{sortK=th.dataset.k;sortDir=['name','email','place'].includes(sortK)?1:-1}render()});
+SuisingAccount.ready.then(ok=>{if(!ok){state('帳號功能還沒啟用。');return}load();SuisingAccount.onChange(load)});
+</script>
+</body>
+</html>

@@ -47,6 +47,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .energy{font-family:var(--font-num);font-weight:800;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px}
 .energy i{font-style:normal;font-size:16px}.energy i:nth-child(odd){font-size:22px}.energy i:nth-child(4n){font-size:13px}
 .rate{font-family:var(--font-num);font-weight:600;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.top-row{align-items:flex-start}
 .stage-row{display:flex;align-items:center;gap:10px}
 .stage-name{font-weight:900;font-size:15px;white-space:nowrap}
 .bar{flex:1;height:10px;border-radius:5px;border:2px dashed var(--ink);overflow:hidden;background:var(--patch)}
@@ -140,7 +142,7 @@ h3.sec:first-child{margin-top:2px}
         <div class="label">賴床能量</div>
         <div class="energy" id="energy">0</div>
       </div>
-      <div class="rate" id="rate">每秒 0</div>
+      <div class="side"><div class="rate" id="rate">每秒 0</div><span data-sa-slot></span></div>
     </div>
     <div class="stage-row">
       <span class="stage-name" id="stageName">一坨棉被</span>
@@ -532,6 +534,10 @@ function start(data){
   addEventListener('pagehide',save);
   try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}
 }
+/* 在遊樂場網站上才有登入和雲端存檔；其他地方（例如預覽頁）照舊只存在瀏覽器裡 */
+window.SuisingGame={game:'duvet',get:()=>S,score:d=>(d&&Number(d.total))||0,
+  set:d=>{S=Object.assign(fresh(),d);while(S.g.length<GENS.length)S.g.push(0);S.ts=Date.now();shopKey='';updateShop.sk='';updateTop.zk='';drawScene(S.stage);renderTab();updateTop();save()}};
+if(/(^|\.)suising\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)){const sc=document.createElement('script');sc.src='/account.js';document.body.appendChild(sc)}
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
 else start(window.claude&&window.claude.hot&&window.claude.hot.data||{});
 </script>

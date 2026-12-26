@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>棉被怪養成</title>
 <meta name="claude:search" content="棉被怪養成是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是針腳縫線的手作風，棉被怪圓滾滾、有多種表情，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。類似 Cookie Clicker 的 idle game。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
@@ -74,9 +75,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);
   transform:translate(-50%,-50%);animation:rise .9s ease-out forwards;white-space:nowrap}
 @keyframes rise{to{transform:translate(-30%,-210%) rotate(8deg);opacity:0}}
-.buff{position:absolute;left:10px;bottom:10px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:12px;
+.buff{position:absolute;left:10px;top:10px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:12px;
   padding:3px 10px;border-radius:999px;border:2px dashed var(--ink);pointer-events:none;font-variant-numeric:tabular-nums}
 .buff[hidden]{display:none}
+.snz{position:absolute;right:10px;bottom:10px;background:var(--cloth);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;padding:5px 12px;border-radius:999px;
+  border:2px dashed var(--ink);font-variant-numeric:tabular-nums;text-align:center}
+.snz.off{background:var(--yellow)}
+.snz:active{transform:scale(.95)}
+.hint{bottom:44px}
 
 .event{position:absolute;left:8px;right:8px;bottom:8px;background:var(--cloth);color:var(--ink);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;
   text-align:left;border:2.5px dashed var(--ink);box-shadow:0 0 0 4px var(--yellow);animation:slide .25s ease-out}
@@ -154,6 +160,7 @@ h3.sec:first-child{margin-top:2px}
     <div id="sceneSvg"></div>
     <div class="bubble" id="bubble" hidden></div>
     <div class="buff" id="buff" hidden></div>
+    <button class="snz" id="snz" type="button"></button>
     <div class="hint" id="hint">戳我。但不要太用力。</div>
     <div class="event" id="event" hidden></div>
   </div>
@@ -262,8 +269,10 @@ function save(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}
 /* ---------- 貪睡鍵：按下後 9 小時內，離開也會繼續長 ---------- */
 const SNOOZE_MS=9*3600*1000;
 function fmtDur(ms){const m=Math.max(0,Math.ceil(ms/60000));return m>=60?Math.floor(m/60)+' 小時 '+(m%60)+' 分':m+' 分'}
+function pressSnooze(){S.snoozeUntil=Date.now()+SNOOZE_MS;updateShop.sk='';updateTop.zk='';say('好，九小時。你走吧，我自己會長。');updateTop();updateShop();save()}
 function applyAway(from){
   const now=Date.now(),sec=(Math.min(now,S.snoozeUntil||0)-from)/1000;
+  if(from&&now-from>60000&&sec<10&&basePerSec()>0){setTimeout(()=>say('你沒按貪睡鍵就走了，所以我也沒長。怪我囉。',5000),600);return}
   if(!from||sec<10)return;
   const n=basePerSec()*sec;if(n<=0)return;
   add(n);setTimeout(()=>say('你不在的 '+fmtDur(sec*1000)+'，我自己長了 '+fmt(n)+'。',5000),600);
@@ -412,6 +421,7 @@ function updateTop(){
   $('stageName').textContent=st.n;
   if(nx){$('stageBar').style.width=Math.min(100,(S.total-st.at)/(nx.at-st.at)*100)+'%';$('stageNext').textContent='進化 '+fmt(nx.at)}
   else{$('stageBar').style.width='100%';$('stageNext').textContent='最終型態'}
+  const zl=(S.snoozeUntil||0)-Date.now(),zk=zl>0?'on'+Math.ceil(zl/60000):'off';if(updateTop.zk!==zk){updateTop.zk=zk;const z=$('snz');z.className='snz'+(zl>0?'':' off');z.textContent=zl>0?'貪睡中 剩 '+fmtDur(zl):'按貪睡鍵：離開 9 小時也會長'}
   const b=$('buff');
   if(buffMult()>1){b.hidden=false;b.textContent='賴床狂熱 ×'+S.buff.m+' · '+Math.ceil(S.buff.until-S.t)+' 秒'}else b.hidden=true;
 }
@@ -471,6 +481,7 @@ function poke(x,y){
   $('hint').hidden=true;
   updateTop();
 }
+$('snz').addEventListener('pointerdown',e=>e.stopPropagation());$('snz').addEventListener('click',e=>{e.stopPropagation();pressSnooze()});
 $('scene').addEventListener('pointerdown',e=>{e.preventDefault();poke(e.clientX,e.clientY)});
 /* 連點時不要讓瀏覽器放大頁面 */
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
@@ -486,7 +497,7 @@ let resetArmed=0;
 $('panel').addEventListener('click',e=>{
   const b=e.target.closest('[data-buy]');
   if(b){
-    if(b.dataset.buy==='snooze'){S.snoozeUntil=Date.now()+SNOOZE_MS;updateShop.sk='';say('好，九小時。你走吧，我自己會長。')}
+    if(b.dataset.buy==='snooze'){pressSnooze();return}
     else if(b.dataset.buy==='tap'){const c=tapCost();if(S.e>=c){S.e-=c;S.tapLvl++}}
     else{const i=+b.dataset.buy,c=genCost(i);if(S.e>=c){S.e-=c;S.g[i]++}}
     updateTop();updateShop();checkAch();save();return;

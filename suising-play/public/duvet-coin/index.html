@@ -39,6 +39,8 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0}
+*{touch-action:manipulation}
+
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;
   -webkit-font-smoothing:antialiased;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
@@ -151,6 +153,15 @@ h3.sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.1em;mar
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script>
+/* iPhone Safari 連點兩下會放大頁面：全站關掉這個手勢 */
+(function(){
+  var lastEnd=0;
+  document.addEventListener('touchend',function(e){var n=Date.now();if(n-lastEnd<350&&!(e.target.closest&&e.target.closest('input,textarea,select,a,.panel,.sheet-scroll,.sa-sheet')))e.preventDefault();lastEnd=n},{passive:false});
+  document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});
+  ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});
+})();
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';

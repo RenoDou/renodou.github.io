@@ -41,7 +41,11 @@
 ## 4. 手機
 
 - 直式單屏：`html,body{height:100%}`，頁面本身不捲動，左右留 16px。
-- 擋掉連點放大：遊玩區設 `touch-action:none`（或 `manipulation`），並攔 `dblclick`、`gesturestart`。
+- 擋掉 iPhone Safari 的連點放大（`user-scalable=no` 在 iOS 沒用，要三層一起做）：
+  1. CSS 全站 `*{touch-action:manipulation}`，遊玩區再設 `touch-action:none`。
+  2. 遊玩區的 `pointerdown` 裡呼叫 `e.preventDefault()`。
+  3. 在 `document` 上攔 `dblclick`、`gesturestart/gesturechange/gestureend`，以及 350ms 內的第二次 `touchend`（都要 `{passive:false}` 並 `preventDefault()`；可捲動的清單和連結除外）。可以直接抄 `public/duvet/index.html` 裡那一段。
+- 輸入框字級至少 16px，否則 iOS 點進去會自動放大。
 - 不要用 `alert/confirm/prompt`。`localStorage` 要包 try/catch。
 
 ## 5. 存檔與登入

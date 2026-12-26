@@ -25,6 +25,8 @@
   color-scheme:light;
 }
 *{box-sizing:border-box;margin:0}
+*{touch-action:manipulation}
+
 html,body{height:100%;touch-action:manipulation}
 body{
   background-color:var(--cloth);
@@ -487,8 +489,8 @@ $('snz').addEventListener('pointerdown',e=>e.stopPropagation());$('snz').addEven
 $('scene').addEventListener('pointerdown',e=>{e.preventDefault();poke(e.clientX,e.clientY)});
 /* 連點時不要讓瀏覽器放大頁面 */
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
-document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
-let lastTouchEnd=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouchEnd<350&&!e.target.closest('.panel'))e.preventDefault();lastTouchEnd=n},{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+let lastTouchEnd=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouchEnd<350&&!e.target.closest('.panel,.sa-sheet,a,input'))e.preventDefault();lastTouchEnd=n},{passive:false});
 $('scene').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();const r=$('scene').getBoundingClientRect();poke(r.left+r.width/2,r.top+r.height/2)}});
 document.querySelector('.tabs').addEventListener('click',e=>{
   const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;

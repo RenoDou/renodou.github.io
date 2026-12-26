@@ -177,7 +177,7 @@ h3.sec:first-child{margin-top:2px}
   font-size:13px;font-weight:700;max-width:calc(100% - 32px);width:max-content;text-align:center;z-index:10;pointer-events:none}
 .toast[hidden]{display:none}
 @media (max-height:600px){.slot{height:44px;padding:4px 8px}.coins{font-size:28px}}
-@media (prefers-reduced-motion: reduce){
+@media not all{
   .sheet-body,.win,.win-card,.bubble,.reel.hit{animation:none}
   .reel.rattle,.reel.rattle.b{transform:none}
   .switch .knob,.switch .track{transition:none}
@@ -334,7 +334,7 @@ const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REDUCED = false; /* 12/27 放貸站：Reno 鐵則，動畫永遠要跑，不看系統的減少動態設定 */
 const DEBUG = new URLSearchParams(location.search).has('debug');   // 只給自動測試用：開一個 window.__pusher
 
 let toastT, toastOn = false;
@@ -1382,7 +1382,7 @@ function renderSheet() {
       sp('big', '比較大、比較重，推下去值 5 枚。') + sp('bomb', '落地一秒後爆炸，把周圍的東西往前炸。') + sp('magnet', '落地後四秒內，把附近硬幣往檯面邊緣吸。') + '</div>' +
       '<h3 class="sec">戰績</h3><div class="grid">' +
       stat(S.wins, '推下床的人') + stat(fmt(S.total), '累積贏得') + stat(fmt(S.drops), '投出枚數') + stat(S.spins, '拉霸次數') + stat(S.jack, '三連線次數') + '</div>' +
-      '<div class="row lab-row"><div class="info"><b>無限模式</b><small>你發現秘密了。硬幣無限，隨便你丟。要用 Google 登入才能開，開著的時候不算戰績。</small></div>' +
+      '<div class="row lab-row"><div class="info"><b>無限模式</b><small>你發現秘密了。硬幣無限，隨便你丟。開著的時候不算戰績。</small></div>' +
       '<button class="switch" id="labSwitch" role="switch" aria-checked="' + (S.lab ? 'true' : 'false') + '" aria-label="無限模式">' +
       '<span class="track"></span><span class="knob"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="eye-off" d="M3.5,8.5q2,2 4,0M10.5,8.5q2,2 4,0" fill="none" stroke="' + INK + '" stroke-width="1.6" stroke-linecap="round"/>' +
       '<g class="eye-on" fill="' + INK + '"><circle cx="5.5" cy="8.5" r="1.7"/><circle cx="12.5" cy="8.5" r="1.7"/></g></svg></span></button></div>';
@@ -1399,17 +1399,19 @@ function updateUpButtons() {
     if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
   });
 }
-/* 無限模式是給登入的人的秘密：沒登入時按下去會請你先登入 */
+/* 無限模式是給登入的人的秘密：登入開放後，沒登入按下去會請你先登入。
+   登入還沒開放的期間（loginOpen 不是 true）先讓大家直接開。 */
+let loginOpen = null;                 // null＝還不知道，true＝登入已開放，false＝還沒開放
 function signedIn() { const A = window.SuisingAccount; return !!(A && A.user && A.user()); }
-function setLab(on, quiet) {
-  if (on && !signedIn()) {
+function setLab(on, quiet, sure) {
+  if (on && !sure && !signedIn()) {
     const A = window.SuisingAccount;
-    if (!A) { toast('登入功能還沒開放。這個秘密先幫你保密。'); return; }
+    if (!A || !A.ready) { setLab(true, quiet, true); return; }
     A.ready.then(ok => {
-      if (!ok) { toast('登入功能還沒開放。這個秘密先幫你保密。'); return; }
-      if (signedIn()) { setLab(true); return; }
+      loginOpen = !!ok;
+      if (!ok || signedIn()) { setLab(true, quiet, true); return; }
       toast('這個秘密要先用 Google 登入才能開。'); closeSheet(); A.open();
-    });
+    }, () => setLab(true, quiet, true));
     return;
   }
   S.lab = on; hudKey = '';
@@ -1643,9 +1645,9 @@ function start(data) {
   const hookAccount = () => {
     const A = window.SuisingAccount;
     if (A && A.ready) {
-      A.ready.then(() => { if (S.lab && !signedIn()) setLab(false, true); });
-      if (A.onChange) A.onChange(() => { if (S.lab && !signedIn()) setLab(false, true); });
-    } else if (S.lab) setLab(false, true);
+      A.ready.then(ok => { loginOpen = !!ok; if (ok && S.lab && !signedIn()) setLab(false, true); });
+      if (A.onChange) A.onChange(() => { if (loginOpen && S.lab && !signedIn()) setLab(false, true); });
+    }
   };
   /* 在遊樂場網站上才有登入和雲端存檔；其他地方（例如預覽頁）照舊只存在瀏覽器裡 */
   window.SuisingGame = {

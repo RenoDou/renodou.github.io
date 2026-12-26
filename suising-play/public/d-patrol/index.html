@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>棉被巡邏隊</title>
+<meta name="description" content="接手一間沒人管的安靜巡邏隊：派寢具小怪去處理吵鬧的傢伙、回問話室配對線索結案、蓋房間、收隊員，把五條街變安靜。">
+<!--
+  slug：d-patrol
+  類型：經營／放置派遣（直式、單屏）
+  存檔鍵：suising-d-patrol-save-v1（靜音鍵 suising-d-patrol-mute）
+  數值表：<script> 裡第一段「數值表 CFG」，內容表（街道 STREETS、案件 CASES、魔王 BOSSES、房間 ROOMS、隊員 MEMBERS）緊接在後
+  結構：1 數值表與內容 → 2 純邏輯（node 可跑，檔尾 module.exports）→ 3 圖（SVG 字串）→ 4 聲音 → 5 介面
+  未做事項：隊員沒有個別技能動畫；房間蓋好後不能搬位置；沒有成就系統；全破後的「加班模式」只有數值成長、沒有新魔王。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="/account.js" data-game="d-patrol" data-keys="suising-d-patrol-save-v1" data-score="total"></script>
+<style>
+:root{
+  --cloth:#F8EFDF; --patch:#FFF9EE; --ink:#5A3A2E; --soft:#A08876;
+  --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B;
+  --blue:#A9C4F5; --mint:#A8DCC4; --lav:#D2B6F2; --peach:#F5B48A;
+  --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
+  --flat:0 3px 0 rgba(90,58,46,.25);
+  --flat-soft:0 2px 0 rgba(90,58,46,.10);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+*{touch-action:manipulation}
+html,body{height:100%}
+body{
+  overflow:hidden; background:var(--cloth); color:var(--ink);
+  font-family:var(--font-body); font-size:15px; line-height:1.35;
+  display:flex; flex-direction:column;
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
+.st{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:4.5 4.5}
+.ik{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ikf{stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.num{font-family:var(--font-num);font-weight:800}
+
+/* ---------- 頂列（獨立元素，拿掉不影響下面） ---------- */
+#topbar{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;width:100%;max-width:462px;margin:0 auto}
+#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;height:44px;display:flex;align-items:center}
+#topbar b{font-weight:900;font-size:16px;letter-spacing:.08em}
+#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
+#muteBtn span{width:36px;height:32px;border:2px solid var(--ink);border-radius:10px;background:var(--patch);box-shadow:var(--flat);display:flex;align-items:center;justify-content:center}
+
+/* ---------- 遊戲本體 ---------- */
+#game{flex:1;min-height:0;position:relative;width:100%;max-width:462px;margin:0 auto;padding:0 16px 10px;display:flex;flex-direction:column;gap:8px}
+
+#hud{flex:none;display:flex;gap:8px;align-items:stretch;height:44px}
+.pill{background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:6px;padding:0 10px;min-width:0}
+#moneyPill{flex:none;min-width:92px;position:relative}
+#moneyPill b{font-size:20px;line-height:1}
+#streetPill{flex:1;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;padding:0 10px}
+#streetPill .row1{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:13px;font-weight:900;white-space:nowrap}
+#streetName{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#streetPill .row1 small{font-size:12px;color:var(--soft);font-weight:700;flex:none}
+.bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--pink-deep);border-radius:6px;transition:width .25s}
+.hbtn{flex:none;width:52px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:12px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:41px}
+.hbtn:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
+
+/* 基地：唯一有針腳外框的場景 */
+#base{flex:none;border:2.5px dashed var(--ink);border-radius:18px;padding:8px;background:#F3E6D0;display:flex;flex-direction:column;gap:6px}
+#rooms{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(74px,12.2vh,108px);gap:6px}
+.slot{border-radius:12px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
+.slot.room{background:var(--patch);box-shadow:var(--flat-soft)}
+.slot.room b{font-size:12.5px;font-weight:900;white-space:nowrap}
+.slot.room .pips{display:flex;gap:3px;margin-top:1px}
+.slot.room .pips i{width:7px;height:7px;border-radius:50%;background:#E9DCC6}
+.slot.room .pips i.on{background:var(--pink-deep)}
+.slot.empty{border:2.5px dashed var(--soft);color:var(--soft);font-size:12px;font-weight:700}
+.slot.empty .plus{font-family:var(--font-num);font-size:26px;line-height:.9;font-weight:800}
+.slot.empty.can{border-color:var(--ink);color:var(--ink)}
+.slot .roomart{width:clamp(38px,6.4vh,54px);height:clamp(38px,6.4vh,54px)}
+.slot .badge{position:absolute;top:-5px;right:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--pink-deep);color:#fff;border:2px solid var(--ink);font-size:14px;display:flex;align-items:center;justify-content:center;padding:0 5px;animation:pop .6s ease-in-out infinite alternate}
+.slot .up{position:absolute;top:4px;left:5px;width:16px;height:16px;border-radius:50%;background:var(--yellow);border:2px solid var(--ink);font-size:11px;line-height:12px;text-align:center;font-weight:900}
+.slot.waiting{animation:wig 1s ease-in-out infinite}
+.slot.thump{animation:thump .45s cubic-bezier(.3,1.6,.5,1)}
+#lounge{height:32px;display:flex;align-items:center;gap:2px;padding:0 4px;background:#EADBC2;border-radius:10px;overflow:hidden}
+#lounge small{font-size:11px;color:var(--soft);font-weight:700;margin-right:4px;white-space:nowrap;flex:none}
+#lounge .mm{flex:0 1 27px;min-width:14px;height:27px;animation:bob 1.8s ease-in-out infinite}
+#lounge .mm:nth-child(2n){animation-delay:-.6s}
+#lounge .mm:nth-child(3n){animation-delay:-1.1s}
+#lounge em{font-style:normal;font-size:11px;color:var(--soft);margin-left:auto;padding-left:4px;white-space:nowrap;flex:none}
+
+#talk{flex:none;height:46px;display:flex;align-items:center;gap:8px}
+#talk .mon{width:46px;height:46px;flex:none;animation:breathe 3.2s ease-in-out infinite;transform-origin:50% 90%}
+#bubble{flex:1;min-width:0;background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);padding:5px 12px;font-size:13px;font-weight:700;line-height:1.3;height:44px;display:flex;align-items:center;position:relative}
+#bubble::before{content:"";position:absolute;left:-6px;top:17px;border:6px solid transparent;border-right-color:var(--patch);border-left:0}
+#bubble.tut{background:#FDEBC2}
+#bubble.tut::before{border-right-color:#FDEBC2}
+#skipTut{flex:none;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;height:44px;padding:0 2px}
+
+#caseHead{flex:none;display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:900;height:18px}
+#caseHead small{color:var(--soft);font-weight:700;font-size:12px}
+#cases{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;padding-bottom:4px;scrollbar-width:none}
+#cases::-webkit-scrollbar{display:none}
+.case{flex:none;min-height:66px;background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:8px;padding:6px 10px 6px 8px;animation:slidein .35s ease-out}
+.case.boss{background:#FDEBC2}
+.case.back{background:#FCE3E8}
+.case .cic{width:46px;height:46px;flex:none}
+.case[data-st="0"] .cic{animation:shake .5s linear infinite}
+.case .mid{flex:1;min-width:0}
+.case .t{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.case .d{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.case .prog{display:flex;align-items:center;gap:6px;margin-top:5px}
+.case .prog .bar{flex:1}
+.case .prog .bar i{background:var(--yellow);transition:none}
+.case .prog .mm{width:22px;height:22px;flex:none;margin-right:-4px}
+.case .prog .sec{font-size:13px;width:30px;text-align:right}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:7px;padding:1px 6px;background:#EFE2CC;white-space:nowrap}
+.tag.ring{background:#FBE7AE}.tag.animal{background:#CFEBDD}.tag.machine{background:#D6E2F8}.tag.voice{background:#EADBF7}.tag.all{background:#FCD7DE}
+.btn{border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-weight:900;font-size:14px;padding:7px 12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.btn.pri{background:var(--yellow)}
+.btn.pink{background:var(--pink)}
+.btn.big{font-size:17px;padding:12px 18px;border-radius:14px;width:100%}
+.btn.off{opacity:.45}
+.case .btn{flex:none;min-width:64px}
+
+/* ---------- 底部面板與彈窗 ---------- */
+#sheet{position:absolute;inset:0;z-index:30;display:none;background:rgba(90,58,46,.38);align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet.center{align-items:center;padding:0 22px}
+#panel{width:100%;max-height:90%;background:var(--cloth);border-radius:20px 20px 0 0;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;animation:rise .25s ease-out;position:relative}
+#sheet.center #panel{border-radius:20px;animation:popin .3s cubic-bezier(.3,1.5,.5,1);text-align:center;align-items:center;padding:20px 18px 18px;overflow:hidden}
+#sheet.tall #panel{max-height:97%}
+#panel h2{font-size:18px;font-weight:900;display:flex;align-items:center;gap:8px;padding-right:40px}
+#panel p{font-size:13px;color:var(--soft);font-weight:700}
+#panel .x{position:absolute;top:8px;right:8px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;opacity:.6}
+#panel .x span{width:24px;height:24px}
+.tskip{align-self:center;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;padding:2px 10px;margin:-4px 0 -8px;flex:none}
+.scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;scrollbar-width:none;padding-bottom:3px}
+.scroll::-webkit-scrollbar{display:none}
+.rowc{background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:10px;padding:8px 10px;flex:none}
+.rowc .ic{width:46px;height:46px;flex:none}
+.rowc .info{flex:1;min-width:0}
+.rowc .info b{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rowc .info small{display:block;font-size:12px;color:var(--soft);font-weight:700;margin-top:1px}
+.rowc.lock{opacity:.6}
+.rowc .btn{flex:none;flex-direction:column;font-size:13px;line-height:1.15;min-width:66px;padding:5px 8px}
+.rowc .btn em{font-style:normal;font-family:var(--font-num);font-size:14px}
+.head{display:flex;gap:12px;align-items:center}
+.head .big{width:64px;height:64px;flex:none}
+.head .tx{flex:1;min-width:0}
+.head .tx b{font-size:17px;font-weight:900;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.head .tx span{display:block;font-size:13px;color:var(--soft);font-weight:700;margin-top:2px}
+.kv{display:flex;justify-content:space-between;font-size:14px;font-weight:700;background:var(--patch);border-radius:12px;padding:8px 12px;box-shadow:var(--flat-soft)}
+.kv b{font-weight:900}
+.picks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:2px}
+.pick{background:var(--patch);border-radius:12px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:6px;padding:5px 8px;min-height:52px;border:2px solid transparent}
+.pick .ic{width:38px;height:38px;flex:none}
+.pick>div:last-child{min-width:0}
+.pick b{font-size:14px;font-weight:900;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.pick b i{font-style:normal;font-size:11px;font-weight:700;background:#FCD7DE;color:#B94A63;border-radius:6px;padding:0 5px}
+.pick small{font-size:12px;color:var(--soft);font-weight:700;white-space:nowrap}
+.pick small.hit{color:#B94A63}
+.pick.sel{border-color:var(--ink);background:#FDEBC2}
+.pick.busy{opacity:.45}
+.grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.dex{background:var(--patch);border-radius:10px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-family:var(--font-num);font-size:18px;color:#D9C8AE;box-shadow:var(--flat-soft)}
+.dex svg{width:78%;height:78%}
+.sec{font-size:13px;font-weight:900;margin-top:4px;flex:none}
+
+/* 問話室配對 */
+.mgrid{display:grid;gap:8px;justify-content:center}
+.mgrid.p3{grid-template-columns:repeat(3,minmax(0,92px))}
+.mgrid.p4{grid-template-columns:repeat(4,minmax(0,74px))}
+.mcard{aspect-ratio:1;perspective:500px;touch-action:none}
+.mc-in{width:100%;height:100%;position:relative;transition:transform .28s;transform-style:preserve-3d;transform:rotateY(180deg)}
+.mcard.up .mc-in{transform:rotateY(0)}
+.mc-f,.mc-b{position:absolute;inset:0;border-radius:14px;-webkit-backface-visibility:hidden;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.mc-f{background:var(--patch);box-shadow:var(--flat-soft)}
+.mc-f svg{width:74%;height:74%}
+.mc-b{background:var(--pink);border:2.5px dashed var(--ink);transform:rotateY(180deg);font-family:var(--font-num);font-size:30px;font-weight:800;color:var(--patch)}
+.mcard.done .mc-f{background:#FDEBC2;animation:thump .4s}
+.mcard.bad .mc-f{animation:nope .3s}
+.mstat{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--soft);min-height:22px}
+.mstat b{color:var(--ink);font-weight:900}
+.peekbar{height:6px;border-radius:4px;background:#EFE2CC;overflow:hidden}
+.peekbar i{display:block;height:100%;background:var(--pink-deep);width:100%}
+.result{background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);padding:10px 12px;display:flex;gap:10px;align-items:center;animation:popin .3s cubic-bezier(.3,1.5,.5,1)}
+.stamp{flex:none;width:74px;height:74px;border-radius:50%;border:3px solid var(--pink-deep);color:#C2566F;font-weight:900;font-size:17px;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(-10deg);animation:stamp .35s cubic-bezier(.3,1.6,.5,1)}
+.stamp.ok{border-color:var(--soft);color:var(--soft)}
+.result .rt{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--soft)}
+.result .rt b{display:block;font-size:20px;color:var(--ink)}
+
+/* 彈窗 */
+.pop-art{width:120px;height:120px;animation:bob 1.6s ease-in-out infinite}
+.pop-t{font-size:21px;font-weight:900}
+.pop-s{font-size:14px;font-weight:700;color:var(--soft)}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#sheet.center #panel>*:not(.confetti){position:relative;z-index:1}
+.confetti i{position:absolute;top:-14px;width:10px;height:10px;border-radius:3px;animation:fall 2.4s linear infinite}
+
+/* ---------- 開始畫面 ---------- */
+#start{position:absolute;inset:0;z-index:50;background:var(--cloth);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px 28px 24px;text-align:center}
+#start.hide{display:none}
+#start .crew{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:clamp(120px,26vh,190px)}
+#start .crew .m0{height:100%;aspect-ratio:1;animation:breathe 3.2s ease-in-out infinite;transform-origin:50% 90%}
+#start .crew .m1,#start .crew .m2{height:46%;aspect-ratio:1;animation:bob 1.7s ease-in-out infinite}
+#start .crew .m2{animation-delay:-.8s}
+#start h1{font-size:34px;font-weight:900;letter-spacing:.06em;line-height:1.1}
+#start h1 small{display:block;font-size:14px;color:var(--soft);letter-spacing:.3em;margin-bottom:6px}
+#start p{font-size:15px;font-weight:700;color:var(--soft);max-width:300px}
+#start .btns{display:flex;flex-direction:column;gap:12px;width:100%;max-width:280px;margin-top:6px}
+#start .note{font-size:12px;color:var(--soft);min-height:16px}
+
+/* 教學指標、飄字 */
+#ptr{position:absolute;z-index:60;width:34px;height:34px;pointer-events:none;display:none;animation:ptr .7s ease-in-out infinite alternate}
+.hl{outline:3px solid var(--pink-deep);outline-offset:2px;animation:hl .8s ease-in-out infinite alternate}
+.fly{position:absolute;z-index:70;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:20px;color:#C2566F;text-shadow:0 2px 0 var(--patch);animation:fly 1s ease-out forwards}
+#toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--patch);font-size:13px;font-weight:700;border-radius:12px;padding:8px 14px;white-space:nowrap;display:none;pointer-events:none}
+#toast.on{display:block;animation:popin .25s}
+
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.96)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes pop{from{transform:scale(1)}to{transform:scale(1.18)}}
+@keyframes wig{0%,100%{transform:rotate(0)}25%{transform:rotate(-1.6deg)}75%{transform:rotate(1.6deg)}}
+@keyframes shake{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-1px,0) rotate(-4deg)}75%{transform:translate(1px,0) rotate(4deg)}}
+@keyframes thump{0%{transform:scale(.8)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+@keyframes nope{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+@keyframes slidein{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes popin{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes stamp{from{transform:rotate(-10deg) scale(2.2);opacity:0}to{transform:rotate(-10deg) scale(1);opacity:1}}
+@keyframes fall{to{transform:translateY(520px) rotate(540deg)}}
+@keyframes ptr{from{transform:translateY(0)}to{transform:translateY(-9px)}}
+@keyframes hl{from{outline-color:var(--pink-deep)}to{outline-color:var(--yellow)}}
+@keyframes fly{from{transform:translateY(0);opacity:1}to{transform:translateY(-38px);opacity:0}}
+@keyframes snot{0%,100%{transform:scale(.6)}50%{transform:scale(1.15)}}
+.snot{animation:snot 3.2s ease-in-out infinite;transform-origin:42px 41px}
+@media (max-height:600px){#talk{height:40px}#talk .mon{width:40px;height:40px}#bubble{height:40px;font-size:12px}}
+</style>
+</head>
+<body>
+<header id="topbar">
+  <a href="/">‹ 首頁</a>
+  <b>巡邏隊</b>
+  <button id="muteBtn" aria-label="靜音"><span id="muteIc"></span></button>
+</header>
+
+<main id="game">
+  <div id="hud">
+    <div class="pill" id="moneyPill"><span id="coinIc"></span><b class="num" id="money">0</b></div>
+    <div class="pill" id="streetPill" data-act="streets">
+      <div class="row1"><span id="streetName"></span><small id="streetProg"></small></div>
+      <div class="bar"><i id="streetBar"></i></div>
+    </div>
+    <button class="hbtn" data-act="members" id="memBtn">隊員<span class="num" id="memCount"></span></button>
+  </div>
+  <div id="base">
+    <div id="rooms"></div>
+    <div id="lounge"></div>
+  </div>
+  <div id="talk">
+    <div class="mon" id="talkMon" data-act="poke"></div>
+    <div id="bubble"></div>
+    <button id="skipTut" data-act="skip-tut" hidden>跳過教學</button>
+  </div>
+  <div id="caseHead"><span>待辦案件</span><small id="caseCount"></small></div>
+  <div id="cases"></div>
+
+  <div id="sheet"><div id="panel"></div></div>
+  <div id="ptr"></div>
+  <div id="toast"></div>
+
+  <div id="start">
+    <div class="crew"><div class="m1" id="crew1"></div><div class="m0" id="crew0"></div><div class="m2" id="crew2"></div></div>
+    <h1><small>安靜！通通安靜！</small>棉被巡邏隊</h1>
+    <p id="startLine">接手一間沒人管的巡邏隊，派寢具小怪把整條街吵的傢伙通通蓋起來。</p>
+    <div class="btns" id="startBtns"></div>
+    <div class="note" id="startNote"></div>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. 數值表 CFG（所有可調數值都在這裡）
+   ===================================================================== */
+const CFG = {
+  SAVE_KEY: 'suising-d-patrol-save-v1',
+  MUTE_KEY: 'suising-d-patrol-mute',
+  OFFLINE_CAP: 7200,        // 離線收益上限（秒）＝2 小時
+  START_MONEY: 25,
+  CASE_CAP: 3,              // 同時待辦的一般案件上限（耳語電台可加）
+  SPAWN_SEC: 6,             // 新案件間隔（秒）
+  SPAWN_AFTER_FULL: 1.5,    // 案件滿了之後，空出位置到下一件的最短等待
+  MIN_RATIO: 0.5,           // 安靜力／需求 低於這個：大案件不能出勤；一般案件可以去，但最慢、經費打折
+  WEAK_REWARD: 0.6,         // 太弱硬派出去的經費倍率
+  // 每條街的基準：需求安靜力、結案經費、要累積的安靜度
+  NEED:   [9, 32, 110, 340, 1150],
+  REWARD: [14, 42, 120, 340, 950],
+  GOAL:   [14, 20, 26, 32, 38],
+  TIER_NEED: [0.7, 0.12],   // 第 j 種案件需求＝基準×(0.7+0.12j)
+  TIER_REWARD: [0.8, 0.1],  // 第 j 種案件經費＝基準×(0.8+0.1j)
+  DUR: { base: 6, perTier: 1.2, perStreet: 1, bossBase: 14, bossPerStreet: 1.5, fast: 0.6, slow: 2, min: 2, max: 60 },
+  SPEC_BONUS: 1.5,          // 專長對上
+  ALL_BONUS: 1.25,          // 全能型
+  LV_POWER: 1.2,            // 每級安靜力倍率
+  MEMBER_MAX: 10,
+  TRAIN: { k: 1.8, grow: 1.55 },   // 訓練費＝基礎安靜力×k×grow^(lv-1)
+  ROOM_MAX: 5,
+  ROOM_GROW: 3.6,           // 房間每級費用倍率
+  GRADE: { perfect: 1.5, ok: 1.0, sloppy: 0.8 },
+  OK_MISSES: 2,             // 翻錯幾次以內算普通結案
+  PEEK: { base: 1.5, perLv: 0.3, boss: 0.5 }, // 配對偷看秒數（大案件多 0.5 秒）
+  TALK_BONUS: 0.1,          // 問話室每升一級，完美獎金 +10%
+  COCOA: 0.07,              // 熱可可吧：每級出勤時間 -7%
+  MAIL: 0.1,                // 感謝信箱：每級每秒收入＝0.1×街道經費基準/14
+  DOJO: 0.12,               // 枕頭道場：每級全隊安靜力 +12%
+  RADIO_SPAWN: 0.08,        // 耳語電台：每級案件間隔 -8%
+  RADIO_CAP: [0, 1, 1, 2, 2, 3], // 耳語電台各級加的案件上限
+  WALL: 0.1,                // 獎狀牆：每級結案經費 +10%
+  BOSS_TEAM: 3,
+  BOSS_PHASE_REWARD: 3,     // 魔王每段經費＝街道基準×3
+  BOSS_CLEAR_REWARD: 12,    // 魔王結案獎金＝街道基準×12
+  OT_GROW: 1.25,            // 全破後加班模式每輪成長
+  PAIRS: 3, BOSS_PAIRS: 4
+};
+
+const CATS = { ring: '鈴響類', animal: '動物類', machine: '機器類', voice: '人聲類', all: '全能' };
+
+const STREETS = [
+  { n: '賴床巷',     d: '你家樓下。吵的東西都很熟。' },
+  { n: '打呼路',     d: '夜市旁邊，半夜比白天熱鬧。' },
+  { n: '哈欠大道',   d: '學校和商店街，白天有白天的吵法。' },
+  { n: '棉花糖社區', d: '看起來很高級，吵起來一樣吵。' },
+  { n: '天亮廣場',   d: '市中心。全城最吵的都在這裡。' }
+];
+
+/* 案件 40 種：每條街 7 種一般案件＋1 個大案件（索引 k = 街×8 + 第幾種；第 7 種是大案件）
+   [名稱, 類別, 圖示, 報案內容, 結案吐槽] */
+const CASES = [
+  // 賴床巷
+  ['暴走鬧鐘', 'ring', 'clock', '六點整開始尖叫，按掉又自己響。', '它說它只是盡責。我說盡責的都該關機。'],
+  ['早起公雞', 'animal', 'rooster', '天還沒亮就在陽台開嗓。', '牠以為自己是太陽的老闆。不是。'],
+  ['隔壁電鑽', 'machine', 'drill', '早上七點準時鑽牆，比我的人生還準時。', '鄰居說只是掛一幅畫。掛了三小時。'],
+  ['晨間廣播阿伯', 'voice', 'mega', '拿大聲公宣導回收，順便回收了大家的睡眠。', '阿伯答應改用寫的。字很大就是了。'],
+  ['狂叫小狗', 'animal', 'dog', '看到落葉要叫，看到空氣也要叫。', '牠說牠在保護大家。沒人拜託牠。'],
+  ['沒人接的電話', 'ring', 'phone', '響了四十聲，沒人接，也沒人掛。', '打來問要不要貸款的。不要。'],
+  ['暴衝洗衣機', 'machine', 'washer', '脫水的時候整台在走路，快走到我床邊了。', '它只是想出去走走。我懂，但不行。'],
+  ['整棟樓的裝潢隊', 'machine', 'cone', '從一樓敲到頂樓，「很快就好」已經第三週。', '工頭說下次會先貼公告，然後小聲敲。'],
+  // 打呼路
+  ['卡拉OK阿姨', 'voice', 'mic', '每一首都唱最高音，每一個音都沒到。', '阿姨說在練比賽。我說比賽是比安靜。'],
+  ['改管機車', 'machine', 'scooter', '半夜巡街，排氣管比他的未來還響。', '他說這樣比較帥。耳朵不這麼認為。'],
+  ['開會的野貓', 'animal', 'cat', '屋頂上吵到三點，議程只有一個字：喵。', '會議結論：明天再吵。被我否決了。'],
+  ['叫賣喇叭車', 'voice', 'truck', '「修理紗窗、紗門——」同一句放了一下午。', '老闆說錄音卡住了。卡得真剛好。'],
+  ['收攤鐵捲門', 'machine', 'shutter', '凌晨一點，整排鐵門輪流往下砸。', '老闆們答應輕輕放。輕輕的定義還在協調。'],
+  ['風鈴大軍', 'ring', 'bell', '陽台掛了十二串，起風就是演唱會。', '屋主說很療癒。只療癒到他一個。'],
+  ['加班的蟬', 'animal', 'bug', '晚上十點還在叫，路燈太亮牠以為是白天。', '牠說牠只有一個夏天。好啦，小聲一點。'],
+  ['凌晨的垃圾車', 'ring', 'truck', '凌晨四點放著音樂進場，整條街追著它跑。', '司機說以後改走大馬路。音樂轉小，大家用走的。'],
+  // 哈欠大道
+  ['暑假的鐘聲', 'ring', 'bell', '學校沒人上課，鐘照響，只有我被叫醒。', '工友說忘了關。我幫他記得了。'],
+  ['開幕宣傳車', 'voice', 'mega', '「全面五折」喊了一整天，店還沒開。', '老闆說氣勢要先到。客人沒到，氣勢先走了。'],
+  ['鴿子大隊', 'animal', 'bird', '在冷氣機上跳踢踏舞，咕咕咕當伴奏。', '牠們說這裡風水好。我說隔壁更好。'],
+  ['路面挖挖挖', 'machine', 'cone', '上個月才鋪好的路，這個月又挖開。', '他們說這次埋的是別條管線。下個月見。'],
+  ['搖鈴豆花車', 'ring', 'bell', '搖鈴搖得比賣豆花還認真。', '老闆答應賣完就不搖。我順便買了一碗。'],
+  ['直笛練習生', 'voice', 'note', '同一首曲子吹了兩週，還是那三個音。', '他說下週要考試。全街一起祈禱他過。'],
+  ['冷氣室外機', 'machine', 'fan', '轉起來像直升機要起飛，但它哪裡都不去。', '墊了一塊軟墊就安靜了。早該這樣。'],
+  ['廟會大遊行', 'ring', 'drum', '鑼鼓、花車、鞭炮一次到齊，枕頭都在震。', '大家說好改成下午。神明應該也想睡。'],
+  // 棉花糖社區
+  ['青蛙合唱團', 'animal', 'frog', '下過雨的中庭水池，整晚四部合唱。', '指揮說牠們在求偶。拜託用傳紙條的。'],
+  ['鋼琴練習曲', 'ring', 'piano', '晚上十一點，同一小節彈錯第兩百次。', '他答應戴耳機練。耳機是我送的。'],
+  ['清晨吹葉機', 'machine', 'fan', '六點吹落葉，葉子只是換個地方躺。', '管理員改用掃把了。葉子表示尊重。'],
+  ['追劇大笑的鄰居', 'voice', 'mega', '半夜兩點笑到拍牆，到底多好笑。', '她說是喜劇。我說我的睡眠是悲劇。'],
+  ['玻璃心防盜器', 'ring', 'alarm', '一片葉子掉在車上，它就哭給整個社區聽。', '車主把靈敏度調低了。它還是有點玻璃心。'],
+  ['耳邊的蚊子', 'animal', 'bug', '只在關燈以後出現，只飛到耳朵旁邊。', '牠說牠只是路過。路過了一整晚。'],
+  ['週末割草機', 'machine', 'drill', '禮拜天早上七點。草有長那麼快嗎。', '園丁說草很急。我說我更急著睡。'],
+  ['中庭演唱會', 'voice', 'mic', '管委會辦的「小型」音樂會，音響有兩層樓高。', '主委說下次改辦靜態展。展什麼？展枕頭。'],
+  // 天亮廣場
+  ['整點報時大鐘', 'ring', 'tower', '每小時敲一次，半夜三點也敲。敲給誰聽。', '鐘說這是傳統。我說睡覺也是。'],
+  ['清晨舞團', 'voice', 'note', '五點開跳，喇叭開到樹都在抖。', '團長答應戴耳機跳。畫面很安靜，很詭異。'],
+  ['烏鴉議會', 'animal', 'bird', '電線上站一排，一隻講話全體附議。', '牠們表決通過搬去公園。難得有效率的會議。'],
+  ['地下挖洞機', 'machine', 'cone', '地底轟隆隆，床在震，水杯在跳。', '工程說還要三年。我買了三年份的耳塞。'],
+  ['倒數練習團', 'voice', 'mega', '離跨年還有半年，他們每晚練習倒數。', '「五、四、三……」好了，後面我幫你們數完。'],
+  ['街頭鼓手', 'ring', 'drum', '塑膠桶打得很有才華，可惜是凌晨。', '他說夢想不能等。可以，但請等到中午。'],
+  ['廣場的大鵝', 'animal', 'rooster', '比狗兇，比雞吵，看到誰都追。', '牠收下一包飼料，同意晚上休戰。'],
+  ['全城起床號', 'ring', 'tower', '廣場鐘塔連上了全城的鬧鐘，明早六點一起響。', '塔頂的開關被我蓋上棉被了。全城，晚安。']
+];
+
+/* 每條街的大案件：幾段流程，每段 [名稱, 類別, 需求倍率] */
+const BOSSES = [
+  { ph: [['電鑽三重奏', 'machine', 3.9], ['大嗓門工頭', 'voice', 4.5], ['拆牆大槌', 'machine', 5.1]] },
+  { ph: [['循環播放的音樂', 'ring', 4.2], ['轟隆壓縮機', 'machine', 4.8], ['追車的鄰居們', 'voice', 5.4]] },
+  { ph: [['鑼鼓陣', 'ring', 4.5], ['電音花車', 'machine', 5.1], ['熱情鄉親', 'voice', 5.7]] },
+  { ph: [['兩層樓音響塔', 'machine', 4.5], ['尖叫應援團', 'voice', 5.2], ['停不下來的安可', 'ring', 6.0]] },
+  { ph: [['一萬個鬧鐘', 'ring', 4.5], ['鐘塔大齒輪', 'machine', 5.1], ['報曉雞王', 'animal', 5.7], ['「起床囉」廣播', 'voice', 6.3]] }
+];
+
+/* 房間 6 種：cost 是蓋（第 1 級）的費用，升到第 n 級＝cost×ROOM_GROW^(n-1) */
+const ROOMS = {
+  talk:  { n: '問話室',   cost: 30,  d: '隊員帶回來的線索在這裡配對結案。', fx: lv => '偷看 ' + (CFG.PEEK.base + CFG.PEEK.perLv * (lv - 1)).toFixed(1) + ' 秒・完美獎金 +' + Math.round((CFG.GRADE.perfect - 1 + CFG.TALK_BONUS * (lv - 1)) * 100) + '%' },
+  cocoa: { n: '熱可可吧', cost: 30,  d: '喝完再出門，腳程比較快。', fx: lv => '出勤時間 -' + Math.round(CFG.COCOA * lv * 100) + '%' },
+  mail:  { n: '感謝信箱', cost: 70,  d: '街坊塞感謝金進來。你不在也會收，最多存 2 小時。', fx: lv => '每級都會讓感謝金變多（目前 ' + lv + ' 級）' },
+  dojo:  { n: '枕頭道場', cost: 160, d: '全隊一起練悶住聲音的基本功。', fx: lv => '全隊安靜力 +' + Math.round(CFG.DOJO * lv * 100) + '%' },
+  radio: { n: '耳語電台', cost: 320, d: '哪裡吵，這裡先知道。案件來得更快更多。', fx: lv => '案件上限 +' + CFG.RADIO_CAP[lv] + '・來得快 ' + Math.round(CFG.RADIO_SPAWN * lv * 100) + '%' },
+  wall:  { n: '獎狀牆',   cost: 600, d: '掛滿「感謝讓我睡到中午」的獎狀。', fx: lv => '結案經費 +' + Math.round(CFG.WALL * lv * 100) + '%' }
+};
+const ROOM_IDS = ['talk', 'cocoa', 'mail', 'dojo', 'radio', 'wall'];
+
+/* 隊員 10 隻：固定解鎖（at: [街, 'mid' 安靜度過半 | 'clear' 過關]），不抽 */
+const MEMBERS = [
+  { n: '阿枕', k: 'pillow',  spec: 'ring',    pow: 10,  bio: '把吵的東西悶住是牠唯一的技能。夠用了。' },
+  { n: '拖拖', k: 'slipper', spec: 'animal',  pow: 10,  bio: '專門追會跑的。只有左腳，右腳請假中。' },
+  { n: '塞塞', k: 'earplug', spec: 'machine', pow: 13,  at: [0, 'mid'],   bio: '塞進去世界就安靜了。機器看到牠會自己關。' },
+  { n: '罩罩', k: 'mask',    spec: 'voice',   pow: 17,  at: [0, 'clear'], bio: '眼不見為淨，順便請對方閉嘴。' },
+  { n: '暖暖', k: 'warmer',  spec: 'animal',  pow: 32,  at: [1, 'mid'],   bio: '暖暖包。把動物暖到睡著，有效十二小時。' },
+  { n: '長抱', k: 'bolster', spec: 'voice',   pow: 44,  at: [1, 'clear'], bio: '很長，很軟，抱住吵架的人就不吵了。' },
+  { n: '帽帽', k: 'cap',     spec: 'ring',    pow: 100, at: [2, 'mid'],   bio: '往鬧鐘頭上一蓋，天就黑了。' },
+  { n: '毯毯', k: 'blanket', spec: 'machine', pow: 135, at: [2, 'clear'], bio: '一整片蓋下去，連馬達都想睡。' },
+  { n: '燈燈', k: 'light',   spec: 'all',     pow: 330, at: [3, 'clear'], bio: '小夜燈。什麼都會一點，主要是很會看氣氛。' },
+  { n: '咕嚕', k: 'bottle',  spec: 'all',     pow: 560, at: [4, 'mid'],   bio: '熱水袋。肚子裡有一整晚的溫柔，誰來都收。' }
+];
+
+/* =====================================================================
+   2. 純邏輯（不碰畫面，node 可跑）
+   ===================================================================== */
+function newState(now) {
+  const S = {
+    v: 1, total: 0, wins: 0, money: CFG.START_MONEY,
+    street: 0, prog: 0, cleared: 0, done: 0, ot: 0,
+    rooms: [['talk', 1], 0, 0, 0, 0, 0],
+    mem: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    cases: [], seen: '0'.repeat(40),
+    tut: 0, sp: CFG.SPAWN_SEC, uid: 1, t: now || 0, perfect: 0
+  };
+  addCase(S, 0);
+  return S;
+}
+function isBossK(k) { return (k & 7) === 7; }
+function roomLv(S, id) { for (const r of S.rooms) if (r && r[0] === id) return r[1]; return 0; }
+function otMul(S) { return S.done ? Math.pow(CFG.OT_GROW, Math.max(0, S.ot - 1)) : 1; }
+function goalOf(S) { return CFG.GOAL[S.street]; }
+function caseCap(S) { return CFG.CASE_CAP + CFG.RADIO_CAP[roomLv(S, 'radio')]; }
+function spawnInterval(S) { return CFG.SPAWN_SEC * (1 - CFG.RADIO_SPAWN * roomLv(S, 'radio')); }
+function incomeRate(S) { return CFG.MAIL * roomLv(S, 'mail') * CFG.REWARD[S.street] / 14 * otMul(S); }
+
+function addCase(S, k, om) {
+  const c = { u: S.uid++, k: k, s: S.street, st: 0, t: 0, T: 0, m: [], ph: 0, om: om || 1, w: 0 };
+  S.cases.push(c);
+  return c;
+}
+/* 這條街現在會出現幾種案件：安靜度越高，種類越多 */
+function availTypes(S) { return Math.min(7, 2 + Math.floor(6 * S.prog / goalOf(S))); }
+function spawnCase(S, rng) {
+  rng = rng || Math.random;
+  let pool = [];
+  if (S.done) { for (let k = 0; k < 40; k++) if (!isBossK(k)) pool.push(k); }
+  else { const n = availTypes(S); for (let j = 0; j < n; j++) pool.push(S.street * 8 + j); }
+  const active = S.cases.map(c => c.k);
+  const fresh = pool.filter(k => active.indexOf(k) < 0);
+  if (fresh.length) pool = fresh;
+  // 沒看過的優先，讓新案件早點登場
+  const unseen = pool.filter(k => S.seen[k] !== '1');
+  if (unseen.length && rng() < 0.6) pool = unseen;
+  return addCase(S, pool[Math.floor(rng() * pool.length)], otMul(S));
+}
+function caseCat(c) { return isBossK(c.k) ? BOSSES[c.k >> 3].ph[c.ph][1] : CASES[c.k][1]; }
+function caseNeed(c) {
+  const j = c.k & 7;
+  if (j === 7) return CFG.NEED[c.s] * BOSSES[c.k >> 3].ph[c.ph][2] * c.om;
+  // 加班模式會抽到別條街的案件，種類序號照原本的
+  return CFG.NEED[c.s] * (CFG.TIER_NEED[0] + CFG.TIER_NEED[1] * j) * c.om;
+}
+function caseBaseReward(c) {
+  const j = c.k & 7;
+  if (j === 7) return CFG.REWARD[c.s] * CFG.BOSS_PHASE_REWARD * c.om;
+  return CFG.REWARD[c.s] * (CFG.TIER_REWARD[0] + CFG.TIER_REWARD[1] * j) * c.om;
+}
+function caseBaseDur(c) {
+  const j = c.k & 7, D = CFG.DUR;
+  return j === 7 ? D.bossBase + D.bossPerStreet * c.s : D.base + D.perTier * j + D.perStreet * c.s;
+}
+function memberPower(S, id, cat) {
+  const lv = S.mem[id]; if (!lv) return 0;
+  const m = MEMBERS[id];
+  let p = m.pow * Math.pow(CFG.LV_POWER, lv - 1) * (1 + CFG.DOJO * roomLv(S, 'dojo'));
+  if (cat && m.spec === cat) p *= CFG.SPEC_BONUS; else if (cat && m.spec === 'all') p *= CFG.ALL_BONUS;
+  return p;
+}
+function busyIds(S) { const b = {}; for (const c of S.cases) if (c.st === 1) for (const id of c.m) b[id] = 1; return b; }
+function freeIds(S) { const b = busyIds(S), out = []; for (let i = 0; i < 10; i++) if (S.mem[i] && !b[i]) out.push(i); return out; }
+function teamSize(c) { return isBossK(c.k) ? CFG.BOSS_TEAM : 1; }
+/* 預估：安靜力、比例、出勤秒數、評語 */
+function predict(S, c, ids) {
+  const cat = caseCat(c), need = caseNeed(c);
+  let power = 0; for (const id of ids) power += memberPower(S, id, cat);
+  const ratio = need > 0 ? power / need : 99, D = CFG.DUR;
+  let k = power > 0 ? need / power : D.slow;
+  k = Math.max(D.fast, Math.min(D.slow, k));
+  let dur = caseBaseDur(c) * k * (1 - CFG.COCOA * roomLv(S, 'cocoa'));
+  dur = Math.max(D.min, Math.min(D.max, dur));
+  const rate = ratio >= 1.5 ? 'easy' : ratio >= 1 ? 'fit' : ratio >= CFG.MIN_RATIO ? 'hard' : 'weak';
+  return { power: power, need: need, ratio: ratio, dur: dur, rate: rate };
+}
+/* 預選隊員：大案件挑最強的 3 隻；一般案件挑「夠輕鬆的裡面最弱的」，把強的留給難的，沒有夠輕鬆的就挑最強 */
+function bestTeam(S, c) {
+  const cat = caseCat(c), n = teamSize(c);
+  const byPower = freeIds(S).sort((a, b) => memberPower(S, b, cat) - memberPower(S, a, cat));
+  if (n > 1 || !byPower.length) return byPower.slice(0, n);
+  const need = caseNeed(c), easy = byPower.filter(id => memberPower(S, id, cat) >= need * 1.5);
+  if (!easy.length) return [byPower[0]];
+  // 一樣強的話，專長對的優先（順便教玩家看專長）
+  easy.sort((x, y) => (memberPower(S, x) - memberPower(S, y)) || ((MEMBERS[y].spec === cat) - (MEMBERS[x].spec === cat)));
+  return [easy[0]];
+}
+function findCase(S, u) { for (const c of S.cases) if (c.u === u) return c; return null; }
+function dispatch(S, u, ids) {
+  const c = findCase(S, u);
+  if (!c || c.st !== 0) return { ok: false, err: 'state' };
+  if (!ids || !ids.length || ids.length > teamSize(c)) return { ok: false, err: 'team' };
+  const busy = busyIds(S), seen = {};
+  for (const id of ids) { if (!S.mem[id] || busy[id] || seen[id]) return { ok: false, err: 'busy' }; seen[id] = 1; }
+  const p = predict(S, c, ids);
+  if (p.ratio < CFG.MIN_RATIO && isBossK(c.k)) return { ok: false, err: 'weak' };
+  c.w = p.ratio < CFG.MIN_RATIO ? 1 : 0;
+  c.st = 1; c.m = ids.slice(); c.T = p.dur; c.t = p.dur;
+  return { ok: true, dur: p.dur };
+}
+function tick(S, dt, rng) {
+  const ev = [];
+  const inc = incomeRate(S) * dt;
+  if (inc > 0) { S.money += inc; S.total += inc; }
+  for (const c of S.cases) if (c.st === 1) { c.t -= dt; if (c.t <= 0) { c.t = 0; c.st = 2; ev.push({ t: 'back', u: c.u }); } }
+  S.sp -= dt;
+  const n = S.cases.filter(c => !isBossK(c.k)).length;
+  if (n >= caseCap(S)) S.sp = Math.max(S.sp, CFG.SPAWN_AFTER_FULL);
+  else {
+    if (n === 0) S.sp = Math.min(S.sp, 1);
+    if (S.sp <= 0) { const c = spawnCase(S, rng); S.sp = spawnInterval(S); ev.push({ t: 'spawn', u: c.u }); }
+  }
+  return ev;
+}
+function gradeOf(misses) { return misses <= 0 ? 'perfect' : misses <= CFG.OK_MISSES ? 'ok' : 'sloppy'; }
+function gradeMul(S, g) { return g === 'perfect' ? CFG.GRADE.perfect + CFG.TALK_BONUS * (roomLv(S, 'talk') - 1) : CFG.GRADE[g]; }
+function unlockCheck(S, ev) {
+  for (let id = 0; id < 10; id++) {
+    const at = MEMBERS[id].at; if (!at || S.mem[id]) continue;
+    const ok = at[1] === 'clear' ? S.cleared > at[0] : (S.cleared > at[0] || (S.street === at[0] && S.prog >= goalOf(S) / 2));
+    if (ok) { S.mem[id] = 1; ev.push({ t: 'unlock', id: id }); }
+  }
+}
+function markSeen(S, k) { S.seen = S.seen.substring(0, k) + '1' + S.seen.substring(k + 1); }
+function pay(S, x) { S.money += x; S.total += x; }
+/* 在問話室結案。misses＝配對翻錯次數 */
+function closeCase(S, u, misses, rng) {
+  const c = findCase(S, u);
+  if (!c || c.st !== 2) return { ok: false };
+  const g = gradeOf(misses), ev = [], boss = isBossK(c.k);
+  let reward = Math.round(caseBaseReward(c) * gradeMul(S, g) * (1 + CFG.WALL * roomLv(S, 'wall')) * (c.w ? CFG.WEAK_REWARD : 1));
+  const res = { ok: true, grade: g, boss: boss, k: c.k, ev: ev, cleared: false, phaseDone: 0, phases: 0, weak: !!c.w };
+  if (g === 'perfect') S.perfect++;
+  if (!boss) {
+    pay(S, reward); S.wins++; markSeen(S, c.k);
+    S.cases.splice(S.cases.indexOf(c), 1);
+    const goal = goalOf(S);
+    const had = S.prog;
+    S.prog = Math.min(goal, S.prog + (g === 'perfect' ? 2 : 1));
+    res.gain = S.prog - had;
+    if (S.done) {
+      if (S.prog >= goal) { const bonus = Math.round(CFG.REWARD[4] * CFG.BOSS_CLEAR_REWARD * otMul(S)); pay(S, bonus); S.ot++; S.prog = 0; ev.push({ t: 'overtime', bonus: bonus, ot: S.ot }); }
+    } else {
+      unlockCheck(S, ev);
+      if (S.prog >= goal && !S.cases.some(x => isBossK(x.k))) { const b = addCase(S, S.street * 8 + 7); ev.push({ t: 'boss', u: b.u }); }
+    }
+  } else {
+    const B = BOSSES[c.k >> 3];
+    pay(S, reward); c.ph++; c.m = []; c.t = 0; c.T = 0;
+    res.phaseDone = c.ph; res.phases = B.ph.length;
+    if (c.ph < B.ph.length) c.st = 0;
+    else {
+      const bonus = Math.round(CFG.REWARD[c.s] * CFG.BOSS_CLEAR_REWARD);
+      pay(S, bonus); reward += bonus; S.wins++; markSeen(S, c.k);
+      S.cleared = Math.max(S.cleared, c.s + 1); res.cleared = true; res.street = c.s;
+      // 這條街收工：沒辦完的案件一起撤掉
+      S.cases = []; S.prog = 0;
+      if (S.street < 4) { S.street++; addCase(S, S.street * 8); S.sp = 3; ev.push({ t: 'clear', street: c.s, next: S.street }); }
+      else { S.done = 1; S.ot = 1; S.sp = 2; ev.push({ t: 'final', street: c.s }); }
+      unlockCheck(S, ev);
+    }
+  }
+  res.reward = reward;
+  return res;
+}
+function roomCost(id, toLv) { return Math.round(ROOMS[id].cost * Math.pow(CFG.ROOM_GROW, toLv - 1)); }
+function builtIds(S) { return S.rooms.filter(r => r).map(r => r[0]); }
+function buildRoom(S, slot, id) {
+  if (slot < 0 || slot > 5 || S.rooms[slot] || !ROOMS[id] || builtIds(S).indexOf(id) >= 0) return { ok: false, err: 'state' };
+  const cost = roomCost(id, 1);
+  if (S.money < cost) return { ok: false, err: 'money' };
+  S.money -= cost; S.rooms[slot] = [id, 1];
+  return { ok: true, cost: cost };
+}
+function upgradeRoom(S, slot) {
+  const r = S.rooms[slot];
+  if (!r || r[1] >= CFG.ROOM_MAX) return { ok: false, err: 'state' };
+  const cost = roomCost(r[0], r[1] + 1);
+  if (S.money < cost) return { ok: false, err: 'money' };
+  S.money -= cost; r[1]++;
+  return { ok: true, cost: cost };
+}
+function trainCost(id, lv) { return Math.round(MEMBERS[id].pow * CFG.TRAIN.k * Math.pow(CFG.TRAIN.grow, lv - 1)); }
+function trainMember(S, id) {
+  const lv = S.mem[id];
+  if (!lv || lv >= CFG.MEMBER_MAX) return { ok: false, err: 'state' };
+  const cost = trainCost(id, lv);
+  if (S.money < cost) return { ok: false, err: 'money' };
+  S.money -= cost; S.mem[id]++;
+  return { ok: true, cost: cost };
+}
+/* 離線：感謝信箱照收（上限 2 小時），出勤中的隊員會回來，案件補到上限 */
+function applyOffline(S, sec, rng) {
+  sec = Math.max(0, Math.min(CFG.OFFLINE_CAP, sec || 0));
+  const gain = incomeRate(S) * sec; let back = 0;
+  if (gain > 0) pay(S, gain);
+  for (const c of S.cases) if (c.st === 1) { c.t -= sec; if (c.t <= 0) { c.t = 0; c.st = 2; back++; } }
+  let guard = 0;
+  if (sec >= spawnInterval(S)) while (S.cases.filter(c => !isBossK(c.k)).length < caseCap(S) && guard++ < 8) spawnCase(S, rng);
+  return { sec: sec, gain: gain, back: back };
+}
+function serialize(S, now) {
+  return JSON.stringify({
+    v: 1, total: Math.floor(S.total), wins: S.wins, money: Math.floor(S.money * 100) / 100,
+    street: S.street, prog: S.prog, cleared: S.cleared, done: S.done, ot: S.ot,
+    rooms: S.rooms, mem: S.mem, seen: S.seen, tut: S.tut, sp: Math.round(S.sp * 10) / 10, uid: S.uid, perfect: S.perfect,
+    cases: S.cases.map(c => [c.u, c.k, c.s, c.st, Math.round(c.t * 10) / 10, Math.round(c.T * 10) / 10, c.m, c.ph, Math.round(c.om * 1000) / 1000, c.w ? 1 : 0]),
+    t: now || 0
+  });
+}
+function deserialize(str) {
+  let o; try { o = JSON.parse(str); } catch (e) { return null; }
+  if (!o || typeof o !== 'object') return null;
+  const S = newState(0), num = (x, d, lo, hi) => (typeof x === 'number' && isFinite(x)) ? Math.max(lo, Math.min(hi, x)) : d;
+  S.cases = [];
+  S.total = num(o.total, 0, 0, 1e15); S.wins = Math.floor(num(o.wins, 0, 0, 1e9)); S.money = num(o.money, 0, 0, 1e15);
+  S.street = Math.floor(num(o.street, 0, 0, 4)); S.cleared = Math.floor(num(o.cleared, 0, 0, 5));
+  S.done = o.done ? 1 : 0; S.ot = Math.floor(num(o.ot, 0, 0, 999));
+  S.prog = Math.floor(num(o.prog, 0, 0, CFG.GOAL[S.street]));
+  S.tut = o.tut ? 1 : 0; S.sp = num(o.sp, CFG.SPAWN_SEC, 0, 60); S.perfect = Math.floor(num(o.perfect, 0, 0, 1e9));
+  S.t = num(o.t, 0, 0, 1e16);
+  if (Array.isArray(o.rooms)) {
+    const used = {}; S.rooms = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < 6; i++) { const r = o.rooms[i]; if (Array.isArray(r) && ROOMS[r[0]] && !used[r[0]]) { used[r[0]] = 1; S.rooms[i] = [r[0], Math.floor(num(r[1], 1, 1, CFG.ROOM_MAX))]; } }
+    if (!used.talk) { const i = S.rooms.indexOf(0); S.rooms[i < 0 ? 0 : i] = ['talk', 1]; }
+  }
+  if (Array.isArray(o.mem)) for (let i = 0; i < 10; i++) S.mem[i] = Math.floor(num(o.mem[i], 0, 0, CFG.MEMBER_MAX));
+  S.mem[0] = Math.max(1, S.mem[0]); S.mem[1] = Math.max(1, S.mem[1]);
+  if (typeof o.seen === 'string' && /^[01]{40}$/.test(o.seen)) S.seen = o.seen;
+  let maxU = 0;
+  if (Array.isArray(o.cases)) for (const a of o.cases.slice(0, 12)) {
+    if (!Array.isArray(a)) continue;
+    const k = a[1]; if (typeof k !== 'number' || k !== Math.floor(k) || k < 0 || k > 39) continue;
+    const c = { u: Math.floor(num(a[0], 0, 1, 1e9)), k: k, s: Math.floor(num(a[2], S.street, 0, 4)), st: Math.floor(num(a[3], 0, 0, 2)), t: num(a[4], 0, 0, 60), T: num(a[5], 0, 0, 60), m: [], ph: 0, om: num(a[8], 1, 1, 1e9), w: a[9] ? 1 : 0 };
+    if (Array.isArray(a[6])) for (const id of a[6]) if (id >= 0 && id < 10 && S.mem[id] && c.m.indexOf(id) < 0) c.m.push(id);
+    if (isBossK(k)) c.ph = Math.floor(num(a[7], 0, 0, BOSSES[k >> 3].ph.length - 1));
+    if (c.st === 1 && !c.m.length) c.st = 0;
+    if (c.st === 1 && c.T <= 0) c.T = Math.max(c.t, 1);
+    if (findCase(S, c.u)) continue;
+    S.cases.push(c); maxU = Math.max(maxU, c.u);
+  }
+  S.uid = Math.max(Math.floor(num(o.uid, 1, 1, 1e9)), maxU + 1);
+  unlockCheck(S, []);
+  return S;
+}
+/* 配對牌：pairs 對，一定包含這個案件自己的圖示 */
+function makeBoard(pairs, rng, main, pool) {
+  rng = rng || Math.random;
+  const rest = pool.filter(x => x !== main), pick = [main];
+  while (pick.length < pairs && rest.length) pick.push(rest.splice(Math.floor(rng() * rest.length), 1)[0]);
+  const cards = pick.concat(pick);
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = cards[i]; cards[i] = cards[j]; cards[j] = t; }
+  return cards;
+}
+function fmt(n) {
+  n = Math.floor(n);
+  if (n >= 1e8) return (Math.floor(n / 1e6) / 100) + '億';
+  if (n >= 1e5) return (Math.floor(n / 1000) / 10) + '萬';
+  return String(n);
+}
+
+/* =====================================================================
+   3. 圖：全部是自己畫的 SVG 字串（64×64）
+   隊員與房間是「縫上去的」用針腳線；吵鬧的傢伙用實線
+   ===================================================================== */
+const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', DPINK = '#E8869B', YEL = '#F6CE6B', BLUE = '#A9C4F5', MINT = '#A8DCC4', LAV = '#D2B6F2', PEACH = '#F5B48A', SOFT = '#A08876';
+function svg(inner, cls) { return '<svg viewBox="0 0 64 64" width="100%" height="100%" class="' + (cls || '') + '" aria-hidden="true">' + inner + '</svg>'; }
+function sh(d, fill) { return '<path d="' + d + '" fill="' + fill + '"/><path class="st" d="' + d + '"/>'; }      // 針腳形狀
+function F(d, fill) { return '<path class="ikf" d="' + d + '" fill="' + fill + '"/>'; }                          // 實線形狀
+function L(d, w) { return '<path class="ik" d="' + d + '"' + (w ? ' style="stroke-width:' + w + '"' : '') + '/>'; }
+function C(x, y, r, fill) { return '<circle class="ikf" cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"/>'; }
+function dot(x, y, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + (r || 2.4) + '" fill="' + INK + '"/>'; }
+function face(cx, cy, g) {   // 隊員的乖臉
+  g = g || 7;
+  return '<ellipse cx="' + (cx - g - 5) + '" cy="' + (cy + 5) + '" rx="4" ry="2.4" fill="#F2879C" opacity=".6"/><ellipse cx="' + (cx + g + 5) + '" cy="' + (cy + 5) + '" rx="4" ry="2.4" fill="#F2879C" opacity=".6"/>' +
+    dot(cx - g, cy) + dot(cx + g, cy) + L('M' + (cx - 3) + ' ' + (cy + 4) + 'q3 3 6 0', 2);
+}
+function mad(cx, cy, g) {    // 吵鬧傢伙的兇臉
+  g = g || 7;
+  return dot(cx - g, cy) + dot(cx + g, cy) + L('M' + (cx - g - 4) + ' ' + (cy - 7) + 'l7 3M' + (cx + g + 4) + ' ' + (cy - 7) + 'l-7 3', 2.2);
+}
+const MON_BODY = 'M10 54C5 54 5 45 9 37C14 21 23 14 32 14C41 14 50 21 55 37C59 45 59 54 54 54Z';
+function monsterSvg(mood) {
+  let f;
+  if (mood === 'joy') f = dot(22, 38, 3.4) + dot(42, 38, 3.4) + '<path d="M26 44q6 9 12 0z" fill="#B94A63" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>';
+  else if (mood === 'frown') f = L('M18 39h8M38 39h8M17 33l9 3M47 33l-9 3', 2.4) + L('M28 48q4 -4 8 0', 2.4);
+  else f = L('M18 38q4 4 8 0M38 38q4 4 8 0', 2.4) + dot(32, 45, 1.8) + '<circle class="snot" cx="42" cy="46" r="5" fill="#CFE6F4" stroke="' + INK + '" stroke-width="1.6"/>';
+  return svg(sh('M30 15C28 6 35 2 38 7C40 10 37 13 34 11', PINK) + sh(MON_BODY, PINK) +
+    '<path d="M18 27Q28 38 22 52M32 16Q36 36 32 53M46 27Q37 38 43 52" fill="none" stroke="' + DPINK + '" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>' +
+    '<ellipse cx="14" cy="45" rx="4.5" ry="2.6" fill="#F2879C" opacity=".6"/><ellipse cx="50" cy="45" rx="4.5" ry="2.6" fill="#F2879C" opacity=".6"/>' + f);
+}
+const MEMBER_ART = {
+  pillow: () => sh('M11 19Q32 12 53 19Q58 32 53 46Q32 53 11 46Q6 32 11 19Z', '#DCE8F8') + L('M11 19l-4 -4M53 19l4 -4M11 46l-4 4M53 46l4 4', 2) + face(32, 31),
+  slipper: () => sh('M5 47q0 -6 7 -6h42q6 0 6 6q0 6 -6 6h-42q-7 0 -7 -6Z', '#EDB65A') + sh('M7 42C7 24 20 15 33 18C43 21 46 32 46 42Z', YEL) + L('M50 41q1 -5 5 -5', 2) + face(26, 32, 6),
+  earplug: () => sh('M21 55L19 30C19 11 45 11 45 30L43 55Q32 59 21 55Z', PEACH) + L('M20 45Q32 49 44 45', 2) + face(32, 29, 6),
+  mask: () => L('M8 30Q2 27 3 20M56 30Q62 27 61 20', 2.2) + sh('M6 30C6 18 22 18 32 23C42 18 58 18 58 30C58 46 40 48 32 39C24 48 6 46 6 30Z', LAV) + L('M14 30q5 4 10 0M40 30q5 4 10 0', 2.4) + '<ellipse cx="19" cy="38" rx="4" ry="2.2" fill="#F2879C" opacity=".6"/><ellipse cx="45" cy="38" rx="4" ry="2.2" fill="#F2879C" opacity=".6"/>',
+  warmer: () => sh('M15 9h34q5 0 5 5v36q0 5 -5 5h-34q-5 0 -5 -5v-36q0 -5 5 -5Z', '#F7B9A0') + L('M12 16h40M12 48h40', 1.8) + L('M32 19q-4 3 0 6', 2) + face(32, 33),
+  bolster: () => sh('M24 6h16q9 0 9 9v34q0 9 -9 9h-16q-9 0 -9 -9v-34q0 -9 9 -9Z', MINT) + L('M16 15h32M16 49h32', 1.8) + face(32, 31, 6),
+  cap: () => sh('M10 50C10 32 22 15 42 11C51 9 57 16 54 24C50 21 46 23 46 29C51 36 54 43 54 50Z', BLUE) + sh('M9 47h46q3 0 3 4.500q0 4.500 -3 4.500h-46q-3 0 -3 -4.500q0 -4.500 3 -4.500Z', PATCH) + '<circle cx="54" cy="26" r="5" fill="' + PATCH + '"/><circle class="st" cx="54" cy="26" r="5"/>' + face(29, 37, 6),
+  blanket: () => sh('M9 12h46v38q-5.750 6 -11.500 0q-5.750 6 -11.500 0q-5.750 6 -11.500 0q-5.750 6 -11.500 0Z', LAV) + L('M9 21h46', 1.8) + face(32, 34),
+  light: () => L('M32 3v6M11 11l4 4M53 11l-4 4', 2.2) + sh('M12 41C12 13 52 13 52 41Z', YEL) + sh('M21 41h22v9q0 7 -7 7h-8q-7 0 -7 -7Z', PATCH) + face(32, 30),
+  bottle: () => sh('M26 4h12v9h-12Z', DPINK) + sh('M20 12h24q9 0 9 10v26q0 10 -10 10h-22q-10 0 -10 -10v-26q0 -10 9 -10Z', PINK) + '<path d="M18 22q14 -6 28 0M18 50q14 6 28 0" fill="none" stroke="' + DPINK + '" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>' + face(32, 34)
+};
+function memberSvg(id, cls) { return svg(MEMBER_ART[MEMBERS[id].k](), cls); }
+function lockedSvg() { return svg('<path d="M12 54C8 54 8 44 12 36C16 22 24 16 32 16C40 16 48 22 52 36C56 44 56 54 52 54Z" fill="#E9DCC6"/>' + '<text x="32" y="46" text-anchor="middle" font-size="22" font-weight="800" fill="#FFF9EE" font-family="Baloo 2,sans-serif">?</text>'); }
+
+const NOISE_ART = {
+  clock: () => C(19, 14, 6, YEL) + C(45, 14, 6, YEL) + L('M20 54l-4 5M44 54l4 5') + C(32, 36, 20, PATCH) + mad(32, 34) + F('M27 43q5 7 10 0Z', '#B94A63') + L('M32 6v6', 2.2),
+  rooster: () => F('M25 24C22 13 29 12 30 18C31 9 38 11 36 19C40 14 45 19 40 26Z', DPINK) + F('M15 58C8 42 17 24 32 24C47 24 55 42 49 58Z', PATCH) + F('M41 37l13 4l-13 5Z', YEL) + dot(33, 35, 2.8) + L('M27 29l8 2', 2.2) + F('M38 47q3 7 -1 9q-4 -2 1 -9Z', DPINK),
+  drill: () => F('M7 20h32v18h-13l-2 20h-12l2 -20h-7Z', YEL) + F('M39 24h8v10h-8Z', SOFT) + L('M47 29h3l2 -4l3 8l3 -8l2 4') + L('M13 26h14', 2),
+  mega: () => F('M14 38h9v13h-9Z', PATCH) + F('M8 25h11l23 -13v38l-23 -13h-11Z', PINK) + L('M48 23q6 8 0 16M54 17q10 14 0 28'),
+  dog: () => F('M13 20C5 27 7 42 16 42L21 23Z', SOFT) + F('M51 20C59 27 57 42 48 42L43 23Z', SOFT) + C(32, 34, 19, PATCH) + mad(32, 30) + F('M28 38h8l-4 4Z', INK) + F('M24 44q8 12 16 0Z', '#B94A63'),
+  phone: () => F('M11 36q0 -9 9 -9h24q9 0 9 9v13q0 7 -7 7h-28q-7 0 -7 -7Z', BLUE) + F('M6 23q0 -12 12 -12h28q12 0 12 12v3h-13v-5h-26v5h-13Z', DPINK) + C(32, 42, 7, PATCH) + dot(32, 42, 2) + L('M4 6l4 4M60 6l-4 4', 2.2),
+  washer: () => F('M17 6h30q6 0 6 6v40q0 6 -6 6h-30q-6 0 -6 -6v-40q0 -6 6 -6Z', PATCH) + C(32, 37, 13, BLUE) + L('M24 37q4 -5 8 0t8 0', 2) + dot(19, 14, 2) + dot(26, 14, 2) + L('M4 22v12M60 22v12', 2.2),
+  cone: () => F('M8 48h48v9h-48Z', PEACH) + F('M26 8h12l11 40h-34Z', PEACH) + F('M23.500 22h17l3 12h-23Z', PATCH) + mad(32, 28, 4),
+  mic: () => F('M27 32h10l-2 26h-6Z', PINK) + C(32, 20, 14, '#D9C8AE') + L('M21 14l22 12M21 26l22 -12', 1.6) + L('M51 8v10M51 8l6 2', 2.2) + dot(49, 19, 3),
+  scooter: () => F('M8 44q2 -11 15 -11h10l6 -16h9l-4 4l7 23h-9Z', PINK) + C(15, 49, 8, PATCH) + C(49, 49, 8, PATCH) + dot(15, 49, 2) + dot(49, 49, 2) + L('M3 30h7M2 37h5', 2.2),
+  cat: () => F('M11 9L24 21Q32 18 40 21L53 9L55 34C55 49 45 55 32 55C19 55 9 49 9 34Z', YEL) + mad(32, 33, 8) + F('M29 39h6l-3 3Z', INK) + L('M26 46q6 4 12 0', 2.2) + L('M4 38l8 2M60 38l-8 2', 1.8),
+  truck: () => F('M5 14h36v32h-36Z', MINT) + F('M41 25h11l7 11v10h-18Z', YEL) + F('M45 29h6l4 6h-10Z', PATCH) + C(17, 49, 6.500, PATCH) + C(48, 49, 6.500, PATCH) + L('M12 23h20M12 31h14', 2),
+  shutter: () => F('M9 8h46v50h-46Z', PATCH) + F('M9 8h46v8h-46Z', DPINK) + L('M9 25h46M9 34h46M9 43h46', 2) + L('M27 51h10', 3) + L('M2 50l4 -4M62 50l-4 -4', 2.2),
+  bell: () => F('M32 7C19 7 18 22 17 34L11 45h42L47 34C46 22 45 7 32 7Z', YEL) + C(32, 51, 5, DPINK) + mad(32, 27, 6) + L('M5 18q-3 7 0 14M59 18q3 7 0 14', 2.2),
+  bug: () => F('M30 28C17 8 4 20 25 38Z', '#DCE8F8') + F('M34 28C47 8 60 20 39 38Z', '#DCE8F8') + F('M25 26q7 -10 14 0v18q-7 14 -14 0Z', SOFT) + dot(28, 26, 2.6) + dot(36, 26, 2.6) + L('M26 36h12M27 43h10', 1.8),
+  bird: () => L('M24 54v6M36 54v6', 2.2) + F('M10 38C10 23 23 15 36 17C47 19 51 28 51 36C51 49 40 55 28 55C17 55 10 48 10 38Z', BLUE) + F('M50 31l11 3l-11 5Z', YEL) + dot(41, 29, 2.8) + L('M35 23l8 2', 2.2) + L('M19 38q8 9 16 0', 2.2),
+  note: () => L('M24 45V13l23 -5v32', 3.2) + C(18, 46, 7.500, DPINK) + C(41, 41, 7.500, DPINK) + L('M24 21l23 -5', 3.2) + L('M53 50l5 3M54 57h5', 2),
+  fan: () => F('M13 10h38q6 0 6 6v32q0 6 -6 6h-38q-6 0 -6 -6v-32q0 -6 6 -6Z', PATCH) + C(32, 32, 16, '#DCE8F8') + F('M32 32q-8 -12 0 -15q8 3 0 15q14 -2 14 6q-6 7 -14 -6q-6 13 -13 8q-3 -8 13 -8Z', BLUE) + dot(32, 32, 2.4),
+  drum: () => L('M17 5l11 13M47 5l-11 13', 3) + F('M10 24v22q22 12 44 0v-22Z', PINK) + F('M10 24a22 8 0 1 0 44 0a22 8 0 1 0 -44 0Z', PATCH) + L('M18 33l6 16M32 36v16M46 33l-6 16', 1.8),
+  frog: () => F('M7 39C7 26 15 23 18 23a8 8 0 0 1 14 0a8 8 0 0 1 14 0C49 23 57 26 57 39C57 51 45 56 32 56C19 56 7 51 7 39Z', MINT) + C(22, 22, 6.500, PATCH) + C(42, 22, 6.500, PATCH) + dot(22, 22, 2.6) + dot(42, 22, 2.6) + F('M18 40q14 14 28 0Z', '#B94A63'),
+  piano: () => F('M5 16h54v34h-54Z', PATCH) + L('M15.800 16v34M26.600 16v34M37.400 16v34M48.200 16v34', 2) + F('M12 16h7v19h-7Z', INK) + F('M23 16h7v19h-7Z', INK) + F('M45 16h7v19h-7Z', INK) + L('M8 8q4 -4 8 0M48 8q4 -4 8 0', 2),
+  alarm: () => L('M32 5v7M9 16l6 5M55 16l-6 5', 2.6) + F('M17 46C17 18 47 18 47 46Z', DPINK) + F('M10 46h44v9h-44Z', SOFT) + mad(32, 36, 5) + L('M28 42h8', 2.2),
+  tower: () => F('M21 22h22v37h-22Z', PATCH) + F('M16 22l16 -17l16 17Z', DPINK) + C(32, 34, 8, YEL) + L('M32 29v5l4 2', 2) + L('M27 50h10v9h-10', 2) + L('M6 26q-3 6 0 12M58 26q3 6 0 12', 2.2)
+};
+const NOISE_KEYS = Object.keys(NOISE_ART);
+function noiseSvg(key, cls) { return svg(NOISE_ART[key](), cls); }
+
+const ROOM_ART = {
+  talk: () => sh('M8 44h48v7h-48Z', '#D9C8AE') + L('M14 51v8M50 51v8', 2.4) + sh('M16 14h18l7 15h-32Z', YEL) + L('M25 29v15', 2.6) + L('M46 14q0 -6 5 -6q5 0 5 5q0 4 -5 5v4', 2.4) + dot(51, 27, 1.8),
+  cocoa: () => sh('M13 24h30v19q0 12 -12 12h-6q-12 0 -12 -12Z', PINK) + L('M43 30q11 0 11 8q0 8 -11 8', 2.6) + L('M21 8q-4 5 0 10M31 6q-4 5 0 10', 2.2) + sh('M13 24h30v6h-30Z', '#C99A7C'),
+  mail: () => sh('M28 40h8v19h-8Z', '#D9C8AE') + sh('M10 24q0 -13 13 -13h18q13 0 13 13v18h-44Z', BLUE) + L('M20 26h18', 2.6) + '<path d="M46 27c-3 -5 -8 -1 -5 3l5 5l5 -5c3 -4 -2 -8 -5 -3z" fill="' + DPINK + '"/>',
+  dojo: () => L('M32 3v10', 2.6) + L('M12 5h40', 2.6) + sh('M23 13h18q5 0 5 5v32q0 7 -7 7h-14q-7 0 -7 -7v-32q0 -5 5 -5Z', MINT) + L('M19 24h26', 1.8) + L('M50 30l7 -3M51 37h8M50 44l7 3', 2.2),
+  radio: () => L('M40 23l13 -17', 2.6) + sh('M12 23h40q5 0 5 5v24q0 5 -5 5h-40q-5 0 -5 -5v-24q0 -5 5 -5Z', PEACH) + '<circle cx="23" cy="40" r="10" fill="' + PATCH + '"/><circle class="st" cx="23" cy="40" r="10"/>' + dot(23, 40, 3) + L('M40 33h11M40 40h11M40 47h7', 2.2),
+  wall: () => sh('M8 8h48v34h-48Z', PATCH) + L('M16 18h32M16 26h20', 2.2) + sh('M38 38l-3 19l7 -5l7 5l-3 -19Z', DPINK) + '<circle cx="42" cy="34" r="8" fill="' + YEL + '"/><circle class="st" cx="42" cy="34" r="8"/>'
+};
+function roomSvg(id, cls) { return svg(ROOM_ART[id](), cls); }
+function coinSvg() { return svg('<circle cx="32" cy="32" r="26" fill="' + YEL + '"/><circle class="st" cx="32" cy="32" r="26" style="stroke-width:3.4;stroke-dasharray:6 6"/>' + dot(24, 32, 4) + dot(40, 32, 4)); }
+function muteSvg(m) { return svg(F('M10 25h10l14 -11v36l-14 -11h-10Z', PATCH) + (m ? L('M42 24l14 16M56 24l-14 16', 3.4) : L('M42 24q6 8 0 16M49 18q10 14 0 28', 3.2))); }
+function ptrSvg() { return svg('<path d="M32 58L12 30h12V6h16v24h12Z" fill="' + YEL + '" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>'); }
+
+/* =====================================================================
+   4～5. 聲音與介面（只在瀏覽器跑）
+   ===================================================================== */
+if (typeof document !== 'undefined') (function () {
+
+  /* ---------- 聲音：Web Audio 即時合成 ---------- */
+  const Snd = (function () {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx = null, master = null, muted = false;
+    try { muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) {}
+    function unlock() {
+      if (!AC) return;
+      try {
+        if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ctx.destination); }
+        if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+      } catch (e) { ctx = null; }
+    }
+    function tone(f, dur, type, vol, delay, slide) {
+      if (!ctx || muted) return;
+      try {
+        const t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+      } catch (e) {}
+    }
+    function noise(dur, vol, delay, freq) {
+      if (!ctx || muted) return;
+      try {
+        const t = ctx.currentTime + (delay || 0), n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.value = freq || 1200; s.buffer = buf; g.gain.value = vol || 0.2;
+        s.connect(f); f.connect(g); g.connect(master); s.start(t);
+      } catch (e) {}
+    }
+    const fx = {
+      click() { tone(520, 0.06, 'triangle', 0.22); },
+      no() { tone(180, 0.12, 'square', 0.12); },
+      flip() { noise(0.05, 0.18, 0, 2400); tone(700, 0.04, 'triangle', 0.1); },
+      match() { tone(660, 0.09, 'triangle', 0.25); tone(990, 0.14, 'triangle', 0.25, 0.08); },
+      bad() { tone(240, 0.12, 'sawtooth', 0.12); tone(180, 0.18, 'sawtooth', 0.12, 0.1); },
+      coin() { tone(1180, 0.07, 'square', 0.12); tone(1570, 0.16, 'square', 0.12, 0.07); },
+      go() { noise(0.25, 0.16, 0, 900); tone(500, 0.22, 'sine', 0.22, 0, 1400); },          // 招牌：出勤的「咻」
+      back() { tone(784, 0.12, 'sine', 0.25); tone(622, 0.2, 'sine', 0.25, 0.13); },         // 回來的門鈴
+      spawn() { tone(330, 0.05, 'square', 0.06); tone(330, 0.05, 'square', 0.06, 0.09); },
+      build() { noise(0.08, 0.3, 0, 300); noise(0.08, 0.3, 0.14, 300); tone(392, 0.1, 'triangle', 0.2, 0.28); tone(587, 0.18, 'triangle', 0.2, 0.36); },
+      up() { tone(523, 0.08, 'triangle', 0.22); tone(659, 0.08, 'triangle', 0.22, 0.07); tone(784, 0.14, 'triangle', 0.22, 0.14); },
+      stamp() { noise(0.09, 0.35, 0, 240); tone(120, 0.12, 'sine', 0.3); },                  // 招牌：結案蓋章
+      boss() { tone(110, 0.4, 'sawtooth', 0.16); tone(104, 0.5, 'sawtooth', 0.16, 0.3); },
+      win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.25, i * 0.11)); tone(1319, 0.5, 'triangle', 0.25, 0.68); }
+    };
+    function play(k) { if (fx[k]) fx[k](); }
+    function setMuted(m) { muted = m; try { localStorage.setItem(CFG.MUTE_KEY, m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.5; }
+    document.addEventListener('visibilitychange', function () {
+      if (!ctx) return;
+      try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) {}
+    });
+    return { unlock: unlock, play: play, setMuted: setMuted, isMuted: () => muted };
+  })();
+
+  /* ---------- 狀態 ---------- */
+  const $ = id => document.getElementById(id);
+  let S = null, hadSave = false;
+  const ui = { started: false, sheet: null, popups: [], tut: 0, tutText: '', shown: 0, lastSave: 0, chat: 0, sayUntil: 0, mood: 'sleep', moodUntil: 0, resetArm: 0, dirty: true, offline: null };
+  let mg = null;  // 問話室配對小遊戲的狀態
+
+  function load() {
+    let raw = null;
+    try { raw = localStorage.getItem(CFG.SAVE_KEY); } catch (e) {}
+    const L = raw ? deserialize(raw) : null;
+    if (L) {
+      S = L; hadSave = true;
+      const el = S.t > 0 ? (Date.now() - S.t) / 1000 : 0;
+      if (el > 3) { const r = applyOffline(S, el); if (el > 60 && (r.gain >= 1 || r.back > 0)) ui.offline = r; }
+    } else S = newState(Date.now());
+    ui.shown = S.money;
+  }
+  function save() {
+    ui.lastSave = Date.now();
+    try { localStorage.setItem(CFG.SAVE_KEY, serialize(S, Date.now())); } catch (e) {}
+  }
+
+  /* ---------- 棉被怪講話 ---------- */
+  const LINES = {
+    idle: ['我是隊長。隊長的工作是躺著。', '吵的東西都該被蓋起來。', '你派人，我睡覺。分工合作。', '經費不要亂花。花在我身上不算亂花。', '安靜是一種美德。我超有品德。', '今天也沒有人想起床。很好。', '再睡9分鐘。誰吵我，我就派誰出去。', '隊員練強一點，我才能躺久一點。'],
+    spawn: ['又有人在吵。派誰去？反正不是我。', '有案件。我聽到了，我裝沒聽到。', '吵死了。快派人。'],
+    go: ['去吧。回來不要吵醒我。', '出門記得把門帶上，輕輕的。', '很好，少一個人跟我搶棉被。'],
+    back: ['回來了。去問話室把線索對一對。', '有人回來了。問話室，快。', '線索到了。別讓牠在門口罰站。'],
+    perfect: ['一次都沒翻錯。你該不會其實很清醒？', '完美結案。獎金我先保管——開玩笑的。', '漂亮。街上又少一個吵的。'],
+    ok: ['結案。普普通通，跟我的人生一樣。', '有結案就好，我不挑。'],
+    sloppy: ['翻成這樣也能結案，對方應該是自己投降的。', '勉強結案。下次先看清楚再翻好嗎。'],
+    build: ['新房間。記得幫我留一個躺的位置。', '蓋好了。聞起來有新棉被的味道。'],
+    up: ['升級了。我感覺到了，我的眼皮更重了。', '錢花下去，安靜就來了。'],
+    train: ['練完了。看起來比較會悶人了。', '變強了。很好，我可以更廢了。'],
+    poor: ['經費不夠。去結案，不要看我。', '沒錢。我的口袋跟我的行程表一樣空。'],
+    weak: ['這隻太弱，去了會被吵哭。先訓練或換人。'],
+    nofree: ['大家都出門了。等一下，或是多收幾隻。'],
+    out: ['牠還在路上。催也沒用，我試過。'],
+    boss: ['大案件來了。這個要派三隻一起上。'],
+    poke: ['不要戳隊長。隊長在思考，閉著眼睛那種。', '戳我沒有經費可以拿。', '你很閒嗎？案件在下面。', '再戳，下一台垃圾車我就派你去。', '……（裝睡）']
+  };
+  function pickLine(k) { const a = LINES[k]; return a[Math.floor(Math.random() * a.length)]; }
+  function say(text, mood, ms) {
+    ui.sayUntil = Date.now() + (ms || 3600); ui.chat = Date.now() + 12000;
+    if (mood) { ui.mood = mood; ui.moodUntil = Date.now() + 2200; $('talkMon').innerHTML = monsterSvg(mood); }
+    if (!ui.tut) setBubble(text, false);
+  }
+  function setBubble(text, tut) { const b = $('bubble'); if (b.textContent !== text) b.textContent = text; b.classList.toggle('tut', !!tut); }
+  function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
+  function fly(text, el) {
+    const g = $('game').getBoundingClientRect(), r = el.getBoundingClientRect(), d = document.createElement('div');
+    d.className = 'fly'; d.textContent = text; d.style.left = (r.left - g.left + r.width / 2 - 14) + 'px'; d.style.top = (r.top - g.top + 4) + 'px';
+    $('game').appendChild(d); setTimeout(() => d.remove(), 1000);
+  }
+
+  /* ---------- 畫面：主畫面 ---------- */
+  function tagHtml(cat) { return '<span class="tag ' + cat + '">' + CATS[cat] + '</span>'; }
+  function waitingCases() { return S.cases.filter(c => c.st === 2); }
+  function cheapestBuild() { const b = builtIds(S); let m = Infinity; ROOM_IDS.forEach(id => { if (b.indexOf(id) < 0) m = Math.min(m, roomCost(id, 1)); }); return m; }
+  function renderHud() {
+    const goal = goalOf(S), boss = S.cases.some(c => isBossK(c.k));
+    $('streetName').textContent = S.done ? '加班第 ' + S.ot + ' 輪' : STREETS[S.street].n;
+    $('streetProg').textContent = boss ? '大案件' : '安靜 ' + S.prog + '/' + goal;
+    $('streetBar').style.width = (boss ? 100 : Math.round(100 * S.prog / goal)) + '%';
+    $('memCount').textContent = S.mem.filter(x => x).length + '/10';
+  }
+  function renderBase() {
+    let h = ''; const backs = waitingCases().length, cheap = cheapestBuild();
+    for (let i = 0; i < 6; i++) {
+      const r = S.rooms[i];
+      if (r) {
+        let pips = ''; for (let k = 1; k <= CFG.ROOM_MAX; k++) pips += '<i class="' + (k <= r[1] ? 'on' : '') + '"></i>';
+        const canUp = r[1] < CFG.ROOM_MAX && S.money >= roomCost(r[0], r[1] + 1);
+        h += '<div class="slot room' + (r[0] === 'talk' && backs ? ' waiting' : '') + '" data-act="room" data-arg="' + i + '" data-room="' + r[0] + '">' +
+          '<div class="roomart">' + roomSvg(r[0]) + '</div><b>' + ROOMS[r[0]].n + '</b><div class="pips">' + pips + '</div>' +
+          (r[0] === 'talk' && backs ? '<span class="badge num">' + backs + '</span>' : '') + (canUp ? '<span class="up">↑</span>' : '') + '</div>';
+      } else h += '<div class="slot empty' + (S.money >= cheap ? ' can' : '') + '" data-act="room" data-arg="' + i + '"><span class="plus">+</span>蓋房間</div>';
+    }
+    $('rooms').innerHTML = h;
+    const free = freeIds(S), out = S.mem.filter(x => x).length - free.length;
+    $('lounge').innerHTML = '<small>休息區</small>' + free.map(id => '<div class="mm">' + memberSvg(id) + '</div>').join('') + (out ? '<em>' + out + ' 隻出勤中</em>' : free.length ? '' : '<em>全員出動</em>');
+  }
+  function caseTitle(c) { return isBossK(c.k) ? BOSSES[c.k >> 3].ph[c.ph][0] : CASES[c.k][0]; }
+  function renderCases() {
+    const list = S.cases.slice().sort((a, b) => (isBossK(b.k) - isBossK(a.k)) || (b.st === 2) - (a.st === 2) || a.u - b.u);
+    let h = '';
+    for (const c of list) {
+      const def = CASES[c.k], boss = isBossK(c.k), cat = caseCat(c);
+      let mid, right = '';
+      const title = '<div class="t">' + (boss ? '<span class="tag all">大案件 ' + (c.ph + 1) + '/' + BOSSES[c.k >> 3].ph.length + '</span>' : '') + caseTitle(c) + (boss ? '' : tagHtml(cat)) + '</div>';
+      if (c.st === 0) {
+        mid = title + '<div class="d">' + (boss ? tagHtml(cat) + ' ' + def[0] + '・要 ' + fmt(Math.ceil(caseNeed(c))) + ' 安靜力' : def[3]) + '</div>';
+        right = '<span class="btn">' + (boss ? '派隊伍' : '派人') + '</span>';
+      } else if (c.st === 1) {
+        mid = title + '<div class="prog">' + c.m.map(id => '<div class="mm">' + memberSvg(id) + '</div>').join('') + '<div class="bar" style="margin-left:6px"><i></i></div><span class="sec num"></span></div>';
+      } else {
+        mid = title + '<div class="d">線索帶回來了，在問話室等你。</div>';
+        right = '<span class="btn pink">去問話</span>';
+      }
+      h += '<div class="case' + (boss ? ' boss' : '') + (c.st === 2 ? ' back' : '') + '" data-act="case" data-arg="' + c.u + '" data-st="' + c.st + '" data-u="' + c.u + '">' +
+        '<div class="cic">' + noiseSvg(def[2]) + '</div><div class="mid">' + mid + '</div>' + right + '</div>';
+    }
+    if (!list.length) h = '<div class="case" style="justify-content:center;color:var(--soft);font-size:13px;font-weight:700">街上暫時很安靜。別高興，馬上就有人吵。</div>';
+    const key = list.map(c => c.u + ':' + c.st + ':' + c.ph).join(',');
+    const box = $('cases');
+    if (box.dataset.key !== key) {
+      // 只有新出現的卡片要滑進來，其他的不要重播動畫
+      const old = (box.dataset.key || '').split(',').map(x => x.split(':')[0]);
+      box.innerHTML = h; box.dataset.key = key;
+      box.querySelectorAll('.case[data-u]').forEach(el => { if (old.indexOf(el.dataset.u) >= 0) el.style.animation = 'none'; });
+    }
+    $('caseCount').textContent = S.cases.filter(c => !isBossK(c.k)).length + ' / ' + caseCap(S) + ' 件';
+  }
+  function renderAll() {
+    renderHud(); renderBase(); renderCases();
+    if (ui.sheet && ui.sheet.kind !== 'talk' && ui.sheet.kind !== 'popup') renderSheet();
+  }
+  /* 每一格都要更新的東西：經費數字、出勤進度條 */
+  function updateDynamic() {
+    const target = S.money;
+    if (Math.abs(target - ui.shown) < 1) ui.shown = target; else ui.shown += (target - ui.shown) * 0.2;
+    const txt = fmt(ui.shown + 0.0001);
+    if ($('money').textContent !== txt) $('money').textContent = txt;
+    for (const c of S.cases) if (c.st === 1) {
+      const el = document.querySelector('.case[data-u="' + c.u + '"]'); if (!el) continue;
+      const b = el.querySelector('.bar i'), s = el.querySelector('.sec');
+      if (b) b.style.width = Math.max(0, Math.min(100, 100 * (1 - c.t / c.T))) + '%';
+      if (s) { const v = Math.ceil(c.t) + '秒'; if (s.textContent !== v) s.textContent = v; }
+    }
+  }
+
+  /* ---------- 面板 ---------- */
+  function openSheet(o) { ui.sheet = o; renderSheet(); }
+  function closeSheet() {
+    ui.sheet = null; mg = null; $('sheet').className = ''; $('panel').innerHTML = '';
+    nextPopup();
+  }
+  function renderSheet() {
+    const o = ui.sheet, box = $('sheet'), p = $('panel');
+    if (!o) { box.className = ''; return; }
+    box.className = 'on' + (o.kind === 'popup' ? ' center' : '') + (o.kind === 'talk' ? ' tall' : '');
+    const st = p.querySelector('.scroll'), keep = st ? st.scrollTop : 0;
+    if (o.kind === 'dispatch') p.innerHTML = dispatchHtml(o);
+    else if (o.kind === 'room') p.innerHTML = roomHtml(o);
+    else if (o.kind === 'build') p.innerHTML = buildHtml(o);
+    else if (o.kind === 'members') p.innerHTML = membersHtml();
+    else if (o.kind === 'streets') p.innerHTML = streetsHtml();
+    else if (o.kind === 'popup') p.innerHTML = popupHtml(o);
+    else if (o.kind === 'talk') p.innerHTML = talkHtml();
+    if (ui.tut && o.kind !== 'popup' && p.innerHTML) p.insertAdjacentHTML('beforeend', '<button class="tskip" data-act="skip-tut">跳過教學</button>');
+    const st2 = p.querySelector('.scroll'); if (st2 && keep) st2.scrollTop = keep;
+  }
+  const X = '<button class="x" data-act="close" aria-label="關閉"><span>' + svg(L('M18 18L46 46M46 18L18 46', 6)) + '</span></button>';
+  const RATE = { easy: '輕鬆，快去快回', fit: '剛剛好', hard: '有點吃力，會比較久', weak: '太弱了' };
+
+  function dispatchHtml(o) {
+    const c = findCase(S, o.u); if (!c || c.st !== 0) { setTimeout(closeSheet, 0); return ''; }
+    const def = CASES[c.k], boss = isBossK(c.k), cat = caseCat(c), busy = busyIds(S), n = teamSize(c);
+    o.sel = o.sel.filter(id => !busy[id]);
+    const p = predict(S, c, o.sel);
+    let picks = '';
+    for (let id = 0; id < 10; id++) {
+      if (!S.mem[id]) continue;
+      const m = MEMBERS[id], hit = m.spec === cat || m.spec === 'all', pw = memberPower(S, id, cat);
+      picks += '<div class="pick' + (o.sel.indexOf(id) >= 0 ? ' sel' : '') + (busy[id] ? ' busy' : '') + '" data-act="pick" data-arg="' + id + '"><div class="ic">' + memberSvg(id) + '</div><div><b>' + m.n + (hit ? '<i>專長</i>' : '') + '</b>' +
+        '<small class="' + (hit && !busy[id] ? 'hit' : '') + '">' + (busy[id] ? '出勤中' : '安靜力 ' + fmt(Math.round(pw))) + '</small></div></div>';
+    }
+    const weak = p.rate === 'weak', can = o.sel.length > 0 && !(weak && boss);
+    return X + '<div class="head"><div class="big">' + noiseSvg(def[2]) + '</div><div class="tx"><b>' + caseTitle(c) + tagHtml(cat) + '</b><span>' + (boss ? def[0] + '・第 ' + (c.ph + 1) + ' 段，最多派 ' + n + ' 隻' : def[3]) + '</span></div></div>' +
+      '<div class="kv"><span>需要安靜力 <b class="num">' + fmt(Math.ceil(p.need)) + '</b></span><span>你派出 <b class="num">' + fmt(Math.round(p.power)) + '</b></span></div>' +
+      '<div class="scroll"><div class="picks">' + picks + '</div></div>' +
+      '<p style="text-align:center">' + (o.sel.length ? RATE[p.rate] + (!can ? '，大案件硬上會被吵哭。先訓練或換專長對的' : weak ? '，硬去要 ' + Math.ceil(p.dur) + ' 秒，經費打六折' : '・大約 ' + Math.ceil(p.dur) + ' 秒') : (freeIds(S).length ? '點一隻隊員' : '大家都出門了，等牠們回來')) + '</p>' +
+      '<button class="btn big pri' + (can ? '' : ' off') + '" id="goBtn" data-act="go">出發</button>';
+  }
+  function roomHtml(o) {
+    const r = S.rooms[o.slot], R = ROOMS[r[0]], max = r[1] >= CFG.ROOM_MAX, cost = max ? 0 : roomCost(r[0], r[1] + 1), can = !max && S.money >= cost;
+    let rate = '';
+    if (r[0] === 'mail') rate = '<div class="kv"><span>感謝金</span><b>每分鐘 ' + fmt(Math.round(incomeRate(S) * 60)) + '</b></div>';
+    return X + '<div class="head"><div class="big">' + roomSvg(r[0]) + '</div><div class="tx"><b>' + R.n + ' <span class="tag">Lv ' + r[1] + '</span></b><span>' + R.d + '</span></div></div>' + rate +
+      '<div class="kv"><span>現在</span><b>' + R.fx(r[1]) + '</b></div>' +
+      (max ? '<p style="text-align:center">已經升到最高級。再升就要蓋到我床上了。</p>' : '<div class="kv"><span>升級後</span><b>' + R.fx(r[1] + 1) + '</b></div>' +
+        '<button class="btn big pri' + (can ? '' : ' off') + '" id="upBtn" data-act="upgrade">升級　<span class="num">' + fmt(cost) + '</span> 經費</button>');
+  }
+  function buildHtml(o) {
+    const built = builtIds(S); let rows = '';
+    ROOM_IDS.forEach(id => {
+      if (built.indexOf(id) >= 0) return;
+      const cost = roomCost(id, 1), can = S.money >= cost;
+      rows += '<div class="rowc"><div class="ic">' + roomSvg(id) + '</div><div class="info"><b>' + ROOMS[id].n + '</b><small>' + ROOMS[id].d + '</small></div>' +
+        '<button class="btn buildBtn' + (can ? '' : ' off') + '" data-act="build" data-arg="' + id + '">蓋<em>' + fmt(cost) + '</em></button></div>';
+    });
+    return X + '<h2>這塊空地要蓋什麼？</h2><p>每種房間只能蓋一間。經費：' + fmt(S.money) + '</p><div class="scroll">' + rows + '</div>';
+  }
+  function unlockText(id) { const at = MEMBERS[id].at; return STREETS[at[0]].n + (at[1] === 'clear' ? '過關後報到' : '安靜度過半後報到'); }
+  function membersHtml() {
+    let rows = '';
+    for (let id = 0; id < 10; id++) {
+      const m = MEMBERS[id], lv = S.mem[id];
+      if (!lv) { rows += '<div class="rowc lock"><div class="ic">' + lockedSvg() + '</div><div class="info"><b>？？？</b><small>' + unlockText(id) + '</small></div></div>'; continue; }
+      const max = lv >= CFG.MEMBER_MAX, cost = max ? 0 : trainCost(id, lv), can = !max && S.money >= cost;
+      rows += '<div class="rowc"><div class="ic">' + memberSvg(id) + '</div><div class="info"><b>' + m.n + tagHtml(m.spec) + '<span class="tag">Lv ' + lv + '</span></b><small>安靜力 ' + fmt(Math.round(memberPower(S, id))) + '・' + m.bio + '</small></div>' +
+        (max ? '<span class="tag">滿級</span>' : '<button class="btn' + (can ? '' : ' off') + '" data-act="train" data-arg="' + id + '">訓練<em>' + fmt(cost) + '</em></button>') + '</div>';
+    }
+    return X + '<h2>隊員名冊</h2><p>專長對上案件類別，安靜力 ×1.5。經費：' + fmt(S.money) + '</p><div class="scroll">' + rows + '</div>';
+  }
+  function streetsHtml() {
+    let rows = '';
+    STREETS.forEach((s, i) => {
+      const st = i < S.cleared ? '已經安靜了' : i === S.street ? (S.done ? '加班中' : '巡邏中・安靜度 ' + S.prog + '/' + CFG.GOAL[i]) : '還很吵（先搞定前一條）';
+      rows += '<div class="rowc' + (i > S.street ? ' lock' : '') + '"><div class="ic">' + noiseSvg(CASES[i * 8 + 7][2]) + '</div><div class="info"><b>第 ' + (i + 1) + ' 街　' + s.n + '</b><small>' + s.d + '</small><small>' + st + '</small></div></div>';
+    });
+    let dex = '', n = 0;
+    for (let k = 0; k < 40; k++) { const seen = S.seen[k] === '1'; if (seen) n++; dex += '<div class="dex">' + (seen ? noiseSvg(CASES[k][2]) : '?') + '</div>'; }
+    return X + '<h2>街道與案件簿</h2><div class="scroll">' + rows +
+      '<div class="sec">辦過的案件種類　' + n + ' / 40</div><div class="grid5">' + dex + '</div>' +
+      '<div class="sec">紀錄</div><div class="kv"><span>結案 <b class="num">' + S.wins + '</b> 件</span><span>完美 <b class="num">' + S.perfect + '</b> 次</span><span>累積 <b class="num">' + fmt(S.total) + '</b></span></div>' +
+      '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-act="tut-again" style="flex:1">重看教學</button><button class="btn" data-act="reset" style="flex:1" id="resetBtn">' + (ui.resetArm > Date.now() ? '真的要？再按一次' : '全部重來') + '</button></div></div>';
+  }
+
+  /* ---------- 彈窗（排隊一個一個出） ---------- */
+  function queuePopup(p) { ui.popups.push(p); if (!ui.sheet) nextPopup(); }
+  function nextPopup() { if (ui.sheet || !ui.popups.length || !ui.started) return; const p = ui.popups.shift(); p.kind = 'popup'; openSheet(p); if (p.snd) Snd.play(p.snd); }
+  function confetti() { let h = '<div class="confetti">'; const cs = [PINK, YEL, BLUE, MINT, LAV, PEACH]; for (let i = 0; i < 16; i++) h += '<i style="left:' + (i * 6.4 + 1) + '%;background:' + cs[i % 6] + ';animation-delay:-' + ((i * 0.37) % 2.4).toFixed(2) + 's;animation-duration:' + (2 + (i % 5) * 0.3) + 's"></i>'; return h + '</div>'; }
+  function popupHtml(o) {
+    return (o.party ? confetti() : '') + '<div class="pop-art">' + o.art + '</div><div class="pop-t">' + o.title + '</div><div class="pop-s">' + o.text + '</div>' +
+      '<button class="btn big pri" data-act="close" id="popOk" style="margin-top:6px">' + (o.btn || '好') + '</button>';
+  }
+  function handleEvents(ev) {
+    for (const e of ev) {
+      if (e.t === 'back') { Snd.play('back'); say(pickLine('back'), 'joy'); }
+      else if (e.t === 'spawn') { Snd.play('spawn'); if (Date.now() > ui.sayUntil) say(pickLine('spawn')); }
+      else if (e.t === 'unlock') { const m = MEMBERS[e.id]; queuePopup({ art: memberSvg(e.id), title: '新隊員報到：' + m.n, text: CATS[m.spec] + (m.spec === 'all' ? '・什麼案件都吃得開' : '專長') + '。' + m.bio, btn: '收下', snd: 'up' }); }
+      else if (e.t === 'boss') { const c = findCase(S, e.u); queuePopup({ art: noiseSvg(CASES[c.k][2]), title: '大案件：' + CASES[c.k][0], text: CASES[c.k][3] + '<br>要分 ' + BOSSES[c.k >> 3].ph.length + ' 段處理，每段最多派 3 隻。', btn: '來就來', snd: 'boss' }); }
+      else if (e.t === 'clear') queuePopup({ art: monsterSvg('joy'), title: STREETS[e.street].n + '，安靜了！', text: '整條街終於可以睡到中午。<br>下一站：第 ' + (e.next + 1) + ' 街「' + STREETS[e.next].n + '」。' + STREETS[e.next].d, btn: '前往下一條街', party: 1, snd: 'win' });
+      else if (e.t === 'final') queuePopup({ art: monsterSvg('joy'), title: '全城，晚安。', text: '五條街都安靜了。你做到了，我可以正式睡到下午。<br>想繼續的話，天亮廣場開放「加班模式」：案件越來越難，經費越來越多。', btn: '加班就加班', party: 1, snd: 'win' });
+      else if (e.t === 'overtime') queuePopup({ art: monsterSvg('joy'), title: '加班第 ' + (e.ot - 1) + ' 輪完成', text: '加班費 ' + fmt(e.bonus) + ' 入帳。下一輪更吵，加油，我用精神支持你。', btn: '繼續', snd: 'win' });
+    }
+    if (ev.length) { ui.dirty = true; tutOn(ev); }
+  }
+
+  /* ---------- 問話室：線索配對 ---------- */
+  function openTalk(u) {
+    const c = findCase(S, u); if (!c || c.st !== 2) return;
+    const boss = isBossK(c.k), pairs = boss ? CFG.BOSS_PAIRS : CFG.PAIRS;
+    const peek = CFG.PEEK.base + CFG.PEEK.perLv * (roomLv(S, 'talk') - 1) + (boss ? CFG.PEEK.boss : 0);
+    mg = { u: u, cards: makeBoard(pairs, Math.random, CASES[c.k][2], NOISE_KEYS).map(ic => ({ ic: ic, up: true, done: false })), phase: 'peek', first: -1, misses: 0, left: pairs, peek: peek, t0: Date.now(), res: null };
+    openSheet({ kind: 'talk' });
+    setTimeout(function () { if (mg && mg.u === u && mg.phase === 'peek') { mg.cards.forEach(x => x.up = false); mg.phase = 'play'; syncCards(); Snd.play('flip'); } }, peek * 1000);
+  }
+  function talkHtml() {
+    const c = findCase(S, mg.u), def = CASES[c.k], pairs = mg.cards.length / 2;
+    let g = '';
+    mg.cards.forEach((x, i) => { g += '<div class="mcard' + (x.up ? ' up' : '') + (x.done ? ' done' : '') + '" data-act="card" data-arg="' + i + '" data-now><div class="mc-in"><div class="mc-f">' + noiseSvg(x.ic) + '</div><div class="mc-b">?</div></div></div>'; });
+    return '<div class="head"><div class="big">' + noiseSvg(def[2]) + '</div><div class="tx"><b>問話室｜' + caseTitle(c) + '</b><span id="mgHint">先偷看！等一下會蓋起來。</span></div></div>' +
+      '<div class="peekbar"><i id="peekBar"></i></div>' +
+      '<div class="mgrid p' + pairs + '" id="mgrid">' + g + '</div>' +
+      '<div class="mstat"><span>把一樣的線索翻成一對</span><span>翻錯 <b class="num" id="mgMiss">0</b> 次</span></div><div id="mgRes"></div>';
+  }
+  function syncCards() {
+    const els = document.querySelectorAll('#mgrid .mcard');
+    mg.cards.forEach((x, i) => { if (els[i]) { els[i].classList.toggle('up', x.up); els[i].classList.toggle('done', x.done); } });
+    const h = $('mgHint'); if (h) h.textContent = mg.phase === 'peek' ? '先偷看！等一下會蓋起來。' : mg.phase === 'end' ? '線索全對上了。' : '翻兩張一樣的，配成一對。';
+    const m = $('mgMiss'); if (m) m.textContent = mg.misses;
+  }
+  function tapCard(i) {
+    if (!mg || mg.phase !== 'play') return;
+    const x = mg.cards[i]; if (!x || x.up || x.done) return;
+    x.up = true; Snd.play('flip');
+    if (mg.first < 0) { mg.first = i; syncCards(); return; }
+    const a = mg.cards[mg.first], ai = mg.first; mg.first = -1;
+    if (a.ic === x.ic) {
+      a.done = x.done = true; mg.left--; Snd.play('match'); syncCards();
+      if (mg.left === 0) { mg.phase = 'end'; setTimeout(finishTalk, 380); }
+    } else {
+      mg.misses++; mg.phase = 'lock'; syncCards(); Snd.play('bad');
+      const els = document.querySelectorAll('#mgrid .mcard'); [ai, i].forEach(k => { els[k].classList.add('bad'); });
+      setTimeout(function () { if (!mg) return; a.up = false; x.up = false; mg.phase = 'play'; [ai, i].forEach(k => { if (els[k]) els[k].classList.remove('bad'); }); syncCards(); }, 520);
+    }
+  }
+  function finishTalk() {
+    if (!mg) return;
+    const u = mg.u, c = findCase(S, u), k = c.k, r = closeCase(S, u, mg.misses);
+    if (!r.ok) { closeSheet(); return; }
+    mg.res = r; syncCards();
+    const label = r.grade === 'perfect' ? '完美<br>結案' : r.grade === 'ok' ? '結案' : '勉強<br>結案';
+    let line = CASES[k][4], extra = '';
+    if (r.boss && !r.cleared) { line = '第 ' + r.phaseDone + ' 段搞定，還有 ' + (r.phases - r.phaseDone) + ' 段。下一段：' + BOSSES[k >> 3].ph[r.phaseDone][0] + '。'; }
+    if (r.cleared) extra = '<span class="tag all">含大案件獎金</span> ';
+    else if (r.weak) extra = '<span class="tag">太吃力，經費打六折</span> ';
+    else if (!r.boss && r.gain) extra = '<span class="tag all">安靜度 +' + r.gain + '</span> ';
+    $('mgRes').innerHTML = '<div class="result"><div class="stamp' + (r.grade === 'perfect' ? '' : ' ok') + '">' + label + '</div><div class="rt"><b class="num">+' + fmt(r.reward) + ' 經費</b>' + extra + line + '</div></div>' +
+      '<button class="btn big pri" data-act="close" id="doneBtn" style="margin-top:10px">收工</button>';
+    Snd.play('stamp'); setTimeout(() => Snd.play('coin'), 220);
+    fly('+' + fmt(r.reward), $('moneyPill'));
+    say(pickLine(r.grade), r.grade === 'sloppy' ? 'frown' : 'joy');
+    renderHud(); renderBase(); renderCases();
+    handleEvents(r.ev); tutOn([{ t: 'close' }]); save();
+  }
+
+  /* ---------- 教學：三步，等玩家真的做了才往下 ---------- */
+  const TUT = {
+    1: '①有人在吵！點下面的案件，派一隻隊員去。',
+    15: '牠出門了，幾秒就回來。這段時間我先瞇一下。',
+    2: '②牠帶線索回來了。點上面的「問話室」結案。',
+    3: '③有經費了。點一塊空地，蓋你的第二間房。',
+    35: '③房間都蓋了？那就點一間房，升級它。'
+  };
+  function startTut() {
+    ui.tut = waitingCases().length ? 2 : S.cases.some(c => c.st === 1) ? 15 : 1;
+    $('skipTut').hidden = false; tutText();
+  }
+  function tutText() {
+    if (!ui.tut) return;
+    let s = ui.tut;
+    if (s === 3 && S.rooms.indexOf(0) < 0) s = 35;
+    setBubble(TUT[s], true);
+  }
+  function endTut(skipped) {
+    ui.tut = 0; S.tut = 1; $('skipTut').hidden = true; $('ptr').style.display = 'none';
+    document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl'));
+    say(skipped ? '好，不囉嗦。你自己看著辦，我要睡了。' : '教學結束。剩下的你自己看著辦，我要睡了。', 'joy', 5000); save();
+  }
+  function tutOn(ev) {
+    if (!ui.tut) return;
+    for (const e of ev) {
+      if (ui.tut === 1 && e.t === 'go') ui.tut = 15;
+      if ((ui.tut === 15 || ui.tut === 1) && e.t === 'back') ui.tut = 2;
+      if (ui.tut === 2 && e.t === 'close') {
+        ui.tut = 3;
+        // 真的什麼都買不起（回鍋玩家亂花錢的情況）就直接結束，不卡人
+        const canBuild = S.rooms.indexOf(0) >= 0 && S.money >= cheapestBuild();
+        const canUp = S.rooms.some(r => r && r[1] < CFG.ROOM_MAX && S.money >= roomCost(r[0], r[1] + 1));
+        if (!canBuild && !(S.rooms.indexOf(0) < 0 && canUp)) { if (S.rooms.indexOf(0) >= 0) S.money = Math.max(S.money, cheapestBuild()); else { endTut(); return; } }
+      }
+      if (ui.tut === 3 && (e.t === 'build' || e.t === 'upgrade')) { endTut(); return; }
+    }
+    tutText();
+  }
+  function tutTarget() {
+    const k = ui.sheet ? ui.sheet.kind : '';
+    if (k === 'popup') return $('popOk');
+    if (ui.tut === 1) return k === 'dispatch' ? $('goBtn') : k ? null : document.querySelector('.case[data-st="0"]');
+    if (ui.tut === 2) return k === 'talk' ? null : k ? null : document.querySelector('.slot[data-room="talk"]');
+    if (ui.tut === 3) {
+      if (k === 'build') return document.querySelector('.buildBtn:not(.off)');
+      if (k === 'room') return $('upBtn');
+      if (k) return null;
+      return document.querySelector('.slot.empty') || document.querySelector('.slot.room');
+    }
+    return null;
+  }
+  let hlEl = null;
+  function tutFrame() {
+    const p = $('ptr');
+    if (!ui.tut) { if (hlEl) { hlEl.classList.remove('hl'); hlEl = null; } return; }
+    const t = tutTarget();
+    if (hlEl && hlEl !== t) hlEl.classList.remove('hl');
+    hlEl = t;
+    if (!t) { p.style.display = 'none'; return; }
+    t.classList.add('hl');
+    const g = $('game').getBoundingClientRect(), r = t.getBoundingClientRect();
+    p.style.display = 'block'; const big = t.classList.contains('big');
+    p.style.left = (big ? r.right - g.left - 62 : r.left - g.left + r.width / 2 - 17) + 'px'; p.style.top = Math.max(0, r.top - g.top - (big ? 26 : 38)) + 'px';
+  }
+
+  /* ---------- 操作 ---------- */
+  function noMoney() { Snd.play('no'); say(pickLine('poor'), 'frown'); toast('經費不夠'); }
+  function act(name, arg, el) {
+    if (name === 'start-tut' || name === 'start-play') {
+      Snd.play('click'); ui.started = true; $('start').classList.add('hide');
+      if (name === 'start-tut') startTut(); else { S.tut = 1; say(hadSave ? '你回來了。街上又開始吵了，快。' : '好，直接上工。點下面的案件派人。', 'joy', 5000); }
+      if (ui.offline) { const r = ui.offline; ui.offline = null; queuePopup({ art: roomSvg('mail'), title: '你不在的 ' + Math.max(1, Math.round(r.sec / 60)) + ' 分鐘', text: (r.gain >= 1 ? '感謝信箱收了 <b class="num">' + fmt(r.gain) + '</b> 經費' + (r.sec >= CFG.OFFLINE_CAP ? '（信箱最多存 2 小時）' : '') + '。' : '') + (r.back ? '<br>有 ' + r.back + ' 隻隊員帶線索回來，在問話室等你。' : '') + '<br>我？我一直在睡。', btn: '收下', snd: 'coin' }); }
+      save(); ui.dirty = true; return;
+    }
+    if (name === 'mute') { const m = !Snd.isMuted(); Snd.setMuted(m); $('muteIc').innerHTML = muteSvg(m); Snd.play('click'); return; }
+    if (name === 'close') { Snd.play('click'); closeSheet(); ui.dirty = true; return; }
+    if (name === 'poke') { Snd.play('click'); say(pickLine('poke'), 'frown'); return; }
+    if (name === 'skip-tut') { Snd.play('click'); endTut(true); document.querySelectorAll('.tskip').forEach(e => e.remove()); return; }
+    if (name === 'case') {
+      const c = findCase(S, +arg); if (!c) return;
+      if (c.st === 0) { Snd.play('click'); openSheet({ kind: 'dispatch', u: c.u, sel: bestTeam(S, c) }); }
+      else if (c.st === 1) { Snd.play('no'); say(pickLine('out')); }
+      else { Snd.play('click'); openTalk(c.u); }
+      return;
+    }
+    if (name === 'room') {
+      const i = +arg, r = S.rooms[i]; Snd.play('click');
+      if (!r) openSheet({ kind: 'build', slot: i });
+      else if (r[0] === 'talk' && waitingCases().length) openTalk(waitingCases()[0].u);
+      else openSheet({ kind: 'room', slot: i });
+      return;
+    }
+    if (name === 'members') { Snd.play('click'); openSheet({ kind: 'members' }); return; }
+    if (name === 'streets') { Snd.play('click'); openSheet({ kind: 'streets' }); return; }
+    if (name === 'pick') {
+      const o = ui.sheet, id = +arg, c = findCase(S, o.u); if (!c) return;
+      if (busyIds(S)[id]) { Snd.play('no'); return; }
+      const n = teamSize(c), at = o.sel.indexOf(id);
+      if (n === 1) o.sel = [id]; else if (at >= 0) o.sel.splice(at, 1); else { if (o.sel.length >= n) o.sel.shift(); o.sel.push(id); }
+      Snd.play('click'); renderSheet(); return;
+    }
+    if (name === 'go') {
+      const o = ui.sheet, r = dispatch(S, o.u, o.sel);
+      if (!r.ok) { Snd.play('no'); say(pickLine(r.err === 'weak' ? 'weak' : 'nofree'), 'frown'); return; }
+      Snd.play('go'); closeSheet(); say(pickLine('go')); ui.dirty = true; tutOn([{ t: 'go' }]); save(); return;
+    }
+    if (name === 'build') {
+      const r = buildRoom(S, ui.sheet.slot, arg);
+      if (!r.ok) { noMoney(); return; }
+      const slot = ui.sheet.slot; Snd.play('build'); closeSheet(); renderAll(); thump(slot);
+      fly('-' + fmt(r.cost), $('moneyPill')); say(pickLine('build'), 'joy'); toast(ROOMS[arg].n + ' 蓋好了'); tutOn([{ t: 'build' }]); save(); return;
+    }
+    if (name === 'upgrade') {
+      const slot = ui.sheet.slot, r = upgradeRoom(S, slot);
+      if (!r.ok) { noMoney(); return; }
+      Snd.play('up'); renderAll(); thump(slot); fly('-' + fmt(r.cost), $('moneyPill')); say(pickLine('up'), 'joy'); tutOn([{ t: 'upgrade' }]); save(); return;
+    }
+    if (name === 'train') {
+      const r = trainMember(S, +arg);
+      if (!r.ok) { noMoney(); return; }
+      Snd.play('up'); renderAll(); fly('-' + fmt(r.cost), $('moneyPill')); say(pickLine('train'), 'joy'); toast(MEMBERS[+arg].n + ' 升到 Lv ' + S.mem[+arg]); save(); return;
+    }
+    if (name === 'card') { tapCard(+arg); return; }
+    if (name === 'tut-again') { Snd.play('click'); closeSheet(); startTut(); return; }
+    if (name === 'reset') {
+      if (ui.resetArm > Date.now()) {
+        ui.resetArm = 0; S = newState(Date.now()); hadSave = false; ui.shown = S.money; ui.popups = []; save(); closeSheet(); $('cases').dataset.key = ''; renderAll();
+        say('全部重來。好，我也重新睡。', 'joy'); toast('已經重新開始');
+      } else { ui.resetArm = Date.now() + 3000; Snd.play('no'); renderSheet(); setTimeout(() => { if (ui.sheet && ui.sheet.kind === 'streets') renderSheet(); }, 3100); }
+      return;
+    }
+  }
+  function thump(slot) { const el = document.querySelectorAll('#rooms .slot')[slot]; if (el) { el.classList.add('thump'); setTimeout(() => el.classList.remove('thump'), 500); } }
+
+  /* 點擊：自己判斷「按下和放開在同一顆、沒有拖動」，清單可以捲、按鈕又不會慢。
+     有 data-now 的（配對牌）按下去就反應。 */
+  let down = null;
+  const keyOf = t => t.dataset.act + '|' + (t.dataset.arg || '');
+  document.addEventListener('pointerdown', function (e) {
+    Snd.unlock();
+    const t = e.target.closest && e.target.closest('[data-act]'); down = null; if (!t) return;
+    if (t.dataset.now !== undefined) { act(t.dataset.act, t.dataset.arg, t); return; }
+    down = { k: keyOf(t), x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener('pointerup', function (e) {
+    const d = down; down = null; if (!d) return;
+    const t = e.target.closest && e.target.closest('[data-act]'); if (!t || keyOf(t) !== d.k) return;
+    if (Math.abs(e.clientX - d.x) > 12 || Math.abs(e.clientY - d.y) > 12) return;
+    act(t.dataset.act, t.dataset.arg, t);
+  });
+  document.addEventListener('pointercancel', function () { down = null; });
+  // 點面板外面的暗處＝關掉（配對中與彈窗除外）
+  $('sheet').addEventListener('pointerdown', function (e) { if (e.target === $('sheet') && ui.sheet && ui.sheet.kind !== 'talk' && ui.sheet.kind !== 'popup') { closeSheet(); ui.dirty = true; } });
+  // 防放大：只做這兩層
+  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('visibilitychange', function () { if (document.hidden && S) save(); });
+  window.addEventListener('pagehide', function () { if (S) save(); });
+
+  /* ---------- 主迴圈 ---------- */
+  let last = Date.now();
+  function frame() {
+    const now = Date.now(); let dt = (now - last) / 1000; last = now;
+    if (ui.started) {
+      let ev = [];
+      if (dt > 5) { const r = applyOffline(S, dt); if (r.back) ev.push({ t: 'back' }); ui.dirty = true; }
+      else if (dt > 0) ev = tick(S, dt);
+      if (ev.length) handleEvents(ev);
+      if (ui.dirty) { ui.dirty = false; renderAll(); }
+      // 經費跨過門檻時，「可以蓋／可以升級」的提示要跟著亮
+      if (now - (ui.lastBase || 0) > 1000) { ui.lastBase = now; const sig = baseSig(); if (sig !== ui.baseSig) { ui.baseSig = sig; renderBase(); } }
+      updateDynamic(); tutFrame();
+      if (mg && mg.phase === 'peek') { const b = $('peekBar'); if (b) b.style.width = Math.max(0, 100 * (1 - (now - mg.t0) / (mg.peek * 1000))) + '%'; }
+      else if (mg) { const b = $('peekBar'); if (b && b.style.width !== '0%') b.style.width = '0%'; }
+      if (now > ui.moodUntil && ui.mood !== 'sleep') { ui.mood = 'sleep'; $('talkMon').innerHTML = monsterSvg('sleep'); }
+      if (!ui.tut && now > ui.chat && !ui.sheet) say(pickLine('idle'));
+      if (now - ui.lastSave > 5000) save();
+      if (!ui.sheet && ui.popups.length) nextPopup();
+    }
+    requestAnimationFrame(frame);
+  }
+  function baseSig() {
+    let s = S.money >= cheapestBuild() ? 'b' : '-';
+    S.rooms.forEach(r => { s += r && r[1] < CFG.ROOM_MAX && S.money >= roomCost(r[0], r[1] + 1) ? 'u' : '.'; });
+    return s + freeIds(S).join('');
+  }
+
+  /* ---------- 開場 ---------- */
+  function boot() {
+    load();
+    $('coinIc').innerHTML = '<div style="width:22px;height:22px">' + coinSvg() + '</div>';
+    $('muteIc').innerHTML = muteSvg(Snd.isMuted()); $('muteIc').style.padding = '4px';
+    $('muteBtn').dataset.act = 'mute';
+    $('talkMon').innerHTML = monsterSvg('sleep'); $('ptr').innerHTML = ptrSvg();
+    $('crew0').innerHTML = monsterSvg('sleep'); $('crew1').innerHTML = memberSvg(0); $('crew2').innerHTML = memberSvg(1);
+    const first = !hadSave || (!S.tut && S.wins === 0);
+    $('startBtns').innerHTML = first
+      ? '<button class="btn big pri" data-act="start-tut" id="btnTut">新手教學</button><button class="btn big" data-act="start-play" id="btnPlay">直接開始玩</button>'
+      : '<button class="btn big pri" data-act="start-play" id="btnPlay">繼續玩</button><button class="btn big" data-act="start-tut" id="btnTut">新手教學</button>';
+    $('startNote').textContent = first ? '教學三步，三十秒。我講話很快，因為我想睡。' : '第 ' + (S.street + 1) + ' 街「' + STREETS[S.street].n + '」・已結案 ' + S.wins + ' 件';
+    setBubble('……（睡）', false);
+    renderAll();
+    requestAnimationFrame(frame);
+  }
+  boot();
+})();
+
+/* node 自測用：只匯出純邏輯 */
+if (typeof module !== 'undefined' && module.exports) module.exports = {
+  CFG, CATS, STREETS, CASES, BOSSES, ROOMS, ROOM_IDS, MEMBERS, NOISE_KEYS, MEMBER_ART, NOISE_ART, ROOM_ART,
+  newState, isBossK, roomLv, goalOf, caseCap, spawnInterval, incomeRate, addCase, availTypes, spawnCase, caseCat, caseNeed,
+  caseBaseReward, caseBaseDur, memberPower, busyIds, freeIds, teamSize, predict, bestTeam, findCase, dispatch, tick,
+  gradeOf, gradeMul, unlockCheck, closeCase, roomCost, builtIds, buildRoom, upgradeRoom, trainCost, trainMember,
+  applyOffline, serialize, deserialize, makeBoard, fmt, otMul
+};
+</script>
+</body>
+</html>

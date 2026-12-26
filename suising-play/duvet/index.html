@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>棉被怪養成</title>
+<meta name="claude:search" content="棉被怪養成是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是簡約幾何風，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。類似 Cookie Clicker 的 idle game。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* 版面：直式單屏。上方數字，中間是可以戳的臥室場景，下方是可捲動的分頁面板。
+   大膽的地方只有一個：那坨粉紅格紋棉被，其他都安靜。 */
+:root{
+  --bg:#ECEEFA;
+  --surface:#FFFFFF;
+  --ink:#1F2147;
+  --muted:#6A6D93;
+  --line:#D8DBF0;
+  --blanket:#F2788F;
+  --blanket-deep:#D4566F;
+  --accent:#F5B63C;
+  --accent-ink:#3B2A00;
+  --sky-a:#CBD3FF;
+  --sky-b:#F7E6EE;
+  --floor:#C9B8D8;
+  --wood:#8C6A8E;
+  --bld:#A9AEDD;
+  --good:#23836A;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"Unbounded","Noto Sans TC",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131428;--surface:#1D1F3E;--ink:#ECEDFB;--muted:#9B9EC6;--line:#2F3260;
+    --blanket:#F2788F;--blanket-deep:#B8455E;--accent:#F5B63C;--accent-ink:#3B2A00;
+    --sky-a:#191B44;--sky-b:#2C2452;--floor:#3A3360;--wood:#6C4F74;--bld:#454A86;--good:#5FD0AE;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131428;--surface:#1D1F3E;--ink:#ECEDFB;--muted:#9B9EC6;--line:#2F3260;
+  --blanket:#F2788F;--blanket-deep:#B8455E;--accent:#F5B63C;--accent-ink:#3B2A00;
+  --sky-a:#191B44;--sky-b:#2C2452;--floor:#3A3360;--wood:#6C4F74;--bld:#454A86;--good:#5FD0AE;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column}
+
+/* 上方數字 */
+.top{padding:12px 16px 8px;display:flex;flex-direction:column;gap:6px}
+.top-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.label{font-size:12px;color:var(--muted);letter-spacing:.08em}
+.energy{font-family:var(--font-num);font-weight:800;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}
+.rate{font-family:var(--font-num);font-weight:500;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage-row{display:flex;align-items:center;gap:10px}
+.stage-name{font-weight:900;font-size:15px;white-space:nowrap}
+.bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blanket);border-radius:4px;transition:width .3s}
+.next{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* 場景 */
+.scene{
+  position:relative;flex:0 0 auto;height:clamp(210px,38%,330px);margin:0 16px;
+  border-radius:20px;overflow:hidden;display:block;width:auto;padding:0;
+  background:linear-gradient(var(--sky-a),var(--sky-b));
+  user-select:none;-webkit-user-select:none;
+}
+.scene svg{width:100%;height:100%;display:block}
+.s-floor{fill:var(--floor)} .s-wood{fill:var(--wood)} .s-soft{fill:var(--surface)}
+.s-pillow{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.s-bld{fill:var(--bld)} .s-accent{fill:var(--accent)} .s-line{stroke:var(--wood);stroke-width:3;fill:none;stroke-linecap:round}
+.q-base{fill:var(--blanket)} .q-line{stroke:var(--blanket-deep);stroke-width:2.5;fill:none}
+.b-edge{stroke:var(--blanket-deep);stroke-width:3;stroke-linejoin:round}
+.eyes-shut path{fill:none;stroke:#3A1730;stroke-width:3;stroke-linecap:round}
+.eyes-open{display:none;fill:#3A1730}
+.mouth{fill:#3A1730}
+.awake .eyes-open{display:block}.awake .eyes-shut{display:none}
+.blob{animation:breathe 3.6s ease-in-out infinite}
+.blob.squish{animation:squish .22s ease-out}
+@keyframes breathe{50%{transform:scale(1.015,1.04)}}
+@keyframes squish{0%{transform:scale(1)}40%{transform:scale(1.07,.9)}100%{transform:scale(1)}}
+.zzz{position:absolute;right:18px;top:12px;font-family:var(--font-num);font-weight:800;color:var(--ink);opacity:.35;font-size:18px;letter-spacing:.2em;pointer-events:none}
+.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;color:var(--ink);opacity:.6;pointer-events:none}
+.pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:18px;color:var(--ink);
+  transform:translate(-50%,-50%);animation:rise .8s ease-out forwards;text-shadow:0 1px 0 var(--surface)}
+@keyframes rise{to{transform:translate(-50%,-190%);opacity:0}}
+.buff{position:absolute;left:12px;top:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:12px;
+  padding:4px 10px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums}
+.buff[hidden]{display:none}
+
+/* 事件卡 */
+.event{position:absolute;left:10px;right:10px;bottom:10px;background:var(--surface);color:var(--ink);
+  border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;text-align:left;
+  box-shadow:0 8px 24px rgba(20,20,60,.25);border:2px solid var(--accent);animation:slide .25s ease-out}
+.event[hidden]{display:none}
+@keyframes slide{from{transform:translateY(30px);opacity:0}}
+.event h2{font-size:15px;font-weight:900}
+.event p{font-size:13px;color:var(--muted)}
+.event .choices{display:flex;gap:8px}
+.event .choices button{flex:1;padding:9px 8px;border-radius:10px;font-weight:700;font-size:13px;background:var(--bg);border:1.5px solid var(--line)}
+.event .choices button:first-child{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.event .result{font-size:13px;font-weight:700;color:var(--ink)}
+
+/* 面板 */
+.tabs{display:flex;gap:6px;padding:12px 16px 8px}
+.tabs button{flex:1;padding:8px 0;border-radius:999px;font-weight:700;font-size:14px;color:var(--muted);background:transparent;border:1.5px solid var(--line)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 20px;-webkit-overflow-scrolling:touch}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:14px;padding:10px 12px;border:1.5px solid var(--line)}
+.row.locked{opacity:.55;border-style:dashed}
+.badge{flex:0 0 36px;height:36px}
+.badge svg{width:36px;height:36px;display:block}
+.info{flex:1;min-width:0}
+.info b{display:block;font-weight:700;font-size:14px}
+.info b span{font-family:var(--font-num);font-weight:500;font-size:11px;color:var(--muted);margin-left:6px}
+.info small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.buy{flex:0 0 auto;min-width:78px;padding:8px 10px;border-radius:10px;background:var(--blanket);color:#3A1730;font-weight:700;font-size:12px;line-height:1.25;text-align:center}
+.buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:12px;font-variant-numeric:tabular-nums}
+.buy:disabled{background:var(--line);color:var(--muted);cursor:default}
+.buy:not(:disabled):active{transform:scale(.96)}
+h3.sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.1em;margin:14px 0 8px}
+h3.sec:first-child{margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.card b{display:block;font-size:14px;font-weight:700}
+.card small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.card.off{border-style:dashed;opacity:.55}
+.card.on{border-color:var(--blanket)}
+.ach-note{font-size:12px;color:var(--muted);margin-bottom:8px}
+.foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.foot button{font-size:12px;color:var(--muted);text-decoration:underline;padding:6px 0}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700;max-width:calc(100% - 32px);text-align:center;
+  z-index:10;animation:slide .25s ease-out;pointer-events:none}
+.toast[hidden]{display:none}
+@media (prefers-reduced-motion: reduce){
+  .blob,.blob.squish,.event,.toast{animation:none}
+  .pop{animation-duration:.01s}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <div>
+        <div class="label">賴床能量</div>
+        <div class="energy" id="energy">0</div>
+      </div>
+      <div class="rate" id="rate">每秒 0</div>
+    </div>
+    <div class="stage-row">
+      <span class="stage-name" id="stageName">一坨棉被</span>
+      <span class="bar"><i id="stageBar"></i></span>
+      <span class="next" id="stageNext"></span>
+    </div>
+  </header>
+
+  <div class="scene" id="scene" role="button" tabindex="0" aria-label="戳棉被，獲得賴床能量">
+    <div id="sceneSvg"></div>
+    <div class="zzz" aria-hidden="true">Zzz</div>
+    <div class="buff" id="buff" hidden></div>
+    <div class="hint" id="hint">戳棉被，不要讓牠起床</div>
+    <div class="event" id="event" hidden></div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-shop" data-tab="shop" aria-selected="true">道具</button>
+    <button role="tab" id="tab-dex" data-tab="dex" aria-selected="false">圖鑑</button>
+    <button role="tab" id="tab-ach" data-tab="ach" aria-selected="false">成就</button>
+  </nav>
+  <main class="panel" id="panel"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+'use strict';
+/* ---------- 資料 ---------- */
+const GENS=[
+  {n:'貪睡鍵',d:'按一下再睡九分鐘。這是人類最偉大的發明。',base:15,rate:0.2},
+  {n:'被吃掉的鬧鐘',d:'它還在肚子裡響，只是你聽不到了。',base:100,rate:1},
+  {n:'暖暖包',d:'塞進去就不想出來，跟你的存款一樣有去無回。',base:1100,rate:8},
+  {n:'「再五分鐘」咒語',d:'唸了八千次，沒有一次是真的五分鐘。',base:12000,rate:47},
+  {n:'週一症候群',d:'全國同步發作，比流感還準時。',base:130000,rate:260},
+  {n:'颱風假謠言',d:'群組說明天會放，來源：我朋友的朋友。',base:1400000,rate:1400},
+  {n:'冬季寒流',d:'氣溫 12 度，起床難度：地獄。',base:20000000,rate:7800},
+  {n:'遠端上班政策',d:'鏡頭關掉、麥克風靜音，人在被窩心在夢裡。',base:330000000,rate:44000},
+  {n:'全民賴床運動',d:'連署已達兩千三百萬人，連署書沒人起來送。',base:5100000000,rate:260000},
+  {n:'賴床黑洞',d:'連光都爬不出被窩。物理學家表示：合理。',base:75000000000,rate:1600000}
+];
+const STAGES=[
+  {n:'一坨棉被',at:0,d:'就是一坨。跟星期天下午的你長得一樣。'},
+  {n:'棉被捲',at:100,d:'捲起來了。看起來很好吃，但請不要。'},
+  {n:'棉被怪',at:2000,d:'長出手了，第一件事是把鬧鐘吃掉。'},
+  {n:'吞床獸',at:50000,d:'床不見了。枕頭逃出來作證。'},
+  {n:'房間結界',at:1000000,d:'整間房都是被窩，房東還沒發現。'},
+  {n:'整棟都在睡',at:50000000,d:'管委會開會討論，結果全員睡著。'},
+  {n:'城市被窩化',at:2000000000,d:'市長宣布：今天不用上班，因為他也起不來。'},
+  {n:'棉被星球',at:100000000000,d:'從太空看地球，是一顆粉紅色格紋的球。'}
+];
+const COLORS=['#F5B63C','#F2788F','#6C8CF5','#3DBE9A','#B07CF0','#F58A4B','#5AB8E8','#E86AA6','#8FCB4A','#4A4F8C'];
+
+const EVENTS=[
+  {id:'mom',t:'媽媽來掀被子',x:'媽媽站在床邊，手已經抓住被角。',
+   a:['裝死',()=>chance(.55)?gain(120,'媽媽嘆氣離開。奧斯卡欠你一座。'):lose(.1,'被掀了。冷到懷疑人生。')],
+   b:['「再五分鐘」',()=>buff(2,60,'這句話你這輩子講了八千次，居然還有效。')]},
+  {id:'boss',t:'老闆打來',x:'手機震動中，螢幕顯示「老闆」。現在是早上 9:47。',
+   a:['轉語音信箱',()=>gain(180,'留言有 4 分鐘長。你決定晚點再「不小心」刪掉。')],
+   b:['接起來裝收訊不好',()=>buff(3,30,'「喂？喂？聽不到欸」演技滿分。')]},
+  {id:'union',t:'鬧鐘工會抗議',x:'床頭櫃上的鬧鐘集結舉牌：「拒絕被吃」。',
+   a:['全部吃掉',()=>gain(240,'抗議結束。現場十分安靜。')],
+   b:['坐下來談',()=>buff(2,90,'談到一半你睡著了，他們決定算了。')]},
+  {id:'food',t:'外送到了',x:'「您好，您的早餐，現在是下午兩點。」',
+   a:['請他放門口',()=>gain(90,'三小時後你才去拿。蛋餅已經有了自己的人生。')],
+   b:['把外送員一起捲進來',()=>buff(4,20,'他說這是他這週最好的一單。')]},
+  {id:'typhoon',t:'颱風假公告',x:'晚上十點，全台都在重新整理人事行政總處網頁。',
+   a:['瘋狂重新整理',()=>chance(.5)?buff(5,30,'放了！！整個群組都在放鞭炮。'):lose(.05,'照常上班上課。風雨無阻，心如死灰。')],
+   b:['直接睡，明天再說',()=>gain(300,'你是真正的智者。')]},
+  {id:'light',t:'室友開燈',x:'啪。日光燈全亮。室友說他只是找個東西。',
+   a:['用意念關燈',()=>chance(.4)?gain(260,'燈真的關了。可能是跳電，但你決定算你的。'):gain(10,'你沒有超能力，只有黑眼圈。')],
+   b:['整個人縮進去',()=>gain(110,'被窩裡自成一個宇宙。')]},
+  {id:'gym',t:'健身房教練來電',x:'「哈囉～您已經 147 天沒來囉！」',
+   a:['「明天一定去」',()=>buff(2,60,'你們都知道這是謊言，但彼此都很有禮貌。')],
+   b:['邀他一起睡',()=>gain(200,'教練沉默了三秒，問你被子哪裡買的。')]},
+  {id:'cat',t:'貓跳上來了',x:'貓踩了你三腳，最後選擇壓在你腿上。',
+   a:['完全不敢動',()=>buff(3,45,'腿麻了，但值得。')],
+   b:['伸手摸貓',()=>chance(.6)?gain(160,'呼嚕聲比白噪音還有效。'):lose(.05,'被咬了。這是你自找的。')]},
+  {id:'remote',t:'冷氣遙控器失蹤',x:'好熱。遙控器在被窩裡某處，但你不想動。',
+   a:['用腳找',()=>chance(.5)?gain(220,'腳趾精準按到 24 度。你這輩子就這項才能。'):gain(15,'按到暖氣。恭喜。')],
+   b:['算了流汗也是睡',()=>gain(70,'意志力用在不對的地方，但還是意志力。')]},
+  {id:'alien',t:'外星人來訂棉被',x:'「我們星球沒有週一，但還是想賴床。」',
+   a:['賣他一條',()=>gain(400,'收到的貨款是一顆會發光的石頭。應該很值錢吧。')],
+   b:['推銷訂閱制',()=>buff(2,120,'他們簽了一萬年的約，沒看條款。')]},
+  {id:'monday',t:'週一早上',x:'鬧鐘響了。窗外在下雨。捷運誤點。',
+   a:['請假',()=>gain(250,'假單理由寫「身體不適」，其實是靈魂不適。')],
+   b:['假裝今天是週日',()=>buff(3,40,'自我催眠成功，直到主管傳訊息來。')]},
+  {id:'delivery',t:'管理員按電鈴',x:'「有您的掛號喔，要本人簽收。」',
+   a:['假裝不在家',()=>chance(.6)?gain(150,'他走了。掛號明天再說，明天的你會處理。'):lose(.08,'他有備用鑰匙。場面一度非常尷尬。')],
+   b:['披著棉被去開門',()=>buff(2,75,'管理員說你看起來像一顆會走路的壽司。')]}
+];
+
+const ACH=[
+  {id:'tap1',n:'今日運動量達標',d:'戳了棉被一下。恭喜，這是你今天最大的運動量。',c:s=>s.taps>=1},
+  {id:'tap500',n:'戳戳狂',d:'戳了 500 下。你的手指比你的人生還勤勞。',c:s=>s.taps>=500},
+  {id:'tap5k',n:'手指抽筋',d:'戳了 5000 下。去看醫生，然後繼續戳。',c:s=>s.taps>=5000},
+  {id:'snooze',n:'第一顆貪睡鍵',d:'一切墮落的開始。',c:s=>s.g[0]>=1},
+  {id:'clock10',n:'鬧鐘剋星',d:'吃掉 10 個鬧鐘。鬧鐘界已將你列為頭號通緝犯。',c:s=>s.g[1]>=10},
+  {id:'st2',n:'成怪了',d:'進化成棉被怪。你媽說她沒生過這種東西。',c:s=>s.stage>=2},
+  {id:'st3',n:'床呢？',d:'進化成吞床獸。IKEA 表示不在保固範圍內。',c:s=>s.stage>=3},
+  {id:'st4',n:'押金沒了',d:'棉被填滿整個房間。房東正在路上。',c:s=>s.stage>=4},
+  {id:'st5',n:'另類都更',d:'整棟樓被包起來。鄰居意外地沒有意見。',c:s=>s.stage>=5},
+  {id:'st6',n:'市長也在睡',d:'整座城市被窩化。交通零事故，因為沒人出門。',c:s=>s.stage>=6},
+  {id:'st7',n:'粉紅色的星球',d:'NASA 發表聲明：我們也想睡。',c:s=>s.stage>=7},
+  {id:'e1w',n:'萬元戶',d:'累積一萬賴床能量。可惜不能換新台幣。',c:s=>s.total>=1e4},
+  {id:'e1y',n:'億來億睡',d:'累積一億賴床能量。你睡出了一番事業。',c:s=>s.total>=1e8},
+  {id:'ev5',n:'見過世面',d:'經歷 5 次荒謬事件，眉頭都不皺一下。',c:s=>s.events>=5},
+  {id:'evall',n:'荒謬收藏家',d:'所有事件都遇過了。你的人生到底怎麼回事。',c:s=>EVENTS.every(e=>s.seen[e.id])},
+  {id:'fail3',n:'演技有待加強',d:'賭輸 3 次。裝死被抓包，燈也沒關成。',c:s=>s.fails>=3},
+  {id:'ps1k',n:'躺平大師',d:'每秒產出 1000。你什麼都沒做，但數字一直跳。',c:s=>basePerSec()>=1000},
+  {id:'all',n:'什麼都買',d:'每種道具至少一個。購物車從來不清空的類型。',c:s=>s.g.every(n=>n>=1)}
+];
+
+/* ---------- 狀態 ---------- */
+const KEY='blanket-monster-save-v1';
+let S;
+function fresh(){return{e:0,total:0,taps:0,tapLvl:0,g:GENS.map(()=>0),ach:{},seen:{},fails:0,events:0,buff:null,t:0,nextEv:25,stage:0}}
+function load(data){
+  let d=data&&typeof data.total==='number'?data:null;
+  if(!d){try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){d=null}}
+  S=Object.assign(fresh(),d||{});
+  while(S.g.length<GENS.length)S.g.push(0);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- 數值 ---------- */
+function achCount(){return Object.keys(S.ach).length}
+function achMult(){return 1+achCount()*0.03}
+function buffMult(){return S.buff&&S.buff.until>S.t?S.buff.m:1}
+function basePerSec(){let r=0;for(let i=0;i<GENS.length;i++)r+=GENS[i].rate*S.g[i];return r*achMult()}
+function perSec(){return basePerSec()*buffMult()}
+function tapValue(){return (Math.pow(2,S.tapLvl)+basePerSec()*0.03)*buffMult()}
+function genCost(i){return Math.ceil(GENS[i].base*Math.pow(1.15,S.g[i]))}
+function tapCost(){return 40*Math.pow(6,S.tapLvl)}
+function fmt(n){
+  if(n<10)return (Math.round(n*10)/10).toString();
+  if(n<10000)return Math.floor(n).toLocaleString('en-US');
+  const U=[[1e16,'京'],[1e12,'兆'],[1e8,'億'],[1e4,'萬']];
+  for(const [v,u] of U)if(n>=v){const x=n/v;return (x>=100?x.toFixed(0):x>=10?x.toFixed(1):x.toFixed(2))+u}
+}
+function chance(p){return Math.random()<p}
+function add(n){S.e+=n;S.total+=n}
+
+/* 事件效果：回傳結果文字 */
+function gain(sec,msg){const n=Math.max(perSec()*sec,tapValue()*sec*0.4,20);add(n);return msg+'（+'+fmt(n)+'）'}
+function buff(m,sec,msg){S.buff={m:m,until:S.t+sec};return msg+'（產量 ×'+m+'，'+sec+' 秒）'}
+function lose(p,msg){const n=S.e*p;S.e-=n;S.fails++;return msg+'（−'+fmt(n)+'）'}
+
+/* ---------- 場景 ---------- */
+const $=id=>document.getElementById(id);
+function bp(cx,base,w,h){const x0=cx-w/2,x1=cx+w/2,top=base-h;
+  return 'M'+x0+','+base+' C'+x0+','+(top+h*.1)+' '+(cx-w*.3)+','+top+' '+cx+','+top+' C'+(cx+w*.3)+','+top+' '+x1+','+(top+h*.1)+' '+x1+','+base+' Z'}
+function face(cx,y,s){
+  return '<g class="eyes-shut"><path d="M'+(cx-s*2.4)+','+y+' q'+(s*.7)+','+(s*.8)+' '+(s*1.4)+',0"/><path d="M'+(cx+s)+','+y+' q'+(s*.7)+','+(s*.8)+' '+(s*1.4)+',0"/></g>'+
+    '<g class="eyes-open"><circle cx="'+(cx-s*1.7)+'" cy="'+y+'" r="'+(s*.6)+'"/><circle cx="'+(cx+s*1.7)+'" cy="'+y+'" r="'+(s*.6)+'"/></g>'+
+    '<ellipse class="mouth" cx="'+cx+'" cy="'+(y+s*1.7)+'" rx="'+(s*.5)+'" ry="'+(s*.35)+'"/>'}
+function blob(cx,base,w,h,fs,pre,post){
+  return '<g class="blob" style="transform-origin:'+cx+'px '+base+'px">'+(pre||'')+'<path d="'+bp(cx,base,w,h)+'" fill="url(#quilt)" class="b-edge"/>'+face(cx,base-h*.5,fs)+(post||'')+'</g>'}
+function drawScene(st){
+  const defs='<defs><pattern id="quilt" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="q-base" width="26" height="26"/><path class="q-line" d="M0 0H26M0 0V26"/></pattern></defs>';
+  const floor='<rect class="s-floor" x="0" y="250" width="360" height="50"/>';
+  const bed='<rect class="s-wood" x="66" y="150" width="14" height="100" rx="4"/><rect class="s-wood" x="66" y="212" width="228" height="24" rx="6"/>'+
+    '<rect class="s-soft" x="80" y="196" width="208" height="20" rx="8"/><rect class="s-pillow" x="88" y="180" width="50" height="20" rx="10"/>'+
+    '<rect class="s-wood" x="74" y="236" width="10" height="14"/><rect class="s-wood" x="276" y="236" width="10" height="14"/>';
+  let body='';
+  if(st===0)body=floor+bed+blob(205,200,92,40,5);
+  else if(st===1)body=floor+bed+blob(200,200,150,68,6);
+  else if(st===2){
+    const arms='<circle class="q-base b-edge" cx="112" cy="170" r="12"/><circle class="q-base b-edge" cx="268" cy="170" r="12"/>';
+    const clock='<circle class="s-accent" cx="190" cy="168" r="12"/><path class="s-line" d="M190 161v8l5 3"/>';
+    body=floor+bed+blob(190,200,172,114,8,arms,clock);
+  }else if(st===3){
+    body=floor+'<rect class="s-wood" x="52" y="234" width="12" height="16"/><rect class="s-wood" x="296" y="234" width="12" height="16"/>'+
+      '<rect class="s-pillow" x="302" y="214" width="46" height="20" rx="10" transform="rotate(18 325 224)"/>'+blob(180,250,272,164,10);
+  }else if(st===4){
+    body=floor+'<rect class="s-soft" x="14" y="18" width="58" height="58" rx="6"/><path class="s-line" d="M43 18v58M14 47h58"/>'+
+      '<path class="s-line" d="M180 0v16"/><circle class="s-accent" cx="180" cy="22" r="9"/>'+blob(180,250,352,214,12);
+  }else if(st===5){
+    let win='';for(let r=0;r<4;r++)for(let c=0;c<3;c++)win+='<rect class="s-accent" x="'+(146+c*26)+'" y="'+(172+r*20)+'" width="14" height="10" rx="2"/>';
+    const drape='<path class="b-edge" fill="url(#quilt)" d="M118,160 C118,40 150,36 180,36 C210,36 242,40 242,160 q-15,14 -31,0 q-15,14 -31,0 q-15,14 -31,0 q-15,14 -31,0 Z"/>';
+    body=floor+'<rect class="s-bld" x="36" y="150" width="62" height="100" rx="4"/><rect class="s-bld" x="264" y="120" width="62" height="130" rx="4"/>'+
+      '<rect class="s-bld" x="130" y="60" width="100" height="190" rx="4"/>'+win+
+      '<g class="blob" style="transform-origin:180px 250px">'+drape+face(180,96,9)+'</g>';
+  }else if(st===6){
+    let front='';const hs=[30,44,24,38,28,48,26,40,32];
+    hs.forEach((h,i)=>{front+='<rect class="s-bld" x="'+(4+i*40)+'" y="'+(250-h)+'" width="32" height="'+h+'" rx="3"/><rect class="s-accent" x="'+(12+i*40)+'" y="'+(258-h)+'" width="6" height="6" rx="1"/>'});
+    body=floor+blob(180,250,376,196,13)+front;
+  }else{
+    let stars='';[[30,40],[70,110],[320,150],[290,30],[50,220],[330,240],[140,24],[250,270]].forEach(p=>{stars+='<circle class="s-accent" cx="'+p[0]+'" cy="'+p[1]+'" r="2.5"/>'});
+    body=stars+'<circle class="s-soft" cx="304" cy="66" r="13"/>'+
+      '<g class="blob" style="transform-origin:180px 150px"><circle class="b-edge" fill="url(#quilt)" cx="180" cy="150" r="96"/>'+face(180,142,11)+'</g>';
+  }
+  $('sceneSvg').innerHTML='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+defs+body+'</svg>';
+}
+
+/* ---------- 介面 ---------- */
+let tab='shop',shopKey='';
+function badge(i){
+  const c=COLORS[i%COLORS.length],k=i%4;
+  const sh=k===0?'<circle cx="18" cy="18" r="14" fill="'+c+'"/>':k===1?'<rect x="4" y="4" width="28" height="28" rx="7" fill="'+c+'"/>':
+    k===2?'<path d="M18 3l15 28H3z" fill="'+c+'"/>':'<path d="M18 2l16 16-16 16L2 18z" fill="'+c+'"/>';
+  return '<span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true">'+sh+'</svg></span>';
+}
+function visibleGens(){let n=1;for(let i=1;i<GENS.length;i++){if(S.g[i-1]>0||S.g[i]>0||S.total>=GENS[i].base*.5)n=i+1;else break}return n}
+function renderShop(){
+  const n=visibleGens();shopKey='shop'+n;
+  let h='<div class="list"><div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="9" width="30" height="18" rx="9" fill="var(--blanket)"/></svg></span>'+
+    '<div class="info"><b>加厚棉被<span id="tapLv"></span></b><small id="tapDesc"></small></div>'+
+    '<button class="buy" id="buyTap" data-buy="tap">加厚<em></em></button></div>';
+  for(let i=0;i<n;i++){
+    h+='<div class="row">'+badge(i)+'<div class="info"><b>'+GENS[i].n+'<span id="own'+i+'"></span></b><small>'+GENS[i].d+'</small><small>每個每秒 +'+fmt(GENS[i].rate)+'</small></div>'+
+      '<button class="buy" id="buy'+i+'" data-buy="'+i+'">購買<em></em></button></div>';
+  }
+  if(n<GENS.length)h+='<div class="row locked">'+badge(n)+'<div class="info"><b>？？？</b><small>還沒睡到這個境界。繼續躺。</small></div></div>';
+  h+='</div><div class="foot"><span>進度存在這台裝置的瀏覽器裡。離開時不會繼續產能。</span><button id="reset">重新開始</button></div>';
+  $('panel').innerHTML=h;updateShop();
+}
+function updateShop(){
+  if(tab!=='shop')return;
+  if(shopKey!=='shop'+visibleGens()){renderShop();return}
+  const tb=$('buyTap');tb.disabled=S.e<tapCost();tb.querySelector('em').textContent=fmt(tapCost());
+  $('tapLv').textContent='Lv '+S.tapLvl;$('tapDesc').textContent='每戳一下 +'+fmt(tapValue())+'。加厚後翻倍。';
+  for(let i=0;i<GENS.length;i++){const b=$('buy'+i);if(!b)break;const c=genCost(i);b.disabled=S.e<c;b.querySelector('em').textContent=fmt(c);$('own'+i).textContent='×'+S.g[i]}
+}
+function renderDex(){
+  let h='<h3 class="sec">型態 '+(S.stage+1)+' / '+STAGES.length+'</h3><div class="grid">';
+  STAGES.forEach((s,i)=>{h+=i<=S.stage?'<div class="card on"><b>'+s.n+'</b><small>'+s.d+'</small></div>':'<div class="card off"><b>？？？</b><small>累積 '+fmt(s.at)+' 能量後進化</small></div>'});
+  const seen=EVENTS.filter(e=>S.seen[e.id]).length;
+  h+='</div><h3 class="sec">遇過的事件 '+seen+' / '+EVENTS.length+'</h3><div class="list">';
+  EVENTS.forEach(e=>{h+=S.seen[e.id]?'<div class="card on"><b>'+e.t+'</b><small>'+e.x+'</small></div>':'<div class="card off"><b>？？？</b><small>還沒遇到。躺久了就會來。</small></div>'});
+  $('panel').innerHTML=h+'</div>';
+}
+function renderAch(){
+  let h='<p class="ach-note">已解鎖 '+achCount()+' / '+ACH.length+'。每個成就讓產量 +3%（目前 +'+Math.round((achMult()-1)*100)+'%）。</p><div class="list">';
+  ACH.forEach(a=>{h+=S.ach[a.id]?'<div class="card on"><b>'+a.n+'</b><small>'+a.d+'</small></div>':'<div class="card off"><b>'+a.n+'</b><small>尚未解鎖</small></div>'});
+  $('panel').innerHTML=h+'</div>';
+}
+function renderTab(){if(tab==='shop')renderShop();else if(tab==='dex')renderDex();else renderAch()}
+function updateTop(){
+  $('energy').textContent=fmt(S.e);$('rate').textContent='每秒 '+fmt(perSec());
+  const st=STAGES[S.stage],nx=STAGES[S.stage+1];
+  $('stageName').textContent=st.n;
+  if(nx){$('stageBar').style.width=Math.min(100,(S.total-st.at)/(nx.at-st.at)*100)+'%';$('stageNext').textContent='進化 '+fmt(nx.at)}
+  else{$('stageBar').style.width='100%';$('stageNext').textContent='最終型態'}
+  const b=$('buff');
+  if(buffMult()>1){b.hidden=false;b.textContent='賴床狂熱 ×'+S.buff.m+' · '+Math.ceil(S.buff.until-S.t)+' 秒'}else b.hidden=true;
+}
+let toastTimer;
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},2800)}
+
+/* ---------- 進度檢查 ---------- */
+function checkStage(){
+  let st=S.stage;while(STAGES[st+1]&&S.total>=STAGES[st+1].at)st++;
+  if(st!==S.stage){S.stage=st;drawScene(st);toast('進化了：'+STAGES[st].n);if(tab==='dex')renderDex()}
+}
+function checkAch(){
+  let got=false;
+  ACH.forEach(a=>{if(!S.ach[a.id]&&a.c(S)){S.ach[a.id]=1;got=true;toast('成就解鎖：'+a.n)}});
+  if(got&&tab==='ach')renderAch();
+}
+
+/* ---------- 事件 ---------- */
+let curEvent=null,evTimer;
+function showEvent(){
+  const pool=EVENTS.filter(e=>!S.seen[e.id]);
+  const src=pool.length&&chance(.7)?pool:EVENTS;
+  const ev=src[Math.floor(Math.random()*src.length)];
+  curEvent=ev;
+  const el=$('event');
+  el.innerHTML='<h2>'+ev.t+'</h2><p>'+ev.x+'</p><div class="choices"><button data-ch="a">'+ev.a[0]+'</button><button data-ch="b">'+ev.b[0]+'</button></div>';
+  el.hidden=false;$('hint').hidden=true;
+  clearTimeout(evTimer);evTimer=setTimeout(()=>{if(curEvent===ev)closeEvent('你睡著了，事情自己解決了。')},20000);
+}
+function closeEvent(msg){
+  const el=$('event');clearTimeout(evTimer);
+  if(msg){el.innerHTML='<h2>'+(curEvent?curEvent.t:'')+'</h2><div class="result">'+msg+'</div>';curEvent=null;evTimer=setTimeout(()=>closeEvent(),3600)}
+  else{el.hidden=true;curEvent=null}
+  S.nextEv=S.t+40+Math.random()*35;
+}
+$('event').addEventListener('pointerdown',e=>e.stopPropagation());
+$('event').addEventListener('click',e=>{
+  e.stopPropagation();
+  const b=e.target.closest('[data-ch]');if(!b||!curEvent)return;
+  const ev=curEvent;S.seen[ev.id]=1;S.events++;
+  const msg=ev[b.dataset.ch][1]();
+  closeEvent(msg);updateTop();updateShop();checkAch();if(tab==='dex')renderDex();save();
+});
+
+/* ---------- 操作 ---------- */
+function poke(x,y){
+  const v=tapValue();add(v);S.taps++;
+  const sc=$('scene'),r=sc.getBoundingClientRect();
+  const p=document.createElement('div');p.className='pop';p.textContent='+'+fmt(v);
+  p.style.left=(x-r.left)+'px';p.style.top=(y-r.top)+'px';sc.appendChild(p);setTimeout(()=>p.remove(),820);
+  const bl=sc.querySelector('.blob');
+  if(bl){bl.classList.remove('squish');void bl.getBoundingClientRect();bl.classList.add('squish','awake');clearTimeout(poke.t);poke.t=setTimeout(()=>bl.classList.remove('awake','squish'),320)}
+  $('hint').hidden=true;
+  updateTop();
+}
+$('scene').addEventListener('pointerdown',e=>{poke(e.clientX,e.clientY)});
+$('scene').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();const r=$('scene').getBoundingClientRect();poke(r.left+r.width/2,r.top+r.height/2)}});
+document.querySelector('.tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));
+  $('panel').scrollTop=0;renderTab();
+});
+let resetArmed=0;
+$('panel').addEventListener('click',e=>{
+  const b=e.target.closest('[data-buy]');
+  if(b){
+    if(b.dataset.buy==='tap'){const c=tapCost();if(S.e>=c){S.e-=c;S.tapLvl++}}
+    else{const i=+b.dataset.buy,c=genCost(i);if(S.e>=c){S.e-=c;S.g[i]++}}
+    updateTop();updateShop();checkAch();save();return;
+  }
+  if(e.target.id==='reset'){
+    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();drawScene(0);closeEvent();$('hint').hidden=false;renderTab();updateTop();toast('一切歸零。棉被縮回一坨。')}
+    else{resetArmed=Date.now();e.target.textContent='再按一次確認清除進度'}
+  }
+});
+
+/* ---------- 主迴圈 ---------- */
+let last=0,acc=0,saveAcc=0;
+function tick(){
+  const now=Date.now(),dt=Math.min((now-last)/1000,1);last=now;
+  if(document.hidden)return;
+  S.t+=dt;add(perSec()*dt);
+  acc+=dt;saveAcc+=dt;
+  if(S.buff&&S.buff.until<=S.t)S.buff=null;
+  if(!curEvent&&$('event').hidden&&S.t>=S.nextEv)showEvent();
+  checkStage();updateTop();
+  if(acc>=.3){acc=0;updateShop();checkAch()}
+  if(saveAcc>=5){saveAcc=0;save()}
+}
+function start(data){
+  load(data);
+  if(S.nextEv<S.t)S.nextEv=S.t+15;
+  drawScene(S.stage);renderTab();updateTop();
+  if(S.taps>0)$('hint').hidden=true;
+  last=Date.now();setInterval(tick,100);
+  document.addEventListener('visibilitychange',()=>{last=Date.now();if(document.hidden)save()});
+  addEventListener('pagehide',save);
+  try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
+else start(window.claude&&window.claude.hot&&window.claude.hot.data||{});
+</script>
+</body>
+</html>

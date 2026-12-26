@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>棉被怪推幣機</title>
+<meta name="claude:search" content="棉被怪推幣機是一款手機直式的 3D 物理推幣機遊戲。玩家點畫面投下賴床幣，由一塊粉紅格紋棉被推板把硬幣和獎品推下檯面。有大硬幣、炸彈幣、磁鐵幣，幸運洞會觸發拉霸，另有升級和獎品收藏冊，硬幣會隨時間回復。類似遊藝場的 coin pusher、coin dozer。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* 版面：直式單屏。上方是幣數和拉霸，中間整塊是 3D 檯面（點哪裡投哪裡），底部兩顆按鈕開啟升級與收藏冊。
+   和棉被怪養成同一個宇宙：同一組顏色，主角是那塊有臉的粉紅格紋推板。 */
+:root{
+  --bg:#ECEEFA;
+  --surface:#FFFFFF;
+  --ink:#1F2147;
+  --muted:#6A6D93;
+  --line:#D8DBF0;
+  --blanket:#F2788F;
+  --accent:#F5B63C;
+  --accent-ink:#3B2A00;
+  --sky-a:#CBD3FF;
+  --sky-b:#F7E6EE;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"Unbounded","Noto Sans TC",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131428;--surface:#1D1F3E;--ink:#ECEDFB;--muted:#9B9EC6;--line:#2F3260;
+    --blanket:#F2788F;--accent:#F5B63C;--accent-ink:#3B2A00;--sky-a:#191B44;--sky-b:#2C2452;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131428;--surface:#1D1F3E;--ink:#ECEDFB;--muted:#9B9EC6;--line:#2F3260;
+  --blanket:#F2788F;--accent:#F5B63C;--accent-ink:#3B2A00;--sky-a:#191B44;--sky-b:#2C2452;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+
+.top{padding:10px 16px 8px;display:flex;flex-direction:column;gap:8px}
+.top-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.label{font-size:12px;color:var(--muted);letter-spacing:.08em}
+.coins{font-family:var(--font-num);font-weight:800;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
+.coins small{font-family:var(--font-body);font-weight:500;font-size:12px;color:var(--muted);margin-left:6px}
+.next{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.next i{width:26px;height:26px;border-radius:50%;display:block;border:3px solid rgba(0,0,0,.18)}
+.next b{color:var(--ink);font-weight:700}
+
+.slot{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px}
+.reels{display:flex;gap:4px}
+.reel{width:34px;height:38px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px}
+.reel.hit{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.slot-info{flex:1;min-width:0}
+.slot-msg{font-size:12px;font-weight:700;line-height:1.35}
+.pips{display:flex;gap:4px;margin-top:4px;align-items:center}
+.pips i{width:16px;height:6px;border-radius:3px;background:var(--line)}
+.pips i.on{background:var(--accent)}
+.pips span{font-size:11px;color:var(--muted);margin-left:4px}
+
+.stage{position:relative;flex:1;min-height:0;margin:0 16px;border-radius:20px;overflow:hidden;
+  background:linear-gradient(var(--sky-a),var(--sky-b));touch-action:none;user-select:none;-webkit-user-select:none}
+.stage canvas{display:block;width:100%;height:100%}
+.hint{position:absolute;left:0;right:0;top:10px;text-align:center;font-size:12px;color:var(--ink);opacity:.65;pointer-events:none}
+.pop{position:absolute;bottom:18px;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:17px;color:var(--ink);
+  transform:translateX(-50%);animation:rise .9s ease-out forwards;text-shadow:0 1px 0 var(--surface);white-space:nowrap}
+.pop.big{font-size:20px;color:var(--accent-ink);background:var(--accent);padding:2px 10px;border-radius:999px;text-shadow:none;font-family:var(--font-body)}
+@keyframes rise{to{transform:translate(-50%,-70px);opacity:0}}
+.fail{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-weight:700}
+
+.bottom{display:flex;gap:8px;padding:10px 16px 14px}
+.bottom button{flex:1;padding:11px 0;border-radius:999px;font-weight:700;font-size:14px;background:var(--surface);border:1.5px solid var(--line)}
+.bottom button:active{transform:scale(.97)}
+
+.sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(15,15,40,.45)}
+.sheet[hidden]{display:none}
+.sheet-body{background:var(--bg);border-radius:20px 20px 0 0;max-height:74%;display:flex;flex-direction:column;width:100%;max-width:520px;margin:0 auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+.sheet-head h2{font-size:17px;font-weight:900}
+.sheet-head button{padding:6px 14px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;font-size:13px}
+.sheet-scroll{overflow-y:auto;padding:4px 16px 24px;-webkit-overflow-scrolling:touch}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:14px;padding:10px 12px;border:1.5px solid var(--line)}
+.info{flex:1;min-width:0}
+.info b{display:block;font-weight:700;font-size:14px}
+.info b span{font-family:var(--font-num);font-weight:500;font-size:11px;color:var(--muted);margin-left:6px}
+.info small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.buy{flex:0 0 auto;min-width:78px;padding:8px 10px;border-radius:10px;background:var(--blanket);color:#3A1730;font-weight:700;font-size:12px;line-height:1.25;text-align:center}
+.buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-variant-numeric:tabular-nums}
+.buy:disabled{background:var(--line);color:var(--muted);cursor:default}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.card b{display:block;font-size:14px;font-weight:700}
+.card b span{font-family:var(--font-num);font-weight:500;font-size:11px;color:var(--muted);margin-left:6px}
+.card small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.card.off{border-style:dashed;opacity:.55}
+.card.on{border-color:var(--blanket)}
+h3.sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.1em;margin:16px 0 8px}
+.foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.foot button{font-size:12px;color:var(--muted);text-decoration:underline;padding:6px 0}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;
+  font-size:13px;font-weight:700;max-width:calc(100% - 32px);text-align:center;z-index:10;pointer-events:none}
+.toast[hidden]{display:none}
+@media (prefers-reduced-motion: reduce){.sheet-body{animation:none}.pop{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <div>
+        <div class="label">賴床幣</div>
+        <div class="coins"><span id="coins">0</span><small id="regen"></small></div>
+      </div>
+      <div class="next">下一枚 <i id="nextDot"></i><b id="nextName">賴床幣</b></div>
+    </div>
+    <div class="slot">
+      <div class="reels" aria-hidden="true"><span class="reel" id="r0">睡</span><span class="reel" id="r1">睡</span><span class="reel" id="r2">睡</span></div>
+      <div class="slot-info">
+        <div class="slot-msg" id="slotMsg">硬幣掉進中間的幸運洞，集滿 5 枚就拉霸。</div>
+        <div class="pips" id="pips"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage" id="stage" role="button" tabindex="0" aria-label="點擊檯面投下硬幣">
+    <div class="hint" id="hint">點檯面投幣。點哪裡，掉哪裡。</div>
+  </div>
+
+  <nav class="bottom">
+    <button id="openUp">升級</button>
+    <button id="openCol">收藏冊</button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-body" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><h2 id="sheetTitle"></h2><button id="closeSheet">關閉</button></div>
+    <div class="sheet-scroll" id="sheetBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+
+/* ---------- 資料 ---------- */
+const TYPES={
+  normal:{n:'賴床幣',c:'#F5B63C',fg:'#7A5200',g:'Z',r:.36,h:.11,m:1,v:1},
+  big:{n:'大硬幣',c:'#F58A4B',fg:'#5E2600',g:'5',r:.58,h:.15,m:3,v:5},
+  bomb:{n:'炸彈幣',c:'#3A1730',fg:'#F2788F',g:'!',r:.36,h:.11,m:1,v:1},
+  magnet:{n:'磁鐵幣',c:'#6C8CF5',fg:'#12235E',g:'U',r:.36,h:.11,m:1,v:1}
+};
+const UPS=[
+  {id:'regen',n:'睡得更快',d:'硬幣回復間隔縮短 15%。',base:30},
+  {id:'cap',n:'口袋加深',d:'回復上限 +10 枚。',base:25},
+  {id:'value',n:'硬幣加厚',d:'每枚推下去的硬幣價值 +25%。',base:60},
+  {id:'special',n:'手氣變好',d:'投出特殊硬幣的機率 +3%。',base:50},
+  {id:'speed',n:'棉被暴躁',d:'推板速度 +10%。牠只是想翻身。',base:40}
+];
+const MAXLV=10;
+const PRIZES=[
+  {id:'warmer',n:'暖暖包',d:'已經不熱了，但你還是捨不得丟。',reward:10,w:4},
+  {id:'remote',n:'冷氣遙控器',d:'原來在這裡。你找了三個晚上。',reward:12,w:4},
+  {id:'clock',n:'鬧鐘',d:'還在響。推下去之後終於安靜了。',reward:15,w:4},
+  {id:'pillow',n:'枕頭',d:'上面有口水痕跡，我們就不追究是誰的。',reward:20,w:3},
+  {id:'cat',n:'貓',d:'不是你推下去的，是牠自己要跳的。',reward:30,w:2},
+  {id:'mini',n:'小棉被怪',d:'推板的小孩。推下去會哭，然後送你一次拉霸。',reward:40,w:1}
+];
+const SYM=['睡','枕','鐘','被','７'];
+
+/* ---------- 狀態 ---------- */
+const KEY='blanket-pusher-save-v1';
+let S;
+function fresh(){return{coins:30,total:0,drops:0,up:{regen:0,cap:0,value:0,special:0,speed:0},col:{},lucky:0,spins:0,jack:0,sincePrize:0,next:'normal',ts:Date.now()}}
+const cap=()=>30+10*S.up.cap;
+const regenEvery=()=>4*Math.pow(.85,S.up.regen);
+const valueMult=()=>1+.25*S.up.value;
+const specialChance=()=>.12+.03*S.up.special;
+const period=()=>3.2/(1+.1*S.up.speed);
+const upCost=u=>Math.ceil(u.base*Math.pow(1.7,S.up[u.id]));
+function load(data){
+  let d=data&&typeof data.total==='number'?data:null;
+  if(!d){try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){d=null}}
+  S=Object.assign(fresh(),d||{});S.up=Object.assign(fresh().up,S.up||{});
+  if(d&&S.ts&&S.coins<cap()){const n=Math.floor((Date.now()-S.ts)/1000/regenEvery());if(n>0)S.coins=Math.min(cap(),S.coins+n)}
+}
+function save(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function fmt(n){
+  if(n<10000)return Math.floor(n).toLocaleString('en-US');
+  const U=[[1e12,'兆'],[1e8,'億'],[1e4,'萬']];
+  for(const [v,u] of U)if(n>=v){const x=n/v;return (x>=100?x.toFixed(0):x>=10?x.toFixed(1):x.toFixed(2))+u}
+}
+const $=id=>document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a);
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+function pop(text,big){const p=document.createElement('div');p.className='pop'+(big?' big':'');p.textContent=text;p.style.left=rand(25,75)+'%';$('stage').appendChild(p);setTimeout(()=>p.remove(),920)}
+
+/* ---------- 3D 與物理 ---------- */
+let renderer,scene,camera,world,pusherBody,pusherMesh,simT=0;
+const coins=[],prizes=[],fx=[];
+const BED_W=6,FRONT=4,PUSH_BASE=-3.6,PUSH_AMP=.75;
+
+function tex(draw,size){const c=document.createElement('canvas');c.width=c.height=size||128;draw(c.getContext('2d'),c.width);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+function faceTex(bg,fg,glyph){return tex((g,s)=>{g.fillStyle=bg;g.fillRect(0,0,s,s);g.strokeStyle=fg;g.lineWidth=7;g.globalAlpha=.55;g.beginPath();g.arc(s/2,s/2,s*.4,0,7);g.stroke();g.globalAlpha=1;
+  g.fillStyle=fg;g.font='900 '+s*.5+'px "Noto Sans TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(glyph,s/2,s*.54)})}
+function quilt(g,s,step){g.fillStyle='#F2788F';g.fillRect(0,0,s,s);g.strokeStyle='#D4566F';g.lineWidth=4;
+  for(let i=-s;i<s*2;i+=step){g.beginPath();g.moveTo(i,0);g.lineTo(i+s,s);g.stroke();g.beginPath();g.moveTo(i,s);g.lineTo(i+s,0);g.stroke()}}
+const quiltTex=()=>{const t=tex((g,s)=>quilt(g,s,64),256);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+
+const MATS={},GEO={};
+function buildAssets(){
+  for(const k in TYPES){const T=TYPES[k];
+    const side=new THREE.MeshStandardMaterial({color:T.c,roughness:.45,metalness:.25});
+    const face=new THREE.MeshStandardMaterial({map:faceTex(T.c,T.fg,T.g),roughness:.4,metalness:.25});
+    MATS[k]=[side,face,face];GEO[k]=new THREE.CylinderGeometry(T.r,T.r,T.h,24);
+  }
+}
+
+function initScene(){
+  const st=$('stage');
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  st.insertBefore(renderer.domElement,st.firstChild);
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(50,1,.1,100);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x7a6aa8,1.5));
+  const dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.set(4,10,7);scene.add(dl);
+
+  world=new CANNON.World({gravity:new CANNON.Vec3(0,-22,0)});
+  world.broadphase=new CANNON.SAPBroadphase(world);
+  world.allowSleep=true;world.solver.iterations=8;
+  world.defaultContactMaterial.friction=.28;world.defaultContactMaterial.restitution=.03;
+
+  const stat=(hx,hy,hz,x,y,z)=>{const b=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(hx,hy,hz)),position:new CANNON.Vec3(x,y,z)});world.addBody(b);return b};
+  const box=(w,h,d,x,y,z,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m};
+  const std=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o||{}));
+
+  /* 床墊檯面 */
+  stat(BED_W/2,.5,4,0,-.5,0);
+  box(BED_W,1,8,0,-.5,0,std('#C9C2F0'));
+  box(2,.02,.7,0,.011,FRONT-.35,std('#F5B63C'));          // 幸運洞標示
+  box(BED_W+1,.4,.3,0,-1.2,FRONT+.15,std('#2A2350'));      // 檯面下緣
+  /* 側牆 */
+  stat(.25,3,4.5,-BED_W/2-.25,2,0);stat(.25,3,4.5,BED_W/2+.25,2,0);
+  box(.5,1.5,8.6,-BED_W/2-.25,.25,-.1,std('#8C6A8E'));box(.5,1.5,8.6,BED_W/2+.25,.25,-.1,std('#8C6A8E'));
+  /* 後擋板（把推板上的硬幣刮下來） */
+  stat(BED_W/2,1.6,.5,0,.72+1.6,-2.5);
+  const sign=tex((g,s)=>{g.fillStyle='#2A2350';g.fillRect(0,0,s,s);g.fillStyle='#F5B63C';g.font='900 '+s*.13+'px "Noto Sans TC",sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText('不想起床推幣機',s/2,s*.5);g.fillStyle='#9B9EC6';g.font='700 '+s*.07+'px "Noto Sans TC",sans-serif';g.fillText('Z z z',s/2,s*.7)},512);
+  const dark=std('#2A2350');
+  box(BED_W,3.2,1,0,.72+1.6,-2.5,[dark,dark,dark,dark,new THREE.MeshStandardMaterial({map:sign,roughness:.8}),dark]);
+
+  /* 推板：有臉的棉被 */
+  pusherBody=new CANNON.Body({mass:0,type:CANNON.Body.KINEMATIC,shape:new CANNON.Box(new CANNON.Vec3(BED_W/2,.35,2.5)),position:new CANNON.Vec3(0,.36,PUSH_BASE)});
+  world.addBody(pusherBody);
+  const qt=quiltTex();qt.repeat.set(3,2.5);
+  const front=tex((g,s)=>{g.save();g.scale(1,.25);quilt(g,s,64);g.restore();g.fillStyle='#F2788F';g.fillRect(0,s*.25,s,s);
+    g.strokeStyle='#3A1730';g.lineWidth=7;g.lineCap='round';const y=s*.1;
+    g.beginPath();g.arc(s*.42,y,s*.035,0,Math.PI);g.stroke();g.beginPath();g.arc(s*.58,y,s*.035,0,Math.PI);g.stroke();
+    g.fillStyle='#3A1730';g.beginPath();g.ellipse(s*.5,y+s*.06,s*.014,s*.01,0,0,7);g.fill()},512);
+  front.repeat.set(1,.25);front.offset.set(0,.75);
+  const qm=new THREE.MeshStandardMaterial({map:qt,roughness:.9}),pm=std('#F2788F');
+  pusherMesh=box(BED_W-.02,.7,5,0,.36,PUSH_BASE,[pm,pm,qm,pm,new THREE.MeshStandardMaterial({map:front,roughness:.9}),pm]);
+}
+function resize(){
+  const st=$('stage'),w=st.clientWidth,h=st.clientHeight;if(!w||!h)return;
+  renderer.setSize(w,h,false);camera.aspect=w/h;
+  const hHalf=Math.atan(3.75/12.5);
+  camera.fov=Math.max(32,Math.min(78,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(hHalf)/camera.aspect))));
+  const tall=camera.aspect<.9;
+  camera.position.set(0,tall?10.5:8.5,tall?10.5:11.5);camera.lookAt(0,0,tall?1.7:.6);camera.updateProjectionMatrix();
+}
+
+function spawnCoin(type,x,y,z,flat){
+  const T=TYPES[type];
+  const body=new CANNON.Body({mass:T.m,shape:new CANNON.Cylinder(T.r,T.r,T.h,10),position:new CANNON.Vec3(x,y,z),angularDamping:.45,linearDamping:.05});
+  if(!flat)body.quaternion.setFromEuler(rand(-.25,.25),rand(0,6.28),rand(-.25,.25));
+  body.allowSleep=true;body.sleepSpeedLimit=.22;body.sleepTimeLimit=.6;
+  world.addBody(body);
+  const mesh=new THREE.Mesh(GEO[type],MATS[type]);mesh.position.set(x,y,z);scene.add(mesh);
+  coins.push({body,mesh,type,born:simT,done:false});
+}
+function prizeMesh(id){
+  const std=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.7});
+  const g=new THREE.Group();let shape;
+  if(id==='warmer'){g.add(new THREE.Mesh(new THREE.BoxGeometry(.9,.24,.6),[std('#F58A4B'),std('#F58A4B'),new THREE.MeshStandardMaterial({map:faceTex('#F58A4B','#5E2600','暖')}),std('#F58A4B'),std('#F58A4B'),std('#F58A4B')]));shape=new CANNON.Box(new CANNON.Vec3(.45,.12,.3))}
+  else if(id==='remote'){g.add(new THREE.Mesh(new THREE.BoxGeometry(.36,.16,1),std('#3B3F6B')));const b=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.04,12),std('#F2788F'));b.position.set(0,.09,-.32);g.add(b);shape=new CANNON.Box(new CANNON.Vec3(.18,.08,.5))}
+  else if(id==='clock'){const f=new THREE.MeshStandardMaterial({map:tex((c,s)=>{c.fillStyle='#fff';c.fillRect(0,0,s,s);c.strokeStyle='#F5B63C';c.lineWidth=14;c.beginPath();c.arc(s/2,s/2,s*.44,0,7);c.stroke();c.strokeStyle='#1F2147';c.lineWidth=8;c.lineCap='round';c.beginPath();c.moveTo(s/2,s*.22);c.lineTo(s/2,s/2);c.lineTo(s*.7,s*.6);c.stroke()})});
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.34,24),[std('#F5B63C'),f,f]));shape=new CANNON.Cylinder(.5,.5,.34,10)}
+  else if(id==='pillow'){g.add(new THREE.Mesh(new THREE.BoxGeometry(1.2,.34,.8),std('#FFFFFF')));const s=new THREE.Mesh(new THREE.BoxGeometry(1.22,.1,.82),std('#CBD3FF'));g.add(s);shape=new CANNON.Box(new CANNON.Vec3(.6,.17,.4))}
+  else if(id==='cat'){g.add(new THREE.Mesh(new THREE.BoxGeometry(.7,.5,.9),std('#4A4F6E')));
+    for(const x of[-.2,.2]){const e=new THREE.Mesh(new THREE.ConeGeometry(.12,.22,4),std('#4A4F6E'));e.position.set(x,.36,.32);g.add(e);const y=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8),std('#F5B63C'));y.position.set(x*.8,.08,.46);g.add(y)}
+    shape=new CANNON.Box(new CANNON.Vec3(.35,.25,.45))}
+  else{const f=new THREE.MeshStandardMaterial({map:tex((c,s)=>{quilt(c,s,42);c.strokeStyle='#3A1730';c.lineWidth=7;c.lineCap='round';c.beginPath();c.arc(s*.36,s*.5,s*.07,0,Math.PI);c.stroke();c.beginPath();c.arc(s*.64,s*.5,s*.07,0,Math.PI);c.stroke();c.fillStyle='#3A1730';c.beginPath();c.ellipse(s*.5,s*.66,s*.035,s*.025,0,0,7);c.fill()})});
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(.55,.6,.5,24),[std('#F2788F'),f,std('#F2788F')]));shape=new CANNON.Cylinder(.55,.6,.5,10)}
+  return{g,shape};
+}
+function spawnPrize(x,y,z){
+  let tot=0;PRIZES.forEach(p=>tot+=p.w);let r=Math.random()*tot,def=PRIZES[0];
+  for(const p of PRIZES){r-=p.w;if(r<=0){def=p;break}}
+  const {g,shape}=prizeMesh(def.id);
+  const body=new CANNON.Body({mass:4,shape,position:new CANNON.Vec3(x,y,z),angularDamping:.5,linearDamping:.05});
+  body.allowSleep=true;body.sleepSpeedLimit=.22;body.sleepTimeLimit=.6;
+  world.addBody(body);g.position.set(x,y,z);scene.add(g);prizes.push({body,mesh:g,def});
+}
+function explode(p){
+  for(const o of coins.concat(prizes)){
+    const b=o.body,dx=b.position.x-p.x,dy=b.position.y-p.y+.5,dz=b.position.z-p.z,d=Math.hypot(dx,dy,dz);
+    if(d<2.4&&d>.01){b.wakeUp();const k=7*(1-d/2.4)*b.mass/d;b.applyImpulse(new CANNON.Vec3(dx*k,dy*k+2*b.mass*(1-d/2.4),dz*k+1.5*b.mass*(1-d/2.4)))}
+  }
+  const m=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12),new THREE.MeshBasicMaterial({color:0xF2788F,transparent:true,opacity:.7}));
+  m.position.set(p.x,p.y,p.z);scene.add(m);fx.push({m,t:0});
+}
+function remove(o){world.removeBody(o.body);scene.remove(o.mesh)}
+
+/* ---------- 規則 ---------- */
+function pickNext(){
+  if(Math.random()<specialChance()){const r=Math.random();S.next=r<.45?'big':r<.75?'bomb':'magnet'}else S.next='normal';
+  $('nextDot').style.background=TYPES[S.next].c;$('nextName').textContent=TYPES[S.next].n;
+}
+let lastDrop=0;
+function drop(x){
+  const now=performance.now();if(now-lastDrop<140)return;
+  if(S.coins<1){toast('沒幣了。等牠回復，或者你也去睡一下。');return}
+  lastDrop=now;S.coins-=1;S.drops++;
+  const T=TYPES[S.next],lim=BED_W/2-T.r-.08;
+  spawnCoin(S.next,Math.max(-lim,Math.min(lim,x)),3.2,rand(-1.35,-1.0));
+  pickNext();$('hint').hidden=true;updateHud();
+}
+function collectCoin(o){
+  const v=TYPES[o.type].v*valueMult();S.coins+=v;S.total+=v;S.sincePrize++;
+  pop('+'+(v%1?v.toFixed(1):v));
+  if(Math.abs(o.body.position.x)<1){S.lucky++;if(S.lucky>=5){S.lucky=0;queueSpin()}}
+}
+function collectPrize(o){
+  const d=o.def,v=d.reward*valueMult();S.coins+=v;S.total+=v;S.col[d.id]=(S.col[d.id]||0)+1;
+  pop(d.n+' +'+Math.floor(v),true);toast(d.n+'：'+d.d);
+  if(d.id==='mini')queueSpin();
+  if(!$('sheet').hidden&&sheetKind==='col')renderSheet();
+}
+let spinQ=0,spinning=false,shower=0,showerT=0;
+function queueSpin(){spinQ++;if(!spinning)spin()}
+function spin(){
+  spinning=true;spinQ--;S.spins++;
+  const r=Math.random();let res;
+  if(r<.12){const s=Math.floor(Math.random()*SYM.length);res=[s,s,s]}
+  else if(r<.5){const s=Math.floor(Math.random()*SYM.length),o=(s+1+Math.floor(Math.random()*(SYM.length-1)))%SYM.length;res=[s,s,o].sort(()=>Math.random()-.5)}
+  else{const a=[0,1,2,3,4].sort(()=>Math.random()-.5);res=a.slice(0,3)}
+  $('slotMsg').textContent='拉霸中……';
+  const els=[$('r0'),$('r1'),$('r2')];els.forEach(e=>e.classList.remove('hit'));
+  const t0=performance.now();
+  const iv=setInterval(()=>{
+    const el=performance.now()-t0;
+    els.forEach((e,i)=>{if(el<700+i*350)e.textContent=SYM[Math.floor(Math.random()*SYM.length)];else e.textContent=SYM[res[i]]});
+    if(el>=1500){clearInterval(iv);finishSpin(res,els)}
+  },70);
+}
+function finishSpin(res,els){
+  const three=res[0]===res[1]&&res[1]===res[2],two=!three&&(res[0]===res[1]||res[1]===res[2]||res[0]===res[2]);
+  if(three){
+    els.forEach(e=>e.classList.add('hit'));S.jack++;
+    if(SYM[res[0]]==='７'){shower+=30;spawnPrizeTop();$('slotMsg').textContent='７７７！灑 30 枚再送一個獎品。今天不用起床了。'}
+    else{shower+=18;$('slotMsg').textContent='三個「'+SYM[res[0]]+'」！灑 18 枚。'}
+  }else if(two){
+    const s=res[0]===res[1]||res[0]===res[2]?res[0]:res[1];els.forEach((e,i)=>{if(res[i]===s)e.classList.add('hit')});
+    shower+=6;$('slotMsg').textContent='兩個一樣，灑 6 枚。聊勝於無。';
+  }else $('slotMsg').textContent=['差一點（並沒有）。','槓龜。棉被表示同情。','沒中。但你有努力過，吧。'][Math.floor(Math.random()*3)];
+  spinning=false;if(spinQ>0)setTimeout(spin,900);
+}
+function spawnPrizeTop(){if(prizes.length<4)spawnPrize(rand(-1.8,1.8),3.4,rand(.2,1.6))}
+
+/* ---------- HUD 與面板 ---------- */
+let regenAcc=0;
+function updateHud(){
+  $('coins').textContent=fmt(S.coins);
+  $('regen').textContent=S.coins>=cap()?'回復已滿（上限 '+cap()+'）':Math.max(1,Math.ceil(regenEvery()-regenAcc))+' 秒後 +1';
+  const p=$('pips');if(p.dataset.n!==String(S.lucky)){p.dataset.n=S.lucky;let h='';for(let i=0;i<5;i++)h+='<i'+(i<S.lucky?' class="on"':'')+'></i>';p.innerHTML=h+'<span>幸運洞 '+S.lucky+' / 5</span>'}
+  if(!$('sheet').hidden&&sheetKind==='up')updateUpButtons();
+}
+let sheetKind='',resetArmed=0;
+function openSheet(k){sheetKind=k;$('sheet').hidden=false;renderSheet()}
+function renderSheet(){
+  if(sheetKind==='up'){
+    $('sheetTitle').textContent='升級';
+    let h='<div class="list">';
+    UPS.forEach(u=>{h+='<div class="row"><div class="info"><b>'+u.n+'<span id="lv-'+u.id+'"></span></b><small>'+u.d+'</small></div><button class="buy" id="up-'+u.id+'" data-up="'+u.id+'"></button></div>'});
+    h+='</div><div class="foot"><span>進度存在這台裝置的瀏覽器裡。檯面上的硬幣每次開啟會重新擺。</span><button id="reset">重新開始</button></div>';
+    $('sheetBody').innerHTML=h;updateUpButtons();
+  }else{
+    $('sheetTitle').textContent='收藏冊';
+    const got=PRIZES.filter(p=>S.col[p.id]).length;
+    let h='<h3 class="sec" style="margin-top:2px">獎品 '+got+' / '+PRIZES.length+'</h3><div class="grid">';
+    PRIZES.forEach(p=>{h+=S.col[p.id]?'<div class="card on"><b>'+p.n+'<span>×'+S.col[p.id]+'</span></b><small>'+p.d+'</small></div>':'<div class="card off"><b>？？？</b><small>還沒推下來過。價值 '+p.reward+' 枚。</small></div>'});
+    h+='</div><h3 class="sec">特殊硬幣</h3><div class="list">'+
+      '<div class="card"><b>大硬幣</b><small>比較大、比較重，推下去值 5 枚。</small></div>'+
+      '<div class="card"><b>炸彈幣</b><small>落地一秒後爆炸，把周圍的東西往前炸。</small></div>'+
+      '<div class="card"><b>磁鐵幣</b><small>落地後四秒內，把附近硬幣往檯面邊緣吸。</small></div></div>'+
+      '<h3 class="sec">戰績</h3><div class="grid">'+
+      '<div class="card"><b>'+fmt(S.total)+'</b><small>累積贏得</small></div><div class="card"><b>'+fmt(S.drops)+'</b><small>投出枚數</small></div>'+
+      '<div class="card"><b>'+S.spins+'</b><small>拉霸次數</small></div><div class="card"><b>'+S.jack+'</b><small>三連線次數</small></div></div>';
+    $('sheetBody').innerHTML=h;
+  }
+}
+function updateUpButtons(){
+  UPS.forEach(u=>{const b=$('up-'+u.id);if(!b)return;const lv=S.up[u.id];$('lv-'+u.id).textContent='Lv '+lv+' / '+MAXLV;
+    if(lv>=MAXLV){b.disabled=true;b.innerHTML='已滿級'}else{const c=upCost(u);b.disabled=S.coins<c;b.innerHTML='升級<em>'+fmt(c)+'</em>'}});
+}
+$('openUp').onclick=()=>openSheet('up');$('openCol').onclick=()=>openSheet('col');
+$('closeSheet').onclick=()=>{$('sheet').hidden=true};
+$('sheet').addEventListener('click',e=>{
+  if(e.target===$('sheet')){$('sheet').hidden=true;return}
+  const b=e.target.closest('[data-up]');
+  if(b){const u=UPS.find(x=>x.id===b.dataset.up),c=upCost(u);if(S.up[u.id]<MAXLV&&S.coins>=c){S.coins-=c;S.up[u.id]++;updateHud();save()}return}
+  if(e.target.id==='reset'){
+    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();clearBoard();fillBoard();pickNext();updateHud();renderSheet();toast('一切歸零。棉被翻了個身。')}
+    else{resetArmed=Date.now();e.target.textContent='再按一次確認清除進度'}
+  }
+});
+
+/* ---------- 投幣 ---------- */
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),-.8),hit=new THREE.Vector3();
+$('stage').addEventListener('pointerdown',e=>{
+  if(!renderer)return;const r=$('stage').getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),camera);
+  drop(ray.ray.intersectPlane(plane,hit)?hit.x:0);
+});
+$('stage').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();drop(rand(-2.4,2.4))}});
+
+/* ---------- 檯面 ---------- */
+function clearBoard(){coins.forEach(remove);prizes.forEach(remove);coins.length=0;prizes.length=0;shower=0}
+function fillBoard(){
+  for(let z=-.2;z<3.6;z+=.78)for(let x=-2.5;x<=2.5;x+=.8){if(Math.random()<.9)spawnCoin('normal',x+rand(-.06,.06),.08+rand(0,.02),z+rand(-.06,.06),true)}
+  for(let i=0;i<10;i++)spawnCoin('normal',rand(-2.3,2.3),.4+i*.02,rand(.2,3),true);
+  spawnPrize(-1.4,.8,1.6);spawnPrize(1.3,.8,.9);
+}
+
+/* ---------- 主迴圈 ---------- */
+let last=0,saveAcc=0,hudAcc=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min((now-last)/1000||0,.05);last=now;
+  if(document.hidden)return;
+  simT+=dt;
+  const w=Math.PI*2/period();phase+=w*dt;
+  pusherBody.position.z=PUSH_BASE+PUSH_AMP*Math.sin(phase);pusherBody.velocity.set(0,0,PUSH_AMP*w*Math.cos(phase));
+  world.step(1/60,dt,3);
+  pusherMesh.position.z=pusherBody.position.z;
+
+  for(let i=coins.length-1;i>=0;i--){
+    const o=coins[i],b=o.body,age=simT-o.born;
+    if(o.type==='bomb'&&!o.done&&age>1.1){o.done=true;explode(b.position);remove(o);coins.splice(i,1);continue}
+    if(o.type==='magnet'&&!o.done&&age>.7){
+      if(age>4.7)o.done=true;
+      else for(const c of coins){if(c===o)continue;const cb=c.body,d=Math.hypot(cb.position.x-b.position.x,cb.position.z-b.position.z);
+        if(d<1.9&&cb.position.y<.9){if(cb.sleepState!==0)cb.wakeUp();cb.applyForce(new CANNON.Vec3(0,0,9*cb.mass))}}
+    }
+    if(b.position.y<-3.5){collectCoin(o);remove(o);coins.splice(i,1);continue}
+    o.mesh.position.copy(b.position);o.mesh.quaternion.copy(b.quaternion);
+  }
+  for(let i=prizes.length-1;i>=0;i--){
+    const o=prizes[i],b=o.body;
+    if(b.position.y<-3.5){collectPrize(o);remove(o);prizes.splice(i,1);continue}
+    o.mesh.position.copy(b.position);o.mesh.quaternion.copy(b.quaternion);
+  }
+  for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const k=f.t/.35;f.m.scale.setScalar(1+k*5);f.m.material.opacity=.7*(1-k);if(k>=1){scene.remove(f.m);fx.splice(i,1)}}
+
+  if(shower>0){showerT-=dt;if(showerT<=0){showerT=.09;shower--;if(coins.length<170)spawnCoin('normal',rand(-2.5,2.5),3.2,rand(-1.3,1.2))}}
+  if(S.sincePrize>=25&&prizes.length<3){S.sincePrize=0;spawnPrizeTop()}
+  if(S.coins<cap()){regenAcc+=dt;if(regenAcc>=regenEvery()){regenAcc=0;S.coins=Math.min(cap(),S.coins+1)}}else regenAcc=0;
+  hudAcc+=dt;if(hudAcc>.2){hudAcc=0;updateHud()}
+  saveAcc+=dt;if(saveAcc>5){saveAcc=0;save()}
+  renderer.render(scene,camera);
+}
+let phase=0;
+function start(data){
+  load(data);
+  try{buildAssets();initScene()}catch(e){
+    const f=document.createElement('div');f.className='fail';f.textContent='這台裝置開不了 3D 畫面（WebGL 無法啟動）。換個瀏覽器試試。';$('stage').appendChild(f);$('hint').hidden=true;return;
+  }
+  resize();addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe($('stage'));
+  fillBoard();pickNext();updateHud();
+  if(S.drops>0)$('hint').hidden=true;
+  document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden)save()});
+  addEventListener('pagehide',save);
+  try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}
+  requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame)});
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
+else start(window.claude&&window.claude.hot&&window.claude.hot.data||{});
+</script>
+</body>
+</html>

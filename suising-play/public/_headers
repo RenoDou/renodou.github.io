@@ -1,0 +1,23 @@
+# 靜態頁面的安全標頭（Cloudflare Workers 靜態資產會讀這個檔；/api/* 的回應由 worker 自己加）。
+# 一個網址符合多條規則時，標頭會全部套用；所以較嚴格的 /admin 先用「! 標頭名」拿掉通用版，再設自己的。
+#
+# 通用版（首頁、隱私頁、所有遊戲頁）：
+#   - script 只能來自本站、Google 登入，以及 duvet-coin 目前用到的兩個固定版本的 jsDelivr 套件。
+#     'unsafe-inline' 是因為每個遊戲都是單一 HTML 檔、script 寫在頁面裡，拿不掉。
+#   - 連線（fetch）只能連本站和 Google 登入；表單不能送到別處；不能被別的網站用 iframe 包住。
+#   - 新遊戲請把函式庫放進自己的資料夾（見 GAMES.md），不要在這裡再加別的網域。
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# 管理頁：不允許任何寫在頁面裡的 script，也不允許 jsDelivr。
+/admin
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Cache-Control: no-store
+
+/admin/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Cache-Control: no-store

@@ -1,10 +1,17 @@
 {
-  // 水星小遊戲站：獨立於放貸站（lazylend-client）。靜態檔 + /api/* 的 Google 登入與雲端存檔。
-  // 第一次設定：
-  //   1. npx wrangler kv namespace create SAVES，把回傳的 id 填到下面 kv_namespaces。
-  //   2. 把 Google OAuth 用戶端 ID 填到 vars.GOOGLE_CLIENT_ID（這是公開資訊，不是密鑰）。
-  //   3. 把管理者的 Google 信箱填到 vars.ADMIN_EMAILS。
-  // 部署：在本資料夾跑 npx wrangler deploy
+  // 水星小遊戲站：獨立於放貸站（lazylend-client）。靜態檔 + /api/* 的 Google 登入與雲端存檔（資料放 D1）。
+  //
+  // 第一次設定（在本資料夾執行）：
+  //   1. 建立資料庫：    npx wrangler d1 create suising-play --location apac
+  //      把指令印出來的 database_id 填到下面 d1_databases 的 "database_id"。
+  //   2. 建立資料表：    npx wrangler d1 migrations apply suising-play --remote
+  //   3. 把 Google OAuth 用戶端 ID 填到 vars.GOOGLE_CLIENT_ID（這是公開資訊，不是密鑰）。
+  //      留空字串＝登入功能關閉：頁面上不會出現登入按鈕，遊戲照常能玩。
+  //      Google Cloud Console 的「已授權的 JavaScript 來源」要有 https://play.suising.com。
+  //   4. 把管理者的 Google 信箱填到 vars.ADMIN_EMAILS（只在這裡設定，不要寫進程式）。
+  //   5. 部署：          npx wrangler deploy
+  // 之後要調整名額，只改 vars.USER_CAP 再部署一次。
+  // 舊版用的 KV（SAVES）已經不用了：正式站目前沒有任何註冊帳號，所以直接從 D1 開始，沒有搬資料的步驟。
   "name": "suising-play",
   "main": "src/worker.js",
   "compatibility_date": "2026-06-17",
@@ -13,16 +20,25 @@
     "binding": "ASSETS",
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page",
-    // 只有 /api/* 會進到 worker，其餘直接給靜態檔，不耗用 worker 請求數
+    // 只有 /api/* 會進到 worker，其餘直接給靜態檔，不耗用 worker 請求數。
+    // 靜態檔的安全標頭（CSP）在 public/_headers。
     "run_worker_first": ["/api/*"]
   },
-  "kv_namespaces": [
-    { "binding": "SAVES", "id": "<填入 wrangler kv namespace create SAVES 回傳的 id>" }
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "suising-play",
+      "database_id": "<填入 wrangler d1 create 回傳的 database_id>",
+      "migrations_dir": "migrations"
+    }
   ],
   "vars": {
-    "GOOGLE_CLIENT_ID": "<填入 Google OAuth 用戶端 ID，結尾是 .apps.googleusercontent.com>",
-    // 可以看 /admin 的 Google 信箱，多個用逗號分隔
-    "ADMIN_EMAILS": "<填入管理者的 Google 信箱>"
+    // Google OAuth 用戶端 ID，結尾是 .apps.googleusercontent.com。留空＝登入功能關閉。
+    "GOOGLE_CLIENT_ID": "",
+    // 可以用 /admin 的 Google 信箱，多個用逗號分隔。留空＝沒有人能用管理頁。
+    "ADMIN_EMAILS": "",
+    // 開放的註冊名額
+    "USER_CAP": "100"
   },
   "workers_dev": false,
   "preview_urls": false,

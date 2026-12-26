@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>棉被怪養成</title>
-<meta name="claude:search" content="棉被怪養成是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是針腳縫線的手作風，棉被怪圓滾滾、有多種表情，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。類似 Cookie Clicker 的 idle game。">
+<title>棉被點點樂</title>
+<meta name="claude:search" content="棉被點點樂是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是針腳縫線的手作風，棉被怪圓滾滾、有多種表情，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。屬於點擊放置類的遊戲。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +27,8 @@
 *{box-sizing:border-box;margin:0}
 *{touch-action:manipulation}
 
-html,body{height:100%;touch-action:manipulation}
+/* 整頁不捲動、不縮放；只有清單（.panel）和帳號面板可以上下捲 */
+html,body{height:100%;touch-action:none}
 body{
   background-color:var(--cloth);
   background-image:repeating-linear-gradient(45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px),repeating-linear-gradient(-45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px);
@@ -103,6 +104,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .tabs button{flex:1;padding:7px 0;border-radius:999px;font-weight:900;font-size:14px;color:var(--ink);background:transparent;border:2px dashed var(--ink)}
 .tabs button[aria-selected="true"]{background:var(--ink);color:var(--patch);border-style:solid}
 .panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 12px;-webkit-overflow-scrolling:touch}
+.panel,.panel *{touch-action:pan-y}
+/* 右上角：首頁按鈕和帳號按鈕排一列。首頁按鈕看起來小一點，但可以按的範圍仍有 40px */
+.acct-row{display:flex;align-items:center;gap:6px;max-width:100%}
+.acct-row .sa-home{min-height:28px;padding:0 10px 0 8px;font-size:12px;position:relative}
+.acct-row .sa-home::after{content:"";position:absolute;inset:-6px -4px}
+.acct-row .sa-home svg{width:15px;height:15px;flex-basis:15px}
 .list{display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;border:2px dashed var(--ink)}
 .row.locked{opacity:.5}
@@ -130,7 +137,7 @@ h3.sec:first-child{margin-top:2px}
 .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:8px 16px;border-radius:999px;
   font-size:13px;font-weight:700;max-width:calc(100% - 32px);text-align:center;z-index:10;pointer-events:none}
 .toast[hidden]{display:none}
-@media (prefers-reduced-motion: reduce){
+@media not all{
   .blob,.blob.jelly,.event,.bubble,.snot,.sewing .m,.sewing .fillpart{animation:none}
   .pop{animation-duration:.01s}
 }
@@ -144,7 +151,7 @@ h3.sec:first-child{margin-top:2px}
         <div class="label">賴床能量</div>
         <div class="energy" id="energy">0</div>
       </div>
-      <div class="side"><div class="rate" id="rate">每秒 0</div><span data-sa-slot></span></div>
+      <div class="side"><div class="rate" id="rate">每秒 0</div><div class="acct-row"><span data-sa-home></span><span data-sa-slot></span></div></div>
     </div>
     <div class="stage-row">
       <span class="stage-name" id="stageName">一坨棉被</span>
@@ -178,7 +185,7 @@ const GENS=[
   {n:'打哈欠',d:'會傳染。一個人打，整間辦公室跟著打。',base:15,rate:0.2},
   {n:'被吃掉的鬧鐘',d:'它還在肚子裡響，只是你聽不到了。',base:100,rate:1},
   {n:'暖暖包',d:'塞進去就不想出來，跟你的存款一樣有去無回。',base:1100,rate:8},
-  {n:'「再五分鐘」咒語',d:'唸了八千次，沒有一次是真的五分鐘。',base:12000,rate:47},
+  {n:'「再睡9分鐘」咒語',d:'唸了八千次，沒有一次是真的九分鐘。',base:12000,rate:47},
   {n:'週一症候群',d:'全國同步發作，比流感還準時。',base:130000,rate:260},
   {n:'颱風假謠言',d:'群組說明天會放，來源：我朋友的朋友。',base:1400000,rate:1400},
   {n:'冬季寒流',d:'氣溫 12 度，起床難度：地獄。',base:20000000,rate:7800},
@@ -201,7 +208,7 @@ const COLORS=['#F5B63C','#F2788F','#6C8CF5','#3DBE9A','#B07CF0','#F58A4B','#5AB8
 const EVENTS=[
   {id:'mom',t:'媽媽來掀被子',x:'媽媽站在床邊，手已經抓住被角。',
    a:['裝死',()=>chance(.55)?gain(120,'媽媽嘆氣離開。奧斯卡欠你一座。'):lose(.1,'被掀了。冷到懷疑人生。')],
-   b:['「再五分鐘」',()=>buff(2,60,'這句話你這輩子講了八千次，居然還有效。')]},
+   b:['「再睡9分鐘」',()=>buff(2,60,'這句話你這輩子講了八千次，居然還有效。')]},
   {id:'boss',t:'老闆打來',x:'手機震動中，螢幕顯示「老闆」。現在是早上 9:47。',
    a:['轉語音信箱',()=>gain(180,'留言有 4 分鐘長。你決定晚點再「不小心」刪掉。')],
    b:['接起來裝收訊不好',()=>buff(3,30,'「喂？喂？聽不到欸」演技滿分。')]},
@@ -371,7 +378,7 @@ function renderFace(){const k=wantFace();if(k===curFace)return;const f=$('faceG'
 function setExpr(k,ms){tempExpr=k;tempUntil=performance.now()+ms;renderFace()}
 let sayT;
 function say(text,ms){const b=$('bubble');b.textContent=text;b.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{b.hidden=true},ms||3200)}
-const POKE_LINES=['不要戳了，我在長大。','你今天也沒有要起床吧。','戳什麼戳，你老闆在找你。','再戳我就把你也捲進來。','……（裝睡）','好啦，五分鐘，最後一次。','你手指不會酸嗎。','我有在動，只是很慢。'];
+const POKE_LINES=['不要戳了，我在長大。','你今天也沒有要起床吧。','戳什麼戳，你老闆在找你。','再戳我就把你也捲進來。','……（裝睡）','好啦，九分鐘，最後一次。','你手指不會酸嗎。','我有在動，只是很慢。'];
 const STAGE_LINES=['','我捲起來了。看起來很好吃，但你不要想。','我長手了。第一件事是把鬧鐘吃掉。','床？什麼床？我沒看到床。','整間房都是我。房東還沒發現。','整棟樓都在睡。管委會也是。','市長說今天不用上班。他在我裡面。','從太空看，我是一顆粉紅色的球。'];
 
 /* ---------- 介面 ---------- */
@@ -487,7 +494,8 @@ function poke(x,y){
 }
 $('snz').addEventListener('pointerdown',e=>e.stopPropagation());$('snz').addEventListener('click',e=>{e.stopPropagation();pressSnooze()});
 $('scene').addEventListener('pointerdown',e=>{e.preventDefault();poke(e.clientX,e.clientY)});
-/* 連點時不要讓瀏覽器放大頁面 */
+/* 連點時不要讓瀏覽器放大頁面。兩根手指同時碰到畫面一律擋掉：兩隻拇指輪流快點會被 iPhone 當成捏合放大 */
+['touchstart','touchmove'].forEach(function(t){document.addEventListener(t,function(e){if(e.touches.length>1)e.preventDefault()},{passive:false})});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 let lastTouchEnd=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouchEnd<350&&!e.target.closest('.panel,.sa-sheet,a,input'))e.preventDefault();lastTouchEnd=n},{passive:false});
@@ -537,8 +545,10 @@ function start(data){
   try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}
 }
 /* 在遊樂場網站上才有登入和雲端存檔；其他地方（例如預覽頁）照舊只存在瀏覽器裡 */
-window.SuisingGame={game:'duvet',get:()=>S,score:d=>(d&&Number(d.total))||0,
+window.SuisingGame={game:'duvet',get:()=>S,score:d=>(d&&Number(d.total))||0,flush:()=>save(),reward:'一小時的產量',
   set:d=>{S=Object.assign(fresh(),d);while(S.g.length<GENS.length)S.g.push(0);S.ts=Date.now();shopKey='';updateShop.sk='';updateTop.zk='';drawScene(S.stage);renderTab();updateTop();save()}};
+/* 勾選通知的禮物：送目前一小時的產量（每個帳號一次，由伺服器把關；account.js 領到後會發這個事件） */
+addEventListener('suising:reward',e=>{if(!e.detail||e.detail.game!=='duvet')return;const gift=Math.max(Math.floor(basePerSec()*3600),300);add(gift);updateTop();save();toast('謝啦。這一小時算我送你的。（+'+fmt(gift)+'）')});
 if(/(^|\.)suising\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)){const sc=document.createElement('script');sc.src='/account.js';document.body.appendChild(sc)}
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
 else start(window.claude&&window.claude.hot&&window.claude.hot.data||{});

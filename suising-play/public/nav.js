@@ -343,7 +343,7 @@
     if (!home) { tb.__snSeen = 1; return; }                   // 不是「首頁｜名稱｜…」那種頂列：不碰
     tb.__snSeen = 1;
     var hasSound = !!W.SuisingSound;
-    if (!other && (!mute.length || hasSound)) { tb.classList.add('sn-hide'); tb.setAttribute('data-sn-topbar', 'hidden'); return; }
+    if (!other && (!mute.length || hasSound)) { tb.classList.add('sn-hide'); tb.setAttribute('data-sn-topbar', 'hidden'); setTimeout(function () { try { W.dispatchEvent(new Event('resize')); } catch (e) {} }, 0); return; }   // 頂列收掉後遊戲區變高：通知遊戲重新排版
     tb.setAttribute('data-sn-topbar', 'kept');               // 還有別的東西：整排留著，只收重複的（首頁連結由下面那段收；名稱和導覽列的一樣才收）
     var t = (titleEl.textContent || '').trim();
     for (i = 0; i < names.length; i++) if (names.length === 1 || (t && (names[i].textContent || '').trim() === t)) names[i].style.visibility = 'hidden';

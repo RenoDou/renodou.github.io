@@ -989,7 +989,9 @@ if (typeof document !== 'undefined') (function () {
     flow.hidden = !inFlow;
     if (!inFlow) return;
     const vw = window.innerWidth, vh = window.innerHeight;
-    let r = { x: 0, y: 0, w: vw, h: vh };
+    // 有共用導覽列時，可用範圍從導覽列底下開始（innerWidth／innerHeight 已經扣掉導覽列）
+    const ni = (window.SuisingNav && window.SuisingNav.insets) ? window.SuisingNav.insets() : { top: 0, left: 0 };
+    let r = { x: ni.left || 0, y: ni.top || 0, w: vw, h: vh };
     if (ui.cur !== 'play') { const b = app.getBoundingClientRect(); r = { x: b.left, y: b.top, w: b.width, h: b.height }; }
     const dir = r.h > r.w ? ui.dir : 0, fb = flowBox(r, dir);
     flow.style.width = fb.W + 'px'; flow.style.height = fb.H + 'px'; flow.style.transform = fb.transform;
@@ -1006,6 +1008,8 @@ if (typeof document !== 'undefined') (function () {
     catch (e) { return { t: 0, r: 0, b: 0, l: 0 }; }
   }
   window.addEventListener('resize', layout);
+  document.addEventListener('suising:nav-ready', layout);
+  document.addEventListener('suising:nav-change', layout);
   window.addEventListener('orientationchange', () => setTimeout(layout, 250));
 
   /* ---- 感應器 ---- */

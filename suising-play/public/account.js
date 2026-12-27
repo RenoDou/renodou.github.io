@@ -240,7 +240,7 @@
   // 這支程式自己和其他共用程式（start.js、sound.js、nav.js、離線版）的 key，永遠不當成遊戲存檔、自動模式也不會學進清單：
   //   suising-sound-v1（全站共用的聲音設定）、suising-nav-*（導覽列）、suising-offline*／suising-sw*（離線版）、
   //   suising-<slug>-mute（各款遊戲自己的靜音鍵：是這台裝置的偏好，不是進度；sound.js 會改寫它）
-  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait|toast)$|^suising-(sound|nav|offline|sw)(-|$)|^suising-[a-z0-9-]+-mute$/;
+  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait|toast)$|^suising-(sound|nav|offline|sw)(-|$)|^suising-[a-z0-9-]+-mute(-v\d+)?$/;
 
   var LS = null, SS = null;
   try { LS = window.localStorage; SS = window.sessionStorage; LS.getItem('suising-x'); } catch (e) { LS = null; SS = null; }

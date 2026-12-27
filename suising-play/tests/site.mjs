@@ -38,6 +38,7 @@ export function buildSite() {
   }
   const games = JSON.parse(fs.readFileSync(path.join(SITE, 'games.json'), 'utf8'));
   games.push({ slug: 'zz-slides', title: 'zz-slides' }, { slug: 'zz-land', title: 'zz-land' });
+  if (process.env.NAV === '0') for (const g of games) { g.nav = false; g.sound = false; }   // NAV=0：沒有導覽列和 sound.js 的舊行為
   fs.writeFileSync(path.join(SITE, 'games.json'), JSON.stringify(games));
   return SITE;
 }

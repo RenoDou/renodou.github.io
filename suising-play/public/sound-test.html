@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>聲音試聽（開發用）</title>
+<script src="/sound.js" data-game="sound-test" data-music="off" data-sound-button="none" data-auto-ui="off"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#F8EFDF;color:#5A3A2E;font:700 15px/1.5 "Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:18px 0 8px}
+p{margin:0 0 8px;color:#A08876;font-size:13px}
+.card{background:#FFF9EE;border-radius:18px;padding:12px 14px;box-shadow:0 2px 0 rgba(90,58,46,.12);max-width:720px}
+.grid{display:flex;flex-wrap:wrap;gap:8px;max-width:720px}
+button.b{font:inherit;font-weight:900;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #5A3A2E;background:#FFF9EE;color:#5A3A2E;cursor:pointer;box-shadow:0 3px 0 rgba(90,58,46,.22)}
+button.b:active{transform:translateY(2px);box-shadow:0 1px 0 #5A3A2E}
+button.b.on{background:#F6A6B5}button.b.y{background:#F6CE6B}
+.meter{height:16px;border-radius:999px;background:#EADBC6;overflow:hidden;position:relative;max-width:720px}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:#E8869B;width:0}
+.meter b{position:absolute;top:0;bottom:0;width:3px;background:#5A3A2E;left:0}
+.num{font-family:"Baloo 2",ui-monospace,monospace;font-size:13px}
+table{border-collapse:collapse;font-size:12px;margin-top:8px}td,th{padding:2px 8px;text-align:right}td:first-child,th:first-child{text-align:left}
+input[type=range]{width:220px;height:44px;vertical-align:middle}
+</style>
+</head>
+<body>
+<h1>聲音試聽</h1>
+<p>開發用：每個音效和每首音樂各一顆按鈕。全部是瀏覽器現場合成的。先隨便點一下畫面，瀏覽器才肯出聲。</p>
+<div class="card" id="ctl"></div>
+<h2>音量表（總輸出）</h2>
+<div class="meter"><i id="mRms"></i><b id="mPk"></b></div>
+<div class="num" id="mTxt">peak — dBFS　rms — dBFS</div>
+<h2>音樂</h2>
+<div class="grid" id="tracks"></div>
+<div>強度 <input type="range" id="inten" min="0" max="100" value="40"> <span class="num" id="intenTxt">自動</span>　<span class="num" id="mState"></span></div>
+<h2>音效</h2>
+<div id="sfx"></div>
+<h2>離線量測</h2>
+<div class="grid"><button class="b y" id="measure" type="button">全部算一次（peak／RMS）</button></div>
+<div id="out"></div>
+<script>
+(function(){
+  var SS = window.SuisingSound, $ = function(id){return document.getElementById(id)};
+  SS.renderControls($('ctl'));
+  var groups = {'介面':['tap','tick','toggle','open','close','error','deny','success','confirm','toast'],
+    '短樂句':['start','win','lose','boss-appear','boss-down','reward','evolve','levelup'],
+    '連擊':['combo1','combo2','combo3','combo4','combo5','combo6','combo7','combo8']};
+  var used = {}; Object.keys(groups).forEach(function(k){groups[k].forEach(function(n){used[n]=1})});
+  groups['遊戲'] = SS.names.filter(function(n){return !used[n]});
+  ['介面','遊戲','連擊','短樂句'].forEach(function(k){
+    var h=document.createElement('h2');h.textContent=k+'（'+groups[k].length+'）';h.style.fontSize='14px';$('sfx').appendChild(h);
+    var g=document.createElement('div');g.className='grid';$('sfx').appendChild(g);
+    groups[k].forEach(function(n){var b=document.createElement('button');b.className='b';b.type='button';b.textContent=n;b.dataset.name=n;b.addEventListener('click',function(){SS.play(n)});g.appendChild(b)});
+  });
+  var cur=null;
+  SS.tracks.concat(['（停）']).forEach(function(n){var b=document.createElement('button');b.className='b';b.type='button';b.textContent=n;b.dataset.track=n;
+    b.addEventListener('click',function(){cur = n==='（停）'?null:n; SS.music(cur); [].forEach.call($('tracks').children,function(c){c.classList.toggle('on',c===b&&!!cur)})});$('tracks').appendChild(b)});
+  $('inten').addEventListener('input',function(){SS.intensity(this.value/100);$('intenTxt').textContent=(this.value/100).toFixed(2)});
+  var buf=null, pkHold=0;
+  function db(x){return x>1e-6?20*Math.log10(x):-120}
+  function loop(){
+    var an=SS._debug.analyser(), st=SS._debug.state();
+    if(an){ if(!buf)buf=new Float32Array(an.fftSize); an.getFloatTimeDomainData(buf); var pk=0,sq=0,i; for(i=0;i<buf.length;i++){var a=Math.abs(buf[i]);if(a>pk)pk=a;sq+=buf[i]*buf[i]}
+      var rms=Math.sqrt(sq/buf.length); pkHold=Math.max(pk,pkHold*.96);
+      $('mRms').style.width=Math.max(0,Math.min(100,(db(rms)+60)/60*100))+'%'; $('mPk').style.left=Math.max(0,Math.min(100,(db(pkHold)+60)/60*100))+'%';
+      $('mTxt').textContent='peak '+db(pkHold).toFixed(1)+' dBFS　rms '+db(rms).toFixed(1)+' dBFS'; }
+    $('mState').textContent='ctx '+st.ctx+'　track '+(st.track||'—')+'　段落 '+(st.section||'—')+'　強度 '+st.intensity.toFixed(2)+'　發聲數 '+st.voices;
+    requestAnimationFrame(loop);
+  }
+  loop();
+  $('measure').addEventListener('click',async function(){
+    var rows=[['名字','peak dBFS','rms dBFS']], i, r;
+    for(i=0;i<SS.names.length;i++){r=await SS._debug.render('sfx',SS.names[i],2.5);rows.push([SS.names[i],db(r.peak).toFixed(1),db(r.rms).toFixed(1)])}
+    for(i=0;i<SS.tracks.length;i++){r=await SS._debug.render('music',SS.tracks[i],30);rows.push(['♪ '+SS.tracks[i],db(r.peak).toFixed(1),db(r.rms).toFixed(1)])}
+    var t=document.createElement('table');rows.forEach(function(row,j){var tr=document.createElement('tr');row.forEach(function(c){var td=document.createElement(j?'td':'th');td.textContent=c;tr.appendChild(td)});t.appendChild(tr)});
+    $('out').textContent='';$('out').appendChild(t);
+  });
+})();
+</script>
+</body>
+</html>

@@ -64,6 +64,7 @@
   css.textContent = [
     'html.ss-cover::before{content:"";position:fixed;inset:0;z-index:45;background:#F8EFDF}',
     'html.ss-open #sa-home,html.ss-open .sa-float{visibility:hidden}',
+    'html.ss-open #sn-bar #sa-home{visibility:visible}',     // 導覽列上的「首頁」在開始畫面開著時照樣看得到、按得到
     '.ss-screen,.ss-screen *,.ss-tut,.ss-tut *{box-sizing:border-box;margin:0}',
     '.ss-screen{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;',
     '  padding:calc(10px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));',
@@ -165,6 +166,8 @@
     var chip = el('button', 'ss-chip'); chip.type = 'button'; chip.id = 'ss-chip'; chip.hidden = true;
     chip.addEventListener('click', function () { if (window.SuisingAccount) window.SuisingAccount.open(); });
     top.appendChild(home); top.appendChild(chip);
+    /* 有上方導覽列（nav.js）時，「首頁」和登入按鈕都在導覽列上、開始畫面開著也看得到：這一排就不放了（也不會被 Tab 走到） */
+    var hasNav = root.classList.contains('sn-on');
 
     var mid = el('div', 'ss-mid'), hero = el('div', 'ss-hero'), icon = el('span', 'ss-icon'), words = el('div');
     iconInto(icon);
@@ -175,7 +178,7 @@
     var acts = el('div', 'ss-acts'); acts.id = 'ss-acts';
     mid.appendChild(hero); mid.appendChild(acts);
     var foot = el('div', 'ss-foot'); foot.id = 'ss-foot';
-    s.appendChild(top); s.appendChild(mid); s.appendChild(foot);
+    if (!hasNav) s.appendChild(top); s.appendChild(mid); s.appendChild(foot);
 
     /* 這張畫面自己的防放大：只擋兩指觸碰（捏合）；連點兩下放大已經由 touch-action 關掉了。
        touchend 不往外傳：有些遊戲還留著舊版「350ms 內第二次 touchend 就 preventDefault」那一層，會把這裡按鈕的連續點擊吃掉。 */
@@ -219,8 +222,13 @@
     var n = 0, t = setInterval(function () { if (window.SuisingAccount || ++n > 40) { clearInterval(t); syncChip(); } }, 150);
     syncChip();
   }
-  function sheetOpen() { var b = doc.querySelector('.sa-back'); return !!(b && !b.hidden); }
-  function focusables() { return screen ? Array.prototype.slice.call(screen.querySelectorAll('a[href],button:not([hidden])')) : []; }
+  function sheetOpen() { var b = doc.querySelector('.sa-back'); return !!(b && !b.hidden) || !!doc.querySelector('.sx-back'); }   // 帳號面板或聲音面板開著：鍵盤交給它
+  function navBar() { return root.classList.contains('sn-on') ? doc.getElementById('sn-bar') : null; }
+  function focusables() {   // Tab 的順序：導覽列（首頁、喇叭、登入）→ 開始畫面的按鈕
+    if (!screen) return [];
+    var nb = navBar(), list = nb ? Array.prototype.slice.call(nb.querySelectorAll('a[href],button:not([hidden])')) : [];
+    return list.concat(Array.prototype.slice.call(screen.querySelectorAll('a[href],button:not([hidden])')));
+  }
 
   function openScreen() {
     if (opened) return;
@@ -258,7 +266,7 @@
   /* 開始畫面開著的時候：鍵盤不會漏到遊戲、Tab 只在畫面裡繞、Esc 沒有作用（帳號面板開著時交給它）。 */
   window.addEventListener('keydown', function (e) {
     if (!opened || sheetOpen()) return;
-    var inside = screen && screen.contains(e.target);
+    var inside = screen && (screen.contains(e.target) || !!(e.target && e.target.closest && e.target.closest('#sn-bar')));
     if (e.key === 'Tab') {
       var f = focusables(); if (!f.length) return;
       var i = f.indexOf(doc.activeElement);
@@ -273,14 +281,14 @@
   ['keyup', 'keypress'].forEach(function (t) { window.addEventListener(t, function (e) { if (opened && !sheetOpen()) e.stopPropagation(); }, true); });
   doc.addEventListener('focusin', function (e) {
     if (!opened || !screen || screen.contains(e.target)) return;
-    if (e.target.closest && e.target.closest('.sa-back,.sa-toast')) return;
+    if (e.target.closest && e.target.closest('.sa-back,.sa-toast,#sn-bar,.sx-back')) return;
     try { screen.focus({ preventScroll: true }); } catch (x) {}
   });
   /* 保險：萬一有東西疊在開始畫面上面（遊戲自己的浮層 z-index 很高），指標事件也不讓它收到。 */
   ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart'].forEach(function (t) {
     window.addEventListener(t, function (e) {
       if (!opened || !screen || screen.contains(e.target)) return;
-      if (e.target.closest && e.target.closest('.sa-back,.sa-toast,#credential_picker_container')) return;
+      if (e.target.closest && e.target.closest('.sa-back,.sa-toast,#credential_picker_container,#sn-bar,.sx-back')) return;   // 帳號面板、導覽列（首頁／喇叭／登入）、聲音面板照常能按
       e.stopPropagation(); if (t === 'click' && e.cancelable) e.preventDefault();
     }, true);
   });
@@ -313,6 +321,13 @@
   function settle(v) { var c = tut.cur; if (c && c.resolve) { var r = c.resolve; c.resolve = null; r(v); } }
   function findTarget(sel) { if (!sel) return null; if (typeof sel !== 'string') return sel.nodeType === 1 ? sel : null; try { return doc.querySelector(sel); } catch (e) { return null; } }
   /* 目標實際看得到的範圍：被會捲的清單裁掉的部分不算（洞只開在看得到的地方） */
+  /* 遊戲區在視窗裡的範圍（視窗座標）。教學的洞、擋板、說明卡都是 position:fixed＋行內的 left/top（視窗座標），目標也是用 getBoundingClientRect() 量的，
+     所以全部用視窗座標算。有上方導覽列（nav.js）時 innerWidth／innerHeight 是「扣掉導覽列之後」的大小，要自己把導覽列那一邊加回來：
+     擋板只蓋遊戲區（蓋到最下面，不會漏一條），說明卡不會放到導覽列上。沒有導覽列時就是 (0,0)～(innerWidth,innerHeight)。 */
+  function area() {
+    var nv = window.SuisingNav, i = nv && nv.mode !== 'off' && nv.insets ? nv.insets() : null, l = i ? i.left : 0, t = i ? i.top : 0;
+    return { l: l, t: t, r: l + window.innerWidth, b: t + window.innerHeight };
+  }
   function visibleRect(t) {
     var b = t.getBoundingClientRect(), r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom, full: true };
     for (var p = t.parentElement; p && p !== doc.body && p !== root; p = p.parentElement) {
@@ -321,7 +336,8 @@
       if (c.left > r.left + 1 || c.top > r.top + 1 || c.right < r.right - 1 || c.bottom < r.bottom - 1) r.full = false;
       r.left = Math.max(r.left, c.left); r.top = Math.max(r.top, c.top); r.right = Math.min(r.right, c.right); r.bottom = Math.min(r.bottom, c.bottom);
     }
-    if (r.left < 0 || r.top < 0 || r.right > window.innerWidth || r.bottom > window.innerHeight) r.full = false;
+    var A = area();
+    if (r.left < A.l || r.top < A.t || r.right > A.r || r.bottom > A.b) r.full = false;
     r.width = r.right - r.left; r.height = r.bottom - r.top;
     return r;
   }
@@ -329,7 +345,7 @@
   function setBox(n, l, t, w, h) { n.style.left = px(l); n.style.top = px(t); n.style.width = px(Math.max(0, w)); n.style.height = px(Math.max(0, h)); }
   function layout() {
     tut.raf = 0; if (!tut.on || !tut.cur) return;
-    var c = tut.cur, vw = window.innerWidth, vh = window.innerHeight, target = findTarget(c.target), r = null;
+    var c = tut.cur, A = area(), vw = A.r, vh = A.b, target = findTarget(c.target), r = null;   // vw／vh：遊戲區的右緣和下緣（視窗座標）
     if (target) { var b = visibleRect(target); if (b.width > 0 && b.height > 0) r = b; }
     var pass = (c.action === 'tap' || c.action === 'free') && r && Date.now() - tut.shownAt > 400;
     /* 目標不在了（遊戲重畫、選擇器寫錯）：不要把玩家卡住，改成一般的「下一步」。 */
@@ -338,26 +354,26 @@
     tut.node.classList.toggle('ss-nohole', !r);
     var cw = tut.coach.offsetWidth, ch = tut.coach.offsetHeight, G = 16, x, y;
     if (!r) {
-      setBox(tut.blk[0], 0, 0, vw, vh); for (var i = 1; i < 5; i++) setBox(tut.blk[i], 0, 0, 0, 0);
-      x = (vw - cw) / 2; y = c.at === 'top' ? G + 44 : c.at === 'bottom' ? vh - ch - G - 8 : (vh - ch) / 2;
+      setBox(tut.blk[0], A.l, A.t, vw - A.l, vh - A.t); for (var i = 1; i < 5; i++) setBox(tut.blk[i], 0, 0, 0, 0);
+      x = A.l + (vw - A.l - cw) / 2; y = c.at === 'top' ? A.t + G + 44 : c.at === 'bottom' ? vh - ch - G - 8 : A.t + (vh - A.t - ch) / 2;
     } else {
       var pad = c.pad == null ? 6 : c.pad;
-      var L = Math.max(0, r.left - pad), T = Math.max(0, r.top - pad), R = Math.min(vw, r.right + pad), B = Math.min(vh, r.bottom + pad);
+      var L = Math.max(A.l, r.left - pad), T = Math.max(A.t, r.top - pad), R = Math.min(vw, r.right + pad), B = Math.min(vh, r.bottom + pad);
       setBox(tut.ring, L, T, R - L, B - T);
       var rad = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
       tut.ring.style.borderRadius = px(Math.min(Math.max(rad + pad, 12), (B - T) / 2 + 2));
       tut.ring.classList.toggle('ss-look', c.action === 'next');
-      setBox(tut.blk[0], 0, 0, vw, T); setBox(tut.blk[1], 0, B, vw, vh - B); setBox(tut.blk[2], 0, T, L, B - T); setBox(tut.blk[3], R, T, vw - R, B - T);
+      setBox(tut.blk[0], A.l, A.t, vw - A.l, T - A.t); setBox(tut.blk[1], A.l, B, vw - A.l, vh - B); setBox(tut.blk[2], A.l, T, L - A.l, B - T); setBox(tut.blk[3], R, T, vw - R, B - T);
       if (pass) setBox(tut.blk[4], 0, 0, 0, 0); else setBox(tut.blk[4], L, T, R - L, B - T);
-      var gap = 14, below = vh - B, above = T, right = vw - R, left = L;
-      x = Math.min(Math.max(G, (L + R) / 2 - cw / 2), vw - cw - G);
+      var gap = 14, below = vh - B, above = T - A.t, right = vw - R, left = L - A.l;
+      x = Math.min(Math.max(A.l + G, (L + R) / 2 - cw / 2), vw - cw - G);
       if (below >= ch + gap + G) y = B + gap;
       else if (above >= ch + gap + G) y = T - gap - ch;
-      else if (right >= cw + gap + G) { x = R + gap; y = Math.min(Math.max(G, (T + B) / 2 - ch / 2), vh - ch - G); }
-      else if (left >= cw + gap + G) { x = L - gap - cw; y = Math.min(Math.max(G, (T + B) / 2 - ch / 2), vh - ch - G); }
-      else y = below >= above ? vh - ch - G : G;   // 四邊都放不下：貼著比較空的那一邊（會蓋到一點目標，但蓋不到中心）
+      else if (right >= cw + gap + G) { x = R + gap; y = Math.min(Math.max(A.t + G, (T + B) / 2 - ch / 2), vh - ch - G); }
+      else if (left >= cw + gap + G) { x = L - gap - cw; y = Math.min(Math.max(A.t + G, (T + B) / 2 - ch / 2), vh - ch - G); }
+      else y = below >= above ? vh - ch - G : A.t + G;   // 四邊都放不下：貼著比較空的那一邊（會蓋到一點目標，但蓋不到中心）
     }
-    tut.coach.style.left = px(x); tut.coach.style.top = px(Math.max(8, y));
+    tut.coach.style.left = px(x); tut.coach.style.top = px(Math.max(A.t + 8, y));
     tut.raf = requestAnimationFrame(layout);
   }
   function startTutLayer() {

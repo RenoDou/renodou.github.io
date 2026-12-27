@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
-import worker, { serveWithAccount, handleAccount, injectHead, resetGameListCache } from '../src/worker.js';
+import worker, { serveWithAccount, handleAccount, injectHead, hasScript, tagsFor, rateLimitDebug, resetGameListCache } from '../src/worker.js';
 import { makeEnv, fakeCredential, google } from '../devserver.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public');
@@ -440,7 +440,7 @@ T('自動插入 account.js：只有 games.json 裡的遊戲頁會被插入、只
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-inject-'));
   const page = (body) => '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<script>var early=1</script>\n</head>\n<body>' + body + '</body></html>';
   const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
-  put('games.json', JSON.stringify([{ slug: 'g-plain', title: '純遊戲 & <測試>', desc: '第一句話。第二句不要。', art: '/icons/g-plain.svg' }, { slug: 'g-seo', title: 'SEO', start: false }, { slug: 'g-hasstart' }, { slug: 'g-tuned', start: false, account: { keys: ['k1', 'k"2'], score: 'total,drops', home: 'bottom-left:52', chip: 'none', reward: '500 枚<金幣>', other: 'x' } },
+  put('games.json', JSON.stringify([{ slug: 'g-plain', title: '純遊戲 & <測試>', desc: '第一句話。第二句不要。', art: '/icons/g-plain.svg' }, { slug: 'g-seo', title: 'SEO', short: 'SEO 短名', hold: '橫式', start: false }, { slug: 'g-hasstart' }, { slug: 'g-tuned', start: false, account: { keys: ['k1', 'k"2'], score: 'total,drops', home: 'bottom-left:52', chip: 'none', reward: '500 枚<金幣>', other: 'x' } },
     { slug: 'g-static', start: false }, { slug: 'g-dynamic', start: false }, { slug: 'g-nohead', start: false }, { slug: 'g-missing' }, { slug: 'g-data' }]));
   // SEO 工具處理過的頁面：<head> 裡有用註解標出來的區塊、<title> 被改寫、<body> 開頭有 noscript
   const seoPage = '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<!-- seo:start -->\n<meta name="description" content="x">\n<link rel="canonical" href="https://play.suising.com/g-seo">\n<!-- seo:end -->\n<meta charset="utf-8">\n<title>SEO 標題</title>\n</head>\n<body><noscript><p>介紹</p></noscript><script>game()</script></body></html>';
@@ -458,9 +458,11 @@ T('自動插入 account.js：只有 games.json 裡的遊戲頁會被插入、只
   let r = await get('/g-plain');
   assert.equal(r.status, 200); assert.equal(count(r.text), 1);
   const A = '<script src="/account.js" data-game="g-plain" data-auto="1"></script>', S = '<script src="/start.js" data-game="g-plain" data-title="純遊戲 &amp; &lt;測試&gt;" data-tagline="第一句話。" data-icon="/icons/g-plain.svg" data-auto="1"></script>';
-  assert.ok(r.text.includes('<head>\n' + A + '\n' + S + '\n<meta charset="utf-8">'), '緊接在 <head> 後面：先 account.js、再 start.js\n' + r.text.slice(0, 500));
+  const N = '<script src="/nav.js" data-game="g-plain"></script>', SD = '<script src="/sound.js" data-game="g-plain" data-music="auto"></script>';
+  assert.ok(r.text.includes('<head>\n' + N + '\n' + SD + '\n' + A + '\n' + S + '\n<meta charset="utf-8">'), '緊接在 <head> 後面：nav.js（一定第一個）→ sound.js → account.js → start.js\n' + r.text.slice(0, 500));
+  assert.ok(r.text.indexOf('<script') === r.text.indexOf(N), 'nav.js 是整頁第一支 script');
   assert.ok(r.text.indexOf('/start.js') < r.text.indexOf('var early=1')); assert.equal((r.text.match(/\/start\.js/g) || []).length, 1);
-  assert.equal(r.text.replace('\n' + A + '\n' + S, ''), fs.readFileSync(path.join(root, 'g-plain/index.html'), 'utf8'), '其餘內容一個字都沒變');
+  assert.equal(r.text.replace('\n' + N + '\n' + SD + '\n' + A + '\n' + S, ''), fs.readFileSync(path.join(root, 'g-plain/index.html'), 'utf8'), '其餘內容一個字都沒變');
   assert.equal(r.h.get('content-type'), 'text/html; charset=utf-8', '編碼寫在標頭裡（插入的標籤排在 <meta charset> 前面）');
   assert.equal(count((await get('/g-plain/')).text), 1, '結尾有斜線也一樣');
   assert.equal(injectHead(r.text, '<script src="/account.js"></script>', '/account.js'), r.text, '已經插過的不會再插');
@@ -477,17 +479,21 @@ T('自動插入 account.js：只有 games.json 裡的遊戲頁會被插入、只
   r = await get('/g-tuned');   // games.json 的 account 欄位 → data- 屬性（有跳脫；不認得的欄位忽略）
   assert.ok(r.text.includes('<script src="/account.js" data-game="g-tuned" data-auto="1" data-keys="k1,k&quot;2" data-score="total,drops" data-home="bottom-left:52" data-chip="none" data-reward="500 枚&lt;金幣&gt;"></script>'), r.text.slice(0, 400));
   assert.notEqual(r.h.get('etag'), (await get('/g-plain')).h.get('etag'));
-  for (const g of ['g-static', 'g-dynamic']) { r = await get('/' + g); assert.equal(r.text, fs.readFileSync(path.join(root, g, 'index.html'), 'utf8'), g + '：已經自己接了，不重複插入'); assert.equal(count(r.text), 1); }
-  r = await get('/g-nohead'); assert.equal(count(r.text), 1); assert.ok(r.text.startsWith('<!doctype html>\n<script src="/account.js" data-game="g-nohead" data-auto="1"></script><title>'));
+  for (const g of ['g-static', 'g-dynamic']) {   // 已經自己接了 account.js：那一支不重複插入；nav.js 和 sound.js 照樣插
+    r = await get('/' + g); const own = fs.readFileSync(path.join(root, g, 'index.html'), 'utf8');
+    assert.equal(r.text.replace('\n<script src="/nav.js" data-game="' + g + '"></script>\n<script src="/sound.js" data-game="' + g + '" data-music="auto"></script>', ''), own, g + '：已經自己接了，不重複插入');
+    assert.equal(count(r.text), 1);
+  }
+  r = await get('/g-nohead'); assert.equal(count(r.text), 1); assert.ok(r.text.startsWith('<!doctype html>\n<script src="/nav.js" data-game="g-nohead"></script>\n<script src="/sound.js" data-game="g-nohead" data-music="auto"></script>\n<script src="/account.js" data-game="g-nohead" data-auto="1"></script><title>'));
   // SEO 區塊：插入點在 <head> 正後面、區塊之前，區塊本身原封不動；"start": false 就不插 start.js
   r = await get('/g-seo');
-  assert.ok(r.text.includes('<head>\n<script src="/account.js" data-game="g-seo" data-auto="1"></script>\n<!-- seo:start -->\n<meta name="description" content="x">\n<link rel="canonical" href="https://play.suising.com/g-seo">\n<!-- seo:end -->'), r.text.slice(0, 400));
+  assert.ok(r.text.includes('<head>\n<script src="/nav.js" data-game="g-seo" data-title="SEO 短名" data-nav="side"></script>\n<script src="/sound.js" data-game="g-seo" data-music="auto"></script>\n<script src="/account.js" data-game="g-seo" data-auto="1"></script>\n<!-- seo:start -->\n<meta name="description" content="x">\n<link rel="canonical" href="https://play.suising.com/g-seo">\n<!-- seo:end -->'), r.text.slice(0, 400));
   assert.equal(r.text.includes('/start.js'), false); assert.equal((r.text.match(/<title>/g) || []).length, 1); assert.ok(r.text.includes('<body><noscript><p>介紹</p></noscript>'));
   r = await get('/g-hasstart'); assert.equal((r.text.match(/\/start\.js/g) || []).length, 1, '頁面自己已經有 start.js：不重複'); assert.equal(count(r.text), 1);
   assert.equal((await get('/g-missing')).status, 404, '清單裡有、但檔案不存在：照原樣回 404');
   // 不是遊戲頁的一律不動
   for (const p of ['/', '/admin', '/privacy', '/about', '/g-plain/extra', '/account.js', '/games.json', '/g-data.json']) {
-    r = await get(p); assert.equal(r.status, 200, p); assert.equal(r.text.includes('data-auto'), false, p + ' 不該被插入');
+    r = await get(p); assert.equal(r.status, 200, p); assert.equal(r.text.includes('data-auto'), false, p + ' 不該被插入'); assert.equal(/\/(nav|sound)\.js/.test(r.text), false, p + ' 不該被插入 nav.js／sound.js');
     assert.equal(await serveWithAccount(new Request(ORIGIN + p), env), null, p + '：serveWithAccount 要回傳 null，讓原本的路由處理');
   }
   assert.equal(await serveWithAccount(new Request(ORIGIN + '/g-plain', { method: 'POST' }), env), null);
@@ -524,6 +530,88 @@ T('流量限制：/api/login、/api/me、/api/unsub 依 IP（和登入狀態）�
   const realNow = Date.now; Date.now = () => realNow() + 61000;
   try { assert.equal((await call(env, 'GET', '/api/me', { headers: from('203.0.113.3') })).status, 200); } finally { Date.now = realNow; }
   env.DB.prepare = prep;
+});
+
+T('流量限制的記憶體表：滿了只丟過期的和最久沒用到的，不會整個清空（灌假 IP 洗不掉正在被限制的那一筆）', async () => {
+  const env = newEnv(); const dbg = rateLimitDebug(); dbg.clear();
+  const from = (ip) => ({ 'cf-connecting-ip': ip });
+  for (let i = 0; i < 21; i++) await call(env, 'POST', '/api/login', { headers: from('203.0.113.77'), body: { credential: 'a.b.c' } });
+  assert.equal((await call(env, 'POST', '/api/login', { headers: from('203.0.113.77'), body: { credential: 'a.b.c' } })).status, 429, '這個 IP 已經被限制');
+  // 灌進比上限還多的不同 IP；被限制的那個 IP 期間還在繼續試（每 5000 個假 IP 試一次）。時間固定住：這一段在真實世界是幾秒內的事
+  const t0 = Date.now(), realNow0 = Date.now; Date.now = () => t0;
+  try { for (let i = 0; i < dbg.max + 3000; i++) {
+    await call(env, 'GET', '/api/unsub?t=' + 'a'.repeat(32), { headers: from('10.' + ((i >> 16) & 255) + '.' + ((i >> 8) & 255) + '.' + (i & 255)) });
+    if (i % 5000 === 0) assert.equal((await call(env, 'POST', '/api/login', { headers: from('203.0.113.77'), body: { credential: 'a.b.c' } })).status, 429);
+  } } finally { Date.now = realNow0; }
+  assert.ok(dbg.size <= dbg.max, '表不會超過上限：' + dbg.size);
+  assert.ok(dbg.size > dbg.max / 2, '也沒有被整個清空：' + dbg.size);
+  assert.ok(dbg.has('login', '203.0.113.77'), '正在被限制的那一筆還在');
+  assert.equal((await call(env, 'POST', '/api/login', { headers: from('203.0.113.77'), body: { credential: 'a.b.c' } })).status, 429, '灌完之後還是被限制');
+  assert.equal(dbg.has('unsub', '10.0.0.0'), false, '最早進來、之後沒再用到的被丟掉了');
+  dbg.clear();
+});
+
+T('刪除帳號的稽核雜湊：有 AUDIT_PEPPER 時是 HMAC，知道 Google 識別碼也算不出來；同一個密鑰算出來固定；沒設時用備用值（也不是單純的 sha256）', async () => {
+  const crypto = await import('node:crypto');
+  const plain = (id) => 'del:' + crypto.createHash('sha256').update('deleted:' + id).digest('hex').slice(0, 32);
+  const run = async (vars, sub) => { const env = newEnv(vars); const u = await signIn(env, { sub, email: sub + '@example.com' }); await call(env, 'POST', '/api/delete', { cookie: u.cookie });
+    return one(env, "SELECT user_id FROM consent_log WHERE action='account_deleted'").user_id; };
+  const pepper = 'p'.repeat(40);
+  const a = await run({ AUDIT_PEPPER: pepper }, '9001'), b = await run({ AUDIT_PEPPER: pepper }, '9001'), c = await run({ AUDIT_PEPPER: 'q'.repeat(40) }, '9001'), d = await run({}, '9001'), e = await run({ AUDIT_PEPPER: 'short' }, '9001');
+  for (const x of [a, c, d]) { assert.match(x, /^del:[a-f0-9]{32}$/); assert.notEqual(x, plain('9001'), '不能是任何人都算得出來的 sha256'); }
+  assert.equal(a, b, '同一個密鑰、同一個帳號：雜湊固定（之後對得起來）'); assert.notEqual(a, c, '換了密鑰就不一樣'); assert.notEqual(a, d);
+  assert.equal(d, e, '太短的密鑰當作沒設');
+  assert.equal(a, 'del:' + crypto.createHmac('sha256', pepper).update('deleted:9001').digest('hex').slice(0, 32));
+  assert.notEqual(await run({ AUDIT_PEPPER: pepper }, '9002'), a);
+});
+
+T('自動插入：nav.js／sound.js 的 games.json 設定、每一支各自判斷要不要插、只出現在註解裡的不算', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-inject2-'));
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  const page = (head, body = 'x') => '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">' + head + '\n</head>\n<body>' + body + '</body></html>';
+  put('games.json', JSON.stringify([
+    { slug: 'n-default', short: '短名', hold: '直式', start: false },
+    { slug: 'n-land', short: '橫的', hold: '橫式', start: false },
+    { slug: 'n-off', short: 'x', start: false, nav: false, sound: false },
+    { slug: 'n-tuned', short: '短名', hold: '橫式', start: false, nav: { mode: 'top', height: 40, links: 'keep', topbar: 'keep', title: '自訂 "名"' }, sound: { music: false, intensity: 0.4, autoUi: 'off', adopt: false, button: 'top-right:44', idle: 'snore:20', muteKey: 'my-mute', sfxMap: { '.buy': 'coin', '#x<y': 'off' } } },
+    { slug: 'n-bad', start: false, nav: { mode: 'weird', height: 999 }, sound: { music: 'polka', intensity: 7, button: '<script>', idle: 'x', muteKey: false } },
+    { slug: 'n-comment', start: false }, { slug: 'n-own', start: false }, { slug: 'n-dyn', start: false }]));
+  for (const g of ['n-default', 'n-land', 'n-off', 'n-tuned', 'n-bad']) put(g + '/index.html', page(''));
+  // 註解裡提到四支的名字（HTML 註解、JS 的 // 和 /* */），還有一段不相干的網址：都不算「已經接了」
+  put('n-comment/index.html', page('\n<!-- 之後要加 <script src="/account.js"></script> 和 /nav.js -->\n<script>\n// TODO sc.src=\'/sound.js\'\n/* <script src="/start.js"> 以後再說；x.src = "/nav.js" */\nvar u = "https://example.com/account.js"; // 不是我們的\n</script>'));
+  put('n-own/index.html', page('\n<script src="/nav.js" data-game="n-own" data-nav="off"></script>\n<script defer src=\'/sound.js?v=3\' data-music="calm"></script>'));
+  put('n-dyn/index.html', page('', '<script>var s=document.createElement("script");s.src="/sound.js";document.head.appendChild(s);var a=document.createElement("script");a.setAttribute("src","/account.js");document.body.appendChild(a)</script>'));
+  put('_headers', fs.readFileSync(path.join(ROOT, '_headers'), 'utf8'));
+  resetGameListCache(); const env = makeEnv(root);
+  const get = async (p) => { const res = await worker.fetch(new Request(ORIGIN + p), env); return { text: await res.text(), etag: res.headers.get('etag'), csp: res.headers.get('content-security-policy') }; };
+  const tags = (t) => (t.match(/<script src="\/(nav|sound|account|start)\.js"[^>]*><\/script>/g) || []);
+  let r = await get('/n-default');
+  assert.deepEqual(tags(r.text), ['<script src="/nav.js" data-game="n-default" data-title="短名"></script>', '<script src="/sound.js" data-game="n-default" data-music="auto"></script>', '<script src="/account.js" data-game="n-default" data-auto="1"></script>']);
+  const e0 = r.etag;
+  r = await get('/n-land'); assert.equal(tags(r.text)[0], '<script src="/nav.js" data-game="n-land" data-title="橫的" data-nav="side"></script>', 'hold 是橫式 → data-nav="side"');
+  r = await get('/n-off'); assert.deepEqual(tags(r.text), ['<script src="/account.js" data-game="n-off" data-auto="1"></script>'], '"nav": false、"sound": false → 那兩支不插');
+  r = await get('/n-tuned');
+  assert.deepEqual(tags(r.text).slice(0, 2), ['<script src="/nav.js" data-game="n-tuned" data-title="自訂 &quot;名&quot;" data-nav="top" data-nav-height="40" data-nav-links="keep" data-nav-topbar="keep"></script>',
+    '<script src="/sound.js" data-game="n-tuned" data-music="off" data-intensity="0.4" data-auto-ui="off" data-adopt="off" data-sound-button="top-right:44" data-idle="snore:20" data-mute-key="my-mute" data-sfx-map="{&quot;.buy&quot;:&quot;coin&quot;,&quot;#x&lt;y&quot;:&quot;off&quot;}"></script>']);
+  assert.notEqual(r.etag, e0, '標籤不同 → ETag 不同');
+  r = await get('/n-bad'); assert.deepEqual(tags(r.text).slice(0, 2), ['<script src="/nav.js" data-game="n-bad"></script>', '<script src="/sound.js" data-game="n-bad" data-music="auto" data-mute-key="off"></script>'], '不認得的值一律忽略');
+  r = await get('/n-comment'); assert.equal(tags(r.text).filter((t) => t.includes('data-game="n-comment"')).length, 3, '只在註解裡出現：四支照樣插入（這款 start:false 所以三支）\n' + r.text);
+  r = await get('/n-own'); assert.deepEqual(tags(r.text).filter((t) => !/data-game="n-own" data-nav="off"/.test(t)), ['<script src="/account.js" data-game="n-own" data-auto="1"></script>'], '自己有 nav.js、sound.js 的標籤：那兩支不插');
+  assert.equal((r.text.match(/\/nav\.js/g) || []).length, 1); assert.equal((r.text.match(/\/sound\.js/g) || []).length, 1);
+  r = await get('/n-dyn'); assert.deepEqual(tags(r.text), ['<script src="/nav.js" data-game="n-dyn"></script>'], '動態載入 sound.js、account.js：只插 nav.js');
+  // hasScript 的邊界
+  assert.equal(hasScript('<script src="/account.js"></script>', '/account.js'), true);
+  assert.equal(hasScript('<script src="/x/account.js"></script><a href="/account.js">x</a><p>/account.js</p>', '/account.js'), false);
+  assert.equal(hasScript('<script src="https://play.suising.com/nav.js"></script>', '/nav.js'), true);
+  assert.equal(hasScript('<script>fetch("https://a.b/c");var s=document.createElement("script");s.src=\'/start.js\';</script>', '/start.js'), true, '同一行前面有網址也認得');
+  assert.equal(injectHead('<head><!-- /account.js --></head>', '<i>', '/account.js'), '<head>\n<i><!-- /account.js --></head>');
+  assert.deepEqual(tagsFor({ slug: 'z', nav: false, sound: false, start: false }, ''), ['<script src="/account.js" data-game="z" data-auto="1"></script>']);
+  // CSP：Cloudflare Web Analytics 放行（一般頁面），管理頁不放
+  assert.match(r.csp, /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/); assert.match(r.csp, /connect-src [^;]*https:\/\/cloudflareinsights\.com/);
+  const hdr = fs.readFileSync(path.join(ROOT, '_headers'), 'utf8'); const adminPart = hdr.slice(hdr.indexOf('\n/admin\n'));
+  assert.equal(/cloudflareinsights/.test(adminPart.replace(/^#.*$/gm, '')), false, '管理頁的政策不加 Cloudflare Analytics');
+  assert.ok(/\n# ==== 部署者的區段從這裡開始/.test(hdr) && hdr.trimEnd().endsWith('===='), '_headers 最後一行是留給部署者接下去的標記');
+  fs.rmSync(root, { recursive: true, force: true }); resetGameListCache();
 });
 
 T('驗證順序：aud 不對、過期、沒驗證信箱的憑證在連網抓公鑰之前就被拒絕', async () => {

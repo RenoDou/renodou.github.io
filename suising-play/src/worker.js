@@ -40,11 +40,23 @@ const LIMITS = {            // [次數, 幾秒內]
   unsub: [30, 60],          // 每個 IP 每分鐘 30 次取消訂閱
 };
 const buckets = new Map();
+const MAX_BUCKETS = 20000;
+// 滿了的時候：先丟掉已經過期的，還是滿就從「最久沒用到」的開始丟一成。不會整個清空，
+// 所以灌一堆假 IP 進來也洗不掉正在被限制的那幾筆（它們每次被用到都會排回最後面）。
+function evictBuckets(now) {
+  for (const [k, v] of buckets) { if (now - v.t >= LIMITS[k.slice(0, k.indexOf(':'))][1] * 1000) buckets.delete(k); }
+  if (buckets.size < MAX_BUCKETS) return;
+  let drop = Math.ceil(MAX_BUCKETS / 10);
+  for (const k of buckets.keys()) { buckets.delete(k); if (--drop <= 0) break; }
+}
+export function rateLimitDebug() { return { get size() { return buckets.size; }, max: MAX_BUCKETS, has: (kind, id) => buckets.has(kind + ':' + id), clear: () => buckets.clear() }; }   // 只有測試會用
 function limited(kind, id, now) {   // 回傳 0＝放行；否則＝還要等幾秒
   if (!id) return 0;                // 沒有 CF-Connecting-IP（本機測試）就不算 IP 的限制
   const max = LIMITS[kind][0], win = LIMITS[kind][1] * 1000, key = kind + ':' + id;
   let b = buckets.get(key);
-  if (!b || now - b.t >= win) { if (buckets.size > 20000) buckets.clear(); b = { t: now, n: 0 }; buckets.set(key, b); }
+  if (b && now - b.t >= win) b = null;                       // 這一段時間過了：重新算
+  if (b) buckets.delete(key); else { b = { t: now, n: 0 }; if (buckets.size >= MAX_BUCKETS) evictBuckets(now); }
+  buckets.set(key, b);                                       // 刪掉再放回去＝排到最後面（Map 照放入順序走，最前面的就是最久沒用到的）
   b.n++;
   return b.n > max ? Math.max(1, Math.ceil((b.t + win - now) / 1000)) : 0;
 }
@@ -119,6 +131,8 @@ async function gameList(env, url) {
     const arr = await res.json();
     const list = (Array.isArray(arr) ? arr : []).filter((g) => g && typeof g.slug === 'string' && GAME_ID.test(g.slug))
       .map((g) => ({ slug: g.slug, title: String(g.short || g.title || g.slug).slice(0, 24), account: g.account && typeof g.account === 'object' ? g.account : null,
+        short: typeof g.short === 'string' ? g.short.slice(0, 24) : '', hold: g.hold === '橫式' ? '橫式' : '直式',
+        nav: g.nav === false ? false : g.nav && typeof g.nav === 'object' ? g.nav : null, sound: g.sound === false ? false : g.sound && typeof g.sound === 'object' ? g.sound : null,
         name: String(g.title || g.slug).slice(0, 40), desc: String(g.desc || '').slice(0, 200), art: typeof g.art === 'string' && /^\/icons\/[a-z0-9-]+\.svg$/.test(g.art) ? g.art : '', start: g.start !== false }));
     if (list.length) gamesCache = { at: Date.now(), list };
   } catch (e) { /* 讀不到就沿用上一份；完全沒有就一律拒絕 */ }
@@ -188,10 +202,23 @@ function marketingStatements(env, userId, state, action, ver, source, now) {
   ];
 }
 
+// 刪除紀錄用的雜湊：HMAC-SHA256(AUDIT_PEPPER, 'deleted:' + 帳號識別碼)。
+// 只用 sha256('deleted:'+id) 的話，任何知道那個 Google 識別碼的人都能自己算出同一個值、對出「這個人刪過帳號」；
+// 加上只有伺服器知道的密鑰之後，沒有密鑰就對不出來。
+// AUDIT_PEPPER 用 `npx wrangler secret put AUDIT_PEPPER` 設定（32 個字元以上的亂數，設了就不要再換：換了之後新舊紀錄對不起來）。
+// 沒設的時候退回一個寫在程式裡的固定值加上網站自己的設定值：還是比沒有好（要先拿到原始碼和設定才算得出來），但請當作「還沒設好」。
+const AUDIT_FALLBACK = 'suising-play-audit-v1';
+async function auditHash(env, userId) {
+  const pepper = typeof env.AUDIT_PEPPER === 'string' && env.AUDIT_PEPPER.length >= 16 ? env.AUDIT_PEPPER : AUDIT_FALLBACK + ':' + (env.GOOGLE_CLIENT_ID || '');
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pepper), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('deleted:' + userId)));
+}
+export const auditPepperSet = (env) => typeof env.AUDIT_PEPPER === 'string' && env.AUDIT_PEPPER.length >= 16;
+
 // 刪除一個帳號在伺服器上的所有資料（存檔、所有裝置的登入狀態、禮物紀錄、含信箱的同意紀錄）。
 // 只留一筆不含姓名和信箱的稽核紀錄：帳號識別碼的雜湊、刪除時間、刪除當下的行銷狀態和文字版本（用來說明「這個人當時的狀態、何時刪除」）。
 async function removeUser(env, userId, source, now) {
-  const hashed = 'del:' + (await sha256('deleted:' + userId)).slice(0, 32);
+  const hashed = 'del:' + (await auditHash(env, userId)).slice(0, 32);
   const res = await env.DB.batch([
     q(env, 'DELETE FROM saves WHERE user_id = ?1', userId),
     q(env, 'DELETE FROM sessions WHERE user_id = ?1', userId),
@@ -497,19 +524,27 @@ async function handleApi(request, env, url) {
   return fail(404, 'no_route', '沒有這個功能。');
 }
 
-/* ---------- 自動幫每個遊戲頁加上 account.js 和 start.js（遊戲作者什麼都不用做） ---------- */
-// 網址剛好是 /<slug>（games.json 裡有的）而且回來的是 HTML，就在 <head> 開頭標籤的正後面插入：
-//   <script src="/account.js" data-game="<slug>" data-auto="1"></script>      （頁面裡還沒有提到 /account.js 時）
-//   <script src="/start.js" data-game="<slug>" data-title=… data-tagline=… data-icon=… data-auto="1"></script>
-//                                                                              （頁面裡還沒有提到 /start.js，而且 games.json 沒有寫 "start": false 時）
-// games.json 該遊戲的選填欄位 "account": { "keys", "score", "home", "chip", "reward", "mount" } 會變成 account.js 那一行的 data- 屬性。
+/* ---------- 自動幫每個遊戲頁加上 nav.js、sound.js、account.js、start.js（遊戲作者什麼都不用做） ---------- */
+// 網址剛好是 /<slug>（games.json 裡有的）而且回來的是 HTML，就在 <head> 開頭標籤的正後面依序插入：
+//   <script src="/nav.js" data-game="<slug>" data-title="<short>" [data-nav="side"]></script>     上方導覽列。一定排第一個（它要在 <body> 出現之前把位置留好）
+//   <script src="/sound.js" data-game="<slug>" data-music="auto"></script>                          音效、音樂、喇叭按鈕
+//   <script src="/account.js" data-game="<slug>" data-auto="1"></script>                            登入、存檔、「首頁」按鈕
+//   <script src="/start.js" data-game="<slug>" data-title=… data-tagline=… data-icon=… data-auto="1"></script>   開始畫面（games.json 寫了 "start": false 就不插）
+// 每一支各自判斷：頁面裡已經有真的 <script src="/那一支.js"> 標籤、或有程式動態載入它（x.src='/那一支.js'）就不插那一支。
+// 只出現在註解裡的字（<!-- … -->、// …、/* … */）不算。
+// games.json 該遊戲的選填欄位：
+//   "account": { "keys", "score", "home", "chip", "reward", "mount" }                       → account.js 那一行的 data- 屬性
+//   "nav": false（不要導覽列）或 { "mode": "top|side|left|off", "height": 44, "links": "keep", "topbar": "keep", "zoom": "keep", "title": "…" }
+//   "sound": false（不要 sound.js）或 { "music": false|"off"|"calm"|"puzzle"|"bouncy"|"action"|"party"|"auto", "intensity": 0..1,
+//             "autoUi": "on|off", "adopt": false, "button": "none|top-right:44…", "idle": "snore:20", "muteKey": "…"|false, "sfxMap": { "選擇器": "音效" } }
+//   沒寫的時候：data-title 用 "short"，"hold" 是「橫式」就加 data-nav="side"，音樂是 data-music="auto"。
 // 首頁、/admin、/privacy、其他路徑一律不動（回傳 null，交給原本的程式）。
 // 為了判斷「頁面是不是已經自己接了」，一定要先讀完整頁，所以這裡用字串處理而不是 HTMLRewriter；
-// Workers 和本機測試跑的是同一段程式。遊戲頁最大約 125 KB，處理時間遠低於 1 毫秒。
+// Workers 和本機測試跑的是同一段程式。遊戲頁最大約 210 KB，處理時間約 1 毫秒。
 // 插入點固定在 <head…> 的正後面，所以不會落在別的工具用註解標出來的區塊（例如 <!-- seo:start --> … <!-- seo:end -->）裡面。
 const SECURITY_HEADERS = {
   // 和 public/_headers 的 /* 規則同一份（測試會比對兩邊是否一致）。只有在 ASSETS 的回應沒有帶 CSP 時才補上。
-  'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
 };
@@ -528,13 +563,59 @@ function startTag(game) {
   return '<script src="/start.js" data-game="' + game.slug + '" data-title="' + attr(game.name || game.slug) + '"' +
     (first ? ' data-tagline="' + attr(first) + '"' : '') + (game.art ? ' data-icon="' + attr(game.art) + '"' : '') + ' data-auto="1"></script>';
 }
-// 把一段標籤插在 <head…> 正後面；頁面裡已經出現 needle（例如 '/account.js'，靜態標籤或程式動態載入都算）就不插。
+function navTag(game) {
+  const n = game.nav || {};
+  const mode = /^(top|side|left|off)$/.test(n.mode) ? n.mode : game.hold === '橫式' ? 'side' : '';
+  const title = typeof n.title === 'string' && n.title ? n.title : game.short;
+  const h = Number(n.height);
+  return '<script src="/nav.js" data-game="' + game.slug + '"' + (title ? ' data-title="' + attr(title) + '"' : '') + (mode ? ' data-nav="' + mode + '"' : '') +
+    (h >= 28 && h <= 72 ? ' data-nav-height="' + Math.round(h) + '"' : '') + (n.links === 'keep' ? ' data-nav-links="keep"' : '') + (n.topbar === 'keep' ? ' data-nav-topbar="keep"' : '') + (n.zoom === 'keep' ? ' data-nav-zoom="keep"' : '') + '></script>';
+}
+function soundTag(game) {
+  const s = game.sound || {};
+  const music = s.music === false ? 'off' : /^(off|auto|calm|puzzle|bouncy|action|party)$/.test(s.music) ? s.music : 'auto';
+  let tag = '<script src="/sound.js" data-game="' + game.slug + '" data-music="' + music + '"';
+  const i = Number(s.intensity);
+  if (s.intensity != null && i >= 0 && i <= 1) tag += ' data-intensity="' + i + '"';
+  if (s.autoUi === 'on' || s.autoUi === 'off') tag += ' data-auto-ui="' + s.autoUi + '"';
+  if (s.adopt === false || s.adopt === 'off') tag += ' data-adopt="off"';
+  if (typeof s.button === 'string' && /^(none|(top|bottom|mid)-(left|right)(:\d{1,3})?)$/.test(s.button)) tag += ' data-sound-button="' + s.button + '"';
+  if (typeof s.idle === 'string' && /^[a-z0-9-]{1,24}:\d{1,4}$/.test(s.idle)) tag += ' data-idle="' + s.idle + '"';
+  if (s.muteKey === false) tag += ' data-mute-key="off"'; else if (typeof s.muteKey === 'string' && s.muteKey) tag += ' data-mute-key="' + attr(s.muteKey) + '"';
+  if (s.sfxMap && typeof s.sfxMap === 'object') { const j = JSON.stringify(s.sfxMap); if (j.length <= 1500) tag += ' data-sfx-map="' + j.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '"'; }
+  return tag + '></script>';
+}
+// 頁面是不是已經自己接了某一支共用程式（file 例如 '/account.js'）：
+//   真的標籤 <script … src="/account.js" …>（可以帶 ?v=…，也可以寫完整網址 https://play.suising.com/account.js），
+//   或程式動態載入：x.src = '/account.js'、x.setAttribute('src', '/account.js')。
+// 先把註解拿掉再找：<!-- … -->、/* … */、以及前面是行首／空白／分號／括號的 // …（'https://…' 這種前面是冒號的不算註解）。
+// 寧可少認（頂多重複載入，四支程式自己都擋得住第二次執行），不要多認（那一頁就永遠沒有那一支）。
+export function hasScript(html, file) {
+  if (!html.includes(file)) return false;
+  const f = file.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+  const bare = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}(),])\/\/[^\n]*/g, '$1');
+  const src = '(?:https?:)?(?:\\/\\/play\\.suising\\.com)?' + f + '(?:\\?[^"\'`\\s>]*)?';
+  return new RegExp('<script\\b[^>]*\\ssrc\\s*=\\s*(?:"' + src + '"|\'' + src + '\'|' + src + '(?=[\\s>]))', 'i').test(bare) ||
+    new RegExp('\\.src\\s*=\\s*["\'`]' + src + '["\'`]').test(bare) ||
+    new RegExp('setAttribute\\(\\s*["\'`]src["\'`]\\s*,\\s*["\'`]' + src + '["\'`]').test(bare);
+}
+// 把一段標籤插在 <head…> 正後面；file（例如 '/account.js'）有給、而且頁面已經自己接了那一支（見 hasScript）就不插。
 // 沒有 <head> 就放在 <html…> 或 <!doctype…> 後面，都沒有就放最前面。
-export function injectHead(html, tag, needle) {
-  if (needle && html.includes(needle)) return html;
+export function injectHead(html, tag, file) {
+  if (file && hasScript(html, file)) return html;
+  if (!tag) return html;
   const m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /<!doctype[^>]*>/i.exec(html);
   const at = m ? m.index + m[0].length : 0;
   return html.slice(0, at) + '\n' + tag + html.slice(at);
+}
+// 這一頁要插哪些標籤（照 <head> 裡的順序）。nav.js 一定第一個。
+export function tagsFor(game, html) {
+  const want = [];
+  if (game.nav !== false) want.push(['/nav.js', navTag(game)]);
+  if (game.sound !== false) want.push(['/sound.js', soundTag(game)]);
+  want.push(['/account.js', accountTag(game)]);
+  if (game.start) want.push(['/start.js', startTag(game)]);
+  return want.filter((w) => !hasScript(html, w[0])).map((w) => w[1]);
 }
 export async function serveWithAccount(request, env) {
   if (request.method !== 'GET') return null;
@@ -546,16 +627,15 @@ export async function serveWithAccount(request, env) {
   // 不把瀏覽器的 If-None-Match 轉給靜態檔：內容被我們改過，要用自己的 ETag 判斷
   const res = await env.ASSETS.fetch(new Request(url.toString(), { headers: { accept: request.headers.get('accept') || '*/*' } }));
   if (res.status !== 200 || !/text\/html/i.test(res.headers.get('content-type') || '')) return res;   // 轉址、404 等照原樣回
-  const tags = accountTag(game) + (game.start ? startTag(game) : '');
   let html = await res.text();
-  if (game.start) html = injectHead(html, startTag(game), '/start.js');     // 後插的會排在前面，所以先插 start.js
-  html = injectHead(html, accountTag(game), '/account.js');                 // 結果：<head> → account.js → start.js → 原本的內容
+  const tags = tagsFor(game, html);                                  // 結果：<head> → nav.js → sound.js → account.js → start.js → 原本的內容
+  if (tags.length) html = injectHead(html, tags.join('\n'));
   const headers = new Headers(res.headers);                         // 原本的標頭（快取、_headers 的 CSP 等）全部保留
   headers.delete('content-length'); headers.delete('content-encoding');
   headers.set('content-type', 'text/html; charset=utf-8');          // 插入的標籤排在 <meta charset> 前面，所以編碼直接寫在標頭裡
   for (const k of Object.keys(SECURITY_HEADERS)) if (!headers.has(k)) headers.set(k, SECURITY_HEADERS[k]);
   if (!headers.has('cache-control')) headers.set('cache-control', 'public, max-age=0, must-revalidate');
-  const etag = '"sa-' + (await sha256((res.headers.get('etag') || String(html.length)) + tags)).slice(0, 20) + '"';
+  const etag = '"sa-' + (await sha256((res.headers.get('etag') || String(html.length)) + tags.join(''))).slice(0, 20) + '"';   // 四支的標籤都算進去：games.json 改了設定，ETag 就會變
   headers.set('etag', etag);
   if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
   return new Response(html, { status: 200, headers });
@@ -566,7 +646,7 @@ export async function serveWithAccount(request, env) {
 //   import { handleAccount, serveWithAccount } from './account-api.js';
 //   const r = (await handleAccount(request, env)) || (await serveWithAccount(request, env)); if (r) return r;
 // wrangler 設定要讓遊戲頁的請求先進 worker：assets.run_worker_first 設成 true，
-// 或用陣列（見 wrangler.jsonc）；只設 ["/api/*"] 的話遊戲頁不會經過這裡，就不會自動加上 account.js。
+// 或用陣列（見 wrangler.jsonc）；只設 ["/api/*"] 的話遊戲頁不會經過這裡，就不會自動加上這四支。
 export async function handleAccount(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith('/api/')) return null;

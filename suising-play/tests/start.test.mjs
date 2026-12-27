@@ -27,8 +27,12 @@ async function open(slug, w, h, opts = {}) {
 const center = async (page, sel) => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 const tapSel = async (page, sel) => { const c = await center(page, sel); await page.touchscreen.tap(c.x, c.y); };
 const topAt = (page, x, y) => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('.ss-screen') ? 'start' : e.closest('.sa-back') ? 'sheet' : e.closest('.ss-tut') ? 'tut' : 'game') : 'none'; }, [x, y]);
+// 預設是線上的樣子：有上方導覽列（nav.js）和 sound.js。NAV=0：games.json 全部寫 "nav": false、"sound": false，確認沒有導覽列時的舊行為沒有壞。
+const BAR = process.env.NAV !== '0';
 const overflow = (page, rootSel) => page.evaluate((rootSel) => {
-  const vw = innerWidth, vh = innerHeight, bad = [];
+  // 螢幕的大小用 documentElement.clientWidth/Height：有導覽列時 innerWidth/innerHeight 是扣掉導覽列之後的大小，而下面的座標是整個螢幕的
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, bad = [];
+  const bar = document.getElementById('sn-bar'), nb = bar && bar.getBoundingClientRect();
   if (document.scrollingElement.scrollWidth > vw + 1) bad.push('page scrollWidth ' + document.scrollingElement.scrollWidth);
   if (document.scrollingElement.scrollHeight > vh + 1 && rootSel !== 'main') bad.push('page scrollHeight ' + document.scrollingElement.scrollHeight);
   const root = document.querySelector(rootSel); if (!root) return ['no ' + rootSel];
@@ -38,6 +42,7 @@ const overflow = (page, rootSel) => page.evaluate((rootSel) => {
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
     if (e.classList.contains('ss-ring') || e.classList.contains('ss-blk')) continue;
     if (r.left < -1 || r.right > vw + 1 || (rootSel !== 'main' && (r.top < -1 || r.bottom > vh + 1))) bad.push((e.id || e.className || e.tagName) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
+    if (nb && r.left < nb.right - 1 && r.right > nb.left + 1 && r.top < nb.bottom - 1 && r.bottom > nb.top + 1) bad.push('壓到導覽列 ' + (e.id || e.className || e.tagName) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round));
     if ((e.tagName === 'BUTTON' || e.tagName === 'H1' || e.tagName === 'P') && e.scrollWidth > e.clientWidth + 1 && cs.overflow === 'visible') bad.push('text overflow ' + (e.id || e.className));
   }
   return bad;
@@ -63,7 +68,12 @@ await test('duvet 第一次進來：開始畫面在最上面，兩顆按鈕，�
   assert.deepEqual(await page.locator('#ss-acts button').allInnerTexts().then((a) => a.map((t) => t.replace(/\s+/g, ' '))), ['新手教學 約 30 秒', '直接開始玩']);
   assert.match(await page.locator('#ss-tutorial').getAttribute('class'), /ss-main/);
   assert.equal(await page.locator('.ss-title').innerText(), '棉被點點樂');
-  assert.equal(await page.locator('#ss-home').getAttribute('href'), '/');
+  if (BAR) {   // 有導覽列：開始畫面自己不放「回首頁」，導覽列上那顆在開始畫面開著時照樣看得到；喇叭和首頁各一顆、都在導覽列裡
+    assert.equal(await page.locator('#ss-home').count(), 0); assert.equal(await page.locator('.ss-top').count(), 0);
+    assert.equal(await page.locator('#sn-bar a.sa-home').isVisible(), true); assert.equal(await page.locator('#sn-bar a.sa-home').getAttribute('href'), '/');
+    assert.equal(await page.locator('.sx-btn').count(), 1); assert.equal(await page.locator('#sn-bar .sx-btn').count(), 1); assert.equal(await page.locator('.sa-float').count(), 0);
+    const sb = await page.locator('#ss-screen').boundingBox(), nb = await page.locator('#sn-bar').boundingBox(); assert.ok(sb.y >= nb.y + nb.height - 0.5, '開始畫面排在導覽列下面');
+  } else assert.equal(await page.locator('#ss-home').getAttribute('href'), '/');
   assert.equal(await page.evaluate(() => document.querySelector('.ss-icon img').naturalWidth > 0), true);
   await shot(page, '01-start-first-390x780');
   // 點底下場景的位置：遊戲收不到
@@ -76,13 +86,14 @@ await test('duvet 第一次進來：開始畫面在最上面，兩顆按鈕，�
   // 鍵盤：Esc 沒作用；Tab 只在開始畫面裡繞；焦點移不到底下
   await page.keyboard.press('Escape'); assert.equal(await page.locator('#ss-screen').isVisible(), true);
   const seen = new Set();
-  for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); seen.add(await page.evaluate(() => (document.activeElement.closest('.ss-screen') ? 'in:' : 'OUT:') + document.activeElement.id)); }
-  assert.deepEqual([...seen].filter((s) => s.startsWith('OUT')), []);
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); seen.add(await page.evaluate(() => (document.activeElement.closest('.ss-screen') ? 'in:' : document.activeElement.closest('#sn-bar') ? 'bar:' : 'OUT:') + (document.activeElement.id || document.activeElement.className.split(' ')[0]))); }
+  assert.deepEqual([...seen].filter((s) => s.startsWith('OUT')), []);   // 有導覽列時 Tab 也會走到導覽列的首頁／喇叭／登入（bar:），但走不到底下的遊戲
   assert.ok(seen.size >= 3, 'Tab 應該繞過回首頁和兩顆按鈕：' + [...seen]);
+  if (BAR) assert.ok(seen.has('bar:sa-home') && seen.has('bar:sx-btn') && seen.has('in:ss-tutorial') && seen.has('in:ss-play'), 'Tab：導覽列 → 開始畫面的按鈕：' + [...seen]);
   await page.evaluate(() => document.getElementById('scene').focus());
   assert.equal(await page.evaluate(() => !!document.activeElement.closest('.ss-screen')), true, '焦點被拉回開始畫面');
   // 首頁按鈕藏起來；還沒有發事件
-  assert.equal(await page.evaluate(() => { const h = document.getElementById('sa-home'); return h ? getComputedStyle(h).visibility : 'none'; }), 'hidden');
+  assert.equal(await page.evaluate((bar) => { const h = bar ? document.querySelector('#sn-bar .sa-home') : document.getElementById('sa-home'); return h ? getComputedStyle(h).visibility : 'none'; }, BAR), BAR ? 'visible' : 'hidden', BAR ? '導覽列上的首頁在開始畫面開著時照樣看得到' : '浮動的首頁按鈕藏起來');
   assert.deepEqual(await page.evaluate(() => window.__ev), []);
   assert.equal(await page.evaluate(() => SuisingStart.mode), null);
   assert.deepEqual(errors, []);
@@ -113,15 +124,16 @@ await test('「直接開始玩」：發出 suising:start {mode:play, first:true}
   await ctx.close();
 });
 
-await test('舊玩家（只有存檔、沒有旗標）也算玩過：看到「繼續玩」，存檔格式沒被動到', async () => {
+await test('舊玩家（只有存檔、沒有旗標）也算玩過：看到「繼續玩」，舊存檔自動轉成新格式（欄位只多不少）', async () => {
   const old = { e: 1234, total: 5000, taps: 77, tapLvl: 1, g: [3, 1, 0, 0, 0, 0, 0, 0, 0, 0], ach: { tap1: 1 }, seen: {}, fails: 0, events: 0, buff: null, t: 50, nextEv: 999, stage: 2, snoozeUntil: 0, ts: 0 };
   const { page, ctx, errors } = await open('duvet', 390, 780, { init: `if(!localStorage.getItem('blanket-monster-save-v1'))localStorage.setItem('blanket-monster-save-v1', ${JSON.stringify(JSON.stringify(old))})` });
   assert.equal(await page.locator('#ss-play').innerText(), '繼續玩');
   await tapSel(page, '#ss-play'); await settle(page);
   assert.deepEqual(await page.evaluate(() => window.__ev[0][1]), { game: 'duvet', mode: 'play', first: false });
   const s = await page.evaluate(() => { save(); return JSON.parse(localStorage.getItem('blanket-monster-save-v1')); });
-  assert.deepEqual(Object.keys(s).sort(), Object.keys(old).sort(), '存檔欄位不變');
-  assert.equal(s.taps, 77); assert.deepEqual(s.g, old.g); assert.equal(s.stage, 2);
+  // 改版（24 型態＋魔王）後：舊存檔載入時自動轉成新格式。舊欄位都還在，道具補到 12 格，舊的第 2 個型態（棉被怪）變成新的第 6 個
+  for (const k of Object.keys(old)) assert.ok(k in s, '舊欄位還在：' + k);
+  assert.equal(s.v, 2); assert.equal(s.taps, 77); assert.deepEqual(s.g, old.g.concat([0, 0])); assert.equal(s.stage, 6); assert.equal(await page.textContent('#stageName'), '棉被怪'); assert.ok(s.total >= 5000 && s.total < 5600); for (const k of Object.keys(old.ach)) assert.equal(s.ach[k], 1, '舊成就還在：' + k); assert.equal(s.wins, 6);
   await shot(page, '04-duvet-oldsave-play-390x780');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -269,12 +281,14 @@ await test('SuisingStart.show()：再叫一次開始畫面（玩過的版本）�
 });
 
 /* ---------- 5. 和 account.js 共存 ---------- */
+const CHIP = BAR ? '#sn-bar .sa-chip' : '#ss-chip:not([hidden])';   // 登入按鈕：有導覽列時在導覽列上，沒有時在開始畫面自己那一排
 await test('和 account.js：登入按鈕出現在開始畫面，面板疊在開始畫面上面，Esc 只關面板，登入後按鈕更新', async () => {
   const { page, ctx, errors } = await open('zz-slides', 390, 780);
-  await page.waitForSelector('#ss-chip:not([hidden])');
-  assert.equal(await page.locator('#ss-chip').innerText(), '登入保存進度');
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.sa-float')].every((f) => getComputedStyle(f).visibility === 'hidden')), true, '浮動的首頁／帳號按鈕在開始畫面時藏起來');
-  await tapSel(page, '#ss-chip'); await settle(page, 500);
+  await page.waitForSelector(CHIP);
+  assert.equal(await page.locator(CHIP).innerText(), '登入保存進度');
+  if (BAR) { assert.equal(await page.locator('.sa-float').count(), 0, '沒有浮動的按鈕'); assert.equal(await page.locator('#ss-chip').count(), 0, '開始畫面自己不放登入按鈕'); assert.equal(await page.locator('.sa-chip').count(), 1); }
+  else assert.equal(await page.evaluate(() => [...document.querySelectorAll('.sa-float')].every((f) => getComputedStyle(f).visibility === 'hidden')), true, '浮動的首頁／帳號按鈕在開始畫面時藏起來');
+  await tapSel(page, CHIP); await settle(page, 500);
   assert.equal(await page.locator('.sa-back').isVisible(), true);
   const sb = await page.locator('.sa-sheet').boundingBox();
   assert.equal(await topAt(page, sb.x + sb.width / 2, sb.y + 30), 'sheet', '面板在開始畫面上面');
@@ -282,12 +296,12 @@ await test('和 account.js：登入按鈕出現在開始畫面，面板疊在開
   assert.equal(await page.locator('#fake-google').isVisible(), true);
   await page.keyboard.press('Escape'); await settle(page, 200);
   assert.equal(await page.locator('.sa-back').isVisible(), false); assert.equal(await page.locator('#ss-screen').isVisible(), true);
-  await tapSel(page, '#ss-chip'); await settle(page, 500);
+  await tapSel(page, CHIP); await settle(page, 500);
   await page.evaluate((c) => { window.__cred = c; }, await fakeCredential({ sub: 'ux1', email: 'ux1@example.com', given_name: '阿被' }));
   await page.locator('#fake-google').click(); await page.waitForFunction(() => SuisingAccount.user());
   await settle(page, 600);
   assert.equal(await page.locator('#ss-screen').isVisible(), true, '登入完還在開始畫面');
-  assert.equal(await page.locator('#ss-chip').innerText(), '已保存 · 阿被');
+  assert.equal(await page.locator(CHIP).innerText(), '已保存 · 阿被');
   await shot(page, '31-start-signed-in');
   await tapSel(page, '#ss-play'); await settle(page, 400);
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('sa-home')).visibility), 'visible');
@@ -302,8 +316,8 @@ await test('和 account.js：登入按鈕出現在開始畫面，面板疊在開
 
 await test('duvet 在開始畫面上也看得到登入按鈕（account.js 是動態載入的）；帳號面板的框線是新樣式', async () => {
   const { page, ctx, errors } = await open('duvet', 390, 780);
-  await page.waitForSelector('#ss-chip:not([hidden])');
-  await tapSel(page, '#ss-chip'); await settle(page, 500);
+  await page.waitForSelector(CHIP);
+  await tapSel(page, CHIP); await settle(page, 500);
   assert.equal(await page.locator('.sa-back').isVisible(), true);
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('.sa-back *')].filter((e) => /dashed/.test(getComputedStyle(e).borderTopStyle) && parseFloat(getComputedStyle(e).borderTopWidth) > 0).length), 0);
   await shot(page, '34-duvet-account-sheet');
@@ -320,7 +334,7 @@ for (const [w, h] of SIZES) {
     assert.deepEqual(await overflow(page, '#ss-screen'), []);
     const bs = await page.evaluate(() => [...document.querySelectorAll('#ss-acts button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
     for (const [bw, bh] of bs) { assert.ok(bh >= 48, '按鈕高度 ' + bh); assert.ok(bw >= 200, '按鈕寬度 ' + bw); }
-    const g = await page.evaluate(() => { const r = document.querySelector('.ss-acts').getBoundingClientRect(), t = document.querySelector('.ss-top').getBoundingClientRect(); return [t.left, innerWidth - t.right, r.left, innerWidth - r.right]; });
+    const g = await page.evaluate(() => { const r = document.querySelector('.ss-acts').getBoundingClientRect(), t = (document.querySelector('.ss-top') || document.querySelector('.ss-acts')).getBoundingClientRect(), s = document.getElementById('ss-screen').getBoundingClientRect(); return [t.left - s.left, s.right - t.right, r.left - s.left, s.right - r.right]; });
     assert.ok(g.every((x) => x >= 15.5), '左右留 16px：' + g);
     await shot(page, `40-start-first-${w}x${h}`);
     await tapSel(page, '#ss-play'); await settle(page);

@@ -237,7 +237,10 @@
   var REWARD = String((G && typeof G.reward === 'string' && G.reward) || ds.reward || '');   // 這個遊戲送什麼禮物（給面板顯示）
   var MKT_VER = '4';
   var MAX_SAVE_BYTES = 32 * 1024;
-  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait)$/;     // 這支程式自己（和 start.js）的 key，永遠不當成遊戲存檔
+  // 這支程式自己和其他共用程式（start.js、sound.js、nav.js、離線版）的 key，永遠不當成遊戲存檔、自動模式也不會學進清單：
+  //   suising-sound-v1（全站共用的聲音設定）、suising-nav-*（導覽列）、suising-offline*／suising-sw*（離線版）、
+  //   suising-<slug>-mute（各款遊戲自己的靜音鍵：是這台裝置的偏好，不是進度；sound.js 會改寫它）
+  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait|toast)$|^suising-(sound|nav|offline|sw)(-|$)|^suising-[a-z0-9-]+-mute$/;
 
   var LS = null, SS = null;
   try { LS = window.localStorage; SS = window.sessionStorage; LS.getItem('suising-x'); } catch (e) { LS = null; SS = null; }
@@ -361,10 +364,12 @@
   /* ================= 3. 和伺服器說話 ================= */
   var st = { info: null, user: null, gsi: null, busy: false };
   var clockOffset = 0, lastInput = 0, inputSinceUp = false, sinceUp = 0, listeners = [], rewardFns = [], rewardBusy = false;
+  function offline() { try { return navigator.onLine === false; } catch (e) { return false; } }
   function req(path, body) {
     var opt = body === undefined ? { credentials: 'same-origin' } :
       { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
     var p;
+    if (offline()) return Promise.resolve(null);              // 沒有網路：不送（離線版在玩的時候不要一直對伺服器發請求、主控台也不會一排紅字）；回來時由 online 事件接手
     try { p = fetch(path, opt); } catch (e) { p = Promise.reject(e); }
     return p.then(function (r) { return r.json(); }).then(function (r) {
       if (r && typeof r.now === 'number') clockOffset = r.now - Date.now();
@@ -445,6 +450,7 @@
     '.sa-wide .sa-sheet p{font-size:13px}',
     // 放進遊戲指定的容器、或被遊戲轉了 90 度的根節點裡：跟著容器走，不再貼著瀏覽器視窗
     '.sa-in.sa-back,.sa-in.sa-float,.sa-in.sa-toast{position:absolute}',
+    '.sa-in.sa-back{top:0;right:0;bottom:0;left:0}',          // 放進轉過的遊戲根節點時蓋滿它（導覽列對 position:fixed 做的位移在這裡不適用）
     '.sa-in.sa-float{z-index:2147483000}.sa-in.sa-back{z-index:2147483100}.sa-in.sa-toast{z-index:2147483200}',
     '.sa-age{font:inherit;font-size:16px;font-weight:700;min-height:44px;padding:6px 12px;border-radius:14px;border:2px solid #5A3A2E;background:#FFF9EE;color:#5A3A2E;width:100%}',
     '.sa-sheet h2{font-size:19px;font-weight:900;margin:0}',
@@ -816,9 +822,14 @@
     return null;
   }
   var placeDone, placed = new Promise(function (r) { placeDone = r; });
+  // 有上方導覽列（nav.js 的 #sn-bar）時，「首頁」和帳號按鈕只放在導覽列的位置裡；遊戲版面裡自己留的位置不用（nav.js 會把它們收掉），也不浮在角落。
+  function slots(attr) {
+    var bar = document.getElementById('sn-bar'), list = bar ? bar.querySelectorAll('[' + attr + ']') : null;
+    return list && list.length ? list : document.querySelectorAll('[' + attr + ']');
+  }
   function mountHome() {
     if (!GAME) { placeDone(); return; }                        // 只有遊戲頁才有；首頁、管理頁、隱私頁沒有
-    var slot = document.querySelector('[data-sa-home]');
+    var slot = slots('data-sa-home')[0] || null;
     if (!slot && hasHomeLink()) { placeDone(); return; }       // 遊戲已經有自己的回首頁連結：只攔截，不加第二顆
     var a = el('a', 'sa-home'); a.href = '/'; a.id = 'sa-home'; a.setAttribute('aria-label', '返回首頁');
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
@@ -834,6 +845,8 @@
   }
   // 有指定位置就馬上放；沒指定就等畫面出來（遊戲通常在載入時才把介面畫好）再挑角落
   onReady(function () { if (!GAME || document.querySelector('[data-sa-home]') || CORNER.test(ds.home || '')) mountHome(); else setTimeout(mountHome, 350); });
+  // nav.js 比這支晚到（順序放錯、或遊戲自己晚一點才載入 nav.js）：導覽列出現後把按鈕搬過去
+  document.addEventListener('suising:nav-ready', function () { placed.then(function () { var h = document.getElementById('sa-home'), s = slots('data-sa-home')[0]; if (h && s && !s.contains(h) && s.closest('#sn-bar')) { s.textContent = ''; s.appendChild(h); } changed(); }); });
 
   // 兩邊都有進度、又沒有分數可以比：問玩家。沒被選到的那份會留著，可以還原。
   function askFork(info) {
@@ -907,7 +920,7 @@
         if (spot) { var f = floater(spot, 'top-right'); f.appendChild(el('span')).setAttribute('data-sa-slot', ''); place(f); }
       }
       var bad = engine && st.user ? (engine.state === 'broken' ? '這台裝置無法同步' : engine.state === 'toobig' ? '存檔太大，無法同步' : '') : '';
-      document.querySelectorAll('[data-sa-slot]').forEach(function (slot) {
+      Array.prototype.forEach.call(slots('data-sa-slot'), function (slot) {
         slot.textContent = '';
         var b = el('button', 'sa-chip' + (st.user ? ' in' : ''), bad || (st.user ? '已保存 · ' + (st.user.name || '帳號') : '登入保存進度'));
         b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); open(); });
@@ -1005,7 +1018,9 @@
   }
   onReady(function () { var t = ss.getItem('suising-toast'); if (t) { try { ss.removeItem('suising-toast'); } catch (e) {} toast(t); } });
 
-  var ready = req('/api/me?game=' + encodeURIComponent(GAME) + '&have=' + (engine ? engine.have() : -1)).then(function (me) {
+  // 開頁面時沒有網路：先不問伺服器（按鈕照常出現、遊戲照常玩），等 online 事件再問第一次
+  var online = offline() ? new Promise(function (res) { window.addEventListener('online', function on() { window.removeEventListener('online', on); res(); }); }) : Promise.resolve();
+  var ready = online.then(function () { return req('/api/me?game=' + encodeURIComponent(GAME) + '&have=' + (engine ? engine.have() : -1)); }).then(function (me) {
     if (!me || !me.ok || !me.clientId) throw new Error('no api');   // 後端或 Google 用戶端 ID 還沒設定好，就不顯示登入
     st.info = me; st.user = me.user || null;
     if (me.gameUnknown && window.console) console.warn('[account.js] games.json 裡沒有「' + GAME + '」，這個遊戲不會同步。');

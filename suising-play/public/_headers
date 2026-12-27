@@ -6,8 +6,15 @@
 #     'unsafe-inline' 是因為每個遊戲都是單一 HTML 檔、script 寫在頁面裡，拿不掉。
 #   - 連線（fetch）只能連本站和 Google 登入；表單不能送到別處；不能被別的網站用 iframe 包住。
 #   - 新遊戲請把函式庫放進自己的資料夾（見 GAMES.md），不要在這裡再加別的網域。
+#   - static.cloudflareinsights.com（script）和 cloudflareinsights.com（connect）是 Cloudflare 自動加進每一頁的 Web Analytics；
+#     管理頁（/admin）的政策比較嚴，不加。
+#   - 這一份 CSP 和 src/worker.js 裡的 SECURITY_HEADERS 必須一字不差（測試會比對）。
+#
+# 這個檔由「共用程式」這一組維護，只有 /*、/admin、/admin/* 三段。
+# 部署者另外有自己的區段（例如 /sw.js 的 Service-Worker-Allowed、Cache-Control）：請接在檔案最後面那一行標記之後。
+# 之後更新這個檔時，標記以上換成新的、標記以下原樣保留。（同一個網址符合多段時標頭會全部套用，所以順序不影響結果。）
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
@@ -21,3 +28,5 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
   Cache-Control: no-store
+
+# ==== 部署者的區段從這裡開始（/sw.js 等）。共用程式這一組不會動這一行以下的內容。 ====

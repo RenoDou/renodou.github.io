@@ -56,6 +56,7 @@ export function buildSite() {
   games.push({ slug: 'zc-duvet', title: 'zc-duvet', start: false }, { slug: 'noscore', title: 'noscore', start: false }, { slug: 'autoapi', title: 'autoapi', start: false });
   for (const g of games) if (g.slug in LINES) g.start = false;
   games.push({ slug: 'd-war-live', title: 'd-war-live', start: false });
+  if (process.env.NAV === '0') for (const g of games) { g.nav = false; g.sound = false; }   // NAV=0：沒有導覽列和 sound.js 的舊行為
   fs.writeFileSync(path.join(SITE, 'games.json'), JSON.stringify(games));
   return SITE;
 }

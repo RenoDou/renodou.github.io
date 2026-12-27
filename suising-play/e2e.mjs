@@ -3,8 +3,13 @@
 // 每個「裝置」是一個獨立的瀏覽器 context（各自的 localStorage 和 cookie）。靜態頁面會帶上 public/_headers 的 CSP。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { startServer, fakeCredential } from './devserver.mjs';
 import { buildSite, launch, wire, LINES } from './tests/fixture.mjs';
+// 預設是線上的樣子：每個遊戲頁都有上方導覽列（nav.js）和 sound.js。NAV=0 時測試網站的 games.json 全部寫 "nav": false、"sound": false，
+// 用來確認「沒有導覽列」的舊行為（浮動的首頁／帳號按鈕、自己挑角落）沒有壞。
+const BAR = process.env.NAV !== '0';
+const HERE = import.meta.dirname;
 const SHOTS = process.env.SHOTS || '';   // 設了就把自動接上的遊戲各截一張圖，人工看按鈕有沒有蓋到遊戲的介面
 
 const site = buildSite();
@@ -175,7 +180,9 @@ T('「首頁」按鈕：API 連不上時照樣出現、按了直接回首頁', a
   const p = await d.ctx.newPage(); await p.goto(B + '/noscore', { waitUntil: 'domcontentloaded' });
   assert.equal(await p.evaluate(() => SuisingAccount.ready), false);
   assert.equal((await p.textContent('#sa-home')).trim(), '首頁'); assert.equal(await p.getAttribute('#sa-home', 'aria-label'), '返回首頁');
-  const box = await p.locator('#sa-home').boundingBox(); assert.ok(box.height >= 40 && box.x < 20 && box.y < 20, '左上角、至少 40px 高');
+  const box = await p.locator('#sa-home').boundingBox();
+  if (BAR) { assert.equal(await p.locator('#sn-bar #sa-home').count(), 1, '首頁按鈕在導覽列裡'); assert.ok(box.x < 20 && box.y < 20 && box.height >= 26, '導覽列的左邊'); assert.equal(await p.locator('.sa-float').count(), 0); }
+  else assert.ok(box.height >= 40 && box.x < 20 && box.y < 20, '左上角、至少 40px 高');
   await p.click('#tap'); await p.click('#sa-home'); await p.waitForURL(B + '/');
   await d.close();
 });
@@ -214,7 +221,8 @@ T('一行接法 × 線上的 duvet-alarm：本機進度 → 登入 → 第二台
   const KEY = 'blanket-alarm-save-v1', me = { sub: 'al1', email: 'al1@example.com', given_name: 'Al' };
   const A = await device(); const pa = await A.open('/duvet-alarm', seed(KEY, { best: 333, ts: 1 }));
   assert.equal(await pa.textContent('#best'), '11:33');
-  assert.equal(await pa.locator('.sa-float [data-sa-slot] button').count(), 1, '沒有留位置的遊戲：帳號按鈕浮在角落');
+  if (BAR) { assert.equal(await pa.locator('#sn-bar [data-sa-slot] button').count(), 1, '帳號按鈕在導覽列裡'); assert.equal(await pa.locator('.sa-float').count(), 0, '沒有浮動的按鈕'); }
+  else assert.equal(await pa.locator('.sa-float [data-sa-slot] button').count(), 1, '沒有留位置的遊戲：帳號按鈕浮在角落');
   await signIn(pa, me);
   assert.equal(pa.loads, 1, '只有本機有進度：上傳，不用重新整理');
   assert.equal(JSON.parse(cloud('al1', 'duvet-alarm').data.ls[KEY]).best, 333); assert.equal(cloud('al1', 'duvet-alarm').score, 333); assert.equal(cloud('al1', 'duvet-alarm').rev, 1);
@@ -254,9 +262,16 @@ T('一行接法 × 線上的 d-war（橫式）：進度跟著帳號走，剛好�
   assert.equal(await pb.locator('#stageList > *').nth(2).evaluate((e) => /lock|鎖/.test(e.className + e.textContent) && !/過了才會響/.test(e.textContent) ? 'locked' : e.textContent.includes('過了才會響') ? 'locked' : 'open'), 'open', '第三關解鎖了');
   await sleep(2000); assert.equal(pb.loads, 2); assert.equal(cloud('dw1', 'd-war').rev, 1);
   // d-war 自己有「回遊樂場」連結：不會再多一顆首頁按鈕；帳號按鈕沒有蓋到下方的操作按鈕
+  if (BAR) {   // 有導覽列：首頁和帳號按鈕都在導覽列（橫式＝右邊的直條）裡；遊戲自己的「回遊樂場」備援連結被收掉
+    assert.equal(await pb.locator('#sn-bar #sa-home').count(), 1); assert.equal(await pb.locator('#sa-home').count(), 1); assert.equal(await pb.locator('a.home[href="/"]').isVisible(), false);
+    assert.equal(await pb.locator('#sn-bar [data-sa-slot] button').count(), 1); assert.equal(await pb.locator('.sa-float').count(), 0);
+    const bar = await pb.locator('#sn-bar').boundingBox(), dock = await pb.locator('.dock').boundingBox(), big = await pb.locator('#bigBtn').boundingBox();
+    for (const r of [dock, big]) assert.ok(r.x + r.width <= bar.x + 0.5 || r.y + r.height <= bar.y + 0.5 || r.y >= bar.y + bar.height - 0.5, '導覽列沒有蓋到下方按鈕');
+  } else {
   assert.equal(await pb.locator('#sa-home').count(), 0); assert.equal(await pb.locator('a.home[href="/"]').count(), 1);
   const cb = await pb.locator('.sa-float [data-sa-slot]').boundingBox(), dock = await pb.locator('.dock').boundingBox(), big = await pb.locator('#bigBtn').boundingBox();
   assert.ok(cb.y + cb.height < dock.y && cb.y + cb.height < big.y, '帳號按鈕沒有蓋到下方按鈕');
+  }
   assert.deepEqual(pa.errors.concat(pb.errors), []);
   await A.close(); await Bd.close();
 });
@@ -361,7 +376,8 @@ T('兩邊都有進度、沒有分數：出現「哪一份要留？」，兩份�
   const tap = async (p, k) => { await sleep(1300); for (let i = 0; i < k; i++) await p.click('#tap'); };   // 開頁面後的第一秒不算「有人在玩」
   const cloudN = () => JSON.parse(cloud('fk1', 'noscore').data.ls['noscore-a']).n;
   const A = await device(); const pa = await A.open('/noscore'); await tap(pa, 5); await signIn(pa, me); assert.equal(cloudN(), 5);
-  assert.equal(await pa.locator('.sa-float.top-right [data-sa-slot] button').count(), 1); assert.equal(await pa.locator('.sa-float.top-left #sa-home').count(), 1);
+  if (BAR) { assert.equal(await pa.locator('#sn-bar [data-sa-slot] button').count(), 1); assert.equal(await pa.locator('#sn-bar #sa-home').count(), 1); assert.equal(await pa.locator('.sa-float').count(), 0); }
+  else { assert.equal(await pa.locator('.sa-float.top-right [data-sa-slot] button').count(), 1); assert.equal(await pa.locator('.sa-float.top-left #sa-home').count(), 1); }
 
   // B：選帳號裡的 → 重新整理一次；本機那份可以還原
   const Bd = await device(); const pb = await Bd.open('/noscore'); await tap(pb, 2);
@@ -447,11 +463,18 @@ T('管理頁：只有遊樂場的登入狀態（cookie）看不到任何東西�
 T('CSP：duvet-coin 的 jsDelivr 模組沒有被擋；加了一行後頁面其餘內容和線上版一樣；隱私頁沒有佔位字', async () => {
   const d = await device(); const p = await d.ctx.newPage();
   p.on('console', (m) => { const t = m.text(); if (/Content Security Policy|Refused to/i.test(t)) csp.push('/duvet-coin: ' + t.slice(0, 200)); });
+  // 新版 duvet-coin 的 account.js 是遊戲自己的 module 最後動態載入的（進階接法 SuisingGame），所以這裡要給真的函式庫，module 才跑得到那一行。
+  // 沒有本機複本（CDN_DIR，預設 ../integ/cdn）時退回假的模組，只檢查「有被請求、沒被 CSP 擋」。
+  const CDN_DIR = process.env.CDN_DIR || path.join(HERE, '../integ/cdn'), realCdn = fs.existsSync(path.join(CDN_DIR, 'three.module.js'));
+  if (realCdn) await d.ctx.route(/cdn\.jsdelivr\.net/, (r) => { (d.seen.cdn = d.seen.cdn || []).push(r.request().url()); const f = path.join(CDN_DIR, r.request().url().split('/').pop()); if (fs.existsSync(f)) r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(f) }); else r.abort(); });
   await p.goto(B + '/duvet-coin', { waitUntil: 'domcontentloaded' }); await sleep(800);
-  assert.deepEqual((d.seen.cdn || []).sort(), ['https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js']);
-  assert.ok(await p.evaluate(() => !!window.SuisingAccount && localStorage.getItem('suising-sync:duvet-coin') !== null), 'account.js 在 <head> 啟動了');
+  if (realCdn) await p.waitForFunction(() => !!window.SuisingAccount, null, { timeout: 15000 });
+  // 新版 duvet-coin 多用了 three 的 RoundedBoxGeometry（同一個固定版本的 three，CSP 放行的是 three@0.160.0/ 整個目錄）
+  assert.deepEqual([...new Set(d.seen.cdn || [])].sort(), ['https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js']);
+  if (realCdn) { assert.ok(await p.evaluate(() => !!window.SuisingAccount && localStorage.getItem('suising-sync:duvet-coin') !== null), 'account.js 啟動了（遊戲動態載入）');
+    if (BAR) { await sleep(500); assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('#sn-bar #sa-home').length, document.querySelectorAll('#sa-home').length, document.querySelectorAll('.sa-float').length, document.querySelectorAll('#sn-bar .sx-btn').length]), [1, 1, 0, 1], '動態載入的 account.js：首頁按鈕換進導覽列，沒有浮動的'); } }
   const hdr = (await p.request.get(B + '/duvet')).headers()['content-security-policy'];
-  assert.match(hdr, /frame-ancestors 'none'/); assert.match(hdr, /connect-src 'self' wss:\/\/play\.suising\.com https:\/\/accounts\.google\.com\/gsi\/;/);
+  assert.match(hdr, /frame-ancestors 'none'/); assert.match(hdr, /connect-src 'self' wss:\/\/play\.suising\.com https:\/\/accounts\.google\.com\/gsi\/ https:\/\/cloudflareinsights\.com;/); assert.match(hdr, /script-src [^;]*https:\/\/static\.cloudflareinsights\.com;/);
   const priv = await (await p.request.get(B + '/privacy')).text();
   assert.doesNotMatch(priv, /__[A-Z_]+__/); assert.match(priv, /Proactive AI SaaS LLC/); assert.match(priv, /support@suising\.com/); assert.match(priv, /https:\/\/suising\.com\/privacy/); assert.match(priv, /https:\/\/suising\.com\/terms/);
   assert.equal((await p.request.get(B + '/_headers')).status(), 404);
@@ -490,12 +513,14 @@ for (const g of AUTO) T('自動接上 × 線上的 ' + g.slug + '（沒有人改
     await pa.click('#ss-play'); await sleep(350);
     assert.deepEqual(await pa.evaluate(() => [!!document.getElementById('ss-screen'), SuisingStart.mode]), [false, 'play']);
   }
-  assert.equal(await pa.locator('#sa-home').count(), 0, '遊戲自己有回首頁連結：不再多加一顆'); assert.ok(await pa.locator('a[href="/"]').count() >= 1);
+  if (BAR) { assert.equal(await pa.locator('#sa-home').count(), 1, '首頁只有導覽列那一顆'); assert.equal(await pa.locator('#sn-bar #sa-home').count(), 1); assert.equal(await pa.locator('#sn-bar .sa-chip').count(), 1); assert.equal(await pa.locator('#sn-bar .sx-btn').count(), 1); assert.equal(await pa.locator('.sa-float').count(), 0); }
+  else assert.equal(await pa.locator('#sa-home').count(), 0, '遊戲自己有回首頁連結：不再多加一顆');
+  assert.ok(await pa.locator('a[href="/"]').count() >= 1);
   await g.play(pa);
   assert.deepEqual(await lsJson(pa, KEYS), [g.key], '遊戲一存檔就認得它的 key');
   if (SHOTS) await pa.screenshot({ path: SHOTS + '/auto-' + g.slug + '.png' });
   // 帳號按鈕沒有蓋到遊戲裡看得到的按鈕、連結
-  const chip = await pa.locator('.sa-float [data-sa-slot]').boundingBox();
+  const chip = BAR ? null : await pa.locator('.sa-float [data-sa-slot]').boundingBox();
   if (chip) assert.equal(await pa.locator('.sa-float [data-sa-slot] button').isVisible(), true, '帳號按鈕看得到（沒有被開始畫面的樣式藏起來）');
   if (chip) assert.deepEqual(await pa.evaluate((c) => [...document.querySelectorAll('button,a,input')].filter((e) => !e.closest('.sa-float,.sa-back') && e.offsetParent).map((e) => [e, e.getBoundingClientRect()])
     .filter(([e, r]) => r.width > 1 && r.left < c.x + c.width && r.right > c.x && r.top < c.y + c.height && r.bottom > c.y && getComputedStyle(e).visibility !== 'hidden').map(([e]) => e.id || e.textContent.trim().slice(0, 10)), chip), [], '帳號按鈕蓋到了遊戲的元件');
@@ -583,7 +608,10 @@ const usable = (p, ids) => p.evaluate((ids) => ids.map((id) => {
   const e = document.getElementById(id); if (!e) return id + ': 不存在';
   const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   if (r.width < 8 || r.height < 8) return id + ': 看不到';
-  if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return id + ': 超出螢幕 ' + [r.left, r.top, r.right, r.bottom].map(Math.round);
+  // 螢幕的大小用 documentElement.clientWidth/Height：有導覽列時 innerWidth/innerHeight 是「扣掉導覽列之後」的大小，而這裡的座標是整個螢幕的
+  const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight, bar = document.getElementById('sn-bar'), b = bar && bar.getBoundingClientRect();
+  if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) return id + ': 超出螢幕 ' + [r.left, r.top, r.right, r.bottom].map(Math.round);
+  if (b && r.left < b.right - 0.5 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5) return id + ': 壓到導覽列 ' + [r.left, r.top, r.right, r.bottom].map(Math.round);
   const top = document.elementFromPoint(x, y); return top && (top === e || e.contains(top) || top.contains(e) && top.closest('.sa-sheet')) ? '' : id + ': 被 ' + (top ? top.id || top.className || top.tagName : '?') + ' 蓋住';
 }).filter(Boolean), ids);
 for (const [w, h, rotated] of [[844, 390, false], [390, 844, true]]) T('橫式遊戲 ' + w + '×' + h + (rotated ? '（直拿，遊戲自己轉 90 度）' : '') + '：d-maple 和 d-war 的登入面板、回首頁面板、「哪一份要留」都整張用得到', async () => {
@@ -604,8 +632,8 @@ for (const [w, h, rotated] of [[844, 390, false], [390, 844, true]]) T('橫式�
   await sleep(350); assert.deepEqual(await inRoot(pa), want); assert.deepEqual(await usable(pa, ['sa-home-login', 'sa-home-go', 'sa-home-stay']), [], '回首頁面板'); await shot(pa, 'maple-home');
   await pa.click('#sa-home-login'); await sleep(300); assert.deepEqual(await usable(pa, ['fake-google', 'sa-home-go', 'sa-later']), [], '「登入並保存」那一張'); await shot(pa, 'maple-home-signin');
   await pa.click('#sa-later');
-  const chip = await pa.locator('.sa-float [data-sa-slot] button').boundingBox();
-  if (chip) assert.ok(chip.x >= 0 && chip.y >= 0 && chip.x + chip.width <= w && chip.y + chip.height <= h, '浮動的帳號按鈕在螢幕內');
+  const chip = await pa.locator(BAR ? '#sn-bar .sa-chip' : '.sa-float [data-sa-slot] button').boundingBox();
+  if (chip) assert.ok(chip.x >= 0 && chip.y >= 0 && chip.x + chip.width <= w && chip.y + chip.height <= h, '帳號按鈕在螢幕內');
   await signIn(pa, me); await until(async () => cloud(me.sub, 'd-maple'), 'A uploaded');
   const Bd = await device({ viewport: { width: w, height: h } }); const pb = await Bd.open('/d-maple'); await mapleSave(pb);
   await pb.mouse.click(w - 5, h - 5); await pb.evaluate(() => { const k = 'blanket-quest-save-v1', o = JSON.parse(localStorage.getItem(k)); o.saTest = 1; localStorage.setItem(k, JSON.stringify(o)); });

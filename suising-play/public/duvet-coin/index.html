@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>棉被推幣機</title>
-<meta name="claude:search" content="棉被推幣機是一款手機直式的 3D 物理推幣機遊戲，畫面是奶油色布料加針腳縫線的手作風。玩家點檯面投下賴床幣，由一隻趴在後面睡覺的粉紅棉被怪把硬幣和獎品推下檯面；檯面上還躺著一個打呼的小人，把他推下床就算贏一局。有大硬幣、炸彈幣、磁鐵幣、幸運洞拉霸、升級和獎品收藏冊，收藏冊最下面藏著一個要登入才能開的無限模式。致敬遊樂場推幣機和《Coin Dozer》，是自製的致敬小品，和原作沒有關係。">
+<meta name="claude:search" content="棉被推幣機是一款手機直式的 3D 物理推幣機遊戲，畫面是奶油色布料加針腳縫線的手作風。玩家點檯面投下賴床幣，由一隻趴在後面睡覺的粉紅棉被怪把硬幣和獎品推下檯面；檯面上還躺著一個打呼的人，把他推下床有獎勵，接著會再掉一個新的人下來，檯面不會重來，可以一直玩。有 29 種硬幣（炸彈幣、磁鐵幣、彈簧床幣、撲滿幣、媽媽幣等）、10 個睡死的人（每 5 個是大魔王）、連掉獎金、賴床狂熱、任務、幸運洞拉霸、升級，以及獎品、硬幣和人的圖鑑；收藏冊最下面藏著一個要登入才能開的無限模式。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6CE6B'/%3E%3Cg fill='%23FFF9EE' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M15 34v8c0 4.400 7.600 8 17 8s17-3.600 17-8v-8'/%3E%3Cellipse cx='32' cy='30' rx='17' ry='8'/%3E%3C/g%3E%3Cpath d='M27 27h10l-10 6h10' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,7 +52,7 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
 .purse{min-width:0}
 .label-row{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .label{font-size:12px;color:var(--soft);font-weight:700;letter-spacing:.08em}
-.chip{background:var(--yellow);border:2px dashed var(--ink);border-radius:999px;font-size:11px;font-weight:900;padding:0 8px;line-height:1.5}
+.chip{background:var(--yellow);border:1.5px solid var(--ink);border-radius:999px;font-size:11px;font-weight:900;padding:0 8px;line-height:1.5}
 .chip[hidden]{display:none}
 .regen{font-size:12px;color:var(--soft);font-family:var(--font-num);font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .coins{font-family:var(--font-num);font-weight:800;font-size:34px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px}
@@ -60,10 +60,24 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
 .coins i+i{font-size:21px}
 .next{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto}
 .next-label{font-size:10px;color:var(--soft);font-weight:700;letter-spacing:.08em}
-.next-chip{display:flex;align-items:center;gap:6px;background:var(--patch);border:2px dashed var(--ink);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;font-weight:700;white-space:nowrap}
-.next-chip svg{width:26px;height:26px;display:block}
+.next-chip{display:flex;align-items:center;gap:6px;background:var(--patch);border:1.5px solid var(--ink);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;font-weight:700;white-space:nowrap}
+.next-chip img,.next-chip svg{width:28px;height:28px;display:block}
+.next-chip{transition:background .2s;transform-origin:100% 50%}
+.next-chip.t-rare,.next-chip.t-epic{background:var(--yellow);border-style:solid}
+.next-chip.t-curse{background:var(--pink-deep);border-style:solid;color:var(--patch)}
+.next-chip.reveal{animation:reveal .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes reveal{0%{transform:scale(.6) rotate(-8deg)}35%{transform:scale(1.28) rotate(5deg);box-shadow:0 0 0 6px rgba(246,206,107,.7)}70%{transform:scale(.96)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(246,206,107,0)}}
+.next-label b{background:var(--ink);color:var(--patch);border-radius:999px;padding:0 6px;margin-left:4px;font-weight:900;letter-spacing:0}
+/* 賴床狂熱的量表：一條細細的布條 */
+.fz{display:flex;align-items:center;gap:8px;height:14px;font-size:11px;font-weight:900;white-space:nowrap}
+.fz-bar{flex:1;height:8px;border-radius:999px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink);overflow:hidden}
+.fz-bar i{display:block;height:100%;width:0;background:var(--pink);border-radius:999px;transition:width .25s}
+.fz.on .fz-bar i{background:var(--yellow)}
+.fz.on{animation:fzpulse .5s ease-in-out infinite alternate}
+@keyframes fzpulse{to{transform:scale(1.015)}}
+.fz span:last-child{font-family:var(--font-num);font-weight:800;color:var(--soft);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
 
-.slot{display:flex;align-items:center;gap:10px;background:var(--patch);border:2px dashed var(--ink);border-radius:14px;padding:6px 8px;height:50px}
+.slot{display:flex;align-items:center;gap:10px;background:var(--patch);border:2px solid var(--ink);border-radius:14px;padding:6px 8px;height:50px}
 .slot.shower{box-shadow:0 0 0 4px var(--yellow)}
 .reels{display:flex;gap:4px;flex:0 0 auto}
 .reel{width:34px;height:34px;border-radius:9px;background:var(--cloth);display:block}
@@ -75,7 +89,7 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
 .slot-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .slot-msg{font-size:12px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pips{display:flex;gap:3px;align-items:center}
-.pips i{width:14px;height:8px;border-radius:4px;border:1.5px dashed var(--ink);background:transparent}
+.pips i{width:14px;height:8px;border-radius:4px;border:1.5px solid var(--ink);background:transparent}
 .pips i.on{background:var(--yellow)}
 .pips span{font-size:11px;color:var(--soft);margin-left:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 
@@ -84,43 +98,43 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
 .stage{position:absolute;inset:0;border-radius:22px;overflow:hidden;background:var(--cloth);border:2.5px dashed var(--ink);
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
 .stage.lab{box-shadow:0 0 0 4px var(--yellow)}
+.stage.frenzy{box-shadow:0 0 0 5px var(--pink),0 0 0 9px var(--yellow)}
+.buffs{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px;max-width:70%;pointer-events:none}
+.buffs span{background:var(--ink);color:var(--patch);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+.combo{position:absolute;right:12px;bottom:48px;pointer-events:none;font-weight:900;font-size:13px;text-align:right;line-height:1.05;color:var(--ink);
+  text-shadow:0 2px 0 var(--patch),0 -2px 0 var(--patch),2px 0 0 var(--patch),-2px 0 0 var(--patch)}
+.combo b{display:block;font-family:var(--font-num);font-weight:800;font-size:38px}
+.combo.hot b{color:var(--pink-deep)}
+.combo.bump{animation:jelly .3s cubic-bezier(.3,1.6,.5,1)}
+.combo[hidden],.banner[hidden]{display:none}
+.banner{position:absolute;top:50px;left:14px;right:14px;margin:0 auto;width:fit-content;max-width:calc(100% - 28px);background:var(--yellow);border:2.5px solid var(--ink);border-radius:18px;
+  padding:8px 16px;text-align:center;pointer-events:none;animation:sewin .45s cubic-bezier(.3,1.6,.5,1);z-index:1}
+.banner b{display:block;font-size:16px;font-weight:900;line-height:1.3}
+.banner span{display:block;font-size:12px;font-weight:700;line-height:1.4}
+.banner em{font-style:normal;font-family:var(--font-num);font-weight:800}
+@keyframes sewin{from{transform:scale(.8);opacity:0}}
 .stage canvas{display:block;width:100%;height:100%}
-.bubble{position:absolute;top:10px;left:12px;right:12px;width:fit-content;margin:0 auto;background:var(--cloth);padding:6px 14px;border-radius:16px;
-  font-weight:700;font-size:13px;text-align:center;border:2px dashed var(--ink);pointer-events:none;animation:slide .2s ease-out}
+.bubble{position:absolute;top:10px;left:12px;right:52px;width:fit-content;margin:0 auto;background:var(--cloth);padding:6px 14px;border-radius:16px;
+  font-weight:700;font-size:13px;text-align:center;border:2px solid var(--ink);pointer-events:none;animation:slide .2s ease-out}
 .talk{position:absolute;transform:translate(-50%,-100%);background:var(--patch);padding:3px 10px;border-radius:12px;font-weight:700;font-size:12px;
-  max-width:150px;text-align:center;border:2px dashed var(--ink);pointer-events:none;white-space:nowrap}
+  max-width:150px;text-align:center;border:1.5px solid var(--ink);pointer-events:none;white-space:nowrap}
 .bubble[hidden],.talk[hidden]{display:none}
 @keyframes slide{from{transform:translateY(8px);opacity:0}}
 .pop{position:absolute;bottom:22px;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);
   transform:translateX(-50%);animation:rise .9s ease-out forwards;white-space:nowrap}
-.pop.big{font-family:var(--font-body);font-weight:900;font-size:14px;background:var(--yellow);border:2px dashed var(--ink);padding:2px 12px;border-radius:999px}
+.pop.big{font-family:var(--font-body);font-weight:900;font-size:14px;background:var(--yellow);border:1.5px solid var(--ink);padding:2px 12px;border-radius:999px}
 @keyframes rise{to{transform:translate(-30%,-70px) rotate(8deg);opacity:0}}
 .fail{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-weight:700}
 
-/* 贏了的卡片：一塊縫上去的補丁 */
-.win{position:absolute;inset:0;border-radius:22px;display:flex;align-items:center;justify-content:center;background:rgba(248,239,223,.72);z-index:2;animation:fadein .25s ease-out}
-.win[hidden]{display:none}
-@keyframes fadein{from{opacity:0}}
 .patch{background:var(--patch);border-radius:20px;padding:18px;position:relative}
 .patch::after{content:"";position:absolute;inset:7px;border:2.5px dashed var(--ink);border-radius:14px;pointer-events:none;opacity:.85}
 .patch>*{position:relative;z-index:1}
-.win-card{width:min(300px,88%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 18px 18px;animation:sewin .45s cubic-bezier(.3,1.6,.5,1)}
-@keyframes sewin{from{transform:scale(.8);opacity:0}}
-.win-card svg{width:132px;height:92px;display:block}
-.win-card h2{font-size:19px;font-weight:900;line-height:1.3;text-wrap:balance}
-.win-card p{font-size:14px;font-weight:700;line-height:1.45;text-wrap:balance}
-.win-stat{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
-.win-stat b{font-family:var(--font-num);font-weight:800;font-size:13px}
-.win-aside{font-size:12px;color:var(--soft)}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-width:160px;height:44px;margin-top:6px;background:var(--yellow);border-radius:999px;
-  padding:0 20px;font-weight:900;font-size:15px;border:2.5px dashed var(--ink);color:var(--ink)}
-.btn:active{transform:scale(.95)}
 
 /* 底部按鈕 */
 .bottom{display:flex;gap:8px;padding:10px 16px max(14px,env(safe-area-inset-bottom))}
-.bottom button{position:relative;flex:1;height:44px;border-radius:999px;font-weight:900;font-size:14px;background:var(--patch);border:2px dashed var(--ink)}
+.bottom button{position:relative;flex:1;min-width:0;height:44px;border-radius:999px;font-weight:900;font-size:14px;background:var(--patch);border:2px solid var(--ink)}
 .bottom button:active{transform:scale(.96)}
-.bottom button.dot::after{content:"";position:absolute;top:-4px;right:10px;width:10px;height:10px;border-radius:50%;background:var(--yellow);border:1.5px dashed var(--ink)}
+.bottom button.dot::after{content:"";position:absolute;top:-4px;right:10px;width:10px;height:10px;border-radius:50%;background:var(--yellow);border:1.5px solid var(--ink)}
 
 /* 面板 */
 .sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(90,58,46,.35)}
@@ -137,21 +151,21 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
 .sheet-head button{padding:5px 14px;border-radius:999px;background:var(--ink);color:var(--patch);font-weight:700;font-size:13px}
 .sheet-scroll{overflow-y:auto;padding:4px 22px 28px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 .list{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;border:2px dashed var(--ink)}
+.row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;border:1.5px solid var(--ink)}
 .badge{flex:0 0 36px;height:36px}
 .badge svg{width:36px;height:36px;display:block}
 .info{flex:1;min-width:0}
 .info b{display:block;font-weight:900;font-size:14px}
 .info b span{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);margin-left:6px}
 .info small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
-.buy{flex:0 0 auto;min-width:76px;padding:6px 10px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:2px dashed var(--ink)}
+.buy{flex:0 0 auto;min-width:76px;padding:6px 10px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:1.5px solid var(--ink)}
 .buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .buy:disabled{background:transparent;color:var(--soft);border-color:var(--soft);cursor:default}
 .buy:not(:disabled):active{transform:scale(.94)}
 h3.sec{font-size:12px;font-weight:900;color:var(--soft);letter-spacing:.1em;margin:16px 0 8px}
 h3.sec:first-child{margin-top:2px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.card{background:var(--patch);border:2px dashed var(--ink);border-radius:16px;padding:10px 12px}
+.card{background:var(--patch);border:1.5px solid var(--ink);border-radius:16px;padding:10px 12px}
 .card b{display:block;font-size:14px;font-weight:900}
 .card b span{font-family:var(--font-num);font-weight:800;font-size:13px;color:var(--soft);margin-left:6px}
 .card small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
@@ -159,12 +173,27 @@ h3.sec:first-child{margin-top:2px}
 .card.off{opacity:.55}
 .card.on{box-shadow:inset 0 0 0 3px var(--pink)}
 .card.stat b{font-family:var(--font-num);font-weight:800;font-size:20px;line-height:1.2}
+/* 圖鑑：硬幣一排一枚，人一格一個 */
+.tabs{display:flex;gap:6px;margin:0 0 12px;position:sticky;top:-4px;z-index:2;background:var(--cloth);padding:4px 0 6px}
+.tabs button{flex:1;height:32px;border-radius:999px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink);font-size:12px;font-weight:900}
+.badge img{width:36px;height:36px;display:block}
+.row.off{opacity:.6}
+.tag{display:inline-block;font-size:10px;font-weight:900;border-radius:999px;padding:0 7px;margin-left:6px;background:var(--cloth);box-shadow:inset 0 0 0 1.5px var(--ink);vertical-align:1px;letter-spacing:.04em}
+.tag.rare,.tag.epic{background:var(--yellow)}
+.tag.curse{background:var(--pink-deep);color:var(--patch)}
+.mile{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;padding:6px 2px}
+.mile i{flex:0 0 46px;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:15px;text-align:center;border-radius:999px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mile.on i{background:var(--yellow)}
+.mile.off{color:var(--soft)}
+.prog{height:6px;border-radius:999px;background:var(--cloth);box-shadow:inset 0 0 0 1.2px var(--ink);overflow:hidden;margin-top:5px}
+.prog i{display:block;height:100%;background:var(--pink)}
+.buy.go{background:var(--yellow)}
 .foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
 .foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:6px 0;white-space:nowrap}
 .lab-row{margin-top:18px}
 /* 無限模式開關（藏在收藏冊最下面，要登入才能開）：開的時候旋鈕會醒來 */
 .switch{position:relative;flex:0 0 auto;width:54px;height:44px;padding:0}
-.switch .track{position:absolute;left:0;top:7px;width:54px;height:30px;border-radius:999px;border:2px dashed var(--ink);background:var(--patch);transition:background .16s}
+.switch .track{position:absolute;left:0;top:7px;width:54px;height:30px;border-radius:999px;border:2px solid var(--ink);background:var(--patch);transition:background .16s}
 .switch .knob{position:absolute;left:4px;top:11px;width:22px;height:22px;border-radius:50%;background:var(--cloth);border:2px solid var(--ink);transition:transform .16s,background .16s}
 .switch .knob svg{width:18px;height:18px;display:block}
 .switch .eye-on{display:none}
@@ -176,13 +205,29 @@ h3.sec:first-child{margin-top:2px}
 .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:8px 16px;border-radius:999px;
   font-size:13px;font-weight:700;max-width:calc(100% - 32px);width:max-content;text-align:center;z-index:10;pointer-events:none}
 .toast[hidden]{display:none}
-@media (max-height:600px){.slot{height:44px;padding:4px 8px}.coins{font-size:28px}}
-@media not all{
-  .sheet-body,.win,.win-card,.bubble,.reel.hit{animation:none}
-  .reel.rattle,.reel.rattle.b{transform:none}
-  .switch .knob,.switch .track{transition:none}
-  .pop{animation-duration:.01s}
-}
+/* [feel][tutorial][start-screen] 聲音鈕、收錢計數、教學提示、開始畫面 */
+.mute{position:absolute;right:8px;top:8px;z-index:1;width:36px;height:36px;border-radius:50%;background:var(--patch);border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.mute svg{width:20px;height:20px;display:block}
+.pay{position:absolute;right:10px;bottom:10px;z-index:1;background:var(--yellow);border:1.5px solid var(--ink);border-radius:999px;padding:1px 12px;font-family:var(--font-num);font-weight:800;font-size:18px;pointer-events:none;font-variant-numeric:tabular-nums}
+.pay[hidden],.coach[hidden],.title[hidden]{display:none}
+.pay.bump{animation:jelly .35s cubic-bezier(.3,1.6,.5,1)}
+.coach{position:absolute;left:10px;right:52px;top:8px;z-index:2;background:var(--patch);border:2px solid var(--ink);border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:center;animation:slide .2s ease-out}
+.coach p{flex:1;font-size:13px;font-weight:700;line-height:1.45}
+.coach p b{display:block;font-size:11px;color:var(--soft);letter-spacing:.08em}
+.coach button{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;padding:8px 2px}
+/* 開始畫面 */
+.title{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(248,239,223,.86)}
+.title-card{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 22px 22px;animation:sewin .45s cubic-bezier(.3,1.6,.5,1)}
+.title-card h1{font-size:30px;font-weight:900;line-height:1.15;letter-spacing:.04em}
+.title-card svg.hero{width:170px;height:118px;display:block}
+.title-card .sub{font-size:13px;color:var(--soft);font-weight:700}
+.big-btn{position:relative;width:100%;height:58px;border-radius:999px;font-weight:900;font-size:18px;background:var(--yellow);border:2.5px dashed var(--ink)}
+.big-btn.alt{background:var(--pink)}
+.big-btn:active{transform:scale(.96)}
+.big-btn .chip{position:absolute;top:-9px;right:18px}
+.title-row{display:flex;gap:8px;width:100%;margin-top:4px}
+.title-row button{flex:1;height:40px;border-radius:999px;background:var(--patch);border:1.5px solid var(--ink);font-weight:900;font-size:13px}
+@media (max-height:600px){.slot{height:44px;padding:4px 8px}.coins{font-size:28px}.title-card{gap:7px;padding:18px}.title-card svg.hero{height:84px}.big-btn{height:50px}}
 </style>
 <script type="importmap">
 {"imports":{
@@ -200,8 +245,8 @@ h3.sec:first-child{margin-top:2px}
         <div class="coins" id="coins" aria-live="off">0</div>
       </div>
       <div class="next">
-        <span class="next-label">下一枚</span>
-        <span class="next-chip"><span id="nextIcon"></span><b id="nextName">賴床幣</b></span>
+        <span class="next-label" id="nextLabel">下一枚</span>
+        <span class="next-chip" id="nextChip"><span id="nextIcon"></span><b id="nextName">賴床幣</b></span>
         <span data-sa-slot></span>
       </div>
     </div>
@@ -212,31 +257,41 @@ h3.sec:first-child{margin-top:2px}
         <div class="pips" id="pips"></div>
       </div>
     </div>
+    <div class="fz" id="fz"><span id="fzLabel">賴床狂熱</span><span class="fz-bar"><i id="fzFill"></i></span><span id="fzN"></span></div>
   </header>
 
   <div class="stage-wrap">
     <div class="stage" id="stage" role="button" tabindex="0" aria-label="點擊檯面投下硬幣">
       <div class="bubble" id="bubble" hidden></div>
       <div class="talk" id="talk" hidden></div>
+      <div class="banner" id="banner" hidden></div>
+      <div class="buffs" id="buffs"></div>
+      <div class="combo" id="combo" hidden></div>
     </div>
-    <div class="win" id="win" hidden>
-      <div class="patch win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
-        <div id="winArt"></div>
-        <h2 id="winTitle">恭喜，你把人推下床了。</h2>
-        <p id="winBody"></p>
-        <div class="win-stat" id="winStat"></div>
-        <button class="btn" id="again">再來一局</button>
-        <div class="win-aside" id="winAside"></div>
-      </div>
-    </div>
+    <!-- [feel][tutorial] -->
+    <div class="pay" id="pay" hidden>+0</div>
+    <button class="mute" id="mute" aria-label="聲音"></button>
+    <div class="coach" id="coach" hidden><p id="coachText"></p><button id="coachSkip">跳過教學</button></div>
   </div>
 
   <nav class="bottom">
     <button id="openUp">升級</button>
+    <button id="openMs">任務</button>
     <button id="openCol">收藏冊</button>
   </nav>
 </div>
 
+<!-- [start-screen] -->
+<div class="title" id="title" hidden>
+  <div class="patch title-card">
+    <div id="titleArt"></div>
+    <h1>棉被推幣機</h1>
+    <div class="sub">點檯面投幣，把打呼的人推下床。</div>
+    <button class="big-btn" id="goTut">新手教學<span class="chip" id="tutChip" hidden>建議先玩</span></button>
+    <button class="big-btn alt" id="goPlay">直接開始玩</button>
+    <div class="title-row"><button id="tUp">升級</button><button id="tCol">收藏冊</button></div>
+  </div>
+</div>
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-body" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="sheet-head"><h2 id="sheetTitle"></h2><button id="closeSheet">關閉</button></div>
@@ -257,12 +312,114 @@ const CLOTH_SH = '#EADCC4', YEL_SH = '#E3B450', PINK_SH = '#D9788E';   // 只用
 const MOUTH = '#B94A63', BLUSH = '#F2879C', TEAR = '#CFE6F4', CAT = '#8C8094', PEACH = '#F5A873';
 
 /* ================= 資料 ================= */
+/* 硬幣定義表。一種硬幣一列：
+   n 名稱、d 說明（棉被怪的口氣，第一次抽到時和圖鑑都用這句）、c 底色、cls 幾何（S 小 / M 一般 / L 大，同一類共用一個 InstancedMesh）、
+   r h m 物理尺寸和重量、v 推下去的價值、mat 物理材質（bouncy / ice / sticky）、
+   tier 稀有度（base / common / uncommon / rare / epic / curse / child；child 只會由別的硬幣變出來）、
+   u 投滿幾枚後開始出現、uw 推下幾個人後開始出現。
+   行為寫成掛鉤：at 秒後呼叫一次 fire(o)（回傳 true 表示硬幣自己消失了）、tick(o, age) 在檯面上每格呼叫、
+   val(o) 自訂價值、collect(o) 掉下去時呼叫。 */
+const CLS = { S: { r: .22, h: .09 }, M: { r: .36, h: .11 }, L: { r: .58, h: .15 } };
+const TIER_NAME = { common: '常見', uncommon: '少見', rare: '稀有', epic: '超稀有', curse: '詛咒', child: '衍生' };
 const TYPES = {
-  normal: { n: '賴床幣', c: YEL,   fg: INK,   r: .36, h: .11, m: 1, v: 1 },
-  big:    { n: '大硬幣', c: PINK,  fg: INK,   r: .58, h: .15, m: 3, v: 5 },
-  bomb:   { n: '炸彈幣', c: INK,   fg: PATCH, r: .36, h: .11, m: 1, v: 1 },
-  magnet: { n: '磁鐵幣', c: PATCH, fg: INK,   r: .36, h: .11, m: 1, v: 1 }
+  normal:   { n: '賴床幣',   d: '最普通的那種。跟你一樣。', c: YEL, tier: 'base' },
+  big:      { n: '大硬幣',   d: '比較大、比較重，推下去值 5 枚。', c: PINK, cls: 'L', m: 3, v: 5, tier: 'common' },
+  bomb:     { n: '炸彈幣',   d: '落地一秒後爆炸，把周圍的東西往前炸。', c: INK, tier: 'uncommon', at: 1.1, fire: o => { explode(o.body.position); return true; } },
+  magnet:   { n: '磁鐵幣',   d: '落地後四秒內，把附近硬幣往檯面邊緣吸。', c: PATCH, tier: 'uncommon', tick: magnetTick },
+  /* --- 物理手感 --- */
+  spring:   { n: '彈簧床幣', d: '會彈。彈到哪我不負責。值 2 枚。', c: PATCH, v: 2, mat: 'bouncy', tier: 'common' },
+  kick:     { n: '踢被子幣', d: '落點那一直排，我一腳踢到底。', c: CLOTH_SH, tier: 'common', u: 10, at: .55,
+              fire: o => { E.kick = simT + .32; E.kickX = o.body.position.x; E.kickZ = o.body.position.z; jelly(); if (inLane(SL, E.kickX, .9)) E.kickSl = simT + .4; } },
+  down:     { n: '羽絨幣',   d: '落地爆開，噴出 5 枚小羽毛幣。枕頭破了啦。', c: CAT, tier: 'common', u: 20, at: .62, fire: burstDown },
+  feather:  { n: '小羽毛幣', d: '羽絨幣噴出來的。很輕，每枚值半枚。', c: PATCH, cls: 'S', m: .4, v: .5, tier: 'child', noLucky: true },
+  coffee:   { n: '咖啡幣',   d: '我被迫清醒 8 秒，推板快將近一倍。之後會更累。', c: CLOTH_SH, tier: 'common', u: 30, at: .55,
+              fire: () => { E.haste = Math.max(E.haste, simT) + 8; setExpr('roll', 1.2); } },
+  hotwater: { n: '熱水袋幣', d: '灌滿水，重八倍，落地會把旁邊的擠開。值 3 枚。', c: PEACH, r: .41, h: .13, m: 8, v: 3, tier: 'common', u: 40, at: .6, fire: o => thud(o, 1.3, 2.4) },
+  silk:     { n: '絲綢幣',   d: '滑得跟你的藉口一樣，一推就溜很遠。值 2 枚。', c: PINK, v: 2, mat: 'ice', tier: 'common', u: 50 },
+  /* --- 檯面效果 --- */
+  alarm:    { n: '鬧鐘幣',   d: '落地一秒後響，整床硬幣嚇到往前跳一步。', c: YEL, v: 2, tier: 'uncommon', u: 60, at: 1.25, fire: ringAlarm },
+  nap:      { n: '補眠幣',   d: '接下來掉下去的 10 枚，價值兩倍。補眠最划算。', c: YEL_SH, tier: 'uncommon', u: 75, at: .55, fire: () => { E.mult += 10; } },
+  sweet:    { n: '好夢幣',   d: '落地直接幫幸運洞補 3 格。', c: PATCH, tier: 'uncommon', u: 90, at: .55, fire: () => { addLucky(3); } },
+  aircon:   { n: '冷氣幣',   d: '冷到我縮起來 3 秒，然後伸一個超大的懶腰。', c: TEAR, tier: 'uncommon', u: 105, at: .55,
+              fire: () => { E.freeze = simT + 3; E.stretch = E.freeze + period() * 1.1; setExpr('flat', 3); } },
+  lamp:     { n: '夜燈幣',   d: '落地後亮 30 秒，這段時間每枚掉下去的都多 1 枚。', c: INK, v: 3, tier: 'uncommon', u: 120 },
+  turnover: { n: '翻身幣',   d: '我翻個身，床墊往中間陷，硬幣滑向幸運洞。', c: PINKD, tier: 'uncommon', u: 135, at: .55, fire: () => { E.funnel = simT + 1.1; jelly(); setExpr('roll', 1.4); } },
+  drool:    { n: '口水幣',   d: '黏在床單上很難推。推得下去值 8 枚。不是我的口水。', c: PATCH, v: 8, mat: 'sticky', ld: .5, tier: 'uncommon', u: 150 },
+  /* --- 稀有 --- */
+  parcel:   { n: '包裹幣',   d: '半夜下單的東西到了。落地變成一個獎品。', c: CLOTH_SH, tier: 'rare', u: 180, at: .62, fire: openParcel },
+  piggy:    { n: '撲滿幣',   d: '在檯面上待越久越值錢，每 6 秒 +1，最多 20 枚。', c: PINK, r: .4, h: .12, m: 1.5, tier: 'epic', u: 200, val: o => Math.min(20, 2 + Math.floor((simT - o.born) / 6)) },
+  tickle:   { n: '癢癢幣',   d: '搔那個人的腳底，他會自己往床邊扭一段。', c: PEACH, tier: 'rare', uw: 2, at: .55, fire: tickleSleeper },
+  grumpy:   { n: '起床氣幣', d: '把我吵醒 8 秒。我推得又快又遠，而且很不爽。', c: PINKD, tier: 'rare', uw: 4, at: .55,
+              fire: () => { E.wake = Math.max(E.wake, simT) + 8; jelly(); say('誰吵我。好，我推，推到你滿意。', 3000); } },
+  seven:    { n: '七七幣',   d: '推下去就送一次拉霸，保證至少兩個一樣。', c: YEL_SH, tier: 'rare', u: 280, collect: () => { rigSpins++; queueSpin(); } },
+  snooze:   { n: '貪睡幣',   d: '再睡 9 分鐘。天上掉 9 枚下來。', c: TEAR, tier: 'rare', u: 300, at: .55, fire: () => { shower += 9; setExpr('joy', 1); } },
+  beanbag:  { n: '懶骨頭幣', d: '超大一顆，躺著不動。推下去值 15 枚。', c: PINKD, cls: 'L', r: .8, h: .2, m: 7, v: 15, tier: 'rare', u: 330, at: .6, fire: o => thud(o, 1.7, 3) },
+  dream:    { n: '發財夢幣', d: '把旁邊最多 6 枚賴床幣變成金幣。醒來還在。', c: CAT, v: 2, tier: 'epic', uw: 6, at: .7, fire: gildNear },
+  gold:     { n: '金幣',     d: '發財夢變出來的，每枚值 4 枚。', c: YEL_SH, v: 4, tier: 'child' },
+  /* --- 詛咒：抽到了還是得投，投哪裡自己想 --- */
+  mom:      { n: '媽媽幣',   d: '「起床了！」附近的硬幣嚇到往回縮。我裝睡。', c: MOUTH, tier: 'curse', u: 165, at: .6, fire: momShout },
+  monday:   { n: '星期一幣', d: '留在檯面上每 4 秒偷你 1 枚，最多 6 枚。推下去還你 10 枚。', c: MOUTH, v: 10, tier: 'curse', u: 240, tick: mondayTick }
 };
+const TYPE_IDS = Object.keys(TYPES);
+TYPE_IDS.forEach((id, i) => {
+  const T = TYPES[id]; T.id = id; T.i = i; T.cls = T.cls || 'M';
+  T.r = T.r || CLS[T.cls].r; T.h = T.h || CLS[T.cls].h; T.m = T.m || 1; T.v = T.v === undefined ? 1 : T.v;
+});
+const DROPPABLE = TYPE_IDS.filter(id => TYPES[id].tier !== 'child');
+/* 睡死的人。sc 體型、m 體重、fr 黏檯面的程度；bl / bs 棉被和縫線的顏色；prop 身上的小東西。
+   推下去的獎勵：coins 枚數，另外可以有 buff（補眠 / 咖啡）、rare（下一枚保證稀有）、prize（縫一個獎品）、shower（灑幣）。
+   每 5 個是一個大魔王（BOSSES）：很重，分兩段，先被我收走棉被（m 變成 m2），再推下床。 */
+const CAST = [
+  { id: 'office',  n: '上班族',     bio: '鬧鐘設了七個，一個都沒聽到。', bl: YEL, bs: YEL_SH, prop: 'tie', sc: 1.2, m: 7, fr: .45, coins: 20,
+    talk: ['老闆，我在路上了……', '再睡九分鐘……', '不是我……是鬧鐘沒響……'], bye: '他去上班了。很好，床又變大了。' },
+  { id: 'student', n: '學生',       bio: '早八的課。他選擇相信教授點名很慢。', bl: TEAR, bs: '#A9CDE3', prop: 'book', sc: 1.05, m: 5.5, fr: .42, coins: 15, buff: 'nap', roll: true,
+    talk: ['教授……我有交……', '這題不會考……', '我只是閉目養神……'], bye: '他去上課了。包包沒拿，算了。' },
+  { id: 'roomie',  n: '室友',       bio: '說好輪流倒垃圾。他輪流的方式是睡著。', bl: PINK, bs: PINKD, prop: 'phones', sc: 1.2, m: 7.5, fr: .47, coins: 15, rare: true,
+    talk: ['垃圾……明天倒……', '那個不是我吃的……', '房租……下週……'], bye: '室友滾下去了。垃圾還在，真感人。' },
+  { id: 'granny',  n: '阿嬤',       bio: '五點就起床了。現在是午覺，不要吵。', bl: PEACH, bs: '#DE9160', hair: '#C9C2CC', prop: 'bun', sc: 1.05, m: 6.5, fr: .52, coins: 15, prize: true,
+    talk: ['吃飽沒……', '穿這樣會冷……', '呷飽睏、睏飽呷……'], bye: '阿嬤自己起來的，還順手把被子摺好了。' },
+  { id: 'rider',   n: '外送員',     bio: '安全帽沒脫就睡了。訂單還在跑。', bl: YEL, bs: YEL_SH, prop: 'helmet', sc: 1.2, m: 8, fr: .45, coins: 20, shower: 8,
+    talk: ['您的餐點到了……', '我在樓下了……', '五顆星……拜託……'], bye: '他醒了，餐點涼了。這單我不負責。' },
+  { id: 'coach',   n: '健身教練',   bio: '叫別人自律的人，睡得比誰都死。', bl: PINKD, bs: PINK_SH, prop: 'dumbbell', sc: 1.36, m: 10, fr: .48, coins: 35,
+    talk: ['再一下……最後一下……', '今天練……休息……', '核心……收緊……'], bye: '教練掉下去了。他說這叫離心訓練。' },
+  { id: 'coder',   n: '夜貓工程師', bio: '凌晨四點才躺下。他說快修好了。', bl: CAT, bs: '#6F6577', prop: 'laptop', sc: 1.2, m: 8.5, fr: .48, coins: 20, buff: 'coffee',
+    talk: ['在我電腦上是好的……', '快修好了……真的……', '再一個小問題……'], bye: '他醒了，第一句話是「誰動了我的電腦」。' },
+  { id: 'catfan',  n: '貓奴',       bio: '貓睡在他身上，所以他不敢動。', bl: PATCH, bs: CLOTH_SH, prop: 'cat', sc: 1.2, m: 9, fr: .48, coins: 20, prizeId: 'cat',
+    talk: ['主子……罐罐在這……', '不要踩我的臉……', '你最可愛……'], bye: '人掉下去了，貓留在床上。貓贏了。' }
+];
+const BOSSES = [
+  { id: 'boss',     n: '老闆', boss: true, bio: '開會遲到的是他，罵人的也是他。', bl: INK, bs: '#8A6A5C', prop: 'tie', sc: 1.5, m: 14, m2: 9, fr: .52, coins: 60, prize: true,
+    talk: ['這個很簡單吧……', '下班前給我……', '我再想一下……'], bye: '老闆下床了。今天全公司準時下班。' },
+  { id: 'landlord', n: '房東', boss: true, bio: '房租漲了，他睡得更好了。', bl: MOUTH, bs: '#8E3049', prop: 'bag', sc: 1.55, m: 15.5, m2: 10, fr: .52, coins: 80, prize: true, rare: true,
+    talk: ['下個月漲兩千……', '押金不退……', '冷氣是你用壞的……'], bye: '房東滾下去了。房租沒有變便宜，但我爽。' }
+];
+const ALL_CAST = CAST.concat(BOSSES);
+const BOSS_EVERY = 5;
+/* 第 k 個人（從 1 算）是誰。每 5 個一個大魔王，其他照順序輪；每 10 個算一圈，一圈比一圈重一點、獎勵多一點。 */
+function castAt(k) {
+  const lap = Math.floor((k - 1) / 10);
+  const def = k % BOSS_EVERY === 0 ? BOSSES[(k / BOSS_EVERY - 1) % BOSSES.length] : CAST[(k - Math.floor(k / BOSS_EVERY) - 1) % CAST.length];
+  return { def, lap, mk: 1 + Math.min(.6, .12 * lap), rk: 1 + .5 * Math.min(6, lap) };
+}
+/* 推下床的人數里程碑：永久的小加成（硬幣的解鎖寫在 TYPES 的 uw） */
+const MILES = [
+  [2, '癢癢幣開始出現'], [4, '起床氣幣開始出現'], [5, '口袋上限 +10'], [6, '發財夢幣開始出現'], [10, '硬幣價值 +10%'],
+  [25, '硬幣回復快 10%'], [50, '特殊硬幣機率 +3%'], [100, '硬幣價值再 +15%']
+];
+/* 任務：同時三個，領完換新的 */
+const MISSIONS = [
+  { k: 'drop', n: 40, r: 15, t: '投出 40 枚硬幣' },
+  { k: 'collect', n: 60, r: 20, t: '推下 60 枚硬幣' },
+  { k: 'combo', n: 6, r: 20, t: '一口氣連掉 6 枚', max: true },
+  { k: 'prize', n: 2, r: 20, t: '推下 2 個獎品' },
+  { k: 'spin', n: 3, r: 15, t: '拉霸 3 次' },
+  { k: 'special', n: 8, r: 20, t: '投出 8 枚特殊硬幣' },
+  { k: 'frenzy', n: 1, r: 25, t: '進入一次賴床狂熱' },
+  { k: 'sleeper', n: 1, r: 30, t: '把 1 個人推下床' },
+  { k: 'lucky', n: 10, r: 15, t: '讓 10 枚硬幣掉進幸運洞' }
+];
+const FZ_NEED = 80, FZ_SEC = 10;
+const COMBO_BONUS = { 3: 1, 5: 2, 8: 3, 12: 5, 16: 8, 20: 12, 30: 20 };
 const UPS = [
   { id: 'regen',   n: '睡得更快', d: '硬幣回復間隔縮短 15%。', base: 30 },
   { id: 'cap',     n: '口袋加深', d: '回復上限 +10 枚。', base: 25 },
@@ -289,25 +446,26 @@ const SYM_SVG = {
   blanket: '<path d="M8,12q0,-3 3,-3h12q3,0 3,3v10q0,3 -3,3h-12q-3,0 -3,-3z"/><path d="M8,15h18"/><path stroke-dasharray="2 3" d="M14,15v10M20,15v10"/>',
   seven:   '<path stroke-width="2.8" d="M11,10h13L16,25"/>'
 };
-const TALK = ['呼……嚕……', '再睡九分鐘……', '老闆，我在路上了……', '不是我……是鬧鐘沒響……', '這個明天再弄……', '不要推……'];
+const TALK = ['呼……嚕……', '不要推……', '這個明天再弄……'];
 const PROGRESS = [
   [1.8, '那個人睡在我的檯面上。你處理一下。'],
   [2.9, '欸，他快掉下去了。我先說，我不會救。'],
   [3.5, '再一下。我假裝沒看到。']
 ];
-const WIN_BODY = ['他醒了。我哄了一整晚，你幾枚硬幣就毀掉。', '全世界只有他起床了。你跟我都還躺著。', '他去上班了。很好，床又變大了。'];
 
 /* ================= 狀態與存檔 ================= */
 const KEY = 'blanket-pusher-save-v1';
 let S;
 function fresh() {
   return { coins: 30, total: 0, drops: 0, up: { regen: 0, cap: 0, value: 0, special: 0, speed: 0 }, col: {},
-    lucky: 0, spins: 0, jack: 0, sincePrize: 0, next: 'normal', wins: 0, lab: false, ts: Date.now() };
+    lucky: 0, spins: 0, jack: 0, sincePrize: 0, next: 'normal', wins: 0, lab: false, ts: Date.now(),
+    /* 12/27 之後加的欄位，舊存檔沒有就用這裡的預設值 */
+    dex: {}, seen: {}, sdex: {}, dry: 0, rdry: 0, newAt: -99, fz: 0, fzN: 0, best: 0, ms: [], msN: 0 };
 }
-const cap = () => 30 + 10 * S.up.cap;
-const regenEvery = () => 4 * Math.pow(.85, S.up.regen);
-const valueMult = () => 1 + .25 * S.up.value;
-const specialChance = () => .12 + .03 * S.up.special;
+const cap = () => 40 + 10 * S.up.cap + (S.wins >= 5 ? 10 : 0);                      /* [pace] 30 → 40 */
+const regenEvery = () => 1.5 * Math.pow(.85, S.up.regen) * (S.wins >= 25 ? .9 : 1);  /* [pace] 4 秒 → 1.5 秒 */
+const valueMult = () => 1 + .25 * S.up.value + (S.wins >= 10 ? .1 : 0) + (S.wins >= 100 ? .15 : 0);
+const specialChance = () => .16 + .03 * S.up.special + (S.wins >= 50 ? .03 : 0) + (roundDrops < 15 ? .12 : 0);   /* [pace] 每個人的前 15 枚特殊幣較多 */
 const period = () => 3.2 / (1 + .1 * S.up.speed);
 const upCost = u => Math.ceil(u.base * Math.pow(1.7, S.up[u.id]));
 function load(data) {
@@ -318,7 +476,12 @@ function load(data) {
   S.col = S.col || {};
   S.wins = S.wins || 0;
   S.lab = !!S.lab;
-  if (!TYPES[S.next]) S.next = 'normal';
+  if (!TYPES[S.next] || TYPES[S.next].tier === 'child') S.next = 'normal';
+  for (const k of ['dex', 'seen', 'sdex']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
+  for (const k of ['dry', 'rdry', 'fz', 'fzN', 'best', 'msN']) S[k] = Number(S[k]) || 0;
+  if (typeof S.newAt !== 'number') S.newAt = -99;
+  S.ms = Array.isArray(S.ms) ? S.ms.filter(m => m && MISSIONS[m.i]).slice(0, 3) : [];
+  fillMissions();
   if (d && S.ts && !S.lab && S.coins < cap()) {
     const n = Math.floor((Date.now() - S.ts) / 1000 / regenEvery());
     if (n > 0) S.coins = Math.min(cap(), S.coins + n);
@@ -334,7 +497,6 @@ const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const REDUCED = false; /* 12/27 放貸站：Reno 鐵則，動畫永遠要跑，不看系統的減少動態設定 */
 const DEBUG = new URLSearchParams(location.search).has('debug');   // 只給自動測試用：開一個 window.__pusher
 
 let toastT, toastOn = false;
@@ -416,15 +578,22 @@ function faceSvg(kind, cx, cy, k, o) {
 const MON_BODY = 'M22,152C8,152 6,128 20,100C36,50 70,30 100,30C130,30 164,50 180,100C194,128 192,152 178,152Z';
 const MON_QUILT = '<path class="quilt" d="M48,62Q78,96 60,148M100,34Q112,90 100,150M152,62Q124,98 142,148"/>';
 const MON_AHOGE = '<path fill="#F6A6B5" d="M96,31C92,16 104,8 110,16C114,22 108,28 102,24"/><path class="stitch thin" d="M96,31C92,16 104,8 110,16C114,22 108,28 102,24"/>';
-function coinSvg(type) {
-  const T = TYPES[type];
-  let mark;
-  if (type === 'normal') mark = '<text x="20" y="27" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="19" fill="' + INK + '">Z</text>';
-  else if (type === 'big') mark = '<text x="20" y="27" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="19" fill="' + INK + '">5</text>';
-  else if (type === 'bomb') mark = '<path d="M11,15l5,3l-5,3M29,15l-5,3l5,3M17,27h6" fill="none" stroke="' + PATCH + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
-  else mark = '<path d="M14,12v8a6,6 0 0 0 12,0v-8" fill="none" stroke="' + INK + '" stroke-width="7.4" stroke-linecap="round"/><path d="M14,12v8a6,6 0 0 0 12,0v-8" fill="none" stroke="' + PINKD + '" stroke-width="4.6" stroke-linecap="round"/><path d="M14,12v2M26,12v2" stroke="' + YEL + '" stroke-width="4.6" stroke-linecap="round"/>';
-  return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.5" fill="' + T.c + '" stroke="' + INK + '" stroke-width="2.4"/>' +
-    (type === 'magnet' ? '' : '<circle cx="20" cy="20" r="13.6" fill="none" stroke="' + T.fg + '" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 3.1"/>') + mark + '</svg>';
+/* HUD 和圖鑑用的硬幣圖示：和檯面上的硬幣是同一份畫法（COIN_ART），畫到小畫布再轉成圖片 */
+const iconCache = {};
+function coinIcon(type) {
+  const key = type || '?';
+  if (!iconCache[key]) {
+    const c = document.createElement('canvas'); c.width = c.height = 112;
+    const g = c.getContext('2d');
+    g.save(); g.beginPath(); g.arc(56, 56, 50, 0, Math.PI * 2); g.clip();
+    g.fillStyle = type ? TYPES[type].c : CLOTH_SH; g.fillRect(0, 0, 112, 112);
+    g.setTransform(50, 0, 0, 50, 56, 56);
+    if (type) COIN_ART[type](g, TYPES[type]); else { ringU(g, .78, INK, .36); glyph(g, '?', 0, .01, .7, INK); }
+    g.restore(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.arc(56, 56, 50, 0, Math.PI * 2); g.stroke();
+    iconCache[key] = c.toDataURL();
+  }
+  return '<img alt="" src="' + iconCache[key] + '">';
 }
 const reelSvg = k => '<svg class="icon" viewBox="0 0 34 34">' + SYM_SVG[k] + '</svg>';
 const UP_ICON = {
@@ -457,15 +626,15 @@ function prizeSvg(id, on) {
     (on ? A.sil('fill="' + A.fill + '"') + A.sil('class="stitch"' + (id === 'remote' ? ' style="stroke:' + PATCH + ';stroke-width:2.2" transform="translate(6.6,6.3) scale(.89)"' : '')) + A.face()
         : A.sil('class="stitch"')) + '</svg>';
 }
-/* 贏的插圖：他醒了坐在地上，棉被披在頭上；我在上面繼續睡 */
-function winArt() {
-  return '<svg viewBox="0 0 132 92" aria-hidden="true">' +
-    '<g transform="translate(18,-34) scale(.48)">' + MON_AHOGE + '<path fill="' + PINK + '" d="' + MON_BODY + '"/>' + MON_QUILT + '<path class="stitch" d="' + MON_BODY + '"/>' + faceSvg('sleep', 100, 112, 1) + '</g>' +
-    '<path class="stitch thin" d="M4,40h124"/>' +
-    '<path d="M70,88Q64,50 90,48Q116,50 110,88Z" fill="' + YEL + '"/><path class="stitch thin" d="M70,88Q64,50 90,48Q116,50 110,88Z"/>' +
-    '<circle cx="90" cy="70" r="12" fill="' + PATCH + '" stroke="' + INK + '" stroke-width="2.2"/>' + faceSvg('calm', 90, 68, .5, { sep: 9, blush: false }) +
-    '<path class="ink" style="stroke-width:2.2" d="M118,52v10M113,57h10"/>' +
-    '<text x="12" y="30" font-family="Baloo 2" font-weight="800" font-size="13" fill="' + INK + '">z</text><text x="22" y="20" font-family="Baloo 2" font-weight="800" font-size="18" fill="' + INK + '">Z</text>' +
+/* 開始畫面的插圖：我在睡，前面躺一排硬幣 */
+function titleArt() {
+  let coinsRow = '';
+  for (const [x, t] of [[30, 'normal'], [66, 'big'], [102, 'normal']]) coinsRow += '<circle cx="' + x + '" cy="88" r="' + (t === 'big' ? 11 : 8.5) + '" fill="' + TYPES[t].c + '" stroke="' + INK + '" stroke-width="2.2"/>' +
+    '<text x="' + x + '" y="' + (t === 'big' ? 93 : 92) + '" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="' + (t === 'big' ? 14 : 11) + '" fill="' + INK + '">' + (t === 'big' ? '5' : 'Z') + '</text>';
+  return '<svg class="hero" viewBox="0 0 132 102" aria-hidden="true">' +
+    '<g transform="translate(18,0) scale(.48)">' + MON_AHOGE + '<path fill="' + PINK + '" d="' + MON_BODY + '"/>' + MON_QUILT + '<path class="stitch" d="' + MON_BODY + '"/>' + faceSvg('sleep', 100, 112, 1) + '</g>' +
+    '<path class="stitch thin" d="M4,74h124"/>' + coinsRow +
+    '<text x="108" y="26" font-family="Baloo 2" font-weight="800" font-size="13" fill="' + INK + '">z</text><text x="117" y="16" font-family="Baloo 2" font-weight="800" font-size="18" fill="' + INK + '">Z</text>' +
     '</svg>';
 }
 
@@ -474,8 +643,15 @@ let renderer, scene, camera, world, DPR = 1, MAXA = 1;
 let pusherBody, pusherMesh, simT = 0, realT = 0, phase = 0, timeScale = 1;
 const coins = [], prizes = [], fx = [], sprites = [];
 const BED_W = 6, FRONT = 4, PUSH_BASE = -3.6, PUSH_AMP = .75, PUSH_TOP = .71;
-const MAX_COINS = 150;                       // 檯面上最多幾枚（物理和 instancing 的上限）
-const MAX_DROP_COINS = 120;                  // 到這個數量就先不給投，棉被怪會抖被子把前排抖下去
+const MAX_COINS = 330;                       // instancing 緩衝區的大小（比檯面上限的最大值再多一點）
+/* 檯面上大約維持幾枚：不是寫死的，是在玩家這台裝置上邊玩邊量出來的（見 adaptLimit）。
+   夠快的手機會一路加到 300；會卡的就往下降，最低 90。量到的結果記在這台裝置上，下次從那裡開始。 */
+const LIMIT_KEY = 'blanket-pusher-limit', LIMIT_MIN = 90, LIMIT_MAX = 300, LIMIT_START = 140;
+let boardLimit = LIMIT_START;
+try { const v = +localStorage.getItem(LIMIT_KEY); if (v >= LIMIT_MIN && v <= LIMIT_MAX) boardLimit = Math.round(v); } catch (e) {}
+/* 只給測試比較用的開關（網址參數）：?seg=10&iters=8&bp=naive&sleep=0 可以切回舊的物理設定 */
+const QS = new URLSearchParams(location.search);
+const OPT = { seg: +QS.get('seg') || 8, iters: +QS.get('iters') || 0, bp: QS.get('bp') || 'sap', sleep: QS.get('sleep') !== '0', fix: QS.has('fix') };
 const VIS_W = 6.8, VIS_BACK = -2.6, VIS_FRONT = FRONT + .12, EDGE_R = .12;   // 看得到的床墊比碰撞盒寬一點，前緣是圓角
 const STEP = 1 / 60;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -598,38 +774,178 @@ function domeGeo(R, H, seg = 28) {
   return g;
 }
 
-/* ---- 硬幣面 ---- */
-function coinFace(type) {
-  const T = TYPES[type], R = T.r;
-  return worldTex(512, 512, 2 * R, 2 * R, g => {
-    g.fillStyle = T.c; g.fillRect(-R, -R, 2 * R, 2 * R);          // 整張塗滿：側面取樣的是外圈
-    const ring = rad => {
-      const per = TAU * rad, n = Math.round(per / .18), u = per / n;
-      seamSmall(g, T.fg); g.setLineDash([u * .5 - .035, u * .5 + .035]);
-      g.beginPath(); g.arc(0, 0, rad, 0, TAU); g.stroke(); g.setLineDash([]);
-    };
-    if (type === 'normal') { ring(R * .8); glyph(g, 'Z', 0, .004, R * .78, INK); }
-    else if (type === 'big') {
-      ring(R * .82); ring(R * .7);
-      glyph(g, '5', 0, .004, R * .74, INK);
-      g.globalAlpha = .7; g.fillStyle = BLUSH;
-      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * R * .42, R * .12, R * .1, R * .065, 0, 0, TAU); g.fill(); }
-      g.globalAlpha = 1;
-    } else if (type === 'bomb') {
-      ring(R * .8);
-      g.strokeStyle = PATCH; g.lineWidth = .05; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(-.19, -.1); g.lineTo(-.07, -.03); g.lineTo(-.19, .04);
-      g.moveTo(.19, -.1); g.lineTo(.07, -.03); g.lineTo(.19, .04);
-      g.moveTo(-.06, .15); g.lineTo(.06, .15); g.stroke();
-    } else {
-      ring(R * .8);
-      const horseshoe = () => { g.beginPath(); g.moveTo(-.11, -.13); g.lineTo(-.11, .01); g.arc(0, .01, .11, Math.PI, 0, true); g.lineTo(.11, -.13); };
-      g.lineCap = 'round';
-      g.strokeStyle = INK; g.lineWidth = .145; horseshoe(); g.stroke();
-      g.strokeStyle = PINKD; g.lineWidth = .094; horseshoe(); g.stroke();
-      g.strokeStyle = YEL; g.beginPath(); g.moveTo(-.11, -.13); g.lineTo(-.11, -.09); g.moveTo(.11, -.13); g.lineTo(.11, -.09); g.stroke();
+/* ---- 硬幣面 ----
+   全部硬幣畫在同一張貼圖上（6×6 格），每枚硬幣用自己的 aCell 去取其中一格。
+   每種的畫法都以「半徑 = 1」為單位，y 向下（俯視時朝玩家）。 */
+const GRID = 6, CELL_M = .035;
+function ringU(g, rad, color, R) {                    // 一圈針腳；R 是這種硬幣的實際半徑，針腳粗細在檯面上才會一致
+  const k = .36 / R, per = TAU * rad, n = Math.max(6, Math.round(per / (.5 * k))), u = per / n, w = .097 * k;
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.setLineDash([Math.max(.001, u * .5 - w), u * .5 + w]);
+  g.beginPath(); g.arc(0, 0, rad, 0, TAU); g.stroke(); g.setLineDash([]);
+}
+function pen(g, color, w) { g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash([]); }
+function poly(g, pts, close) { g.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? g.lineTo(pts[i], pts[i + 1]) : g.moveTo(pts[i], pts[i + 1]); if (close) g.closePath(); }
+function dot(g, x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+function starPath(g, x, y, r, n, inner) {
+  g.beginPath();
+  for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r * inner : r; i ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath();
+}
+const COIN_ART = {
+  normal(g, T) { ringU(g, .8, INK, T.r); glyph(g, 'Z', 0, .01, .78, INK); },
+  big(g, T) {
+    ringU(g, .82, INK, T.r); ringU(g, .7, INK, T.r); glyph(g, '5', 0, .01, .74, INK);
+    g.globalAlpha = .7; g.fillStyle = BLUSH;
+    for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * .42, .12, .1, .065, 0, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+  },
+  bomb(g, T) {
+    ringU(g, .8, PATCH, T.r); pen(g, PATCH, .14);
+    poly(g, [-.53, -.28, -.19, -.08, -.53, .11]); g.stroke(); poly(g, [.53, -.28, .19, -.08, .53, .11]); g.stroke(); poly(g, [-.17, .42, .17, .42]); g.stroke();
+  },
+  magnet(g, T) {
+    ringU(g, .8, INK, T.r);
+    const shoe = () => { g.beginPath(); g.moveTo(-.31, -.36); g.lineTo(-.31, .03); g.arc(0, .03, .31, Math.PI, 0, true); g.lineTo(.31, -.36); };
+    pen(g, INK, .4); shoe(); g.stroke(); pen(g, PINKD, .26); shoe(); g.stroke();
+    pen(g, YEL, .26); poly(g, [-.31, -.36, -.31, -.25]); g.stroke(); poly(g, [.31, -.36, .31, -.25]); g.stroke();
+  },
+  spring(g, T) {
+    ringU(g, .82, INK, T.r);
+    const z = [-.36, .46, .36, .3, -.36, .1, .36, -.1, -.36, -.3, .36, -.46];
+    pen(g, INK, .24); poly(g, z); g.stroke(); pen(g, PINK, .1); poly(g, z); g.stroke();
+  },
+  kick(g, T) {
+    ringU(g, .82, INK, T.r);
+    for (const y of [-.46, -.14, .18]) { const c = [-.34, y, 0, y + .28, .34, y]; pen(g, INK, .24); poly(g, c); g.stroke(); pen(g, PINK, .1); poly(g, c); g.stroke(); }
+  },
+  down(g, T) {
+    ringU(g, .84, PATCH, T.r);
+    for (const [x, y, r] of [[-.27, .14, .27], [.25, .17, .25], [0, -.16, .31]]) { dot(g, x, y, r + .06, INK); }
+    for (const [x, y, r] of [[-.27, .14, .27], [.25, .17, .25], [0, -.16, .31]]) { dot(g, x, y, r, PATCH); }
+  },
+  feather(g, T) {
+    ringU(g, .76, INK, T.r);
+    g.beginPath(); g.moveTo(-.36, .42); g.quadraticCurveTo(-.5, -.36, .38, -.46); g.quadraticCurveTo(.44, .34, -.36, .42); g.closePath();
+    g.fillStyle = PINK; g.fill(); pen(g, INK, .12); g.stroke(); poly(g, [-.46, .52, .16, -.2]); g.stroke();
+  },
+  coffee(g, T) {
+    ringU(g, .82, INK, T.r);
+    pen(g, INK, .11); g.beginPath(); g.arc(.24, .2, .17, -1.3, 1.3); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.moveTo(-.4, -.04); g.lineTo(.26, -.04); g.lineTo(.2, .42); g.quadraticCurveTo(-.07, .52, -.34, .42); g.closePath(); g.fill();
+    pen(g, INK, .08); for (const x of [-.2, .06]) { g.beginPath(); g.moveTo(x, -.2); g.quadraticCurveTo(x + .12, -.32, x, -.44); g.quadraticCurveTo(x - .1, -.52, x, -.6); g.stroke(); }
+  },
+  hotwater(g, T) {
+    ringU(g, .84, INK, T.r);
+    g.fillStyle = PINKD; pen(g, INK, .09);
+    g.beginPath(); g.rect(-.11, -.56, .22, .26); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-.34, -.18); g.quadraticCurveTo(-.34, -.32, -.18, -.32); g.lineTo(.18, -.32); g.quadraticCurveTo(.34, -.32, .34, -.18); g.lineTo(.34, .36);
+    g.quadraticCurveTo(.34, .52, .18, .52); g.lineTo(-.18, .52); g.quadraticCurveTo(-.34, .52, -.34, .36); g.closePath(); g.fill(); g.stroke();
+    pen(g, INK, .07); poly(g, [-.16, -.1, .16, .28]); g.stroke(); poly(g, [.16, -.1, -.16, .28]); g.stroke();
+  },
+  silk(g, T) {
+    ringU(g, .82, PATCH, T.r); pen(g, PATCH, .15);
+    for (const y of [-.12, .22]) { g.beginPath(); g.moveTo(-.5, y + .1); g.bezierCurveTo(-.2, y - .32, .15, y + .34, .5, y - .1); g.stroke(); }
+    g.fillStyle = PATCH; starPath(g, .3, -.44, .2, 4, .3); g.fill();
+  },
+  alarm(g, T) {
+    dot(g, -.45, -.52, .17, INK); dot(g, .45, -.52, .17, INK);
+    dot(g, 0, .04, .6, INK); dot(g, 0, .04, .51, PATCH);
+    pen(g, INK, .11); poly(g, [0, -.3, 0, .04, .24, .16]); g.stroke();
+  },
+  nap(g, T) { ringU(g, .84, INK, T.r); ringU(g, .7, INK, T.r); glyph(g, '×2', 0, .01, .5, INK); },
+  sweet(g, T) {
+    ringU(g, .84, INK, T.r);
+    g.fillStyle = YEL; pen(g, INK, .07); g.beginPath(); g.roundRect(-.46, -.42, .92, .84, .18); g.fill(); g.stroke();
+    glyph(g, 'Z', 0, .01, .46, INK);
+  },
+  aircon(g, T) {
+    ringU(g, .84, INK, T.r); pen(g, INK, .12);
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3 + Math.PI / 2, c = Math.cos(a), s2 = Math.sin(a);
+      poly(g, [-c * .52, -s2 * .52, c * .52, s2 * .52]); g.stroke();
+      for (const d of [-1, 1]) { const px = c * .34 * d, py = s2 * .34 * d; poly(g, [px - s2 * .14 + c * .12 * d, py + c * .14 + s2 * .12 * d, px, py, px + s2 * .14 + c * .12 * d, py - c * .14 + s2 * .12 * d]); g.stroke(); }
     }
+  },
+  lamp(g, T) {
+    ringU(g, .84, YEL, T.r);
+    dot(g, -.06, .02, .44, YEL); dot(g, .14, -.1, .38, INK);
+    g.fillStyle = YEL; starPath(g, .36, -.36, .2, 4, .32); g.fill(); dot(g, .44, .3, .06, YEL);
+  },
+  turnover(g, T) {
+    ringU(g, .84, PATCH, T.r); pen(g, PATCH, .14);
+    for (const f of [0, Math.PI]) {
+      g.beginPath(); g.arc(0, 0, .42, f + .5, f + 2.5); g.stroke();
+      const a = f + 2.5, x = Math.cos(a) * .42, y = Math.sin(a) * .42, t = a + Math.PI / 2;
+      g.fillStyle = PATCH; g.beginPath(); g.moveTo(x + Math.cos(t) * .26, y + Math.sin(t) * .26); g.lineTo(x + Math.cos(a) * .2, y + Math.sin(a) * .2); g.lineTo(x - Math.cos(a) * .2, y - Math.sin(a) * .2); g.closePath(); g.fill();
+    }
+  },
+  drool(g, T) {
+    ringU(g, .84, INK, T.r);
+    g.beginPath(); g.moveTo(0, -.58); g.bezierCurveTo(.12, -.3, .4, -.02, .4, .2); g.arc(0, .2, .4, 0, Math.PI); g.bezierCurveTo(-.4, -.02, -.12, -.3, 0, -.58); g.closePath();
+    g.fillStyle = '#A9D3EC'; g.fill(); pen(g, INK, .1); g.stroke();
+    pen(g, PATCH, .09); g.beginPath(); g.arc(0, .2, .24, 2.2, 3); g.stroke();
+  },
+  parcel(g, T) {
+    pen(g, INK, .34); poly(g, [-1.1, 0, 1.1, 0]); g.stroke(); poly(g, [0, -1.1, 0, 1.1]); g.stroke();
+    pen(g, PINKD, .22); poly(g, [-1.1, 0, 1.1, 0]); g.stroke(); poly(g, [0, -1.1, 0, 1.1]); g.stroke();
+    for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * .2, -.2, .2, .13, sx * .7, 0, TAU); g.fillStyle = PINKD; g.fill(); pen(g, INK, .07); g.stroke(); }
+    dot(g, 0, 0, .16, INK); dot(g, 0, 0, .1, PINKD);
+  },
+  piggy(g, T) {
+    ringU(g, .86, INK, T.r);
+    pen(g, INK, .1); poly(g, [-.16, -.6, .16, -.6]); g.stroke();
+    dot(g, -.4, -.26, .08, INK); dot(g, .4, -.26, .08, INK);
+    g.beginPath(); g.ellipse(0, .16, .36, .26, 0, 0, TAU); g.fillStyle = PINKD; g.fill(); pen(g, INK, .08); g.stroke();
+    g.fillStyle = INK; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * .13, .16, .06, .1, 0, 0, TAU); g.fill(); }
+  },
+  tickle(g, T) {
+    ringU(g, .84, INK, T.r); pen(g, INK, .12);
+    for (const y of [-.32, 0, .32]) { g.beginPath(); g.moveTo(-.48, y); g.bezierCurveTo(-.3, y - .26, -.18, y + .26, 0, y); g.bezierCurveTo(.18, y - .26, .3, y + .26, .48, y); g.stroke(); }
+  },
+  grumpy(g, T) {
+    ringU(g, .86, PATCH, T.r);
+    faceCanvas(g, 'frown', 0, -.02, .0125, { sep: 26, blush: false, lw: 2.6 });
+    pen(g, PATCH, .09); for (const [a, b, c, d] of [[.4, -.62, .52, -.5], [.64, -.62, .52, -.5], [.4, -.38, .52, -.5], [.64, -.38, .52, -.5]]) { poly(g, [a, b, (a + c) / 2, (b + d) / 2]); g.stroke(); }
+  },
+  seven(g, T) { ringU(g, .84, INK, T.r); ringU(g, .7, INK, T.r); glyph(g, '7', 0, .01, .7, MOUTH); },
+  snooze(g, T) { ringU(g, .84, INK, T.r); glyph(g, '+9', 0, .01, .52, INK); },
+  beanbag(g, T) { ringU(g, .86, PATCH, T.r); ringU(g, .76, PATCH, T.r); faceCanvas(g, 'sleep', 0, -.06, .0115, { sep: 26, lw: 2.2 }); },
+  dream(g, T) {
+    ringU(g, .84, YEL, T.r);
+    starPath(g, 0, .02, .5, 5, .46); g.fillStyle = YEL; g.fill(); pen(g, INK, .07); g.stroke();
+    dot(g, -.5, -.42, .07, PATCH); dot(g, .52, .34, .06, PATCH);
+  },
+  gold(g, T) { ringU(g, .82, PATCH, T.r); starPath(g, 0, .02, .46, 5, .46); g.fillStyle = PATCH; g.fill(); pen(g, INK, .08); g.stroke(); },
+  mom(g, T) {
+    ringU(g, .86, PATCH, T.r);
+    for (const x of [-.32, 0, .32]) dot(g, x, -.62 + Math.abs(x) * .25, .13, PINK);
+    pen(g, PATCH, .14); poly(g, [-.5, -.34, -.14, -.16]); g.stroke(); poly(g, [.5, -.34, .14, -.16]); g.stroke();
+    dot(g, -.3, .02, .08, PATCH); dot(g, .3, .02, .08, PATCH);
+    g.beginPath(); g.ellipse(0, .38, .24, .17, 0, 0, TAU); g.fillStyle = PATCH; g.fill();
+  },
+  monday(g, T) {
+    ringU(g, .86, PATCH, T.r);
+    g.fillStyle = PATCH; g.beginPath(); g.roundRect(-.44, -.4, .88, .84, .12); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.roundRect(-.44, -.4, .88, .26, [.12, .12, 0, 0]); g.fill();
+    dot(g, -.2, -.42, .07, PATCH); dot(g, .2, -.42, .07, PATCH);
+    pen(g, INK, .15); poly(g, [-.24, .15, .24, .15]); g.stroke();
+  }
+};
+let atlasTex;
+function buildAtlas() {
+  atlasTex = tex(2048, 2048, (g, w) => {
+    const cs = w / GRID, k = cs * (1 - 2 * CELL_M) / 2;
+    TYPE_IDS.forEach((id, i) => {
+      const T = TYPES[id], cx = (i % GRID + .5) * cs, cy = (Math.floor(i / GRID) + .5) * cs;
+      g.save(); g.beginPath(); g.rect(cx - cs / 2, cy - cs / 2, cs, cs); g.clip();
+      g.fillStyle = T.c; g.fillRect(cx - cs / 2, cy - cs / 2, cs, cs);       // 整格塗滿：側面取樣的是外圈
+      g.setTransform(k, 0, 0, k, cx, cy); g.globalAlpha = 1;
+      COIN_ART[id](g, T);
+      g.restore(); g.setTransform(1, 0, 0, 1, 0, 0);
+    });
   });
+  /* 每種硬幣在貼圖上的位置（CanvasTexture 上下顛倒，所以 v 從底部算） */
+  TYPE_IDS.forEach((id, i) => { TYPES[id].cell = [(i % GRID + CELL_M) / GRID, 1 - (Math.floor(i / GRID) + 1 - CELL_M) / GRID]; });
 }
 
 /* ---- 棉被怪：靠在檯面後面的一大坨（只是畫面，碰撞盒還是原本那塊後擋板） ---- */
@@ -679,11 +995,11 @@ function setExpr(k, sec) { tempExpr = k; tempUntil = realT + sec; }
 function updateExpr() {
   let want = 'sleep';
   if (tempExpr && realT < tempUntil) want = tempExpr;
-  else { tempExpr = null; if (shower > 0) want = 'joy'; else if (realT - lastDropT > 20 && roundState === 'play') want = 'drool'; }
+  else { tempExpr = null; if (shower > 0 || frenzyOn()) want = 'joy'; else if (simT < E.wake) want = 'frown'; else if (realT - lastDropT > 20 && roundState === 'play') want = 'drool'; }
   if (want === 'drool' && !droolSaid) { droolSaid = true; say('你也睡著了嗎。那我繼續。'); }
   if (want !== curExpr) { curExpr = want; moundTex.userData.redraw(); snot.visible = want === 'sleep'; }
 }
-function jelly() { if (!REDUCED) jellyT = realT; }
+function jelly() { jellyT = realT; }
 
 /* ---- 漂浮的 z Z Z、驚嘆號 ---- */
 let zTex = {};
@@ -705,7 +1021,7 @@ function floatSprite(kind, pos, size, delay) {
   const mat = new THREE.SpriteMaterial({ map: zTex[kind], transparent: true, depthTest: false, depthWrite: false });
   const spr = new THREE.Sprite(mat); spr.renderOrder = 10; spr.visible = false;
   spr.position.copy(pos); spr.scale.setScalar(size); scene.add(spr);
-  sprites.push({ spr, kind, t: -(delay || 0), size, x0: pos.x, y0: pos.y, life: kind === 'bang' ? .7 : (REDUCED ? 1.2 : 1.6) });
+  sprites.push({ spr, kind, t: -(delay || 0), size, x0: pos.x, y0: pos.y, life: kind === 'bang' ? .7 : 1.6 });
 }
 function updateSprites(dt) {
   for (let i = sprites.length - 1; i >= 0; i--) {
@@ -714,7 +1030,7 @@ function updateSprites(dt) {
     const u = s.t / s.life, m = s.spr.material;
     s.spr.visible = true;
     if (s.kind === 'bang') { const k = Math.min(1, s.t / .12); s.spr.scale.setScalar(s.size * (s.pop ? Math.max(0, 1 - s.pop * 8) : k)); }
-    else if (!REDUCED) {
+    else {
       s.spr.position.x = s.x0 + .25 * u; s.spr.position.y = s.y0 + .9 * u; m.rotation = -.21 * u;
       m.opacity = s.t > s.life - .5 ? Math.max(0, (s.life - s.t) / .5) : 1;
     }
@@ -757,7 +1073,8 @@ function putShadow(p, rx, rz, yaw) {
 
 /* ================= 場景 ================= */
 const coinMesh = {};
-let luckyFlash, luckyFlashT = -9, chevrons, sleeperMat, tableMat, wallMat;
+let luckyFlash, luckyFlashT = -9, chevrons, sleeperMat, tableMat, wallMat, sleeperCM, coinShader;
+const PM = {};                               // 物理材質：coin 一般硬幣、push 推板、bouncy / ice / sticky 特殊硬幣
 function initScene() {
   const st = $('stage');
   DPR = Math.min(devicePixelRatio || 1, 2);
@@ -770,13 +1087,19 @@ function initScene() {
   camera = new THREE.PerspectiveCamera(40, 1, 1, 100);
 
   world = new CANNON.World({ gravity: new CANNON.Vec3(0, -22, 0) });
-  world.broadphase = new CANNON.SAPBroadphase(world);
+  world.broadphase = OPT.bp === 'naive' ? new CANNON.NaiveBroadphase() : new CANNON.SAPBroadphase(world);
   world.allowSleep = true; world.solver.iterations = 8;
+  if (!QS.has('slowcc')) installCoinContacts();
   world.defaultContactMaterial.friction = .28; world.defaultContactMaterial.restitution = .03;
   /* 睡著的人比較黏檯面，但不會卡牆 */
   sleeperMat = new CANNON.Material('sleeper'); tableMat = new CANNON.Material('table'); wallMat = new CANNON.Material('wall');
-  world.addContactMaterial(new CANNON.ContactMaterial(sleeperMat, tableMat, { friction: SLEEPER_FRICTION, restitution: 0 }));
+  sleeperCM = new CANNON.ContactMaterial(sleeperMat, tableMat, { friction: .45, restitution: 0 });   // 摩擦跟著現在是誰在睡而改
+  world.addContactMaterial(sleeperCM);
   world.addContactMaterial(new CANNON.ContactMaterial(sleeperMat, wallMat, { friction: 0, restitution: 0 }));
+  /* 特殊硬幣的手感：彈簧床幣會彈、絲綢幣很滑、口水幣很黏。沒列到的組合一律用預設值（和原本一樣）。 */
+  for (const k of ['coin', 'push', 'bouncy', 'ice', 'sticky']) PM[k] = new CANNON.Material(k);
+  const feel = { bouncy: { friction: .3, restitution: .72 }, ice: { friction: .01, restitution: .05 }, sticky: { friction: 3, restitution: 0 } };
+  for (const k in feel) for (const other of [PM.coin, PM.push, PM.bouncy, PM.ice, PM.sticky, tableMat, wallMat, sleeperMat]) world.addContactMaterial(new CANNON.ContactMaterial(PM[k], other, feel[k]));
 
 
   const stat = (hx, hy, hz, x, y, z, material) => {
@@ -786,7 +1109,7 @@ function initScene() {
   /* 碰撞盒和原版一樣：床墊、兩面高牆、把推板上的硬幣刮下來的後擋板。牆和後擋板看不見。 */
   stat(BED_W / 2, .5, 4, 0, -.5, 0, tableMat);
   stat(.25, 3, 4.5, -BED_W / 2 - .25, 2, 0, wallMat); stat(.25, 3, 4.5, BED_W / 2 + .25, 2, 0, wallMat);
-  stat(BED_W / 2, 1.6, .5, 0, .72 + 1.6, -2.5);
+  stat(BED_W / 2, 1.6, .5, 0, .72 + 1.6, -2.5, PM.push);
 
   /* 床墊：奶油色的布，菱格壓痕，三邊針腳，前緣中間縫了一塊黃色的幸運補丁 */
   const bedD = VIS_FRONT - VIS_BACK, bedZ = (VIS_FRONT + VIS_BACK) / 2;
@@ -845,7 +1168,7 @@ function initScene() {
   buildMound(3.5);
 
   /* 推板：牠從下巴底下推出來的被角 */
-  pusherBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, shape: new CANNON.Box(new CANNON.Vec3(BED_W / 2, .35, 2.5)), position: new CANNON.Vec3(0, .36, PUSH_BASE) });
+  pusherBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, shape: new CANNON.Box(new CANNON.Vec3(BED_W / 2, .35, 2.5)), position: new CANNON.Vec3(0, .36, PUSH_BASE), material: PM.push });
   world.addBody(pusherBody);
   const slabTop = worldTex(1024, 1024, faceLen(5.98, .12), faceLen(5, .12), g => {
     g.fillStyle = PINK; g.fillRect(-4, -4, 8, 8);
@@ -858,10 +1181,19 @@ function initScene() {
   pusherMesh = withOutline(new THREE.Mesh(new RoundedBoxGeometry(5.98, .7, 5, 4, .12), [slabSide, slabSide, mapped(slabTop), slabSide, hemM, slabSide]));
   pusherMesh.position.set(0, .36, PUSH_BASE); scene.add(pusherMesh);
 
-  /* 硬幣：每種一個 InstancedMesh，外框線共用同一份矩陣 */
-  for (const k in TYPES) {
-    const T = TYPES[k];
-    const im = new THREE.InstancedMesh(coinGeo(T.r, T.h + .03), new THREE.MeshBasicMaterial({ map: coinFace(k), vertexColors: true }), MAX_COINS + 10);
+  /* 硬幣：不管幾種，只有三個 InstancedMesh（小 / 一般 / 大），共用一張貼圖；每枚用 aCell 指到自己那一格。
+     外框線共用同一份矩陣。 */
+  buildAtlas();
+  coinShader = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true });
+  coinShader.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec2 aCell;\n' + sh.vertexShader.replace('#include <uv_vertex>',
+      '#include <uv_vertex>\n\tvMapUv = aCell + vMapUv * ' + ((1 - 2 * CELL_M) / GRID).toFixed(6) + ';');
+  };
+  for (const k in CLS) {
+    const geo = coinGeo(CLS[k].r, CLS[k].h + .03);
+    const cell = new THREE.InstancedBufferAttribute(new Float32Array((MAX_COINS + 10) * 2), 2); cell.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aCell', cell);
+    const im = new THREE.InstancedMesh(geo, coinShader, MAX_COINS + 10);
     im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(im); withOutline(im); coinMesh[k] = im;
   }
@@ -915,15 +1247,78 @@ function resize() {
 }
 
 /* ================= 物件 ================= */
+/* 碰撞用的形狀：八邊形柱就夠了（畫出來的硬幣還是圓的），同一種硬幣共用一個形狀 */
+const shapeCache = {};
+function coinShape(T) {
+  if (!shapeCache[T.id]) { const sh = shapeCache[T.id] = new CANNON.Cylinder(T.r, T.r, T.h, OPT.seg); sh.coinR = T.r; sh.coinH = T.h; }
+  return shapeCache[T.id];
+}
+/* 硬幣碰硬幣的捷徑。cannon-es 把硬幣當成一般的凸多面體來算，一對要花幾十微秒，檯面上兩百枚時九成的時間都花在這裡。
+   兩枚都差不多平躺（傾斜 10 度內）的時候，其實就是兩個圓盤：
+   並排 → 一個水平的接觸點（真的圓，不是八邊形）；疊著 → 重疊的那塊「透鏡形」上取四個點、法線朝上。
+   歪得比較厲害的（斜靠在別的硬幣邊上）照舊交給原本的演算法。 */
+function installCoinContacts() {
+  const NP = world.narrowphase, generic = NP.convexConvex, COS = Math.cos(10 * Math.PI / 180);
+  const up = new CANNON.Vec3(0, 1, 0), ui = new CANNON.Vec3(), uj = new CANNON.Vec3();
+  NP.fast = 0; NP.slow = 0; NP.cull = 0;
+  NP.convexConvex = function (si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb) {
+    const ri = si.coinR, rj = sj.coinR;
+    if (!ri || !rj) return generic.call(this, si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb);
+    const dx = xj.x - xi.x, dz = xj.z - xi.z, dy = xj.y - xi.y, d2 = dx * dx + dz * dz, R = ri + rj;
+    const hh = (si.coinH + sj.coinH) / 2;
+    if (d2 + dy * dy > R * R + hh * hh) return false;             // 連外接球都碰不到
+    qi.vmult(up, ui); qj.vmult(up, uj);
+    if (Math.abs(ui.y) < COS || Math.abs(uj.y) < COS) {
+      /* 歪的：先用兩枚硬幣各自的軸當分離軸試一下（真正的圓柱投影，幾個內積而已），分得開就不用進昂貴的演算法 */
+      const c = ui.x * uj.x + ui.y * uj.y + ui.z * uj.z, sn = Math.sqrt(Math.max(0, 1 - c * c)), ac = Math.abs(c);
+      if (Math.abs(dx * ui.x + dy * ui.y + dz * ui.z) > si.coinH / 2 + rj * sn + sj.coinH / 2 * ac ||
+          Math.abs(dx * uj.x + dy * uj.y + dz * uj.z) > sj.coinH / 2 + ri * sn + si.coinH / 2 * ac) { NP.cull++; return false; }
+      NP.slow++; return generic.call(this, si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb);
+    }
+    NP.fast++;
+    const penV = hh - Math.abs(dy), d = Math.sqrt(d2), penH = R - d;
+    if (penV <= 0 || penH <= 0) return false;
+    if (justTest) return true;
+    if (penH < penV && d > 1e-4) {                                // 並排：一個點
+      const nx = dx / d, nz = dz / d, ym = (Math.max(xi.y - si.coinH / 2, xj.y - sj.coinH / 2) + Math.min(xi.y + si.coinH / 2, xj.y + sj.coinH / 2)) / 2;
+      const c = this.createContactEquation(bi, bj, si, sj, rsi, rsj);
+      c.ni.set(nx, 0, nz); c.ri.set(nx * ri, ym - xi.y, nz * ri); c.rj.set(-nx * rj, ym - xj.y, -nz * rj);
+      c.ri.x += xi.x - bi.position.x; c.ri.y += xi.y - bi.position.y; c.ri.z += xi.z - bi.position.z;
+      c.rj.x += xj.x - bj.position.x; c.rj.y += xj.y - bj.position.y; c.rj.z += xj.z - bj.position.z;
+      this.result.push(c); this.createFrictionEquationsFromContact(c, this.frictionResult);
+      return;
+    }
+    /* 疊著：在兩個圓重疊的區域取四個點 */
+    const ny = dy >= 0 ? 1 : -1, ex = d > 1e-4 ? dx / d : 1, ez = d > 1e-4 ? dz / d : 0;
+    let cx, cz, a, bq;                                            // 以 (cx,cz) 為中心，沿 e 方向半長 a、垂直方向半長 bq
+    if (d + rj <= ri) { cx = xj.x; cz = xj.z; a = bq = rj; }      // j 整個在 i 裡面
+    else if (d + ri <= rj) { cx = xi.x; cz = xi.z; a = bq = ri; }
+    else {
+      const x0 = (d2 + ri * ri - rj * rj) / (2 * d), lo = d - rj, hi = ri, m = (lo + hi) / 2;
+      cx = xi.x + ex * m; cz = xi.z + ez * m; a = (hi - lo) / 2; bq = Math.sqrt(Math.max(0, ri * ri - x0 * x0));
+    }
+    for (let k = 0; k < 4; k++) {
+      const px = cx + (k === 0 ? ex * a : k === 1 ? -ex * a : k === 2 ? -ez * bq : ez * bq), pz = cz + (k === 0 ? ez * a : k === 1 ? -ez * a : k === 2 ? ex * bq : -ex * bq);
+      const c = this.createContactEquation(bi, bj, si, sj, rsi, rsj);
+      c.ni.set(0, ny, 0);
+      c.ri.set(px - bi.position.x, xi.y + ny * si.coinH / 2 - bi.position.y, pz - bi.position.z);
+      c.rj.set(px - bj.position.x, xj.y - ny * sj.coinH / 2 - bj.position.y, pz - bj.position.z);
+      this.result.push(c); this.createFrictionEquationsFromContact(c, this.frictionResult);
+    }
+  };
+}
 function spawnCoin(type, x, y, z, flat) {
+  if (coins.length >= MAX_COINS + 8) return null;       // instancing 的上限，保險用
   const T = TYPES[type];
-  const body = new CANNON.Body({ mass: T.m, shape: new CANNON.Cylinder(T.r, T.r, T.h, 10), position: new CANNON.Vec3(x, y, z), angularDamping: .45, linearDamping: .05 });
+  const body = new CANNON.Body({ mass: T.m, shape: coinShape(T), position: new CANNON.Vec3(x, y, z), material: PM[T.mat || 'coin'], angularDamping: .45, linearDamping: T.ld || .05 });
   if (!flat) body.quaternion.setFromEuler(rand(-.25, .25), rand(0, 6.28), rand(-.25, .25));
-  body.allowSleep = true; body.sleepSpeedLimit = .22; body.sleepTimeLimit = .6;
+  body.allowSleep = true; body.sleepSpeedLimit = OPT.sleep ? .3 : .22; body.sleepTimeLimit = OPT.sleep ? .4 : .6;
   world.addBody(body);
   /* 畫的時候不跟著硬幣自轉，只留一點固定的歪斜：Z 永遠是正的，又不會整排一模一樣 */
   const yaw = new THREE.Quaternion().setFromAxisAngle(UP, rand(-.3, .3));
-  coins.push({ body, type, born: simT, done: false, landed: flat, sq: -9, yaw });
+  const o = { body, type, born: simT, done: false, landed: flat, sq: -9, yaw, n: 0, t2: simT };
+  coins.push(o);
+  return o;
 }
 
 /* 獎品：每個都有臉，畫在頂面（鏡頭從上面看）。fall = 掉下去那一刻的臉 */
@@ -995,12 +1390,13 @@ function prizeMesh(id) {
   }
   return { g, shape, sr, top };
 }
-function spawnPrize(x, y, z) {
+function spawnPrize(x, y, z, id) {
   let tot = 0; PRIZES.forEach(p => tot += p.w);
   let r = Math.random() * tot, def = PRIZES[0];
   for (const p of PRIZES) { r -= p.w; if (r <= 0) { def = p; break; } }
+  if (id) def = PRIZES.find(p => p.id === id) || def;
   const { g, shape, sr, top } = prizeMesh(def.id);
-  const body = new CANNON.Body({ mass: 4, shape, position: new CANNON.Vec3(x, y, z), angularDamping: .5, linearDamping: .05 });
+  const body = new CANNON.Body({ mass: 4, shape, position: new CANNON.Vec3(x, y, z), material: PM.coin, angularDamping: .5, linearDamping: .05 });
   body.allowSleep = true; body.sleepSpeedLimit = .22; body.sleepTimeLimit = .6;
   world.addBody(body); g.position.set(x, y, z); scene.add(g);
   prizes.push({ body, mesh: g, def, sr, top, fell: false });
@@ -1038,7 +1434,7 @@ function explode(p) {
   const star = new THREE.Mesh(FXGEO.star, basic(YEL, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   star.position.set(p.x, (p.z < pusherBody.position.z + 2.5 ? PUSH_TOP : 0) + .008, p.z); scene.add(star);
   fx.push({ kind: 'star', m: star, t: 0, life: .21 });
-  setExpr('frown', 1.2); toast('誰把炸彈放在床上。');
+  setExpr('frown', 1.2); toast('誰把炸彈放在床上。'); FEEL.boom();   /* [feel] */
 }
 function puffs(x, y, z, n) {
   if (!FXGEO.puff) { FXGEO.puff = new THREE.SphereGeometry(1, 14, 10); FXGEO.puffM = basic(PATCH); }
@@ -1061,23 +1457,33 @@ function updateFx(dt) {
   }
 }
 
-/* ================= 睡著的人（推下床就贏） ================= */
-const SLEEPER_SCALE = 1.2;                    // 畫面和碰撞盒一起放大，手機上才看得出是個人
-const SLEEPER_FRICTION = .45, SLEEPER_MASS = 7, SLEEPER_HX = .8 * SLEEPER_SCALE, SLEEPER_HY = .22 * SLEEPER_SCALE, SLEEPER_HZ = .33 * SLEEPER_SCALE;
+/* ================= 睡死的人（推下床不會結束：歡呼一下，換下一個掉下來） ================= */
 const talkPos = new THREE.Vector3(); let talkFixed = false;
 let SL = null, roundState = 'play', roundDrops = 0, roundT = 0, roundLab = false, winAt = 0, talkAt = 16, talkUntil = 0;
+let labK = 0, pushed = 0;                     // 無限模式推下去的不算人數，但還是要輪到下一個；pushed 是這次開啟後推下去幾個
+const sleeperK = () => S.wins + labK + 1;     // 現在檯面上的是第幾個人
+const slTexCache = {};
 function headTex(kind) {
   /* 頭是側躺著看的：額頭朝左（-x），所以把臉轉 90 度 */
-  return worldTex(256, 256, .54, .54, g => {
+  return slTexCache['h' + kind] || (slTexCache['h' + kind] = worldTex(256, 256, .54, .54, g => {
     g.fillStyle = PATCH; g.fillRect(-1, -1, 2, 2);
     g.translate(.035, 0); g.rotate(-Math.PI / 2);
     faceCanvas(g, kind, 0, -.02, .0068, { sep: 15, blush: 9, lw: 1.5 });
-  });
+  }));
 }
-function buildSleeper() {
+function blanketTex(def) {
+  return slTexCache[def.id] || (slTexCache[def.id] = worldTex(256, 256, faceLen(1.04, .15), faceLen(.68, .15), c => {
+    c.fillStyle = def.bl; c.fillRect(-1, -1, 2, 2);
+    stitch(c, .03, def.bs, .08, .1); c.beginPath(); c.moveTo(-.14, -.25); c.lineTo(-.14, .25); c.moveTo(.18, -.25); c.lineTo(.18, .25); c.moveTo(-.4, 0); c.lineTo(.42, 0); c.stroke();
+    seamSmall(c, def.bl === INK ? PATCH : INK); rr(c, -.42, -.25, .84, .5, .1); c.stroke(); c.setLineDash([]);
+  }));
+}
+/* 每個人都是同一組零件：枕頭、頭、頭髮、小棉被，加一個小東西（prop）。換顏色和大小就是另一個人。 */
+function buildSleeper(k) {
+  const C = castAt(k), def = C.def, sc = def.sc;
   const outer = new THREE.Group(), g = new THREE.Group(), o = -.22;   // 原點在身體中心，o 是檯面（放大前的座標）
-  g.scale.setScalar(SLEEPER_SCALE); outer.add(g);
-  const cream = basic(PATCH), shade = basic(CLOTH_SH);
+  g.scale.setScalar(sc); outer.add(g);
+  const cream = basic(PATCH), shade = basic(CLOTH_SH), hairM = basic(def.hair || INK);
   const pillow = withOutline(new THREE.Mesh(new RoundedBoxGeometry(.62, .14, .6, 3, .07), [shade, shade, cream, shade, shade, shade]));
   pillow.position.set(-.5, o + .07, 0); g.add(pillow);
   /* 身體和手腳平常蓋在棉被下，掉下去才露出來 */
@@ -1096,46 +1502,102 @@ function buildSleeper() {
   const texSleep = headTex('sleep'), texAwake = headTex('awake');
   const headM = mapped(texSleep);
   const head = withOutline(new THREE.Mesh(hg, headM)); head.position.set(-.49, o + .35, 0); g.add(head);
-  const hair = withOutline(new THREE.Mesh(new THREE.SphereGeometry(.287, 20, 10, 0, TAU, 0, 1.2), basic(INK)));
+  const helmet = def.prop === 'helmet';
+  const hair = withOutline(new THREE.Mesh(new THREE.SphereGeometry(helmet ? .31 : .287, 20, 10, 0, TAU, 0, helmet ? 1.5 : 1.2), helmet ? basic(PINKD) : hairM));
   hair.rotation.z = Math.PI / 2 - .2; hair.position.copy(head.position); g.add(hair);
-  const lick = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), basic(INK)); lick.position.set(-.76, o + .52, .05); g.add(lick);
-  /* 黃色小棉被 */
-  const btex = worldTex(256, 256, faceLen(1.04, .15), faceLen(.68, .15), c => {
-    c.fillStyle = YEL; c.fillRect(-1, -1, 2, 2);
-    stitch(c, .03, YEL_SH, .08, .1); c.beginPath(); c.moveTo(-.14, -.25); c.lineTo(-.14, .25); c.moveTo(.18, -.25); c.lineTo(.18, .25); c.moveTo(-.4, 0); c.lineTo(.42, 0); c.stroke();
-    seamSmall(c); rr(c, -.42, -.25, .84, .5, .1); c.stroke(); c.setLineDash([]);
-  });
-  const ys = basic(YEL_SH);
-  const blanket = withOutline(new THREE.Mesh(new RoundedBoxGeometry(1.04, .34, .68, 4, .15), [ys, ys, mapped(btex), ys, ys, ys]));
+  if (def.prop === 'bun') { const bun = withOutline(new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), hairM)); bun.position.set(-.8, o + .4, 0); g.add(bun); }
+  else if (!helmet) { const lick = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), hairM); lick.position.set(-.76, o + .52, .05); g.add(lick); }
+  if (def.prop === 'phones') {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.31, .04, 8, 16, Math.PI).rotateX(Math.PI / 2).rotateY(-Math.PI / 2), basic(INK));
+    band.position.set(-.49, o + .37, 0); g.add(band);
+    for (const z of [-1, 1]) { const cup = withOutline(new THREE.Mesh(new THREE.SphereGeometry(.11, 12, 10), basic(YEL))); cup.position.set(-.49, o + .37, z * .31); g.add(cup); }
+  }
+  /* 小棉被（顏色跟著人換），身上的小東西縫在棉被上，掀掉時一起飛走 */
+  const ys = basic(def.bs);
+  const blanket = withOutline(new THREE.Mesh(new RoundedBoxGeometry(1.04, .34, .68, 4, .15), [ys, ys, mapped(blanketTex(def)), ys, ys, ys]));
   blanket.position.set(.3, o + .2, 0); g.add(blanket);
+  const put = (m, x, y, z) => { m.position.set(x, y, z); blanket.add(m); return m; };
+  if (def.prop === 'tie') {
+    const c = basic(def.boss ? YEL : PINKD);
+    put(withOutline(new THREE.Mesh(new RoundedBoxGeometry(.4, .05, .13, 2, .02), c)), -.16, .185, 0);
+    put(withOutline(new THREE.Mesh(new RoundedBoxGeometry(.13, .07, .2, 2, .03), c)), -.4, .19, 0);
+  } else if (def.prop === 'book') {
+    put(withOutline(new THREE.Mesh(new RoundedBoxGeometry(.34, .08, .26, 2, .03), basic(PINKD))), .05, .2, .03).rotation.y = .35;
+  } else if (def.prop === 'dumbbell') {
+    const ink = basic(INK), bar = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .4, 8), ink); bar.rotation.x = Math.PI / 2; put(bar, 0, .25, 0);
+    for (const z of [-1, 1]) put(new THREE.Mesh(new THREE.SphereGeometry(.11, 12, 10), ink), 0, .25, z * .2);
+  } else if (def.prop === 'laptop') {
+    put(withOutline(new THREE.Mesh(new RoundedBoxGeometry(.42, .05, .32, 2, .02), basic(PATCH))), 0, .19, 0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(.3, .012, .2), basic(TEAR)), 0, .222, 0);
+  } else if (def.prop === 'cat') {
+    put(withOutline(new THREE.Mesh(new RoundedBoxGeometry(.36, .22, .42, 3, .1), basic(CAT))), .04, .27, 0);
+    for (const z of [-1, 1]) put(withOutline(new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), basic(CAT))), -.08, .4, z * .12);
+  } else if (def.prop === 'bag') {
+    put(withOutline(new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 10), basic(YEL))), 0, .3, 0);
+    put(withOutline(new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), basic(YEL))), -.17, .36, 0);
+  }
   scene.add(outer);
-  const body = new CANNON.Body({ mass: SLEEPER_MASS, shape: new CANNON.Box(new CANNON.Vec3(SLEEPER_HX, SLEEPER_HY, SLEEPER_HZ)), material: sleeperMat, angularDamping: .9, linearDamping: .25 });
+  const hx = .8 * sc, hy = .22 * sc, hz = .33 * sc;
+  const body = new CANNON.Body({ mass: def.m * C.mk, shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), material: sleeperMat, angularDamping: .9, linearDamping: .25 });
   body.angularFactor.set(0, 1, 0);                    // 可以轉向，不會翻身、不會立起來
   body.allowSleep = false;                            // 物理上不能「睡著」：睡著的剛體推不動，會變成一道牆
-  return { g: outer, inner: g, body, blanket, torso, limbs, headM, texSleep, texAwake, blanketY: o + .2, state: 'none', bestZ: 0, stuck: 0, said: 0, zAt: 0, zi: 0, fallT: 0, loose: null };
+  return { k, def, mk: C.mk, rk: C.rk, sc, hx, hy, hz, g: outer, inner: g, body, blanket, torso, limbs, headM, texSleep, texAwake, blanketY: o + .2,
+    state: 'none', stage: def.boss ? 1 : 0, bestZ: 0, stuck: 0, said: 0, zAt: 0, fallT: 0, dropT: 0, landT: -9, loose: null, strip: null, nextX: 0, waitUntil: 0, rollAt: simT + 12, rollUntil: 0, recoil: 0 };
 }
-function placeSleeper() {
-  if (!SL) SL = buildSleeper();
-  const s = SL, b = s.body;
-  if (s.loose) { scene.remove(s.loose); s.loose = null; }
-  if (s.blanket.parent !== s.inner) { s.inner.add(s.blanket); }
-  s.blanket.position.set(.3, s.blanketY, 0); s.blanket.rotation.set(0, 0, 0); s.blanket.scale.set(1, 1, 1); s.blanket.visible = true;
-  s.torso.visible = false; s.limbs.forEach(l => { l.visible = false; });
-  s.headM.map = s.texSleep;
-  b.position.set(rand(-.9, .9), SLEEPER_HY + .005, .45); b.quaternion.setFromEuler(0, rand(-.15, .15), 0);
-  b.collisionResponse = true;
-  b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.angularFactor.set(0, 1, 0); b.angularDamping = .9; b.linearDamping = .25;
-  if (!b.world) world.addBody(b);
-  b.wakeUp();
-  s.g.visible = true; s.state = 'sleep'; s.bestZ = b.position.z; s.stuck = 0; s.said = 0; s.zAt = simT + 1; s.fallT = 0;
+/* 放上一個人。dropIn：從上面掉下來（檯面不動）；否則直接躺在檯面上（開場和重新開始） */
+function placeSleeper(dropIn, x) {
+  if (SL) {
+    if (SL.body.world) world.removeBody(SL.body);
+    if (SL.loose) disposeGroup(SL.loose); if (SL.strip) disposeGroup(SL.strip.L);
+    disposeGroup(SL.g);
+  }
+  const s = SL = buildSleeper(sleeperK()), b = s.body;
+  sleeperCM.friction = s.def.fr;
+  if (x === undefined) x = rand(-.9, .9);
+  if (dropIn) {
+    /* 落點上還沒跳開的硬幣：直接算給玩家（噴一團棉花），人一定是躺在檯面上，不會騎在硬幣堆上 */
+    let got = 0;
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const o = coins[i], p = o.body.position; if (p.y < -.1 || p.y > 2.4 || Math.abs(p.x - x) > s.hx + .2 || Math.abs(p.z - .45) > s.hz + .2) continue;
+      const v = (TYPES[o.type].val ? TYPES[o.type].val(o) : TYPES[o.type].v) * valueMult();
+      if (!S.lab) { S.coins += v; S.total += v; TALLY.quiet += v; } got += v; paidN++; world.removeBody(o.body); coins.splice(i, 1);
+    }
+    if (got) { puffs(x, .1, .45, 5); pop('壓到的 +' + (got % 1 ? got.toFixed(1) : got), true, x); }
+  }
+  b.position.set(x, dropIn ? 3.2 : s.hy + .005, .45); b.quaternion.setFromEuler(0, rand(-.15, .15), 0);
+  world.addBody(b); b.wakeUp();
+  s.g.position.copy(b.position); s.g.quaternion.copy(b.quaternion);
+  s.state = dropIn ? 'drop' : 'sleep'; s.bestZ = .45; s.zAt = simT + 1;
   roundState = 'play'; roundDrops = 0; roundT = 0; roundLab = false; timeScale = 1; talkAt = realT + rand(10, 16);
 }
-const nearSleeper = (x, z, r) => SL && SL.state === 'sleep' && Math.hypot(x - SL.body.position.x, z - SL.body.position.z) < r;
-function sleeperHead(out) { return out.set(-.49 * SLEEPER_SCALE, .2, 0).applyQuaternion(SL.body.quaternion).add(SL.body.position); }
+const nearSleeper = (x, z, r) => SL && (SL.state === 'sleep' || SL.state === 'drop') && Math.hypot(x - SL.body.position.x, z - SL.body.position.z) < r;
+const inLane = (s, x, w) => s && s.state === 'sleep' && Math.abs(s.body.position.x - x) < w + s.hx * .5;
+function sleeperHead(out) { return out.set(-.49 * SL.sc, .2, 0).applyQuaternion(SL.body.quaternion).add(SL.body.position); }
+/* 幫下一個人清出一塊落腳的地方：把那一塊的硬幣和獎品往前後推開，人才不會砸進硬幣堆裡 */
+function clearSpot(x, z, hx, hz) {
+  for (const o of coins.concat(prizes)) {
+    const b = o.body, p = b.position; if (p.y > 1.6 || p.y < -.1) continue;
+    const rr = o.sr ? Math.max(o.sr[0], o.sr[1]) : TYPES[o.type].r, dz = p.z - z;
+    if (Math.abs(p.x - x) > hx + rr + .06 || Math.abs(dz) > hz + rr + .06) continue;
+    if (b.sleepState !== 0) b.wakeUp();
+    /* 檯面很擠的時候往旁邊推是推不動的，所以讓它們跳起來、越過旁邊的硬幣（像被子被抖了一下） */
+    if (Math.abs(b.velocity.y) < .6) { b.velocity.y = 3.6; b.velocity.z = dz >= -.1 ? 2.6 : -2.4; }
+  }
+}
 function updateSleeper(dt, sdt) {
   const s = SL, b = s.body;
-  if (s.state === 'sleep') {
+  if (s.state === 'drop') {
+    s.dropT += sdt;
+    clearSpot(b.position.x, b.position.z, s.hx, s.hz);
+    b.velocity.x = 0; b.velocity.z = 0;
+    if (b.position.y <= s.hy + .04 || s.dropT > 1.5) {
+      s.state = 'sleep'; s.landT = realT; s.bestZ = b.position.z; s.zAt = simT + .8; jelly(); setExpr('poke', .6); FEEL.thump(s.def.boss ? 12 : 6);
+      puffs(b.position.x, .05, b.position.z + s.hz, 3); $('banner').hidden = true;
+      say((s.def.boss ? '大魔王掉下來了：' : '又掉一個下來：') + s.def.n + '。' + s.def.bio, 4600);
+    }
+  } else if (s.state === 'sleep') {
     const z = b.position.z;
+    if (realT - s.landT < .5) clearSpot(b.position.x, z, s.hx, s.hz);
     if (z > s.bestZ + .02) { s.bestZ = z; s.stuck = 0; }
     /* 打呼：2.4 秒一個循環，吐氣時冒出 z Z Z */
     if (simT >= s.zAt) {
@@ -1144,19 +1606,32 @@ function updateSleeper(dt, sdt) {
       const sz = [.3, .4, .52];
       for (let i = 0; i < 3; i++) floatSprite(i ? 'Z' : 'z', v3.clone().add(new THREE.Vector3(i * .2, i * .2, 0)), sz[i], i * .28);
     }
-    /* 棉被怪的旁白，每局各說一次 */
-    if (s.said < PROGRESS.length && z > PROGRESS[s.said][0]) { say(PROGRESS[s.said][1], 3800); s.said++; }
-    /* 夢話 */
-    if (realT > talkAt && !toastOn && z < 3.4) { talkAt = realT + rand(14, 22); talkUntil = realT + 2.2; talkFixed = false; $('talk').textContent = pick(TALK); $('talk').hidden = false; }
+    /* 棉被怪的旁白：只在頭兩個人的時候講，之後就不囉嗦了 */
+    if (S.wins < 2 && s.said < PROGRESS.length && z > PROGRESS[s.said][0]) { say(PROGRESS[s.said][1], 3800); s.said++; }
+    /* 夢話（每個人講的不一樣） */
+    if (realT > talkAt && !toastOn && z < 3.4) { talkAt = realT + rand(14, 22); talkUntil = realT + 2.2; talkFixed = false; $('talk').textContent = pick(s.def.talk.concat(TALK)); $('talk').hidden = false; }
     shedCoins();
-    /* 萬一被卡住（很久沒前進）或被炸到推板上：棉被怪用腳頂一下 */
-    if (b.position.y > 1.1 || z < -.6) { b.position.set(clamp(b.position.x, -2, 2), SLEEPER_HY + .01, .45); b.velocity.set(0, 0, 0); }
-    if (s.stuck >= 45) { s.stuck = 25; b.wakeUp(); b.velocity.z += 1.3; say('他卡住了。我用腳頂一下，就一下。', 3000); }
+    /* 硬幣對他做的事：癢癢幣讓他自己扭、踢被子和鬧鐘把他往前帶、媽媽幣把他嚇回去；卡太久我用腳頂一下 */
+    /* （他黏在檯面上，給速度馬上被摩擦吃掉，所以直接一點一點挪位置，前面的硬幣會被他擠開） */
+    if (simT < E.tickle) { b.position.z += .45 * sdt; b.angularVelocity.y = Math.sin(simT * 28) * 1.6; }
+    if (simT < E.kickSl || simT < E.nudge) b.position.z += .7 * sdt;
+    if (simT < E.backSl) b.position.z -= .6 * sdt;
+    if (simT < s.recoil) b.position.z -= .7 * sdt;
+    /* 學生睡相差：每 12 秒翻個身往回滾一點（先抖一下預告） */
+    if (s.def.roll) {
+      if (simT > s.rollAt) { s.rollAt = simT + 12; s.rollUntil = simT + 1; talkUntil = realT + 1.6; talkFixed = false; $('talk').textContent = '嗯……翻個身……'; $('talk').hidden = false; }
+      if (simT < s.rollUntil) { if (s.rollUntil - simT < .5 && z > .6) b.position.z -= .4 * sdt; b.angularVelocity.y = Math.sin(simT * 24) * 1.2; }
+    }
+    /* 萬一被炸到推板上或疊到硬幣堆上面：放回原位 */
+    if (b.position.y > s.hy + .85 || z < -.6) { b.position.set(clamp(b.position.x, -2, 2), s.hy + .01, .45); b.velocity.set(0, 0, 0); }
+    if (s.stuck >= 45) { s.stuck = 20; E.nudge = simT + .6; say('他卡住了。我用腳頂一下，就一下。', 3000); }
+    /* 大魔王第一段：推到一半，我把他的棉被收走，他變輕 */
+    if (s.stage === 1 && z > 1.5) stripBoss();
     /* 到邊緣了：醒來、翻下去 */
-    if (z > FRONT - .15 || b.position.y < .12) tipSleeper();
+    if (z > FRONT - .15 || b.position.y < s.hy - .14) tipSleeper();
   } else if (s.state === 'fall') {
     s.fallT += dt;
-    if (b.position.y > -.6) b.applyForce(new CANNON.Vec3(0, 0, 60), b.position);
+    if (b.position.y > -.6) b.applyForce(new CANNON.Vec3(0, 0, 60 * b.mass / 7), b.position);
     if (s.fallT > 2.2) b.collisionResponse = false;      // 保險：萬一被硬幣堆卡在邊上，直接穿過去掉下床
     if (s.fallT > .9) timeScale = 1;
     const wig = Math.sin(s.fallT * 6 * TAU) * .26;
@@ -1164,96 +1639,201 @@ function updateSleeper(dt, sdt) {
     if (s.loose) {
       const L = s.loose; L.position.y -= 22 * .35 * .35 * dt * (.4 + s.fallT); L.position.z += .5 * dt;
       L.rotation.z = Math.sin(s.fallT * 2 * TAU) * .3; L.rotation.x = .3 + Math.sin(s.fallT * 1.3 * TAU) * .15;
-      if (L.position.y < -3.5) { scene.remove(L); s.loose = null; }
+      if (L.position.y < -3.5) { disposeGroup(L); s.loose = null; }
     }
-    if (b.position.y < -3.5) {
+    if (b.position.y < -3.5 || s.fallT > 6) {
       world.removeBody(b); s.g.visible = false; s.state = 'gone'; timeScale = 1;
       puffs(b.position.x, -1.1, FRONT + .5, 6);
-      setExpr('joy', .5); winAt = realT + (REDUCED ? .3 : .9);
+      setExpr('joy', 1.2); jelly(); winAt = realT + .35;
     }
   } else if (s.state === 'gone') {
-    if (s.loose) { s.loose.position.y -= 3 * dt; if (s.loose.position.y < -3.5) { scene.remove(s.loose); s.loose = null; } }
-    if (realT >= winAt) showWin();
+    if (s.loose) { s.loose.position.y -= 3 * dt; if (s.loose.position.y < -3.5) { disposeGroup(s.loose); s.loose = null; } }
+    if (realT >= winAt) { sleeperPushed(); s.state = 'wait'; s.waitUntil = realT + 2.3; s.nextX = rand(-.9, .9); }
+  } else if (s.state === 'wait') {
+    /* 下一個人掉下來之前，先把落點清出來 */
+    const nsc = castAt(sleeperK()).def.sc;
+    if (s.waitUntil - realT < 1) clearSpot(s.nextX, .45, .8 * nsc, .33 * nsc);
+    if (realT >= s.waitUntil) placeSleeper(true, s.nextX);
+  }
+  if (SL.strip) {                                       // 被我收走的棉被：往我這邊飛回來，越飛越小
+    const p = SL.strip, L = p.L; p.t += dt;
+    L.position.y += 4.5 * dt; L.position.z -= 6 * dt; L.rotation.x -= 3 * dt; L.scale.multiplyScalar(Math.max(0, 1 - 2.2 * dt));
+    if (p.t > .7) { disposeGroup(L); SL.strip = null; }
   }
   if (talkUntil && realT > talkUntil) { talkUntil = 0; $('talk').hidden = true; }
 }
 /* 壓在他身上的硬幣會自己滑下來：人不會被埋住，也不會越壓越重 */
 function shedCoins() {
-  const b = SL.body, top = b.position.y + SLEEPER_HY - .02;
+  const b = SL.body, top = b.position.y + SL.hy - .02;
   const yaw = 2 * Math.atan2(b.quaternion.y, b.quaternion.w), c = Math.cos(yaw), s = Math.sin(yaw);
   for (const o of coins) {
     const cb = o.body; if (cb.position.y < top || cb.position.y > top + 1.2) continue;
     const dx = cb.position.x - b.position.x, dz = cb.position.z - b.position.z;
     const lx = dx * c - dz * s, lz = dx * s + dz * c;             // 換到他身體的座標：lx 沿身長，lz 沿身寬
-    if (Math.abs(lx) > SLEEPER_HX + .2 || Math.abs(lz) > SLEEPER_HZ + .2) continue;
+    if (Math.abs(lx) > SL.hx + .2 || Math.abs(lz) > SL.hz + .2) continue;
     if (cb.sleepState !== 0) cb.wakeUp();
     const f = (lz >= 0 ? 1 : -1) * 14 * cb.mass;                  // 往身體的短邊推下去
     cb.applyForce(new CANNON.Vec3(s * f, 0, c * f));
   }
 }
-/* 檯面滿了：棉被怪抖一下被子，前半的硬幣往前滑，掉下去的照樣算你的 */
-let shakeAt = 0, shakeUntil = 0;
-function shakeBoard() {
-  shakeAt = realT + 1.6; shakeUntil = realT + .2; jelly(); setExpr('frown', .8);
-}
-/* 抖的那 0.2 秒裡，每一步都把速度補回去（檯面的摩擦很大，只給一次速度馬上就停了） */
-function shakeStep() {
-  for (const o of coins.concat(prizes)) {
-    const b = o.body; if (b.position.z < 1 || b.position.y > 1.5 || b.position.y < -.1) continue;
-    if (b.sleepState !== 0) b.wakeUp();
-    b.velocity.z = Math.max(b.velocity.z, .8 + (b.position.z - 1) * .8);      // 越靠前滑越遠，最前排會掉下去
+/* 檯面不會「滿」：超過 BOARD_LIMIT 時，把最靠前緣的幾枚輕輕往前送，讓它們掉下去、照樣算你的。
+   玩家只會覺得這台機器很大方。 */
+let overT = 0, twitchAt = 0, onBoard = 0; const roomPick = [];
+function makeRoom(dt) {
+  let on = 0;
+  for (const o of coins) { const p = o.body.position; if (p.y > -.15 && p.z < FRONT + .1) on++; }
+  onBoard = on;
+  const over = on - boardLimit;
+  if (over <= 0) { overT = 0; return; }
+  overT += dt;
+  const k = Math.min(6, over), sp = 1.5 + .1 * Math.min(10, over); roomPick.length = 0;
+  for (const o of coins) {
+    const p = o.body.position; if (p.y <= -.15 || p.y > 1.5 || p.z >= FRONT + .1) continue;
+    let i = roomPick.length; while (i > 0 && roomPick[i - 1].body.position.z < p.z) i--;
+    if (i < k) { roomPick.splice(i, 0, o); if (roomPick.length > k) roomPick.pop(); }
   }
+  for (const o of roomPick) { const b = o.body; if (b.sleepState !== 0) b.wakeUp(); b.velocity.z = Math.max(b.velocity.z, sp); o.eased = true; }   // eased：被送下去的照樣算錢，但不算連掉和狂熱（那兩個要靠真的推）
+  if (realT > twitchAt) { twitchAt = realT + 5; jelly(); }
+  /* 按住連發時投得比推得快，硬幣會在後面堆成山，前排來不及送。超出 8 枚以上時，
+     每格從後半收掉一枚「上面壓著別的硬幣、看不到」的，價值照樣悄悄算給玩家（不跳數字、不算連掉）。 */
+  if (over > 8) {
+    let pick = null;
+    for (const o of coins) {
+      const p = o.body.position, T = TYPES[o.type];
+      if (p.y > 1.5 || p.y < -.05 || p.z > 2.5 || !o.landed || simT - o.born < 1.5 || T.v > 1 || T.tick || T.val || T.collect || (T.at && !o.done) || (pick && p.z > pick.body.position.z)) continue;
+      let covered = false;
+      for (const c of coins) { const q = c.body.position; if (c !== o && q.y > p.y + .07 && q.y < p.y + .5 && Math.abs(q.x - p.x) < .3 && Math.abs(q.z - p.z) < .3) { covered = true; break; } }
+      if (covered) pick = o;
+    }
+    if (pick) { const v = TYPES[pick.type].v * valueMult(); if (!S.lab) { S.coins += v; S.total += v; TALLY.quiet += v; } paidN++; world.removeBody(pick.body); coins.splice(coins.indexOf(pick), 1); }
+  }
+}
+function stripBoss() {
+  const s = SL, b = s.body;
+  s.stage = 2; b.mass = s.def.m2 * s.mk; b.updateMassProperties(); b.wakeUp();
+  s.torso.visible = true; s.limbs.forEach(l => { l.visible = true; });
+  s.g.position.copy(b.position); s.g.quaternion.copy(b.quaternion); s.g.updateMatrixWorld(true);
+  scene.attach(s.blanket); s.strip = { L: s.blanket, t: 0 };
+  if (!S.lab) { S.coins += 10; S.total += 10; }
+  sleeperHead(v3); v3.y += .75; floatSprite('bang', v3.clone(), .62, 0);
+  pop('棉被 +10', true, b.position.x); jelly(); setExpr('poke', .9); FEEL.boom();
+  s.recoil = simT + 1.1;                              // 被掀被子嚇一跳，往回縮一段
+  say('棉被我收回來了。' + s.def.n + '縮回去繼續睡，佩服。再推。', 4200);
 }
 function tipSleeper() {
   const s = SL, b = s.body;
-  s.state = 'fall'; s.fallT = 0; roundState = 'won';
+  s.state = 'fall'; s.fallT = 0;
   popSprites();
   b.wakeUp(); b.angularFactor.set(1, 1, 1); b.angularDamping = .2; b.linearDamping = .05;
   b.velocity.z = Math.max(b.velocity.z, 2.2); b.velocity.y = Math.max(b.velocity.y, 1.6); b.angularVelocity.set(5.5, 0, rand(-1, 1));
-  if (!REDUCED) timeScale = .4;
+  timeScale = .4;
   s.headM.map = s.texAwake;
-  /* 棉被飛走，露出底下的睡衣和手腳 */
+  /* 棉被飛走，露出底下的睡衣和手腳（大魔王的棉被早就被我收走了） */
   s.torso.visible = true; s.limbs.forEach(l => { l.visible = true; });
   s.g.position.copy(b.position); s.g.quaternion.copy(b.quaternion); s.g.updateMatrixWorld(true);
-  const L = s.blanket; scene.attach(L); s.loose = L;
+  if (s.stage !== 2) { const L = s.blanket; scene.attach(L); s.loose = L; }
+  FEEL.fall();   /* [feel] */
   sleeperHead(v3); v3.y += .75;
   floatSprite('bang', v3.clone(), .62, 0);
   setExpr('poke', 1.2); jelly();
   sleeperHead(talkPos); talkPos.y += 1.5; talkPos.z -= .5; talkFixed = true;     // 醒來那句話留在原地，人自己掉下去
   $('talk').textContent = '蛤？等一下等一下等——'; $('talk').hidden = false; talkUntil = realT + 1.6;
 }
-function showWin() {
-  SL.state = 'card';
-  const lab = roundLab || S.lab;
-  if (!lab) { S.wins++; save(); }
-  $('winArt').innerHTML = winArt();
-  $('winBody').textContent = lab ? '用無限硬幣贏的。這樣你也高興喔。' : pick(WIN_BODY);
-  const sec = Math.floor(roundT), mm = Math.floor(sec / 60), ss = String(sec % 60).padStart(2, '0');
-  $('winStat').innerHTML = (lab ? '<span class="chip">無限中</span> ' : '') + '這局投了 <b>' + roundDrops + '</b> 枚．花了 <b>' + mm + '</b> 分 <b>' + ss + '</b> 秒';
-  $('winAside').textContent = lab ? '這局不算。我有在記。' : '我會再塞一個人上來。反正你也沒別的事。';
-  $('win').hidden = false; $('talk').hidden = true;
-  $('again').focus({ preventScroll: true });
-  if (!$('sheet').hidden && sheetKind === 'col') renderSheet();
+/* 人掉下去了：算人數、發獎勵、掛一條布條。不擋畫面、不重擺檯面，你可以一直投。 */
+let bannerT;
+function sleeperPushed() {
+  const s = SL, def = s.def, lab = roundLab || S.lab, gifts = [];
+  pushed++;
+  if (!lab) {
+    const v = Math.round(def.coins * s.rk);
+    S.wins++; S.sdex[def.id] = (S.sdex[def.id] || 0) + 1; S.coins += v; S.total += v; TALLY.sleeper += v; gifts.push('+' + v + ' 枚'); bump('sleeper', 1);
+  } else labK++;
+  if (def.buff === 'nap') { E.mult += 10; gifts.push('接下來 10 枚兩倍'); }
+  if (def.buff === 'coffee') { E.haste = Math.max(E.haste, simT) + 10; gifts.push('推板加速 10 秒'); }
+  if (def.shower) { shower += def.shower; gifts.push('灑 ' + def.shower + ' 枚'); }
+  if (def.rare) { const r = rollTier(['rare', 'epic']); if (r) { if (TYPES[S.next].tier === 'base') { S.next = r; showNext(true); } else nextQ.push(r); gifts.push('送一枚稀有硬幣'); } }
+  if (def.prize || def.prizeId) { spawnPrizeTop(def.prizeId, true); gifts.push(def.prizeId ? '貓留在床上' : '縫一個獎品'); }
+  const el = $('banner');
+  el.innerHTML = '<b>' + (lab ? '' : '第 <em>' + S.wins + '</em> 個．') + def.n + (def.boss ? '（大魔王）' : '') + '下床了</b><span>' + def.bye + '</span><span>' +
+    gifts.join('．') + (lab ? (gifts.length ? '．' : '') + '無限模式不算人數' : '') + '</span>';
+  el.hidden = true; void el.offsetWidth; el.hidden = false; $('bubble').hidden = true;
+  clearTimeout(bannerT); bannerT = setTimeout(() => { el.hidden = true; }, 3600);
+  const mile = !lab && MILES.find(m => m[0] === S.wins);
+  if (mile) toast('推下 ' + S.wins + ' 個人的里程碑：' + mile[1] + '。');
+  hudKey = ''; updateHud(); save();
+  if (!$('sheet').hidden) renderSheet();
 }
 function newRound(quiet) {
-  $('win').hidden = true;
-  clearBoard(); placeSleeper(); fillBoard();
-  if (!quiet) toast('又一個睡死的。開始吧。');
+  clearBoard(); placeSleeper(false); fillBoard();
+  if (!quiet) toast('檯面重擺了。開始吧。');
   updateHud();
 }
 
 /* ================= 規則 ================= */
-function pickNext() {
-  if (Math.random() < specialChance()) { const r = Math.random(); S.next = r < .45 ? 'big' : r < .75 ? 'bomb' : 'magnet'; } else S.next = 'normal';
-  showNext();
+/* 進行中的效果（都是到某個 simT 為止）。mult 是「接下來幾枚兩倍」，lamps 是檯面上有幾枚夜燈幣，amp 是推板現在的行程。 */
+const E = { freeze: 0, stretch: 0, haste: 0, wake: 0, funnel: 0, kick: 0, kickX: 0, kickZ: 0, kickSl: 0, back: 0, backX: 0, backZ: 0, backSl: 0,
+  tickle: 0, nudge: 0, frenzy: 0, mult: 0, lamps: 0, amp: PUSH_AMP };
+function resetEffects() { for (const k in E) E[k] = 0; E.amp = PUSH_AMP; comboN = 0; }
+let rigSpins = 0, magnetOn = null, lastTier = '', comboN = 0, comboUntil = 0;
+const nextQ = [];                             // 排隊中的「下一枚」（獎勵送的稀有硬幣）
+const frenzyOn = () => simT < E.frenzy;
+
+/* ---- 下一枚是什麼 ----
+   1. 有新解鎖、還沒進圖鑑的硬幣：每 6 枚保證來一種（照表的順序），所以每種都一定看得到。
+   2. 不然先擲「是不是特殊硬幣」（升級「手氣變好」會加機率；連 9 枚都普通的話第 10 枚保底）。
+   3. 是特殊的話再擲稀有度：常見 60／少見 28／稀有 10／超稀有 2（手氣每級讓後兩個 +15%）；連 40 枚沒出稀有就保底。
+   4. 詛咒幣另外擲（8%），不會連續兩枚。 */
+const isOpen = id => { const T = TYPES[id]; return S.lab || (S.drops >= (T.u || 0) && S.wins >= (T.uw || 0)); };
+const tierPool = t => DROPPABLE.filter(id => TYPES[id].tier === t && isOpen(id));
+function rollTier(tiers, W) {
+  const ok = tiers.filter(t => tierPool(t).length); if (!ok.length) return null;
+  let tot = 0; ok.forEach(t => tot += W ? W[t] : 1);
+  let r = Math.random() * tot, t = ok[0];
+  for (const k of ok) { r -= W ? W[k] : 1; if (r <= 0) { t = k; break; } }
+  return pick(tierPool(t));
 }
-function showNext() { $('nextIcon').innerHTML = coinSvg(S.next); $('nextName').textContent = TYPES[S.next].n; }
+function rollNext() {
+  if (!S.lab && S.drops - S.newAt >= 6) {
+    const nu = DROPPABLE.find(id => id !== 'normal' && isOpen(id) && !S.dex[id]);
+    if (nu) { S.newAt = S.drops; S.dry = 0; return nu; }
+  }
+  S.dry++; S.rdry++;
+  if (!(Math.random() < specialChance() || S.dry >= 10)) return 'normal';
+  S.dry = 0;
+  if (lastTier !== 'curse' && Math.random() < .08) { const c = rollTier(['curse']); if (c) return c; }
+  const k = 1 + .15 * S.up.special;
+  let id = S.rdry >= 40 ? rollTier(['rare', 'epic'], { rare: 85, epic: 15 }) : null;
+  if (!id) id = rollTier(['common', 'uncommon', 'rare', 'epic'], { common: 60, uncommon: 28, rare: 10 * k, epic: 2 * k });
+  return id || 'normal';
+}
+function pickNext() {
+  S.next = nextQ.shift() || rollNext();
+  lastTier = TYPES[S.next].tier;
+  if (lastTier === 'rare' || lastTier === 'epic') S.rdry = 0;
+  showNext(true);
+}
+/* 右上角的「下一枚」：圖示＋名字；稀有和詛咒會換底色、彈一下；每種第一次抽到時，棉被怪講一句它是幹嘛的 */
+function showNext(reveal) {
+  const T = TYPES[S.next], tier = T.tier, chip = $('nextChip'), loud = tier === 'rare' || tier === 'epic' || tier === 'curse';
+  $('nextIcon').innerHTML = coinIcon(S.next); $('nextName').textContent = T.n;
+  chip.className = 'next-chip t-' + tier;
+  $('nextLabel').innerHTML = '下一枚' + (loud ? '<b>' + TIER_NAME[tier] + '</b>' : '');
+  if (!reveal || S.next === 'normal') return;
+  if (loud) { void chip.offsetWidth; chip.classList.add('reveal'); setExpr(tier === 'curse' ? 'frown' : 'joy', 1); jelly(); if (tier === 'curse') FEEL.thump(3); else FEEL.cheer(tier === 'epic' ? 5 : 3); }
+  if (!S.seen[S.next] && !TUTOR.on) { S.seen[S.next] = 1; say('新硬幣「' + T.n + '」：' + T.d, 6000); }
+}
+/* 圖鑑：第一次投出（或變出）某種硬幣就登記，賞 5 枚 */
+function discover(type) {
+  const first = !S.dex[type]; S.dex[type] = (S.dex[type] || 0) + 1;
+  if (!first || type === 'normal') return;
+  if (!S.lab) { S.coins += 5; S.total += 5; TALLY.dex += 5; }
+  toast('圖鑑新增：' + TYPES[type].n + (S.lab ? '。' : '。賞你 5 枚。'));
+}
 let lastDrop = 0, brokeAt = -9;
 function drop(x, force) {
   const now = performance.now();
-  if (!force && now - lastDrop < 140) return false;
+  if (!force && now - lastDrop < 110) return false;   /* [feel] 連發間隔 */
   if (roundState !== 'play') return false;
-  if (coins.length >= MAX_DROP_COINS) { toast('檯面滿了。我抖一下被子，等我。'); return false; }
   if (!S.lab) {
     if (S.coins < 1) {
       if (realT - brokeAt < 3) { setExpr('roll', 1.4); toast('就說沒了。點我也沒用。'); } else toast('沒幣了。去睡，不要煩我。');
@@ -1264,25 +1844,40 @@ function drop(x, force) {
   lastDrop = now; lastDropT = realT; droolSaid = false; roundDrops++;
   if (SL && SL.state === 'sleep') SL.stuck++;
   const type = S.next, T = TYPES[type], lim = BED_W / 2 - T.r - .08;
-  spawnCoin(type, clamp(x, -lim, lim), 3.2, rand(-1.35, -1.0));
-  if (type === 'magnet') toast('磁鐵幣。硬幣自己往外走，我省力。');
-  pickNext(); $('bubble').hidden = hintShown ? true : $('bubble').hidden; hintShown = false; updateHud();
+  const dz = rand(-1.35, -1.0), o = spawnCoin(type, clamp(x, -lim, lim), 3.2, dz); FEEL.drop(clamp(x, -lim, lim), dz);   /* [feel] */
+  if (o) o.dropped = true;
+  if (o && T.mat === 'bouncy') o.body.velocity.y = -5;
+  discover(type); bump('drop', 1); if (type !== 'normal') bump('special', 1);
+  if (hintShown) { $('bubble').hidden = true; hintShown = false; }
+  pickNext(); updateHud();
   return true;
 }
-let hintShown = false;
+let hintShown = false, paidN = 0;
+const TALLY = { coin: 0, coinN: 0, prize: 0, combo: 0, sleeper: 0, dex: 0, quiet: 0 };   // 只給測試看的收入分類帳
 function collectCoin(o) {
-  const v = TYPES[o.type].v * valueMult();
-  if (!S.lab) { S.coins += v; S.total += v; }
-  S.sincePrize++;
-  pop('+' + (v % 1 ? v.toFixed(1) : v) + ' z', false, o.body.position.x);
-  if (Math.abs(o.body.position.x) < 1) { S.lucky++; luckyFlashT = realT; if (S.lucky >= 5) { S.lucky = 0; queueSpin(); } }
+  const T = TYPES[o.type], x = o.body.position.x;
+  let v = (T.val ? T.val(o) : T.v) * valueMult(), tag = '';
+  if (E.mult > 0 && o.type !== 'feather') { E.mult--; v *= 2; tag = ' ×2'; }
+  if (frenzyOn()) { v *= 2; tag = ' ×2'; }
+  if (E.lamps > 0 && o.type !== 'lamp') v += Math.min(2, E.lamps);
+  if (!S.lab) { S.coins += v; S.total += v; TALLY.coin += v; TALLY.coinN++; }
+  S.sincePrize++; FEEL.pay(v);   /* [feel] */
+  pop((T.v >= 8 || T.val ? T.n + ' ' : '') + '+' + (v % 1 ? v.toFixed(1) : v) + ' z' + tag, T.v >= 8 || !!T.val, x);
+  if (T.collect) T.collect(o);
+  bump('collect', 1); paidN++; if (!o.eased) { comboHit(x); addFrenzy(1); } else addFrenzy(.5);
+  if (Math.abs(x) < 1 && !T.noLucky) { bump('lucky', 1); addLucky(1); }
+}
+function addLucky(n) {
+  S.lucky += n; luckyFlashT = realT;
+  while (S.lucky >= 5) { S.lucky -= 5; queueSpin(); }
 }
 function collectPrize(o) {
   const d = o.def, v = d.reward * valueMult();
-  if (!S.lab) { S.coins += v; S.total += v; }
-  S.col[d.id] = (S.col[d.id] || 0) + 1;                 // 無限模式也照樣收進收藏冊
+  if (!S.lab) { S.coins += v; S.total += v; TALLY.prize += v; }
+  S.col[d.id] = (S.col[d.id] || 0) + 1; FEEL.pay(v);   /* [feel] */                 // 無限模式也照樣收進收藏冊
   pop(d.n + ' +' + Math.floor(v), true, o.body.position.x); toast(d.n + '：' + d.d);
   if (d.id === 'mini') queueSpin();
+  bump('prize', 1); addFrenzy(5);
   if (!$('sheet').hidden && sheetKind === 'col') renderSheet();
 }
 function pop(text, big, x) {
@@ -1292,13 +1887,141 @@ function pop(text, big, x) {
   p.style.left = left + '%'; $('stage').appendChild(p); setTimeout(() => p.remove(), 920);
 }
 
+/* ---- 連掉：1.3 秒內接連掉下去就累計，到 3／5／8／12／16／20／30 枚各加一次獎金 ---- */
+function comboHit(x) {
+  if (simT > comboUntil) comboN = 0;
+  comboN++; comboUntil = simT + 1.3;
+  if (comboN >= 3) {
+    const el = $('combo'); el.innerHTML = '<b>×' + comboN + '</b>連掉'; el.hidden = false;
+    el.classList.toggle('hot', comboN >= 8); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+  const bonus = COMBO_BONUS[comboN];
+  if (bonus) {
+    if (!S.lab) { S.coins += bonus; S.total += bonus; TALLY.combo += bonus; }
+    pop('連掉 ×' + comboN + '　+' + bonus, true, x); addFrenzy(2); FEEL.cheer(Math.min(6, 2 + Math.floor(comboN / 4)));
+    if (comboN >= 8) { setExpr('joy', .9); jelly(); }
+  }
+  if (!S.lab && comboN > S.best) S.best = comboN;
+  bump('combo', comboN);
+}
+/* ---- 賴床狂熱：掉下去的硬幣把量表集滿，接下來 10 秒全部兩倍，外加灑 8 枚 ---- */
+function addFrenzy(n) {
+  if (frenzyOn()) return;
+  S.fz += n; if (S.fz >= FZ_NEED) startFrenzy();
+}
+function startFrenzy() {
+  S.fz = 0; E.frenzy = simT + FZ_SEC; shower += 8; if (!S.lab) S.fzN++;
+  bump('frenzy', 1); setExpr('joy', 2); jelly(); FEEL.cheer(6); shakeScreen(5);
+  say('賴床狂熱。' + FZ_SEC + ' 秒內掉下去的全部兩倍，快投。', 3600);
+}
+/* ---- 任務 ---- */
+function fillMissions() {
+  while (S.ms.length < 3) {
+    let i; do { i = Math.floor(Math.random() * MISSIONS.length); } while (S.ms.some(m => m.i === i));
+    S.ms.push({ i, p: 0 });
+  }
+}
+function bump(k, n) {
+  if (S.lab) return;
+  for (const m of S.ms) {
+    const M = MISSIONS[m.i]; if (M.k !== k || m.p >= M.n) continue;
+    m.p = Math.min(M.n, M.max ? Math.max(m.p, n) : m.p + n);
+    if (m.p >= M.n) toast('任務完成：' + M.t + '。去「任務」領。');
+  }
+}
+
+/* ---- 各種硬幣的行為（TYPES 表裡掛的就是這些） ---- */
+function magnetTick(o, age) {
+  if (age < .7 || age > 4.7) return;
+  magnetOn = o; const b = o.body;
+  for (const c of coins) {
+    if (c === o) continue;
+    const cb = c.body, d = Math.hypot(cb.position.x - b.position.x, cb.position.z - b.position.z);
+    if (d < 1.9 && cb.position.y < .9) { if (cb.sleepState !== 0) cb.wakeUp(); cb.applyForce(new CANNON.Vec3(0, 0, 9 * cb.mass)); }
+  }
+}
+/* 重的硬幣落地：把旁邊的擠開 */
+function thud(o, r, k) {
+  const p = o.body.position;
+  for (const c of coins) {
+    if (c === o) continue;
+    const b = c.body, dx = b.position.x - p.x, dz = b.position.z - p.z, d = Math.hypot(dx, dz);
+    if (d < r && d > .01 && Math.abs(b.position.y - p.y) < .6) { b.wakeUp(); const f = k * (1 - d / r) * b.mass / d; b.applyImpulse(new CANNON.Vec3(dx * f, .6 * b.mass, dz * f + .5 * b.mass)); }
+  }
+  puffs(p.x, Math.max(.02, p.y - .05), p.z, 3); jelly(); FEEL.thump(4);
+}
+function burstDown(o) {
+  const p = o.body.position, n = Math.min(5, MAX_COINS - coins.length), a0 = rand(0, TAU);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + i / 5 * TAU, c = spawnCoin('feather', p.x + Math.cos(a) * .22, p.y + .3, p.z + Math.sin(a) * .22);
+    if (c) c.body.velocity.set(Math.cos(a) * rand(1.4, 2.4), rand(3.5, 5), Math.sin(a) * rand(1.4, 2.4) + .8);
+  }
+  if (n > 0) discover('feather');
+  puffs(p.x, Math.max(.02, p.y), p.z, 5); FEEL.land('feather');
+  return true;
+}
+function ringAlarm(o) {
+  for (const c of coins.concat(prizes)) {
+    const b = c.body; if (b.position.y > 1.3 || b.position.y < -.1) continue;
+    b.wakeUp(); if (b.velocity.y < 1) b.velocity.y += 2.4; b.velocity.z += 1;
+  }
+  if (SL && SL.state === 'sleep') E.kickSl = simT + .3;
+  v3.copy(o.body.position); v3.y += .7; floatSprite('bang', v3.clone(), .6, 0);
+  setExpr('poke', .9); jelly(); FEEL.cheer(4); FEEL.thump(5);
+}
+function tickleSleeper() {
+  if (!SL || SL.state !== 'sleep') return;
+  E.tickle = simT + 1;
+  talkUntil = realT + 1.8; talkFixed = false; $('talk').textContent = '嘻……不要……那裡不行……'; $('talk').hidden = false; talkAt = realT + rand(10, 16);
+}
+function openParcel(o) {
+  const p = o.body.position;
+  puffs(p.x, Math.max(.02, p.y), p.z, 4);
+  if (prizes.length < 5) { spawnPrize(p.x, Math.max(p.y, .3) + .4, p.z); toast('包裹拆開了。不要問我買了什麼。'); } else shower += 5;
+  return true;
+}
+function gildNear(o) {
+  const p = o.body.position, near = [];
+  for (const c of coins) { if (c.type !== 'normal') continue; const d = Math.hypot(c.body.position.x - p.x, c.body.position.z - p.z); if (d < 2 && c.body.position.y > -.1) near.push([d, c]); }
+  near.sort((a, b) => a[0] - b[0]);
+  for (const [, c] of near.slice(0, 6)) { c.type = 'gold'; c.sq = simT; c.body.wakeUp(); }
+  if (near.length) FEEL.cheer(5);
+  if (near.length) { discover('gold'); setExpr('joy', 1); } else toast('旁邊沒有賴床幣可以變。白做夢。');
+}
+function momShout(o) {
+  const p = o.body.position;
+  E.back = simT + .3; E.backX = p.x; E.backZ = p.z;
+  if (SL && SL.state === 'sleep' && Math.hypot(SL.body.position.x - p.x, SL.body.position.z - p.z) < 2.6) E.backSl = simT + .45;
+  v3.copy(p); v3.y += .7; floatSprite('bang', v3.clone(), .6, 0);
+  setExpr('flat', 2.6); say('媽來了。我裝睡，你自己看著辦。', 2800); FEEL.thump(6);
+}
+function mondayTick(o) {
+  if (!o.landed || o.n >= 6 || simT - o.t2 < 4) return;
+  o.t2 = simT;
+  if (S.lab || S.coins < 1) return;
+  S.coins -= 1; o.n++; pop('星期一 −1', false, o.body.position.x); setExpr('frown', .6);
+}
+/* 持續型的檯面效果，每格補一次（檯面摩擦很大，只推一下馬上就停） */
+function boardEffects() {
+  const kick = simT < E.kick, back = simT < E.back, funnel = simT < E.funnel;
+  if (!kick && !back && !funnel) return;
+  for (const o of coins.concat(prizes)) {
+    const b = o.body, p = b.position; if (p.y > 1.5 || p.y < -.1) continue;
+    if (kick && Math.abs(p.x - E.kickX) < .78 && p.z > E.kickZ - .2) { if (b.sleepState !== 0) b.wakeUp(); b.velocity.z = Math.max(b.velocity.z, 2.8); }
+    if (back && Math.hypot(p.x - E.backX, p.z - E.backZ) < 2.1) { if (b.sleepState !== 0) b.wakeUp(); b.velocity.z = Math.min(b.velocity.z, -2); }
+    if (funnel && p.y < .9 && Math.abs(p.x) > .45) { if (b.sleepState !== 0) b.wakeUp(); const vx = -Math.sign(p.x) * 1.5; b.velocity.x = vx < 0 ? Math.min(b.velocity.x, vx) : Math.max(b.velocity.x, vx); }
+  }
+}
+
 /* ---- 拉霸 ---- */
 let spinQ = 0, spinning = false, shower = 0, showerT = 0;
 const reels = () => [$('r0'), $('r1'), $('r2')];
 function queueSpin() { spinQ++; if (!spinning) spin(); }
 function spin() {
   spinning = true; spinQ--; if (!S.lab) S.spins++;
-  const r = Math.random(), N = SYM.length; let res;
+  let r = Math.random(); const N = SYM.length; let res;
+  if (rigSpins > 0) { rigSpins--; if (r >= .5) r = .12 + Math.random() * .38; }      // 七七幣：保證至少兩個一樣
+  bump('spin', 1);
   if (r < .12) { const s = Math.floor(Math.random() * N); res = [s, s, s]; }
   else if (r < .5) { const s = Math.floor(Math.random() * N), o = (s + 1 + Math.floor(Math.random() * (N - 1))) % N; res = [s, s, o].sort(() => Math.random() - .5); }
   else { const a = [0, 1, 2, 3, 4].sort(() => Math.random() - .5); res = a.slice(0, 3); }
@@ -1321,20 +2044,20 @@ function finishSpin(res, els) {
   if (three) {
     els.forEach(e => e.classList.add('hit')); if (!S.lab) S.jack++;
     setExpr('joy', 1.4); jelly();
-    if (SYM[res[0]] === 'seven') { shower += 30; spawnPrizeTop(); $('slotMsg').textContent = '７７７。灑 30 枚再送一個獎品。'; toast('７７７。灑 30 枚再送一個獎品。今天不用起床了。'); }
-    else { shower += 18; $('slotMsg').textContent = '三個' + SYM_NAME[SYM[res[0]]] + '。灑 18 枚，拿去。'; }
+    if (SYM[res[0]] === 'seven') { shower += 20; spawnPrizeTop(); $('slotMsg').textContent = '７７７。灑 20 枚再送一個獎品。'; toast('７７７。灑 20 枚再送一個獎品。今天不用起床了。'); }
+    else { shower += 12; $('slotMsg').textContent = '三個' + SYM_NAME[SYM[res[0]]] + '。灑 12 枚，拿去。'; }
   } else if (two) {
     const s = res[0] === res[1] || res[0] === res[2] ? res[0] : res[1];
     els.forEach((e, i) => { if (res[i] === s) e.classList.add('hit'); });
-    shower += 6; $('slotMsg').textContent = '兩個一樣。灑 6 枚，聊勝於無。';
+    shower += 4; $('slotMsg').textContent = '兩個一樣。灑 4 枚，聊勝於無。';
   } else $('slotMsg').textContent = pick(['槓龜。我表示同情，大概。', '差一點。騙你的，差很多。', '沒中。但你有努力過，吧。']);
   spinning = false; if (spinQ > 0) setTimeout(spin, 900);
 }
-function spawnPrizeTop() {
-  if (prizes.length >= 4) return;
+function spawnPrizeTop(id, force) {
+  if (prizes.length >= (force ? 6 : 4)) return;
   let x = 0, z = 1;
   for (let i = 0; i < 8; i++) { x = rand(-1.8, 1.8); z = rand(.2, 1.6); if (!nearSleeper(x, z, 1.5)) break; }
-  spawnPrize(x, 3.4, z); toast('縫了一個新的給你推。不用謝。');
+  spawnPrize(x, 3.4, z, id); if (!force) toast('縫了一個新的給你推。不用謝。');
 }
 
 /* ================= HUD 與面板 ================= */
@@ -1352,6 +2075,22 @@ function updateHud() {
   }
   $('slot').classList.toggle('shower', shower > 0);
   $('openUp').classList.toggle('dot', !lab && UPS.some(u => S.up[u.id] < MAXLV && S.coins >= upCost(u)));
+  $('openMs').classList.toggle('dot', !lab && S.ms.some(m => m.p >= MISSIONS[m.i].n));
+  /* 賴床狂熱的量表、進行中的效果 */
+  const fz = frenzyOn(), left = Math.max(0, E.frenzy - simT);
+  $('fz').classList.toggle('on', fz); $('stage').classList.toggle('frenzy', fz);
+  $('fzLabel').textContent = fz ? '狂熱中．全部兩倍' : '賴床狂熱';
+  $('fzFill').style.width = (fz ? left / FZ_SEC : Math.min(1, S.fz / FZ_NEED)) * 100 + '%';
+  $('fzN').textContent = fz ? Math.ceil(left) + ' 秒' : Math.floor(S.fz) + '/' + FZ_NEED;
+  const sec = t => Math.ceil(t - simT) + ' 秒', bf = [];
+  if (E.mult > 0) bf.push('兩倍 剩 ' + E.mult + ' 枚');
+  if (E.lamps > 0) bf.push('夜燈 +' + Math.min(2, E.lamps));
+  if (simT < E.freeze) bf.push('冷到不想動 ' + sec(E.freeze)); else if (simT < E.stretch) bf.push('伸懶腰');
+  if (simT < E.haste) bf.push('咖啡 ' + sec(E.haste));
+  if (simT < E.wake) bf.push('起床氣 ' + sec(E.wake));
+  const bh = bf.map(t => '<span>' + t + '</span>').join(''), be = $('buffs');
+  if (be.dataset.h !== bh) { be.dataset.h = bh; be.innerHTML = bh; }
+  if (!$('sheet').hidden && sheetKind === 'ms') updateMsButtons();
   if (!$('sheet').hidden && sheetKind === 'up') updateUpButtons();
 }
 let sheetKind = '', resetArmed = 0, sheetOpener = null;
@@ -1367,27 +2106,89 @@ function renderSheet() {
     UPS.forEach(u => { h += '<div class="row">' + upBadge(u.id) + '<div class="info"><b>' + u.n + '<span id="lv-' + u.id + '"></span></b><small>' + u.d + '</small></div><button class="buy" id="up-' + u.id + '" data-up="' + u.id + '"></button></div>'; });
     h += '</div><div class="foot"><span>' + (S.lab ? '無限模式不能升級。少來。' : '進度存在這台裝置的瀏覽器裡。檯面每次開啟會重新擺。') + '</span><button id="reset">重新開始</button></div>';
     $('sheetBody').innerHTML = h; updateUpButtons();
+  } else if (sheetKind === 'ms') {
+    $('sheetTitle').textContent = '任務';
+    let h = '<div class="list">';
+    S.ms.forEach((m, i) => {
+      const M = MISSIONS[m.i];
+      h += '<div class="row"><div class="info"><b>' + M.t + '<span id="msp-' + i + '"></span></b><div class="prog"><i id="msb-' + i + '"></i></div></div>' +
+        '<button class="buy" id="ms-' + i + '" data-ms="' + i + '"></button></div>';
+    });
+    h += '</div><div class="foot"><span>' + (S.lab ? '無限模式不算任務。想得美。' : '領完會換一個新的。已經做完 ' + S.msN + ' 個，我有在數。') + '</span></div>';
+    $('sheetBody').innerHTML = h; updateMsButtons();
   } else {
     $('sheetTitle').textContent = '收藏冊';
-    const got = PRIZES.filter(p => S.col[p.id]).length;
-    let h = '<h3 class="sec">獎品 ' + got + ' / ' + PRIZES.length + '</h3><div class="grid">';
+    const got = PRIZES.filter(p => S.col[p.id]).length, k = sleeperK();
+    const dexGot = TYPE_IDS.filter(id => S.dex[id]).length, slGot = ALL_CAST.filter(c => S.sdex[c.id]).length;
+    let h = '<div class="tabs"><button data-go="secPrize">獎品</button><button data-go="secCast">人</button><button data-go="secCoin">硬幣</button><button data-go="secStat">戰績</button></div>' +
+      '<h3 class="sec" id="secPrize">獎品 ' + got + ' / ' + PRIZES.length + '</h3><div class="grid">';
     PRIZES.forEach(p => {
       h += S.col[p.id]
         ? '<div class="card on">' + prizeSvg(p.id, true) + '<b>' + p.n + '<span>×' + S.col[p.id] + '</span></b><small>' + p.d + '</small></div>'
         : '<div class="card off">' + prizeSvg(p.id, false) + '<b>？？？</b><small>還沒推下來過。價值 ' + p.reward + ' 枚。</small></div>';
     });
-    const sp = (t, d) => '<div class="row"><span class="badge">' + coinSvg(t) + '</span><div class="info"><b>' + TYPES[t].n + '</b><small>' + d + '</small></div></div>';
+    /* 睡死的人圖鑑 */
+    h += '</div><h3 class="sec" id="secCast">推下床的人 ' + slGot + ' / ' + ALL_CAST.length + '</h3><div class="grid">';
+    ALL_CAST.forEach(c => {
+      const n = S.sdex[c.id];
+      h += n ? '<div class="card on">' + sleeperSvg(c, true) + '<b>' + c.n + '<span>×' + n + '</span></b><small>' + c.bio + '</small></div>'
+             : '<div class="card off">' + sleeperSvg(c, false) + '<b>？？？</b><small>' + (c.boss ? '大魔王。每 ' + BOSS_EVERY + ' 個人來一次。' : '還沒來過。繼續推就會掉下來。') + '</small></div>';
+    });
+    h += '</div><div class="foot" style="margin-top:8px"><span>現在躺在檯面上的是第 ' + k + ' 個。每 ' + BOSS_EVERY + ' 個是大魔王，每 10 個之後大家都會變重一點。</span></div>';
+    /* 硬幣圖鑑 */
+    h += '<h3 class="sec" id="secCoin">硬幣圖鑑 ' + dexGot + ' / ' + TYPE_IDS.length + '</h3><div class="list">';
+    TYPE_IDS.forEach(id => {
+      const T = TYPES[id], tg = TIER_NAME[T.tier] ? '<i class="tag ' + T.tier + '" style="font-style:normal">' + TIER_NAME[T.tier] + '</i>' : '';
+      if (S.dex[id]) h += '<div class="row"><span class="badge">' + coinIcon(id) + '</span><div class="info"><b>' + T.n + tg + '</b><small>' + T.d + '</small></div></div>';
+      else {
+        const hint = T.tier === 'child' ? '別的硬幣變出來的。' : S.lab || isOpen(id) ? '已經會出現了，還沒輪到。' : T.uw ? '推下 ' + T.uw + ' 個人之後開始出現。' : '投滿 ' + T.u + ' 枚之後開始出現。';
+        h += '<div class="row off"><span class="badge">' + coinIcon(null) + '</span><div class="info"><b>？？？' + tg + '</b><small>' + hint + '</small></div></div>';
+      }
+    });
     const stat = (v, n) => '<div class="card stat"><b>' + v + '</b><small>' + n + '</small></div>';
-    h += '</div><h3 class="sec">特殊硬幣</h3><div class="list">' +
-      sp('big', '比較大、比較重，推下去值 5 枚。') + sp('bomb', '落地一秒後爆炸，把周圍的東西往前炸。') + sp('magnet', '落地後四秒內，把附近硬幣往檯面邊緣吸。') + '</div>' +
-      '<h3 class="sec">戰績</h3><div class="grid">' +
-      stat(S.wins, '推下床的人') + stat(fmt(S.total), '累積贏得') + stat(fmt(S.drops), '投出枚數') + stat(S.spins, '拉霸次數') + stat(S.jack, '三連線次數') + '</div>' +
+    h += '</div><h3 class="sec" id="secStat">里程碑</h3><div>';
+    MILES.forEach(m => { h += '<div class="mile ' + (S.wins >= m[0] ? 'on' : 'off') + '"><i>' + m[0] + ' 人</i><span>' + m[1] + '</span></div>'; });
+    h += '</div><h3 class="sec">戰績</h3><div class="grid">' +
+      stat(S.wins, '推下床的人') + stat(fmt(S.total), '累積贏得') + stat(fmt(S.drops), '投出枚數') + stat(S.spins, '拉霸次數') + stat(S.jack, '三連線次數') +
+      stat('×' + S.best, '最長連掉') + stat(S.fzN, '賴床狂熱次數') + stat(S.msN, '完成任務') + '</div>' +
       '<div class="row lab-row"><div class="info"><b>無限模式</b><small>你發現秘密了。硬幣無限，隨便你丟。開著的時候不算戰績。</small></div>' +
       '<button class="switch" id="labSwitch" role="switch" aria-checked="' + (S.lab ? 'true' : 'false') + '" aria-label="無限模式">' +
       '<span class="track"></span><span class="knob"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="eye-off" d="M3.5,8.5q2,2 4,0M10.5,8.5q2,2 4,0" fill="none" stroke="' + INK + '" stroke-width="1.6" stroke-linecap="round"/>' +
       '<g class="eye-on" fill="' + INK + '"><circle cx="5.5" cy="8.5" r="1.7"/><circle cx="12.5" cy="8.5" r="1.7"/></g></svg></span></button></div>';
     $('sheetBody').innerHTML = h;
   }
+}
+function updateMsButtons() {
+  S.ms.forEach((m, i) => {
+    const M = MISSIONS[m.i], b = $('ms-' + i); if (!b) return;
+    const done = m.p >= M.n, html = done ? '領取<em>+' + M.r + ' z</em>' : '獎勵<em>' + M.r + ' z</em>';
+    $('msp-' + i).textContent = Math.floor(m.p) + ' / ' + M.n; $('msb-' + i).style.width = Math.min(1, m.p / M.n) * 100 + '%';
+    if (b.disabled !== !done) b.disabled = !done;
+    b.classList.toggle('go', done);
+    if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+  });
+}
+/* 收藏冊裡的人：從上面看的小圖。枕頭、頭、頭髮、棉被，和檯面上的同一組顏色。 */
+function sleeperSvg(c, on) {
+  const a = on ? '' : 'class="stitch thin" ';
+  let h = '<svg class="art" viewBox="10 26 100 64" aria-hidden="true">';
+  if (!on) return h + '<rect class="stitch" x="14" y="38" width="34" height="40" rx="9"/><circle class="stitch" cx="34" cy="58" r="15"/><rect class="stitch" x="46" y="34" width="62" height="48" rx="14"/></svg>';
+  h += '<rect x="12" y="36" width="38" height="44" rx="10" fill="' + PATCH + '" stroke="' + INK + '" stroke-width="2.4"/>' +
+    '<circle cx="34" cy="58" r="16" fill="' + PATCH + '" stroke="' + INK + '" stroke-width="2.4"/>' +
+    '<path d="M24,45a16,16 0 0 0 0,26a22,22 0 0 1 0,-26z" fill="' + (c.prop === 'helmet' ? PINKD : c.hair || INK) + '" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>' +
+    faceSvg('sleep', 37, 57, .42, { sep: 14, blush: false }).replace('<g transform="', '<g transform="rotate(-90 37 57) ') +
+    '<rect x="46" y="32" width="64" height="52" rx="15" fill="' + c.bl + '" stroke="' + INK + '" stroke-width="2.4"/>' +
+    '<rect x="52" y="38" width="52" height="40" rx="10" fill="none" stroke="' + (c.bl === INK ? PATCH : INK) + '" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 5"/>';
+  const P = { tie: '<path d="M60,58l8,-7h22l6,7l-6,7h-22z" fill="' + (c.boss ? YEL : PINKD) + '" stroke="' + INK + '" stroke-width="2"/>',
+    book: '<rect x="66" y="46" width="26" height="22" rx="3" fill="' + PINKD + '" stroke="' + INK + '" stroke-width="2" transform="rotate(-18 79 57)"/>',
+    phones: '<path d="M34,40a18,18 0 0 0 0,36" fill="none" stroke="' + INK + '" stroke-width="3.4" transform="translate(-6,0)"/><circle cx="34" cy="40" r="6" fill="' + YEL + '" stroke="' + INK + '" stroke-width="2"/><circle cx="34" cy="76" r="6" fill="' + YEL + '" stroke="' + INK + '" stroke-width="2"/>',
+    bun: '<circle cx="13" cy="58" r="7" fill="' + (c.hair || INK) + '" stroke="' + INK + '" stroke-width="2"/>',
+    helmet: '',
+    dumbbell: '<path d="M78,44v28" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/><circle cx="78" cy="44" r="7" fill="' + INK + '"/><circle cx="78" cy="72" r="7" fill="' + INK + '"/>',
+    laptop: '<rect x="64" y="44" width="30" height="28" rx="3" fill="' + PATCH + '" stroke="' + INK + '" stroke-width="2"/><rect x="69" y="49" width="20" height="18" rx="2" fill="' + TEAR + '"/>',
+    cat: '<rect x="64" y="44" width="30" height="28" rx="10" fill="' + CAT + '" stroke="' + INK + '" stroke-width="2"/><circle cx="66" cy="50" r="4.5" fill="' + CAT + '" stroke="' + INK + '" stroke-width="2"/><circle cx="66" cy="66" r="4.5" fill="' + CAT + '" stroke="' + INK + '" stroke-width="2"/>',
+    bag: '<circle cx="80" cy="58" r="12" fill="' + YEL + '" stroke="' + INK + '" stroke-width="2"/><circle cx="67" cy="54" r="5" fill="' + YEL + '" stroke="' + INK + '" stroke-width="2"/>' };
+  return h + (P[c.prop] || '') + '</svg>';
 }
 function updateUpButtons() {
   UPS.forEach(u => {
@@ -1422,12 +2223,20 @@ function setLab(on, quiet, sure) {
 }
 $('openUp').onclick = () => openSheet('up');
 $('openCol').onclick = () => openSheet('col');
+$('openMs').onclick = () => openSheet('ms');
 $('closeSheet').onclick = closeSheet;
-$('again').onclick = () => { newRound(); $('stage').focus({ preventScroll: true }); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 $('sheet').addEventListener('click', e => {
   if (e.target === $('sheet')) { closeSheet(); return; }
   if (e.target.closest('#labSwitch')) { setLab(!S.lab); return; }
+  const go = e.target.closest('[data-go]');
+  if (go) { const t = $(go.dataset.go); if (t) $('sheetBody').scrollTop = t.offsetTop - $('sheetBody').offsetTop - 44; return; }
+  const mb = e.target.closest('[data-ms]');
+  if (mb) {
+    const i = +mb.dataset.ms, m = S.ms[i], M = m && MISSIONS[m.i];
+    if (M && !S.lab && m.p >= M.n) { S.coins += M.r; S.total += M.r; S.msN++; S.ms.splice(i, 1); fillMissions(); hudKey = ''; updateHud(); save(); renderSheet(); toast('任務獎勵 +' + M.r + ' 枚。下一個已經排好了。'); }
+    return;
+  }
   const b = e.target.closest('[data-up]');
   if (b) {
     const u = UPS.find(x => x.id === b.dataset.up), c = upCost(u);
@@ -1437,89 +2246,264 @@ $('sheet').addEventListener('click', e => {
   if (e.target.id === 'reset') {
     if (Date.now() - resetArmed < 4000) {
       try { localStorage.removeItem(KEY); } catch (x) {}
-      S = fresh(); hudKey = ''; spinQ = 0; newRound(true); showNext(); updateHud(); renderSheet(); toast('全部歸零。我翻個身，當作沒發生過。');
+      S = fresh(); fillMissions(); hudKey = ''; spinQ = 0; labK = 0; nextQ.length = 0; newRound(true); showNext(); updateHud(); renderSheet(); toast('全部歸零。我翻個身，當作沒發生過。');
     } else { resetArmed = Date.now(); e.target.textContent = '再按一次確認清除進度'; }
   }
 });
 
 /* ================= 投幣與防止縮放 ================= */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.8), hit = new THREE.Vector3();
+/* [feel] 按住不放：0.3 秒後開始連發，手指移動就跟著換位置 */
+function tapX(e) {
+  const r = $('stage').getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), camera);
+  return ray.ray.intersectPlane(plane, hit) ? hit.x : 0;
+}
+let holdId = null, holdX = 0, holdTO = 0, holdIV = 0;
+function holdStop() { holdId = null; clearTimeout(holdTO); clearInterval(holdIV); }
 $('stage').addEventListener('pointerdown', e => {
   if (!renderer) return;
   e.preventDefault();
-  const r = $('stage').getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)), camera);
-  drop(ray.ray.intersectPlane(plane, hit) ? hit.x : 0);
+  holdStop(); holdId = e.pointerId; holdX = tapX(e);
+  try { $('stage').setPointerCapture(e.pointerId); } catch (x) {}
+  drop(holdX);
+  holdTO = setTimeout(() => { holdIV = setInterval(() => { if (holdId !== null) drop(holdX); }, 150); }, 300);
 });
+$('stage').addEventListener('pointermove', e => { if (e.pointerId === holdId) holdX = tapX(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('stage').addEventListener(ev, e => { if (e.pointerId === holdId) holdStop(); });
 $('stage').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); drop(rand(-2.4, 2.4)); } });
 /* 連點、兩指都不要讓瀏覽器放大頁面（面板裡的捲動區除外） */
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.sheet-scroll')) e.preventDefault(); }, { passive: false });
-let lastTouchEnd = 0;
-document.addEventListener('touchend', e => {
-  const n = Date.now();
-  if (n - lastTouchEnd < 350 && !e.target.closest('.sheet-scroll')) e.preventDefault();
-  lastTouchEnd = n;
-}, { passive: false });
+
+
+/* [feel] ================= 手感：WebAudio 合成音效（靜音記在自己的 key）、瞄準圈、收錢計數、震一下、按住連發 ================= */
+const MUTE_KEY = 'blanket-pusher-mute';
+let muted = false; try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+let AC = null, master = null, lastClink = 0;
+function audio() {
+  if (muted) return null;
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .45; master.connect(AC.destination); } catch (e) { AC = null; return null; }
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, type, t, dur, vol, f2) {
+  const o = AC.createOscillator(), e = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol, t + .004); e.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(e); e.connect(master); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  clink(p) {                                          // 硬幣碰硬幣：三個不和諧的高頻泛音，很快衰減
+    const now = performance.now(); if (now - lastClink < 45 || !audio()) return; lastClink = now;
+    const t = AC.currentTime, k = (p || 1) * rand(.94, 1.06);
+    tone(2380 * k, 'triangle', t, .16, .16); tone(3610 * k, 'sine', t, .11, .09); tone(5270 * k, 'sine', t, .07, .05);
+  },
+  drop() { if (!audio()) return; tone(1500, 'sine', AC.currentTime, .06, .05, 900); },
+  pay(n) { if (!audio()) return; const t = AC.currentTime, f = 880 * Math.pow(2, Math.min(n, 14) / 12); tone(f, 'square', t, .07, .035); tone(f * 2, 'sine', t + .015, .12, .05); },
+  boom() { if (!audio()) return; const t = AC.currentTime; tone(160, 'sine', t, .35, .3, 45); tone(90, 'triangle', t, .25, .2, 40); },
+  whoosh() { if (!audio()) return; const t = AC.currentTime; tone(520, 'sine', t, .5, .12, 140); tone(660, 'triangle', t + .55, .18, .12); tone(990, 'triangle', t + .68, .25, .12); }
+};
+function muteIcon() {
+  $('mute').innerHTML = '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3,8v4h3l4,3v-10l-4,3z"/>' +
+    (muted ? '<path d="M13,7l5,6M18,7l-5,6"/>' : '<path d="M13,7q2,3 0,6M15.5,5q4,5 0,10"/>') + '</svg>';
+  $('mute').setAttribute('aria-pressed', muted ? 'true' : 'false');
+}
+let aimRing = null, aimT = -9;
+function aim(x, z) {
+  if (!aimRing) {
+    aimRing = new THREE.Group();
+    aimRing.add(new THREE.Mesh(new THREE.RingGeometry(.3, .38, 28).rotateX(-Math.PI / 2), basic(INK, { transparent: true, depthWrite: false })));
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(.035, 2.4, .035), basic(INK, { transparent: true, opacity: .35, depthWrite: false })); bar.position.y = 1.25; aimRing.add(bar);
+    aimRing.renderOrder = 3; scene.add(aimRing);
+  }
+  aimRing.position.set(x, PUSH_TOP + .012, z); aimT = realT;
+}
+let payAcc = 0, payShown = 0, payUntil = 0, payN = 0, recent = [], shakeAmp = 0, lastFeelT = 0;
+function shakeScreen(px) { shakeAmp = Math.max(shakeAmp, px); }
+const FEEL = {
+  drop(x, z) { aim(x, z); sfx.drop(); },
+  land(type) { sfx.clink(type === 'big' ? .8 : 1); },
+  pay(v) {
+    payAcc += v; payN++; payUntil = realT + 1.4; sfx.pay(payN);
+    recent.push(realT); recent = recent.filter(t => realT - t < .5);
+    if (recent.length >= 5) { shakeScreen(4); recent = []; }      // 一次推下一大排：震一下
+  },
+  boom() { sfx.boom(); shakeScreen(7); },
+  fall() { sfx.whoosh(); shakeScreen(10); },
+  cheer(n) { if (audio()) { const t = AC.currentTime; for (let i = 0; i < (n || 3); i++) tone(660 * Math.pow(2, i * 4 / 12), 'triangle', t + i * .07, .16, .09); } },   // 連掉、狂熱、稀有硬幣、新圖鑑
+  thump(px) { if (audio()) { const t = AC.currentTime; tone(120, 'sine', t, .22, .26, 55); } shakeScreen(px || 5); },                                          // 重的東西落地：新的人、懶骨頭、熱水袋
+  frame() {                                                         // draw() 每格呼叫
+    const dt = Math.min(.05, Math.max(0, realT - lastFeelT)); lastFeelT = realT;
+    if (aimRing) {
+      const u = (realT - aimT) / .45; aimRing.visible = u < 1;
+      if (u < 1) { aimRing.scale.setScalar(1 + .35 * u); aimRing.children[0].material.opacity = 1 - u; aimRing.children[1].material.opacity = .35 * (1 - u); }
+    }
+    const el = $('pay');
+    if (payAcc > 0) {
+      if (realT > payUntil) { payAcc = 0; payShown = 0; payN = 0; el.hidden = true; }
+      else {
+        const before = Math.floor(payShown);
+        payShown = Math.min(payAcc, payShown + Math.max(dt * 25, (payAcc - payShown) * dt * 8));
+        if (Math.floor(payShown) !== before || el.hidden) { el.hidden = false; el.textContent = '+' + fmt(Math.floor(payShown)); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+      }
+    }
+    const c = renderer.domElement;
+    if (shakeAmp < .3) { if (c.style.transform) c.style.transform = ''; shakeAmp = 0; }
+    else { c.style.transform = 'translate(' + (rand(-1, 1) * shakeAmp).toFixed(1) + 'px,' + (rand(-1, 1) * shakeAmp).toFixed(1) + 'px)'; shakeAmp *= Math.exp(-dt * 12); }
+    TUTOR.poll();
+  }
+};
+$('mute').onclick = () => { muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {} muteIcon(); if (!muted) sfx.clink(1); };
+$('mute').addEventListener('pointerdown', e => e.stopPropagation());
+/* [/feel] */
+
+/* [tutorial] ================= 新手教學：只讀遊戲狀態、等玩家真的做到才往下；看過記在自己的 key ================= */
+const TUT_KEY = 'blanket-pusher-tut';
+const tutSeen = () => { try { return localStorage.getItem(TUT_KEY) === '1'; } catch (e) { return false; } };
+const TUTOR = { on: false, i: -1, base: null, at: 0 };
+const TUT_STEPS = [
+  { t: '點檯面任何地方投一枚。點哪裡就掉哪裡，按住不放會連發。', done: b => S.drops > b.drops },
+  { t: '被角會把前排往前推。掉下床的硬幣才是你的，右下角會幫你數。再投幾枚。', done: b => S.total >= b.total + 3 || S.drops >= b.drops + 6 },
+  { t: '下一枚是「大硬幣」：又大又重，推下去值 5 枚。投下去。', set: () => { S.next = 'big'; showNext(); }, done: b => S.drops > b.drops },
+  { t: '下一枚是「炸彈幣」：落地一秒後爆炸，把周圍往前炸。', set: () => { S.next = 'bomb'; showNext(); }, done: b => S.drops > b.drops, wait: 1.6 },
+  { t: '下一枚是「磁鐵幣」：落地後把附近的硬幣往前吸。', set: () => { S.next = 'magnet'; showNext(); }, done: b => S.drops > b.drops, wait: 1.2 },
+  { t: '前緣中間黃色的是幸運洞，從那裡掉下去的集滿 5 枚就拉霸。我先幫你集 4 枚，再推一枚進去。', set: () => { S.lucky = 4; updateHud(); }, done: b => S.spins > b.spins || S.lucky < 4 },
+  { t: '最後：把打呼的小人推下床。推下去有獎勵，檯面不會重來，馬上會再掉一個新的人下來。往他身後投。', set: () => { if (SL && SL.state === 'sleep' && SL.body.position.z < 2.9) { SL.body.position.z = 2.9; SL.bestZ = 2.9; } }, done: b => pushed > b.pushed && SL.state === 'sleep', wait: 1.2 }
+];
+TUTOR.start = () => {
+  hideTitle(); newRound(true);
+  if (!S.lab && S.coins < 40) { S.coins = 40; updateHud(); }        // 教學用的硬幣先補滿
+  TUTOR.on = true; TUTOR.i = -1; TUTOR.next();
+};
+TUTOR.next = () => {
+  TUTOR.i++; TUTOR.at = 0;
+  const st = TUT_STEPS[TUTOR.i]; if (!st) { TUTOR.end(true); return; }
+  if (st.set) st.set();
+  TUTOR.base = { drops: S.drops, total: S.total, spins: S.spins, wins: S.wins, pushed };
+  $('coachText').innerHTML = '<b>教學 ' + (TUTOR.i + 1) + ' / ' + TUT_STEPS.length + '</b>' + st.t;
+  $('coach').hidden = false; $('bubble').hidden = true;
+};
+TUTOR.poll = () => {
+  if (!TUTOR.on) return;
+  const st = TUT_STEPS[TUTOR.i]; if (!st) return;
+  if (!TUTOR.at && st.done(TUTOR.base)) TUTOR.at = realT + (st.wait || .45);
+  if (TUTOR.at && realT >= TUTOR.at) TUTOR.next();
+};
+TUTOR.end = done => {
+  TUTOR.on = false; $('coach').hidden = true;
+  try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {}
+  if (done) say('教學結束。新的人躺好了，一個接一個，推不完的。', 4600); else toast('教學跳過了。反正你看起來也不會聽。');
+};
+$('coachSkip').onclick = () => TUTOR.end(false);
+/* [/tutorial] */
+
+/* [start-screen] ================= 開始畫面：每次打開都先出現；第一次來的人教學掛「建議先玩」 ================= */
+function showTitle() {
+  $('titleArt').innerHTML = titleArt();
+  $('tutChip').hidden = tutSeen() || S.drops > 0;
+  $('title').hidden = false;
+}
+function hideTitle() { $('title').hidden = true; if (roundDrops === 0) phase = -Math.PI / 2 - .25; }   // 開始玩的那一刻被角剛好縮到底：頭幾枚直接落在檯面上，下一推就把前排擠下去
+$('goTut').onclick = () => TUTOR.start();
+$('goPlay').onclick = () => { try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {} hideTitle(); if (S.drops === 0) { hintShown = true; say('點檯面投幣。點哪裡掉哪裡。不要點我。', 9000); } };
+$('tUp').onclick = () => openSheet('up');
+$('tCol').onclick = () => openSheet('col');
+/* [/start-screen] */
 
 /* ================= 檯面 ================= */
 function clearBoard() {
   coins.forEach(o => world.removeBody(o.body)); prizes.forEach(removePrize);
-  coins.length = 0; prizes.length = 0; shower = 0;
+  coins.length = 0; prizes.length = 0; shower = 0; resetEffects(); $('combo').hidden = true;
   popSprites();
 }
+/* 開局的檯面是「熟」的：硬幣一排一排靠緊，最前排的圓心停在床緣內 0.1，已經探出去一截。
+   玩家頭一兩枚投下去，被角一推，整排往前擠，前排就掉。不用等。 */
 function fillBoard() {
   const sx = SL.body.position.x, sz = SL.body.position.z;
-  const blocked = (x, z) => Math.abs(x - sx) < SLEEPER_HX + .5 && Math.abs(z - sz) < SLEEPER_HZ + .5;
-  for (let z = -.2; z < 3.8; z += .78) for (let x = -2.5; x <= 2.5; x += .8) {
-    const cx = x + rand(-.06, .06), cz = z + rand(-.06, .06);
-    if (Math.random() < .9 && !blocked(cx, cz)) spawnCoin('normal', cx, .08 + rand(0, .02), cz, true);
+  const blocked = (x, z) => Math.abs(x - sx) < SL.hx + .4 && Math.abs(z - sz) < SL.hz + .4;
+  for (let z = FRONT - .1, row = 0; z > 0; z -= .735, row++) for (let x = -2.6; x <= 2.61; x += .743) {
+    const cx = x + rand(-.01, .01), cz = z - rand(0, .012);
+    if ((row < 2 || Math.random() < .93) && !blocked(cx, cz)) spawnCoin('normal', cx, .08, cz, true);
   }
-  for (let i = 0; i < 10; i++) {
+  /* 第二層：疊在前半，前排掉的時候會跟著下去 */
+  for (let i = 0; i < 12; i++) {
     let x = 0, z = 0;
-    for (let k = 0; k < 10; k++) { x = rand(-2.3, 2.3); z = rand(.2, 3); if (!blocked(x, z)) break; }
-    if (!blocked(x, z)) spawnCoin('normal', x, .4 + i * .02, z, true);
+    for (let k = 0; k < 10; k++) { x = rand(-2.3, 2.3); z = rand(1.6, 3.5); if (!blocked(x, z)) break; }
+    if (!blocked(x, z)) spawnCoin('normal', x, .22 + i * .02, z, true);
   }
+  /* 兩個獎品：一個已經快到床緣（第一分鐘內拿得到），一個在中段 */
   const px = sx > 0 ? -1.6 : 1.6;
-  spawnPrize(px, .8, 1.9); spawnPrize(-px * .9, .8, 2.6);
+  spawnPrize(px, .8, 3.0); spawnPrize(-px * .9, .8, 2.0);
+  ripe = 3; tips.length = 0;
 }
+/* 開局的頭三枚：落地的那一下，同一排最前面那枚順勢被擠下去（只有開局這三次，之後全靠真的推）。
+   這樣不管投在哪一排，第一次回收都在幾秒內，不用等整條硬幣鏈慢慢擠過去。 */
+let ripe = 0; const tips = [];
+function ripeTip(x) {
+  let best = null;
+  for (const o of coins) { const p = o.body.position; if (p.y < -.1 || p.y > .5 || p.z < 3.2 || p.z > FRONT + .05 || Math.abs(p.x - x) > .6) continue; if (!best || p.z > best.body.position.z) best = o; }
+  if (!best) for (const o of coins) { const p = o.body.position; if (p.y < -.1 || p.y > .5 || p.z < 3.2 || p.z > FRONT + .05) continue; if (!best || Math.abs(p.x - x) < Math.abs(best.body.position.x - x)) best = o; }
+  if (best) { best.eased = true; tips.push({ o: best, until: simT + .6 }); }
+}
+function tipStep() {
+  for (let i = tips.length - 1; i >= 0; i--) {
+    const t = tips[i], b = t.o.body;
+    if (simT > t.until || b.position.y < -.2) { tips.splice(i, 1); continue; }
+    if (b.sleepState !== 0) b.wakeUp(); b.velocity.z = Math.max(b.velocity.z, 1.5);
+  }
+}
+
 
 /* ================= 主迴圈 ================= */
 let last = 0, saveAcc = 0, hudAcc = 0;
 /* tick：規則和物理（dt 是真實秒數）。draw：把物理狀態搬到畫面上。 */
 function tick(dt) {
+  const tk0 = performance.now();
+  if (DEBUG && window.__pusher.lag) { while (performance.now() - tk0 < window.__pusher.lag) { /* 測試用：假裝這台裝置很慢 */ } }
   const sdt = dt * timeScale;
   simT += sdt; realT += dt;
-  const w = TAU / period(); phase += w * sdt;
-  pusherBody.position.z = PUSH_BASE + PUSH_AMP * Math.sin(phase); pusherBody.velocity.set(0, 0, PUSH_AMP * w * Math.cos(phase));
+  /* 推板：冷氣幣會讓它停住再伸一個大懶腰，咖啡和起床氣讓它變快，起床氣還推得更遠 */
+  let spd = 1, ampT = PUSH_AMP;
+  if (simT < E.freeze) spd = 0;
+  else {
+    if (simT < E.stretch) ampT = 1.3;
+    if (simT < E.haste) spd *= 1.8;
+    if (simT < E.wake) { spd *= 1.25; ampT = Math.max(ampT, 1.15); }
+    if (frenzyOn()) spd *= 1.15;
+  }
+  E.amp += (ampT - E.amp) * Math.min(1, sdt * 3);
+  const w = TAU / period() * spd; phase += w * sdt;
+  pusherBody.position.z = PUSH_BASE + E.amp * Math.sin(phase); pusherBody.velocity.set(0, 0, E.amp * w * Math.cos(phase));
+  /* 醒著的硬幣很多時，解算次數少一點（一大堆在動的時候本來就看不出差別） */
+  world.solver.iterations = OPT.iters || (awakeN > 110 ? 5 : awakeN > 60 ? 6 : 8);
   world.step(STEP, sdt, 3);
 
-  let magnet = null;
+  magnetOn = null; let lamps = 0, awake = 0;
   for (let i = coins.length - 1; i >= 0; i--) {
-    const o = coins[i], b = o.body, age = simT - o.born;
+    const o = coins[i], b = o.body, T = TYPES[o.type], age = simT - o.born;
     if (!o.landed && age > .42) {                       // 剛落地：壓扁一下；落在被角上，棉被怪會被吵到
-      o.landed = true; if (!REDUCED && shower <= 0) o.sq = simT;
+      o.landed = true; if (shower <= 0) o.sq = simT; FEEL.land(o.type); /* [feel] */
+      if (ripe > 0 && o.dropped) { ripe--; ripeTip(b.position.x); }
       if (b.position.z < pusherBody.position.z + 2.5 && shower <= 0 && realT - lastPokeT > 1.2 && roundState === 'play') { lastPokeT = realT; setExpr('poke', .5); jelly(); }
     }
-    if (o.type === 'bomb' && !o.done && age > 1.1) { o.done = true; explode(b.position); world.removeBody(b); coins.splice(i, 1); continue; }
-    if (o.type === 'magnet' && !o.done && age > .7) {
-      if (age > 4.7) o.done = true;
-      else {
-        magnet = o;
-        for (const c of coins) {
-          if (c === o) continue;
-          const cb = c.body, d = Math.hypot(cb.position.x - b.position.x, cb.position.z - b.position.z);
-          if (d < 1.9 && cb.position.y < .9) { if (cb.sleepState !== 0) cb.wakeUp(); cb.applyForce(new CANNON.Vec3(0, 0, 9 * cb.mass)); }
-        }
-      }
-    }
+    if (T.at && !o.done && age > T.at) { o.done = true; if (T.fire(o)) { world.removeBody(b); coins.splice(i, 1); continue; } }
+    if (T.tick) T.tick(o, age);
+    if (o.type === 'lamp' && o.landed && age < 30.5) lamps++;
+    if (b.sleepState === 0) awake++;
     if (b.position.y < -3.5) { collectCoin(o); world.removeBody(b); coins.splice(i, 1); }
   }
+  E.lamps = lamps; awakeN = awake;
+  boardEffects();
+  if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
+  const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
   if (chevrons.visible) {
     chevrons.position.set(magnet.body.position.x, 0, magnet.body.position.z);
-    const k = Math.floor(simT * 6) % 3; chevrons.children.forEach((c, i) => { c.visible = REDUCED || i === k; });
+    const k = Math.floor(simT * 6) % 3; chevrons.children.forEach((c, i) => { c.visible = i === k; });
   }
   for (let i = prizes.length - 1; i >= 0; i--) {
     const o = prizes[i], b = o.body;
@@ -1536,35 +2520,39 @@ function tick(dt) {
     showerT -= sdt;
     if (showerT <= 0) {
       showerT = .09; shower--;
-      if (coins.length < MAX_COINS) { let x = 0, z = 0; for (let k = 0; k < 6; k++) { x = rand(-2.5, 2.5); z = rand(-1.3, 1.2); if (!nearSleeper(x, z, 1.0)) break; } spawnCoin('normal', x, 3.2, z); }
+      { let x = 0, z = 0; for (let k = 0; k < 6; k++) { x = rand(-2.5, 2.5); z = rand(-1.3, 1.2); if (!nearSleeper(x, z, 1.0)) break; } spawnCoin('normal', x, 3.2, z); }
     }
   }
-  if (coins.length >= MAX_DROP_COINS && realT >= shakeAt && roundState === 'play') shakeBoard();
-  if (realT < shakeUntil) shakeStep();
-  if (S.sincePrize >= 25 && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }
+  makeRoom(sdt); if (tips.length) tipStep();
+  if (S.sincePrize >= 30 && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }   /* [pace] 25 → 12；檯面不重擺之後硬幣一直在流，12 枚一個獎品太多，改 30 */
   if (!S.lab && S.coins < cap()) { regenAcc += dt; if (regenAcc >= regenEvery()) { regenAcc = 0; S.coins = Math.min(cap(), S.coins + 1); } } else regenAcc = 0;
   if (roundState === 'play' && roundDrops > 0) roundT += dt;
   updateExpr();
   hudAcc += dt; if (hudAcc > .2) { hudAcc = 0; updateHud(); }
   saveAcc += dt; if (saveAcc > 5) { saveAcc = 0; save(); }
+  adaptLimit(performance.now() - tk0, dt);
 }
 const axis = new THREE.Vector3();
 function draw() {
   pusherMesh.position.z = pusherBody.position.z;
   /* 硬幣 */
-  const n = { normal: 0, big: 0, bomb: 0, magnet: 0 }; nShadow = 0;
+  const n = { S: 0, M: 0, L: 0 }; nShadow = 0;
   for (const o of coins) {
-    const b = o.body, T = TYPES[o.type], age = simT - o.born;
+    const b = o.body, T = TYPES[o.type], age = simT - o.born, im = coinMesh[T.cls], k = n[T.cls]++;
+    if (k >= im.instanceMatrix.count) continue;
     axis.set(0, 1, 0).applyQuaternion(b.quaternion); if (axis.y < 0) axis.negate();
     dummy.quaternion.setFromUnitVectors(UP, axis).multiply(o.yaw);
-    const shake = o.type === 'bomb' && age > .45 && !REDUCED ? Math.sin(age * 12 * TAU) * .03 : 0;
+    const shake = o.type === 'bomb' && age > .45 ? Math.sin(age * 12 * TAU) * .03 : o.type === 'alarm' && !o.done && age > .7 ? Math.sin(age * 16 * TAU) * .035 : 0;
     dummy.position.set(b.position.x + shake, b.position.y + .015, b.position.z);
+    let s = T.r / CLS[T.cls].r;                          // 同一類幾何，等比例放大縮小
+    if (o.type === 'piggy') s *= 1 + .16 * Math.min(1, age / 108);   // 撲滿越養越肥
     const sq = (simT - o.sq) / .16;
-    if (sq >= 0 && sq < 1) dummy.scale.set(1.12 - .12 * sq, .7 + .3 * sq, 1.12 - .12 * sq); else dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix(); coinMesh[o.type].setMatrixAt(n[o.type]++, dummy.matrix);
+    if (sq >= 0 && sq < 1) dummy.scale.set(s * (1.12 - .12 * sq), s * (.7 + .3 * sq), s * (1.12 - .12 * sq)); else dummy.scale.set(s, s, s);
+    dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix);
+    im.geometry.attributes.aCell.setXY(k, T.cell[0], T.cell[1]);
     putShadow(b.position, T.r, T.r);
   }
-  for (const k in coinMesh) { const im = coinMesh[k]; im.count = n[k]; im.userData.hull.count = n[k]; im.instanceMatrix.needsUpdate = true; }
+  for (const k in coinMesh) { const im = coinMesh[k], c = Math.min(n[k], im.instanceMatrix.count); im.count = c; im.userData.hull.count = c; im.instanceMatrix.needsUpdate = true; im.geometry.attributes.aCell.needsUpdate = true; }
   for (const o of prizes) {
     o.mesh.position.copy(o.body.position); o.mesh.quaternion.copy(o.body.quaternion);
     q4.copy(o.body.quaternion); const yaw = Math.atan2(2 * (q4.w * q4.y + q4.x * q4.z), 1 - 2 * (q4.y * q4.y + q4.x * q4.x));
@@ -1575,11 +2563,15 @@ function draw() {
     const s = SL, b = s.body;
     s.g.position.copy(b.position); s.g.quaternion.copy(b.quaternion);
     if (s.state === 'sleep') {
-      const c = (simT % 2.4), k = REDUCED ? 0 : c < 1.3 ? .5 - .5 * Math.cos(c / 1.3 * Math.PI) : c < 1.4 ? 1 : .5 + .5 * Math.cos((c - 1.4) / 1.0 * Math.PI);
+      const c = (simT % 2.4), k = c < 1.3 ? .5 - .5 * Math.cos(c / 1.3 * Math.PI) : c < 1.4 ? 1 : .5 + .5 * Math.cos((c - 1.4) / 1.0 * Math.PI);
       s.blanket.scale.set(1, 1 + .16 * k, 1 + .05 * k); s.blanket.position.y = s.blanketY + .17 * .16 * k;
       q4.copy(b.quaternion); const yaw = Math.atan2(2 * (q4.w * q4.y + q4.x * q4.z), 1 - 2 * (q4.y * q4.y + q4.x * q4.x));
-      putShadow(b.position, .86 * SLEEPER_SCALE, .4 * SLEEPER_SCALE, yaw);
+      putShadow(b.position, .86 * s.sc, .4 * s.sc, yaw);
     }
+    else if (s.state === 'drop') putShadow(b.position, .86 * s.sc, .4 * s.sc, 0);
+    /* 落地時壓扁一下 */
+    const lu = (realT - s.landT) / .3;
+    if (lu >= 0 && lu < 1) s.inner.scale.set(s.sc * (1 + .14 * (1 - lu)), s.sc * (1 - .32 * (1 - lu)), s.sc * (1 + .14 * (1 - lu))); else s.inner.scale.setScalar(s.sc);
     if (talkUntil) {
       if (talkFixed) v3.copy(talkPos); else { sleeperHead(v3); v3.y += .8; }
       v3.project(camera);
@@ -1589,7 +2581,7 @@ function draw() {
   }
   shadows.count = nShadow; shadows.instanceMatrix.needsUpdate = true;
   /* 棉被怪：呼吸、被吵到時彈一下、呆毛晃、鼻涕泡、自己的 Z */
-  if (!REDUCED) {
+  {
     const k = .5 - .5 * Math.cos(realT / 3.4 * TAU); let sy = 1 - .035 * k, sx = 1 + .02 * k;
     const u = (realT - jellyT) / .5;
     if (u >= 0 && u < 1) { const d = Math.exp(-4 * u) * Math.cos(u * 10); sy *= 1 - .1 * d; sx *= 1 + .05 * d; }
@@ -1603,15 +2595,44 @@ function draw() {
     for (let i = 0; i < 2; i++) { v3.set(2.0 + i * .34, moundL - .9 + i * .3, .25); mound.localToWorld(v3); floatSprite(i ? 'Z' : 'z', v3.clone(), i ? .72 : .5, i * .35); }
   }
   luckyFlash.visible = realT - luckyFlashT < .18;
+  FEEL.frame();   /* [feel] */
   renderer.render(scene, camera);
 }
-let monZAt = 1.2;
+let monZAt = 1.2; const perf = [];
+/* ---- 檯面上限跟著裝置調 ----
+   每一格記下規則＋物理花了幾毫秒（tick）和整格花了幾毫秒（tick＋畫圖）。每 3 秒看一次第 95 百分位：
+   很輕鬆（tick < 6、整格 < 14）而且檯面已經快到上限，連續兩次就 +10；
+   吃力（tick > 8 或整格 > 16）就降到「現在的枚數 − 15」。中間的灰色地帶不動，所以不會上上下下。
+   開場前 5 秒和分頁在背景時不算。降下來時多的硬幣一樣是從前緣送下去，算玩家的。 */
+let awakeN = 0;
+const ADAPT = { tick: [], frame: [], acc: 0, good: 0, tickP95: 0, frameP95: 0, log: [] };
+const p95 = a => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * .95))]; };
+function setLimit(n, why) {
+  n = clamp(Math.round(n), LIMIT_MIN, LIMIT_MAX); if (n === boardLimit) return;
+  ADAPT.log.push([+realT.toFixed(1), boardLimit, n, why]); if (ADAPT.log.length > 40) ADAPT.log.shift();
+  boardLimit = n; try { localStorage.setItem(LIMIT_KEY, String(n)); } catch (e) {}
+}
+function adaptLimit(tickMs, dt) {
+  if (realT < 5 || OPT.fix) return;
+  if (DEBUG && window.__pusher.fakeMs !== undefined) tickMs = window.__pusher.fakeMs;      // 測試用：假裝這台裝置很快
+  ADAPT.tick.push(tickMs); ADAPT.acc += dt;
+  if (ADAPT.acc < 3 || ADAPT.tick.length < 40) return;
+  const tp = p95(ADAPT.tick), fp = ADAPT.frame.length >= 20 ? p95(ADAPT.frame) : tp;
+  ADAPT.tickP95 = tp; ADAPT.frameP95 = fp; ADAPT.tick.length = 0; ADAPT.frame.length = 0; ADAPT.acc = 0;
+  if (tp > 8 || fp > 16) { ADAPT.good = 0; setLimit(Math.min(boardLimit, onBoard) - 15, 'slow ' + tp.toFixed(1) + '/' + fp.toFixed(1)); }
+  else if (tp < 6 && fp < 14) { if (onBoard >= boardLimit - 12 && ++ADAPT.good >= 2) { ADAPT.good = 0; setLimit(boardLimit + 10, 'ok ' + tp.toFixed(1) + '/' + fp.toFixed(1)); } }
+  else ADAPT.good = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
   if (document.hidden) return;
+  const t0 = performance.now();
   if (!(DEBUG && window.__pusher.paused)) tick(dt);
+  const t1 = performance.now();
   draw();
+  const t2 = performance.now(); if (realT >= 5) ADAPT.frame.push(t2 - t0);
+  if (DEBUG) { perf.push([t1 - t0, t2 - t1, coins.length]); if (perf.length > 600) perf.shift(); }   /* [debug] 每格耗時 */
 }
 
 function start(data) {
@@ -1623,18 +2644,21 @@ function start(data) {
   reels().forEach((e, i) => { e.innerHTML = reelSvg(SYM[[0, 1, 2][i]]); });
   resize(); addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
-  placeSleeper(); fillBoard(); showNext(); updateHud();
-  if (S.drops === 0) { hintShown = true; say('點檯面投幣。點哪裡掉哪裡。不要點我。', 9000); }
+  placeSleeper(false); fillBoard(); showNext(); updateHud();
+  muteIcon(); showTitle();   /* [start-screen] 開場提示改由「直接開始玩」顯示 */
   /* 貼圖上的字要等網路字型到了再畫一次，不然會停在備用字型 */
-  const redrawAll = () => { TEXTURES.forEach(t => t.userData.redraw()); };
+  const redrawAll = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; showNext(); };
   if (document.fonts && document.fonts.ready) {
-    Promise.all([document.fonts.load('800 64px "Baloo 2"', 'Zz5!'), document.fonts.ready]).then(redrawAll, redrawAll);
+    Promise.all([document.fonts.load('800 64px "Baloo 2"', 'Zz5!79+×?'), document.fonts.ready]).then(redrawAll, redrawAll);
   }
   document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save(); });
   addEventListener('pagehide', save);
   if (DEBUG) {
     window.__pusher = {
-      fast: false, paused: false, tick, coins, prizes, spawnPrize, queueSpin, newRound,
+      fast: false, paused: false, tick, draw, coins, prizes, spawnPrize, queueSpin, newRound, perf, showTitle, tutor: TUTOR, spawnCoin, E, TYPES, CAST, BOSSES, castAt, startFrenzy, bump, sleeperK, setLab,
+      setNext: t => { S.next = t; showNext(true); }, get combo() { return comboN; }, get pushed() { return pushed; }, get shower() { return shower; },
+      lag: 0, fakeMs: undefined, ADAPT, OPT, TALLY, get paid() { return paidN; }, get limit() { return boardLimit; }, set limit(v) { setLimit(v, 'debug'); }, get onBoard() { return onBoard; }, get awake() { return awakeN; },
+      get pusher() { return pusherBody; }, get simT() { return simT; }, get world() { return world; },
       get S() { return S; }, get sleeper() { return SL; }, get state() { return roundState; }, get roundDrops() { return roundDrops; },
       get camera() { return camera; }, get calls() { return renderer.info.render.calls; }, get tris() { return renderer.info.render.triangles; },
       drop: x => drop(x, true)

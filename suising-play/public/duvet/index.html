@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>棉被點點樂</title>
 <script src="/start.js" data-game="duvet" data-title="棉被點點樂" data-tagline="戳牠。牠不會起床，但會長大。" data-icon="/icons/duvet.svg" data-tutorial="game" data-time="30 秒" data-save="blanket-monster-save-v1"></script>
-<meta name="claude:search" content="棉被點點樂是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被一路進化到包住整座城市。畫面是針腳縫線的手作風，棉被怪圓滾滾、有多種表情，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。屬於點擊放置類的遊戲。">
+<meta name="claude:search" content="棉被點點樂是一款手機直式的放置點擊遊戲。玩家戳一坨不想起床的棉被來累積賴床能量，購買貪睡鍵、被吃掉的鬧鐘等道具自動產能，讓棉被歷經 24 個型態、一路進化到包住整個銀河；每次進化前要先打倒一隻來吵你睡覺的魔王，像是鬧鐘、蚊子、來掀被子的媽媽和週一的老闆。畫面是針腳縫線的手作風，棉被怪圓滾滾、有多種表情，有隨機荒謬事件、成就和圖鑑，文案是台式吐槽。屬於點擊放置類的遊戲。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,6 +22,7 @@
   --pink:#F6A6B5;
   --pink-deep:#E8869B;
   --yellow:#F6CE6B;
+  --hurt:#B94A63;
   --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
   color-scheme:light;
@@ -35,7 +36,7 @@ body{
   background-color:var(--cloth);
   background-image:repeating-linear-gradient(45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px),repeating-linear-gradient(-45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px);
   color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
-  overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;-webkit-tap-highlight-color:transparent;overflow:hidden;
 }
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -47,66 +48,169 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .fill-ink{fill:var(--ink)} .body{fill:var(--pink)} .f-patch{fill:var(--patch)} .f-yellow{fill:var(--yellow)}
 
 .top{padding:12px 16px 8px;display:flex;flex-direction:column;gap:6px}
-.top-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .label{font-size:12px;color:var(--soft);font-weight:700;letter-spacing:.08em}
-.energy{font-family:var(--font-num);font-weight:800;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px}
+.energy{font-family:var(--font-num);font-weight:800;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px;transform-origin:left center;white-space:nowrap}
+#energyBox{flex:1 1 auto;min-width:0;overflow:hidden}
+@media (max-width:379px){.energy i:nth-child(n+2){display:none}}
+.side{flex:0 0 auto}
+.energy.bump{animation:bump .28s ease-out}
+@keyframes bump{35%{transform:scale(1.13)}}
 .energy i{font-style:normal;font-size:16px}.energy i:nth-child(odd){font-size:22px}.energy i:nth-child(4n){font-size:13px}
 .rate{font-family:var(--font-num);font-weight:600;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
-.top-row{align-items:flex-start}
 .stage-row{display:flex;align-items:center;gap:10px}
 .stage-name{font-weight:900;font-size:15px;white-space:nowrap}
+.stage-no{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);white-space:nowrap;margin-left:-5px}
 .bar{flex:1;height:10px;border-radius:5px;overflow:hidden;background:rgba(90,58,46,.14)}
 .bar i{display:block;height:100%;width:0;background:var(--pink-deep);border-radius:5px;transition:width .3s}
+.stage-row.ready .bar i{background:var(--yellow)}
+.stage-row.ready .next{color:var(--ink);font-weight:900}
 .next{font-size:12px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
 
 .scene{position:relative;flex:0 0 auto;height:clamp(230px,42%,360px);margin:0 16px 14px;touch-action:none;-webkit-touch-callout:none;border-radius:22px;overflow:hidden;
   background:var(--patch);border:2.5px dashed var(--ink);user-select:none;-webkit-user-select:none}
 .scene svg{width:100%;height:100%;display:block}
+#sceneSvg{height:100%;transition:opacity .25s}
 .blob{transform-origin:100px 150px;animation:breathe 3.4s ease-in-out infinite}
 .blob.jelly{animation:jelly .55s cubic-bezier(.3,1.6,.5,1)}
 @keyframes breathe{50%{transform:scale(1.03,.96)}}
 @keyframes jelly{0%{transform:scale(1)}20%{transform:scale(1.14,.8)}45%{transform:scale(.93,1.09)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
-.snot{transform-origin:112px 126px;animation:snot 3.4s ease-in-out infinite}
+.snot{transform-origin:105px 127px;animation:snot 3.4s ease-in-out infinite}
 @keyframes snot{0%,8%{transform:scale(.2);opacity:0}15%{opacity:1}85%{transform:scale(1.15);opacity:1}92%,100%{transform:scale(1.5);opacity:0}}
 .m{stroke-dasharray:1;stroke-dashoffset:0}
-.sewing .m{animation:draw 1.9s ease-in-out both}
-.sewing .fillpart{animation:fadein .5s 1.8s both}
+.sewing .m{animation:draw .9s ease-in-out both}
+.sewing .fillpart{animation:fadein .3s .85s both}
 .sewing.blob{animation:none}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .bubble{position:absolute;top:10px;left:12px;right:12px;width:fit-content;margin:0 auto;background:var(--cloth);padding:6px 14px;border-radius:16px;font-weight:700;font-size:13px;
   text-align:center;border:2px solid var(--ink);pointer-events:none}
 .bubble[hidden]{display:none}
-.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;font-weight:700;color:var(--soft);pointer-events:none}
-.pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);
-  transform:translate(-50%,-50%);animation:rise .9s ease-out forwards;white-space:nowrap}
-@keyframes rise{to{transform:translate(-30%,-210%) rotate(8deg);opacity:0}}
-.buff{position:absolute;left:10px;top:10px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:12px;
-  padding:4px 12px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums}
+.hint{position:absolute;left:0;right:0;bottom:58px;text-align:center;font-size:12px;font-weight:700;color:var(--soft);pointer-events:none}
+.pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);opacity:0;
+  transform:translate(-50%,-50%);white-space:nowrap;z-index:4;text-shadow:0 1px 0 var(--patch),0 -1px 0 var(--patch),1px 0 0 var(--patch),-1px 0 0 var(--patch)}
+.pop.go{animation:rise .9s ease-out forwards}
+.pop.hot{color:var(--pink-deep)}
+.pop.crit{font-size:29px;color:var(--ink);z-index:5;animation-name:risebig}
+.pop.crit::before{content:"";position:absolute;inset:2px -8px;background:var(--yellow);border-radius:999px;z-index:-1}
+.pop.dmg{color:var(--hurt);font-size:20px}
+.pop.big{color:var(--hurt);font-size:26px;animation-name:risebig}
+.pop.bad{color:var(--soft);font-size:15px;font-family:var(--font-body);font-weight:900}
+.pop.word{font-family:var(--font-body);font-weight:900}
+@keyframes rise{0%{opacity:1}70%{opacity:1}to{transform:translate(-30%,-210%) rotate(8deg);opacity:0}}
+@keyframes risebig{0%{opacity:1;transform:translate(-50%,-50%) scale(.6)}18%{transform:translate(-50%,-90%) scale(1.25)}70%{opacity:1}to{transform:translate(-40%,-230%) scale(1) rotate(-6deg);opacity:0}}
+.buff{position:absolute;left:10px;bottom:16px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:12px;
+  padding:4px 10px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 .buff[hidden]{display:none}
-.snz{position:absolute;right:10px;bottom:10px;background:var(--cloth);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;padding:5px 12px;border-radius:999px;
-  border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-variant-numeric:tabular-nums;text-align:center;min-height:36px;bottom:13px}
+.scene.hot{border-color:var(--pink-deep)}
+.snz{position:absolute;right:10px;bottom:13px;background:var(--cloth);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;padding:5px 12px;border-radius:999px;
+  border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-variant-numeric:tabular-nums;text-align:center;min-height:36px;white-space:nowrap}
 .snz.off{background:var(--yellow)}
 .snz:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-.hint{bottom:58px}
 
-.event{position:absolute;left:8px;right:8px;bottom:8px;background:var(--cloth);color:var(--ink);border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;
-  text-align:left;border:2px solid var(--ink);box-shadow:0 0 0 4px var(--yellow);animation:slide .25s ease-out}
+/* 事件卡：靠在場景上緣，棉被怪留在下面照常可以戳 */
+.event{position:absolute;left:8px;right:8px;top:8px;background:var(--cloth);color:var(--ink);border-radius:18px;padding:9px 12px 10px;display:flex;flex-direction:column;gap:5px;
+  text-align:left;border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22);animation:slide .25s ease-out;z-index:3;overflow:hidden}
+.event::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--yellow)}
 .event[hidden]{display:none}
-@keyframes slide{from{transform:translateY(16px);opacity:0}}
-.event h2{font-size:15px;font-weight:900}
-.event p{font-size:13px;color:var(--soft)}
-.event .choices{display:flex;gap:8px}
-.event .choices{padding-bottom:3px}
-.event .choices button{flex:1;min-height:40px;padding:6px 8px;border-radius:999px;font-weight:900;font-size:13px;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22)}
+@keyframes slide{from{transform:translateY(-16px);opacity:0}}
+.event h2{font-size:14px;font-weight:900;margin-top:2px}
+.event p{font-size:12px;color:var(--soft);line-height:1.4;margin-top:2px}
+.event p b{font-size:14px;font-weight:900;color:var(--ink);margin-right:8px}
+.event .choices{display:flex;gap:8px;padding-bottom:3px;margin-top:2px}
+.event .choices button{flex:1;min-height:40px;padding:5px 8px;border-radius:999px;font-weight:900;font-size:13px;line-height:1.2;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22)}
 .event .choices button:first-child{background:var(--yellow);box-shadow:0 3px 0 var(--ink)}
 .event .choices button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 .event .result{font-size:13px;font-weight:700}
+.scene.has-event .bubble{display:none}
+
+/* 夢話泡泡：自己飄出來，戳到就拿一筆 */
+.zb{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;background:#CFE6F4;border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.3);
+  font-family:var(--font-num);font-weight:800;font-size:22px;color:var(--ink);z-index:2;animation:zbob 1.5s ease-in-out infinite alternate}
+.zb[hidden]{display:none}
+@keyframes zbob{from{transform:translateY(-5px) rotate(-6deg)}to{transform:translateY(5px) rotate(6deg)}}
+
+/* 魔王 */
+.fight-btn{position:absolute;left:50%;bottom:60px;margin-left:-104px;width:208px;min-height:54px;padding:4px 12px;border-radius:999px;background:var(--pink);border:2px solid var(--ink);box-shadow:0 4px 0 var(--ink);
+  font-weight:900;font-size:16px;line-height:1.2;z-index:3;animation:callout .7s ease-in-out infinite alternate}
+.fight-btn small{display:block;font-size:11px;font-weight:700}
+.fight-btn[hidden]{display:none}
+.fight-btn:active{box-shadow:0 1px 0 var(--ink)}
+@keyframes callout{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+.fight{position:absolute;inset:0;pointer-events:none;z-index:2}
+.fight[hidden]{display:none}
+.scene.infight #sceneSvg{opacity:.42}
+.scene.infight .snz,.scene.infight .hint,.scene.infight .bubble,.scene.infight .buff,.scene.infight .zb,.scene.infight .fight-btn{display:none}
+body.fighting .tabs,body.fighting .panel{opacity:.35;pointer-events:none}
+.bbar{z-index:3;position:absolute;left:8px;right:8px;top:8px;height:32px;display:flex;align-items:center;gap:8px;background:var(--cloth);border:2px solid var(--ink);border-radius:999px;padding:0 10px 0 12px;font-weight:900;font-size:13px;white-space:nowrap}
+.bhp{flex:1;height:12px;border-radius:6px;background:rgba(90,58,46,.16);position:relative;overflow:hidden;min-width:60px}
+.bhp i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--hurt);border-radius:6px}
+.bhp u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--cloth)}
+.btime{font-family:var(--font-num);font-weight:800;font-size:16px;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.btime.low{color:var(--hurt)}
+.btip{z-index:3;position:absolute;left:8px;right:8px;top:46px;text-align:center;line-height:1.2}
+.btip span{display:inline-block;background:var(--ink);color:var(--patch);font-weight:900;font-size:12.5px;padding:4px 12px;border-radius:999px;max-width:100%}
+.btip.flash span{animation:tipin .4s cubic-bezier(.3,1.6,.5,1)}
+.btip.alarm span{background:var(--hurt)}
+@keyframes tipin{from{transform:scale(.5)}}
+.fight.watch::before{content:"";position:absolute;inset:0;background:rgba(185,74,99,.24)}
+.boss{z-index:2;position:absolute;left:-54px;top:-54px;width:108px;height:108px}
+.boss .in{width:100%;height:100%;transition:opacity .25s}
+.boss svg{width:100%;height:100%;overflow:visible;display:block}
+.boss .eo,.art .eo{display:none}.boss.open .eo{display:inline}.boss.open .ec{display:none}
+.boss .in.hit{animation:bhit .16s ease-out}
+@keyframes bhit{40%{transform:translateY(-7px) scale(.92);filter:brightness(1.5)}}
+.boss.pulse .in{animation:bpulse .22s ease-out}
+@keyframes bpulse{40%{transform:scale(1.16)}}
+.boss.out .in{animation:bout .6s ease-in forwards}
+@keyframes bout{30%{transform:scale(1.2) rotate(-12deg)}to{transform:translate(160px,-220px) scale(.1) rotate(200deg);opacity:0}}
+.boss.laugh .in{animation:blaugh .3s ease-in-out 4}
+@keyframes blaugh{50%{transform:translateY(-8px) rotate(5deg)}}
+.bang{position:absolute;margin:-24px 0 0 -12px;width:24px;text-align:center;font-family:var(--font-num);font-size:38px;line-height:1;font-weight:800;color:var(--hurt);animation:tipin .25s cubic-bezier(.3,1.6,.5,1);
+  text-shadow:0 2px 0 var(--patch),0 -2px 0 var(--patch),2px 0 0 var(--patch),-2px 0 0 var(--patch)}
+.spot{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;border:2px solid rgba(90,58,46,.45);background:rgba(255,249,238,.6);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:transparent}
+.spot.lit{background:var(--yellow);border-color:var(--ink);color:var(--ink);box-shadow:0 0 0 7px rgba(246,206,107,.5);animation:lit .35s ease-in-out infinite alternate}
+@keyframes lit{to{transform:scale(1.12)}}
+.half{position:absolute;top:42px;bottom:0;width:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:var(--ink);text-align:center;line-height:1.3}
+.half.l{left:0}.half.r{right:0}
+.half b{display:block;font-family:var(--font-num);font-size:46px;line-height:1}
+.half.tele{background:repeating-linear-gradient(-45deg,rgba(246,206,107,.62) 0 12px,rgba(246,206,107,.32) 12px 24px)}
+.half.slam{background:rgba(185,74,99,.5);color:var(--patch);animation:slam .18s ease-out}
+.half.safe{background:rgba(168,220,196,.35)}
+@keyframes slam{from{transform:translateY(-30px)}}
+.grip{position:absolute;width:68px;height:68px;margin:-34px;border-radius:50%;border:2px solid var(--ink);background:rgba(255,249,238,.85);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:var(--soft);transition:transform .1s}
+.grip.on{background:var(--pink);color:var(--ink);box-shadow:0 0 0 7px rgba(246,166,181,.5);animation:lit .4s ease-in-out infinite alternate}
+.grip.on.held{animation:none;transform:scale(.86);background:var(--pink-deep);box-shadow:0 0 0 4px var(--ink)}
+.rope{position:absolute;left:0;top:0;height:0;border-top:3px dashed var(--ink);transform-origin:0 0;opacity:.7}
+.fly{position:absolute;width:58px;height:58px;margin:-29px;transition:transform .32s ease-out,opacity .32s;animation:flyin .25s cubic-bezier(.3,1.6,.5,1)}
+.fly svg{overflow:visible}
+.fly.gone{opacity:0}
+.fly.wig{animation:wig .3s}
+@keyframes flyin{from{transform:scale(.2)}}
+@keyframes wig{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.ring{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;border:4px solid var(--ink);opacity:.85}
+.ring.goal{border-color:var(--pink-deep);border-width:6px;opacity:1}
+.ring.goal.beat{animation:beat .2s ease-out}
+@keyframes beat{from{box-shadow:0 0 0 14px rgba(232,134,155,.55)}to{box-shadow:0 0 0 0 rgba(232,134,155,0)}}
+.shield{position:absolute;margin:-26px 0 0 -70px;width:140px;text-align:center;font-weight:900;font-size:13px;line-height:1.2;background:var(--yellow);border:2px solid var(--ink);border-radius:14px;padding:3px 6px}
+.shield b{font-family:var(--font-num);font-size:22px;line-height:1.05;display:block}
+.shield u{display:block;height:6px;border-radius:3px;background:rgba(90,58,46,.2);margin:3px 4px 2px;overflow:hidden;text-decoration:none}
+.shield u i{display:block;height:100%;background:var(--ink);border-radius:3px}
+.bcard{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-46%);background:var(--cloth);border:2px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);padding:10px 14px 12px;text-align:center;animation:tipin .3s cubic-bezier(.3,1.4,.5,1);z-index:6}
+.bcard[hidden]{display:none}
+.bcard .art{width:70px;height:70px;margin:0 auto 2px}
+.bcard .art svg{width:100%;height:100%;overflow:visible;display:block}
+.bcard h2{font-size:17px;font-weight:900;line-height:1.3}
+.bcard p{font-size:13px;font-weight:700;line-height:1.4}
+.bcard .how{display:inline-block;margin-top:6px;background:var(--yellow);border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:900}
+.scene.shake{animation:shake .25s}
+@keyframes shake{20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}
 
 .tabs{display:flex;gap:4px;margin:4px 16px 10px;padding:4px;border-radius:999px;background:rgba(90,58,46,.1)}
-.tabs button{flex:1;min-height:36px;padding:6px 0;border-radius:999px;font-weight:900;font-size:14px;color:var(--ink);background:transparent}
+.tabs button{flex:1;min-height:36px;padding:6px 0;border-radius:999px;font-weight:900;font-size:14px;color:var(--ink);background:transparent;position:relative}
 .tabs button[aria-selected="true"]{background:var(--ink);color:var(--patch)}
+.tabs button.dot::after{content:"";position:absolute;top:7px;right:18%;width:9px;height:9px;border-radius:50%;background:var(--pink-deep);border:2px solid var(--cloth)}
 .panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 12px;-webkit-overflow-scrolling:touch}
 .panel,.panel *{touch-action:pan-y}
 /* 右上角：首頁按鈕和帳號按鈕排一列。首頁按鈕看起來小一點，但可以按的範圍仍有 40px */
@@ -114,9 +218,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .acct-row .sa-home{min-height:28px;padding:0 10px 0 8px;font-size:12px;position:relative}
 .acct-row .sa-home::after{content:"";position:absolute;inset:-6px -4px}
 .acct-row .sa-home svg{width:15px;height:15px;flex-basis:15px}
-.list{display:flex;flex-direction:column;gap:8px}
-.list{padding-bottom:3px}
+.list{display:flex;flex-direction:column;gap:8px;padding-bottom:3px}
 .row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 rgba(90,58,46,.14)}
+.row.can{box-shadow:inset 5px 0 0 var(--pink),0 2px 0 rgba(90,58,46,.14)}
 .row.locked{background:transparent;box-shadow:none;border:2px dashed rgba(160,136,118,.7);opacity:.75}
 .badge{flex:0 0 36px;height:36px}
 .badge svg{width:36px;height:36px;display:block}
@@ -124,26 +228,40 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .info b{display:block;font-weight:900;font-size:14px}
 .info b span{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);margin-left:6px}
 .info small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
-.buy{flex:0 0 auto;min-width:76px;min-height:44px;padding:5px 10px;margin-bottom:3px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.info small.ms{color:var(--ink);font-weight:700}
+/* 矮的手機（高度不到 700）：清單只剩兩列半，道具的說明文字先收起來，一次才看得到四種道具 */
+@media (max-height:700px){.info small.fl{display:none}.row{padding-top:7px;padding-bottom:7px}}
+.buy{flex:0 0 auto;min-width:76px;min-height:44px;padding:5px 10px;margin-bottom:3px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .buy:disabled{background:rgba(90,58,46,.07);color:var(--soft);border-color:transparent;box-shadow:none;cursor:default}
 .buy:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 .buy.snooze{background:var(--yellow)}
+.buy.bought{animation:bump .22s ease-out}
 h3.sec{font-size:12px;font-weight:900;color:var(--soft);letter-spacing:.1em;margin:14px 0 8px}
 h3.sec:first-child{margin-top:2px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.grid{padding-bottom:3px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding-bottom:3px}
 .card{background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 rgba(90,58,46,.14)}
 .card b{display:block;font-size:14px;font-weight:900}
 .card small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
 .card.off{background:rgba(90,58,46,.06);box-shadow:none;color:var(--soft)}
 .card.on{box-shadow:inset 5px 0 0 var(--pink),0 2px 0 rgba(90,58,46,.14);padding-left:16px}
+.card.form{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:8px}
+.card.form .th{flex:0 0 66px;height:55px;border-radius:10px;background:var(--cloth);overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:var(--font-num);font-weight:800;font-size:22px;color:rgba(160,136,118,.6)}
+.card.form .th svg{width:66px;height:55px;display:block}
+.card.form .tx{flex:1;min-width:0}
+.card.form b i{font-style:normal;font-family:var(--font-num);font-weight:600;font-size:11px;color:var(--soft);margin-right:6px}
+.card.form .bs{margin-top:2px;color:var(--ink);font-weight:700}
+.card.form.now{box-shadow:inset 5px 0 0 var(--pink-deep),0 2px 0 rgba(90,58,46,.14),0 0 0 2px var(--ink)}
 .ach-note{font-size:12px;color:var(--soft);margin-bottom:8px}
 .foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
-.foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:6px 0}
-.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:8px 16px;border-radius:999px;
-  font-size:13px;font-weight:700;max-width:calc(100% - 32px);text-align:center;z-index:10;pointer-events:none}
+.foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:6px 0;white-space:nowrap}
+/* 提示訊息：浮在場景上緣外面（清單的最下面），不蓋能量數字、不蓋棉被怪 */
+.toast-anchor{position:relative;height:0;flex:0 0 0;z-index:8;margin:0 16px}
+.toast{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:7px 16px;border-radius:999px;
+  font-size:13px;font-weight:700;width:max-content;max-width:100%;text-align:center;pointer-events:none;animation:toastin .22s ease-out}
 .toast[hidden]{display:none}
+@keyframes toastin{from{transform:translateX(-50%) translateY(10px);opacity:0}}
 @media not all{
   .blob,.blob.jelly,.event,.bubble,.snot,.sewing .m,.sewing .fillpart{animation:none}
   .pop{animation-duration:.01s}
@@ -161,7 +279,7 @@ h3.sec:first-child{margin-top:2px}
       <div class="side"><div class="rate" id="rate">每秒 0</div><div class="acct-row"><span data-sa-home></span><span data-sa-slot></span></div></div>
     </div>
     <div class="stage-row" id="stageRow">
-      <span class="stage-name" id="stageName">一坨棉被</span>
+      <span class="stage-name" id="stageName">一坨棉被</span><span class="stage-no" id="stageNo"></span>
       <span class="bar"><i id="stageBar"></i></span>
       <span class="next" id="stageNext"></span>
     </div>
@@ -173,6 +291,7 @@ h3.sec:first-child{margin-top:2px}
     <button role="tab" id="tab-ach" data-tab="ach" aria-selected="false">成就</button>
   </nav>
   <main class="panel" id="panel"></main>
+  <div class="toast-anchor"><div class="toast" id="toast" hidden></div></div>
 
   <div class="scene" id="scene" role="button" tabindex="0" aria-label="戳棉被，獲得賴床能量">
     <div id="sceneSvg"></div>
@@ -180,37 +299,210 @@ h3.sec:first-child{margin-top:2px}
     <div class="buff" id="buff" hidden></div>
     <button class="snz" id="snz" type="button"></button>
     <div class="hint" id="hint">戳我。但不要太用力。</div>
+    <button class="zb" id="zb" type="button" hidden aria-label="夢話泡泡">Zz</button>
+    <button class="fight-btn" id="fightBtn" type="button" hidden></button>
     <div class="event" id="event" hidden></div>
+    <div class="fight" id="fight" hidden>
+      <div class="bbar"><span id="bName"></span><span class="bhp" id="bHpBox"><i id="bHp"></i></span><span class="btime" id="bTime"></span></div>
+      <div class="btip" id="bTip"><span></span></div>
+      <div id="bZone"></div>
+      <div class="bcard" id="bCard" hidden></div>
+    </div>
   </div>
 </div>
-<div class="toast" id="toast" hidden></div>
 
 <script>
 'use strict';
-/* ---------- 資料 ---------- */
+/*CORE-BEGIN 純資料和純函式（不碰畫面）。tests/ 會把這一段抽出來在 Node 裡跑。 */
+/* 道具：12 種，自己訂的數值。成本每買一個 ×1.15；持有 10／25／50／100 個時該道具產量各 ×2。 */
 const GENS=[
-  {n:'打哈欠',d:'會傳染。一個人打，整間辦公室跟著打。',base:15,rate:0.2},
-  {n:'被吃掉的鬧鐘',d:'它還在肚子裡響，只是你聽不到了。',base:100,rate:1},
-  {n:'暖暖包',d:'塞進去就不想出來，跟你的存款一樣有去無回。',base:1100,rate:8},
-  {n:'「再睡9分鐘」咒語',d:'唸了八千次，沒有一次是真的九分鐘。',base:12000,rate:47},
-  {n:'週一症候群',d:'全國同步發作，比流感還準時。',base:130000,rate:260},
-  {n:'颱風假謠言',d:'群組說明天會放，來源：我朋友的朋友。',base:1400000,rate:1400},
-  {n:'冬季寒流',d:'氣溫 12 度，起床難度：地獄。',base:20000000,rate:7800},
-  {n:'遠端上班政策',d:'鏡頭關掉、麥克風靜音，人在被窩心在夢裡。',base:330000000,rate:44000},
-  {n:'全民賴床運動',d:'連署已達兩千三百萬人，連署書沒人起來送。',base:5100000000,rate:260000},
-  {n:'賴床黑洞',d:'連光都爬不出被窩。物理學家表示：合理。',base:75000000000,rate:1600000}
+  {n:'打哈欠',d:'會傳染。一個人打，整間辦公室跟著打。',base:10,rate:0.5},
+  {n:'被吃掉的鬧鐘',d:'它還在肚子裡響，只是你聽不到了。',base:150,rate:5},
+  {n:'暖暖包',d:'塞進去就不想出來，跟你的存款一樣有去無回。',base:2500,rate:45},
+  {n:'「再睡9分鐘」咒語',d:'唸了八千次，沒有一次是真的九分鐘。',base:45000,rate:450},
+  {n:'週一症候群',d:'全國同步發作，比流感還準時。',base:8e5,rate:4500},
+  {n:'颱風假謠言',d:'群組說明天會放，來源：我朋友的朋友。',base:1.5e7,rate:45000},
+  {n:'冬季寒流',d:'氣溫 12 度，起床難度：地獄。',base:2.8e8,rate:480000},
+  {n:'遠端上班政策',d:'鏡頭關掉、麥克風靜音，人在被窩心在夢裡。',base:5e9,rate:5e6},
+  {n:'全民賴床運動',d:'連署已達兩千三百萬人，連署書沒人起來送。',base:9e10,rate:5.2e7},
+  {n:'賴床黑洞',d:'連光都爬不出被窩。物理學家表示：合理。',base:1.6e12,rate:5.5e8},
+  {n:'平行宇宙的你',d:'另一個你也在賴床，而且賴得比你好。',base:3e13,rate:6e9},
+  {n:'宇宙大冬眠',d:'大霹靂之後最長的一覺。沒有人設鬧鐘。',base:5.5e14,rate:6.5e10}
 ];
+const GROW=1.15,MILE=[10,25,50,100];
+const CHAPTERS=['被窩','床上','床邊','整張床','房間','整棟','城市','宇宙'];
+/* 型態：8 章 × 3。at＝這一輪累積到多少能量會進入這個型態（要先打贏魔王）。 */
 const STAGES=[
   {n:'一坨棉被',at:0,d:'我就是一坨。跟星期天下午的你一樣。'},
-  {n:'棉被捲',at:100,d:'我捲起來了。看起來很好吃，但你不要想。'},
-  {n:'棉被怪',at:2000,d:'我長手了。第一件事是把鬧鐘吃掉。'},
-  {n:'吞床獸',at:50000,d:'床？什麼床？枕頭有逃出來，你去問它。'},
-  {n:'房間結界',at:1000000,d:'整間房都是我。房東還沒發現。'},
-  {n:'整棟都在睡',at:50000000,d:'整棟樓都在睡。管委會開會也睡著了。'},
-  {n:'城市被窩化',at:2000000000,d:'市長說今天不用上班。因為他在我裡面。'},
-  {n:'棉被星球',at:100000000000,d:'從太空看，我是一顆粉紅色格紋的球。'}
+  {n:'鼓起來的棉被',at:200,d:'我鼓起來了。裡面是空氣，和你的拖延。'},
+  {n:'會翻身的棉被',at:5000,d:'我會翻身了。你上次運動是什麼時候。'},
+  {n:'棉被捲',at:8e4,d:'我捲起來了。看起來很好吃，但你不要想。'},
+  {n:'厚棉被捲',at:1.5e6,d:'多捲了一層。外面的事進不來，你也出不去。'},
+  {n:'壽司捲棉被',at:1.2e7,d:'繫上腰帶了。我是花壽司，你是裡面那條小黃瓜。'},
+  {n:'棉被怪',at:5e7,d:'我長手了。第一件事是把鬧鐘吃掉。'},
+  {n:'長腳的棉被怪',at:4e8,d:'我長腳了。但我不打算用。'},
+  {n:'戴睡帽的棉被怪',at:1.5e9,d:'睡帽戴好了。這叫專業，你那叫賴皮。'},
+  {n:'吞床獸',at:4e9,d:'床？什麼床？枕頭有逃出來，你去問它。'},
+  {n:'吞衣櫃獸',at:2e10,d:'衣櫃也吃了。反正你每天都穿同一件。'},
+  {n:'吞書桌獸',at:6e10,d:'書桌吃起來有死線的味道。很苦。'},
+  {n:'房間結界',at:1.2e11,d:'整間房都是我。房東還沒發現。'},
+  {n:'溢出門縫',at:6e11,d:'我從門縫擠出去了。走廊比你房間乾淨。'},
+  {n:'走廊也淪陷',at:2e12,d:'走廊也是我的了。鞋櫃在我肚子裡，不用找。'},
+  {n:'整棟都在睡',at:6e12,d:'整棟樓都在睡。管委會開會也睡著了。'},
+  {n:'整條巷子都在睡',at:2e13,d:'整條巷子都在睡。垃圾車來了也沒人追。'},
+  {n:'整個里都在睡',at:5e13,d:'整個里都在睡。里長廣播到一半，自己也睡了。'},
+  {n:'城市被窩化',at:2e14,d:'市長說今天不用上班。因為他在我裡面。'},
+  {n:'全島被窩化',at:6e14,d:'全島都蓋好了。氣象預報：今明兩天，棉被。'},
+  {n:'連海峽都蓋住',at:2e15,d:'海也蓋住了。船長說他順便補個眠。'},
+  {n:'棉被星球',at:4e15,d:'從太空看，我是一顆粉紅色格紋的球。'},
+  {n:'棉被星環',at:3e16,d:'我有星環了。土星傳訊息來問在哪買的。'},
+  {n:'棉被銀河',at:1e17,d:'整個銀河都在賴床。光年是拿來睡的。'}
 ];
-const COLORS=['#F5B63C','#F2788F','#6C8CF5','#3DBE9A','#B07CF0','#F58A4B','#5AB8E8','#E86AA6','#8FCB4A','#4A4F8C'];
+const FINAL_AT=2.5e17;
+/* 魔王的八種打法。u＝每一下（或每秒）的基本傷害單位；一般人各種打法大約都是每秒 7.5 單位。 */
+const MECH={
+  weak:{tip:'戳牠亮起來的地方，比較痛'},
+  chase:{tip:'戳中牠才算，戳空不算'},
+  stare:{tip:'牠閉眼才能戳。睜眼就不要動'},
+  mash:{tip:'連打！時間內把盾打破'},
+  side:{tip:'牠要砸哪邊，就戳另一邊'},
+  hold:{tip:'按住亮起來的被角，不要放'},
+  swipe:{tip:'用滑的，把它們一個個滑走'},
+  rhythm:{tip:'圈圈縮到粉紅圈的那一拍再戳'}
+};
+/* 24 隻魔王：第 n 隻擋在第 n 個型態後面。f＝家族（畫法），m＝招式（一段血一招） */
+const BOSSES=[
+  {n:'鬧鐘',f:0,q:'六點了。我知道你醒著。',m:[['weak',{lit:1.25}]]},
+  {n:'雙鈴鬧鐘',f:0,q:'你按掉我一次，我就再響一次。',m:[['weak',{lit:1.1}],['mash',{}]]},
+  {n:'鬧鐘工會',f:0,q:'我們有集體協商權。',m:[['weak',{lit:.95}],['mash',{}],['swipe',{}]]},
+  {n:'蚊子',f:1,q:'嗡——（在你耳朵旁邊）',m:[['chase',{v:120}]]},
+  {n:'隱形蚊子',f:1,q:'開燈就不見，關燈就回來。',m:[['chase',{v:135,invis:1}]]},
+  {n:'蚊子大軍',f:1,q:'我們只是來吃宵夜。',m:[['chase',{v:150}],['swipe',{}],['chase',{v:215}]]},
+  {n:'媽媽敲門',f:2,q:'都幾點了。',m:[['stare',{open:1.4}]]},
+  {n:'媽媽拿吸塵器',f:2,q:'腳抬起來。整個人都抬起來最好。',m:[['stare',{open:1.4,feint:.3}]]},
+  {n:'媽媽掀被子',f:2,q:'我數到三。一。',m:[['stare',{open:1.4}],['hold',{}],['stare',{open:1.9}]]},
+  {n:'室友開燈',f:3,q:'我找個東西，一下就好。（已經二十分鐘）',m:[['side',{tele:.75}]]},
+  {n:'室友講電話',f:3,q:'蛤？你說什麼？我這邊很安靜啊。',m:[['side',{tele:.7}],['weak',{lit:1}]]},
+  {n:'室友開趴',f:3,q:'你也一起來啊，反正你也沒在睡。',m:[['rhythm',{beat:.8}],['side',{tele:.7}],['mash',{}]]},
+  {n:'房東傳訊息',f:4,q:'在嗎。',m:[['swipe',{}],['mash',{}]]},
+  {n:'房東帶人看房',f:4,q:'這間採光很好，那坨不用管它。',m:[['hold',{}],['stare',{open:1.5}]]},
+  {n:'房東收租',f:4,q:'下個月開始漲兩千。',m:[['stare',{open:1.5}],['mash',{}],['side',{tele:.65}]]},
+  {n:'樓上拖椅子',f:5,q:'（嘎——————）',m:[['rhythm',{beat:.78}],['side',{tele:.65}]]},
+  {n:'管委會廣播',f:5,q:'各位住戶早安，現在開始測試消防警報。',m:[['stare',{open:1.5,feint:.25}],['weak',{lit:.9}]]},
+  {n:'電鑽施工隊',f:5,q:'我們早上八點準時開工，合法的。',m:[['rhythm',{beat:.72}],['mash',{}],['weak',{lit:.8}]]},
+  {n:'老闆打來',f:6,q:'你在路上了對吧。',m:[['swipe',{}],['stare',{open:1.6}]]},
+  {n:'早會視訊',f:6,q:'請開鏡頭。',m:[['hold',{}],['side',{tele:.6}]]},
+  {n:'老闆與週一',f:6,q:'今天是星期一。我也不想，但你更不想。',m:[['stare',{open:1.6,feint:.25}],['side',{tele:.6}],['mash',{}]]},
+  {n:'流星鬧鐘',f:7,q:'宇宙沒有貪睡鍵。',m:[['chase',{v:230}],['weak',{lit:.85}]]},
+  {n:'外星客服',f:7,q:'您訂的一萬年份棉被，要本人簽收。',m:[['rhythm',{beat:.68}],['stare',{open:1.7,feint:.3}]]},
+  {n:'天亮',f:7,q:'我每天都來。你每天都輸。今天也——',m:[['weak',{lit:.8}],['stare',{open:1.8}],['hold',{}],['mash',{}]]}
+];
+
+/* ---- 經濟 ---- */
+function mileMult(n){let m=1;for(const k of MILE)if(n>=k)m*=2;return m}
+function nextMile(n){for(const k of MILE)if(n<k)return k;return 0}
+function genRate(i,n){return GENS[i].rate*n*mileMult(n)}
+function achMultOf(s){return 1+Object.keys(s.ach||{}).length*0.03}
+/* 章尾魔王每隻讓產量永久 ×1.5（每 3 個型態一隻；最終魔王也算）；每多睡一輪 +50% */
+function permMult(s){return Math.pow(1.5,Math.floor(s.stage/3)+(s.fin?1:0))*(1+0.5*(s.loop||0))}
+function baseRate(s){let r=0;for(let i=0;i<GENS.length;i++)r+=genRate(i,s.g[i]||0);return r*achMultOf(s)*permMult(s)}
+function genCostAt(i,n){return Math.ceil(GENS[i].base*Math.pow(GROW,n))}
+/* 一次買多個：手上有 e、已經有 n 個，最多買 cap 個 → 買得起幾個、總共多少錢 */
+function bulkPlan(i,n,e,cap){let k=0,cost=0;while(k<cap){const c=genCostAt(i,n+k);if(cost+c>e)break;cost+=c;k++}return{k:k,cost:cost}}
+function tapCostAt(l){return 30*Math.pow(5,l)}
+function tapBase(s){return Math.pow(2,s.tapLvl)+baseRate(s)*0.04}
+function kindsOf(s){let k=0;for(const n of s.g)if(n>0)k++;return k}
+
+/* ---- 型態與魔王 ---- */
+function nextAt(s){return s.stage<STAGES.length-1?STAGES[s.stage+1].at:FINAL_AT}
+function bossReady(s){return !s.fin&&s.run>=nextAt(s)}
+function stageByRun(x){let i=0;for(let k=0;k<STAGES.length;k++)if(x>=STAGES[k].at)i=k;return i}
+function bossHp(n){return 30+5*n}                         /* 35 → 150 */
+function bossTime(n){return 12+Math.ceil(n/3)}            /* 13 → 20 秒 */
+function bossSoft(fails){return 1-0.1*Math.min(5,Math.max(0,fails|0))}   /* 每輸一次血 −10%，最多 −50% */
+/* 一般人（每秒約 7.5 單位）打完要用掉時限的幾成：第 1 隻五成，第 24 隻七成 */
+function bossNeed(n){return 0.5+0.2*(n-1)/23}
+const AVG_UNITS=7.5;
+function bossScale(n){return bossHp(n)/(AVG_UNITS*bossTime(n)*bossNeed(n))}   /* 一個傷害單位＝多少血 */
+function bossPassive(kinds){return 0.9*Math.min(4,Math.floor(kinds/3))}       /* 道具種類越多，每秒自動打越多（單位／秒） */
+function mashNeed(n,fails){return Math.max(6,8+Math.floor(n/4)-Math.min(5,fails|0))}   /* 連打破盾要幾下（3.2 秒內）：8 → 14，每輸一次少一下 */
+function bossRewardOf(s){return Math.max(50,baseRate(s)*30)}
+/* 打贏：拿獎勵、進化（最後一隻則是全破）。回傳發生了什麼。 */
+function winBoss(s){
+  const gain=bossRewardOf(s),n=s.stage+1,chapter=n%3===0,final=s.stage>=STAGES.length-1;
+  s.e+=gain;s.total+=gain;s.run+=gain;s.wins=(s.wins|0)+1;s.bf=0;
+  if(final)s.fin=1;else{s.stage++;s.top=Math.max(s.top|0,s.stage)}
+  const cur=s.buff&&s.buff.until>s.t?s.buff:null;                      /* 已經有更強的狂熱就不蓋掉 */
+  s.buff={m:Math.max(3,cur?cur.m:0),until:Math.max(s.t+20,cur?cur.until:0)};
+  return{gain:gain,chapter:chapter,final:final,n:n};
+}
+function loseBoss(s){s.bf=Math.min(5,(s.bf|0)+1);s.bl=(s.bl|0)+1;return s.bf}
+/* 再睡一輪：道具和型態歸零，累積總量、成就、打倒的魔王數留著，產量永久 +50% */
+function newLoop(s){
+  s.loop=(s.loop|0)+1;s.e=0;s.run=0;s.tapLvl=0;s.g=GENS.map(()=>0);s.stage=0;s.fin=0;s.bf=0;s.buff=null;return s;
+}
+
+/* ---- 存檔 ---- */
+function freshState(){return{v:2,e:0,total:0,run:0,taps:0,tapLvl:0,g:GENS.map(()=>0),ach:{},seen:{},fails:0,events:0,buff:null,t:0,nextEv:20,stage:0,top:0,wins:0,bf:0,bl:0,fin:0,loop:0,snoozeUntil:0,ts:0}}
+/* 舊存檔（沒有 v，8 個型態、10 種道具）→ 新格式。純函式：不改傳進來的物件；新存檔再丟進來不會變。
+   規則：
+   - 道具名稱和順序沒變，數量照搬到同一格，後面補兩格新的（新表每一格的產量都不低於舊表）。
+   - 型態：舊的第 k 個 → 新的第 3k 個（名稱一樣）；如果累積能量已經超過更後面的門檻就取比較後面的。
+   - 已經走過的型態，魔王算打過（wins＝型態編號）。
+   - total 原封不動（排行榜用）。這一輪的進度 run 從新型態的門檻起算，才不會一進來進度條是空的。
+   - 新門檻比舊的高很多，所以補一筆搬家費：手上的能量至少有新型態門檻的一半，買得起這個階段該有的道具。
+   - 戳擊等級、成就、看過的事件、貪睡鍵的時間、狂熱都照舊。 */
+function migrate(d){
+  if(!d||typeof d!=='object')return null;
+  const num=(x,def)=>{x=Number(x);return isFinite(x)?x:(def||0)},int=x=>Math.max(0,Math.floor(num(x)));
+  const o=Object.assign({},d);
+  o.total=Math.max(0,num(o.total));o.e=Math.max(0,num(o.e));
+  const g=Array.isArray(o.g)?o.g.map(int):[];
+  if(!(num(o.v)>=2)){
+    const k=Math.min(7,int(o.stage));
+    o.stage=Math.min(STAGES.length-1,Math.max(3*k,stageByRun(o.total)));
+    o.run=Math.max(o.total,STAGES[o.stage].at);
+    o.e=Math.max(o.e,STAGES[o.stage].at*0.5);
+    o.wins=o.stage;o.top=o.stage;o.bf=0;o.bl=0;o.fin=0;o.loop=0;o.v=2;o.mig=1;
+  }
+  o.g=GENS.map((_,i)=>g[i]||0);
+  o.stage=Math.min(STAGES.length-1,int(o.stage));o.run=Math.max(0,num(o.run,o.total));
+  o.top=Math.max(o.stage,Math.min(STAGES.length-1,int(o.top)));o.wins=int(o.wins);o.bl=int(o.bl);o.bf=Math.min(5,int(o.bf));o.fin=o.fin?1:0;o.loop=int(o.loop);
+  o.taps=int(o.taps);o.tapLvl=Math.min(60,int(o.tapLvl));
+  if(!o.ach||typeof o.ach!=='object')o.ach={};
+  if(!o.seen||typeof o.seen!=='object')o.seen={};
+  return o;
+}
+/* ---- 成就（每個讓產量 +3%）---- */
+const EVENT_COUNT=12;
+const ACH=[
+  {id:'tap1',n:'今日運動量達標',d:'戳了棉被一下。恭喜，這是你今天最大的運動量。',c:s=>s.taps>=1},
+  {id:'tap500',n:'戳戳狂',d:'戳了 500 下。你的手指比你的人生還勤勞。',c:s=>s.taps>=500},
+  {id:'tap5k',n:'手指抽筋',d:'戳了 5000 下。去看醫生，然後繼續戳。',c:s=>s.taps>=5000},
+  {id:'snooze',n:'第一個哈欠',d:'一切墮落的開始。',c:s=>s.g[0]>=1},
+  {id:'clock10',n:'鬧鐘剋星',d:'吃掉 10 個鬧鐘。鬧鐘界已將你列為頭號通緝犯。',c:s=>s.g[1]>=10},
+  {id:'g25',n:'囤貨魔人',d:'同一種道具買了 25 個。倉庫就是你的被窩。',c:s=>s.g.some(n=>n>=25)},
+  {id:'b1',n:'按掉了',d:'打贏第一隻魔王。牠明天還會來，你也是。',c:s=>s.wins>=1},
+  {id:'bfail',n:'被叫醒了',d:'輸給魔王一次。沒關係，回籠覺比較香。',c:s=>s.bl>=1},
+  {id:'st2',n:'成怪了',d:'進化成棉被怪。你媽說她沒生過這種東西。',c:s=>s.top>=6},
+  {id:'st3',n:'床呢？',d:'進化成吞床獸。家具行表示不在保固範圍內。',c:s=>s.top>=9},
+  {id:'st4',n:'押金沒了',d:'棉被填滿整個房間。房東正在路上。',c:s=>s.top>=12},
+  {id:'b12',n:'半個世界都安靜了',d:'打贏 12 隻魔王。剩下的那一半正在排隊。',c:s=>s.wins>=12},
+  {id:'st5',n:'另類都更',d:'整棟樓被包起來。鄰居意外地沒有意見。',c:s=>s.top>=15},
+  {id:'st6',n:'市長也在睡',d:'整座城市被窩化。交通零事故，因為沒人出門。',c:s=>s.top>=18},
+  {id:'st7',n:'粉紅色的星球',d:'太空總署發表聲明：我們也想睡。',c:s=>s.top>=21},
+  {id:'fin',n:'天沒亮',d:'打贏了太陽。天沒亮，因為被你蓋住了。',c:s=>s.fin>=1||s.loop>=1},
+  {id:'loop',n:'回籠覺',d:'全破之後又睡了一輪。這才叫專業。',c:s=>s.loop>=1},
+  {id:'e1w',n:'萬元戶',d:'累積一萬賴床能量。可惜不能換新台幣。',c:s=>s.total>=1e4},
+  {id:'e1y',n:'億來億睡',d:'累積一億賴床能量。你睡出了一番事業。',c:s=>s.total>=1e8},
+  {id:'ev5',n:'見過世面',d:'經歷 5 次荒謬事件，眉頭都不皺一下。',c:s=>s.events>=5},
+  {id:'evall',n:'荒謬收藏家',d:'所有事件都遇過了。你的人生到底怎麼回事。',c:s=>Object.keys(s.seen).length>=EVENT_COUNT},
+  {id:'fail3',n:'演技有待加強',d:'賭輸 3 次。裝死被抓包，燈也沒關成。',c:s=>s.fails>=3},
+  {id:'ps1k',n:'躺平大師',d:'每秒產出 1000。你什麼都沒做，但數字一直跳。',c:s=>baseRate(s)>=1000},
+  {id:'all',n:'什麼都買',d:'每種道具至少一個。購物車從來不清空的類型。',c:s=>s.g.every(n=>n>=1)}
+];
+function newAch(s){const got=[];for(const a of ACH)if(!s.ach[a.id]&&a.c(s)){s.ach[a.id]=1;got.push(a)}return got}
+/*CORE-END*/
 
 const EVENTS=[
   {id:'mom',t:'媽媽來掀被子',x:'媽媽站在床邊，手已經抓住被角。',
@@ -251,73 +543,56 @@ const EVENTS=[
    b:['披著棉被去開門',()=>buff(2,75,'管理員說你看起來像一顆會走路的壽司。')]}
 ];
 
-const ACH=[
-  {id:'tap1',n:'今日運動量達標',d:'戳了棉被一下。恭喜，這是你今天最大的運動量。',c:s=>s.taps>=1},
-  {id:'tap500',n:'戳戳狂',d:'戳了 500 下。你的手指比你的人生還勤勞。',c:s=>s.taps>=500},
-  {id:'tap5k',n:'手指抽筋',d:'戳了 5000 下。去看醫生，然後繼續戳。',c:s=>s.taps>=5000},
-  {id:'snooze',n:'第一個哈欠',d:'一切墮落的開始。',c:s=>s.g[0]>=1},
-  {id:'clock10',n:'鬧鐘剋星',d:'吃掉 10 個鬧鐘。鬧鐘界已將你列為頭號通緝犯。',c:s=>s.g[1]>=10},
-  {id:'st2',n:'成怪了',d:'進化成棉被怪。你媽說她沒生過這種東西。',c:s=>s.stage>=2},
-  {id:'st3',n:'床呢？',d:'進化成吞床獸。IKEA 表示不在保固範圍內。',c:s=>s.stage>=3},
-  {id:'st4',n:'押金沒了',d:'棉被填滿整個房間。房東正在路上。',c:s=>s.stage>=4},
-  {id:'st5',n:'另類都更',d:'整棟樓被包起來。鄰居意外地沒有意見。',c:s=>s.stage>=5},
-  {id:'st6',n:'市長也在睡',d:'整座城市被窩化。交通零事故，因為沒人出門。',c:s=>s.stage>=6},
-  {id:'st7',n:'粉紅色的星球',d:'NASA 發表聲明：我們也想睡。',c:s=>s.stage>=7},
-  {id:'e1w',n:'萬元戶',d:'累積一萬賴床能量。可惜不能換新台幣。',c:s=>s.total>=1e4},
-  {id:'e1y',n:'億來億睡',d:'累積一億賴床能量。你睡出了一番事業。',c:s=>s.total>=1e8},
-  {id:'ev5',n:'見過世面',d:'經歷 5 次荒謬事件，眉頭都不皺一下。',c:s=>s.events>=5},
-  {id:'evall',n:'荒謬收藏家',d:'所有事件都遇過了。你的人生到底怎麼回事。',c:s=>EVENTS.every(e=>s.seen[e.id])},
-  {id:'fail3',n:'演技有待加強',d:'賭輸 3 次。裝死被抓包，燈也沒關成。',c:s=>s.fails>=3},
-  {id:'ps1k',n:'躺平大師',d:'每秒產出 1000。你什麼都沒做，但數字一直跳。',c:s=>basePerSec()>=1000},
-  {id:'all',n:'什麼都買',d:'每種道具至少一個。購物車從來不清空的類型。',c:s=>s.g.every(n=>n>=1)}
-];
+/* ---------- 音效掛點：只發事件，聲音由全站共用的音效系統接（還沒上線時什麼都不會發生）---------- */
+function sfx(name){try{window.dispatchEvent(new CustomEvent('suising:sfx',{detail:{name:name}}))}catch(e){}}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 
 /* ---------- 狀態 ---------- */
 const KEY='blanket-monster-save-v1';
 let S;
-function fresh(){return{e:0,total:0,taps:0,tapLvl:0,g:GENS.map(()=>0),ach:{},seen:{},fails:0,events:0,buff:null,t:0,nextEv:25,stage:0,snoozeUntil:0,ts:0}}
+function fresh(){return freshState()}
 function load(data){
   let d=data&&typeof data.total==='number'?data:null;
   if(!d){try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){d=null}}
-  S=Object.assign(fresh(),d||{});
-  while(S.g.length<GENS.length)S.g.push(0);
+  S=Object.assign(fresh(),migrate(d)||{});
 }
 function save(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 /* ---------- 貪睡鍵：按下後 9 小時內，離開也會繼續長 ---------- */
 const SNOOZE_MS=9*3600*1000;
 function fmtDur(ms){const m=Math.max(0,Math.ceil(ms/60000));return m>=60?Math.floor(m/60)+' 小時 '+(m%60)+' 分':m+' 分'}
-function pressSnooze(){S.snoozeUntil=Date.now()+SNOOZE_MS;updateShop.sk='';updateTop.zk='';say('好，九小時。你走吧，我自己會長。');updateTop();updateShop();save();tutHit('snooze')}
+function pressSnooze(){S.snoozeUntil=Date.now()+SNOOZE_MS;updateShop.sk='';updateTop.zk='';say('好，九小時。你走吧，我自己會長。');sfx('toggle');updateTop();updateShop();save();tutHit('snooze')}
 const afterStart=f=>{const SS=window.SuisingStart;if(SS&&SS.ready)SS.ready.then(()=>setTimeout(f,600));else setTimeout(f,600)};
 function applyAway(from){
   const now=Date.now(),sec=(Math.min(now,S.snoozeUntil||0)-from)/1000;
   if(from&&now-from>60000&&sec<10&&basePerSec()>0){afterStart(()=>say('你沒按貪睡鍵就走了，所以我也沒長。怪我囉。',5000));return}
   if(!from||sec<10)return;
   const n=basePerSec()*sec;if(n<=0)return;
-  add(n);afterStart(()=>say('你不在的 '+fmtDur(sec*1000)+'，我自己長了 '+fmt(n)+'。',5000));
+  add(n);afterStart(()=>{say('你不在的 '+fmtDur(sec*1000)+'，我自己長了 '+fmt(n)+'。',5000);bump();sfx('reward')});
 }
-/* ---------- 數值 ---------- */
+/* ---------- 數值（公式在上面的純函式裡）---------- */
 function achCount(){return Object.keys(S.ach).length}
-function achMult(){return 1+achCount()*0.03}
+function achMult(){return achMultOf(S)}
 function buffMult(){return S.buff&&S.buff.until>S.t?S.buff.m:1}
-function basePerSec(){let r=0;for(let i=0;i<GENS.length;i++)r+=GENS[i].rate*S.g[i];return r*achMult()}
+function basePerSec(){return baseRate(S)}
 function perSec(){return basePerSec()*buffMult()}
-function tapValue(){return (Math.pow(2,S.tapLvl)+basePerSec()*0.03)*buffMult()}
-function genCost(i){return Math.ceil(GENS[i].base*Math.pow(1.15,S.g[i]))}
-function tapCost(){return 40*Math.pow(6,S.tapLvl)}
+let hot=false,hotStart=0;
+function tapValue(){return tapBase(S)*buffMult()*(hot?1.5:1)}
+function genCost(i){return genCostAt(i,S.g[i])}
+function tapCost(){return tapCostAt(S.tapLvl)}
 function fmt(n){
   if(n<10)return (Math.round(n*10)/10).toString();
   if(n<10000)return Math.floor(n).toLocaleString('en-US');
-  const U=[[1e16,'京'],[1e12,'兆'],[1e8,'億'],[1e4,'萬']];
+  const U=[[1e20,'垓'],[1e16,'京'],[1e12,'兆'],[1e8,'億'],[1e4,'萬']];
   for(const [v,u] of U)if(n>=v){const x=n/v;return (x>=100?x.toFixed(0):x>=10?x.toFixed(1):x.toFixed(2))+u}
 }
 function chance(p){return Math.random()<p}
-function add(n){S.e+=n;S.total+=n}
+function add(n){S.e+=n;S.total+=n;S.run+=n}
 
-/* 事件效果：回傳結果文字 */
-function gain(sec,msg){const n=Math.max(perSec()*sec,tapValue()*sec*0.4,20);add(n);return msg+'（+'+fmt(n)+'）'}
-function buff(m,sec,msg){S.buff={m:m,until:S.t+sec};return msg+'（產量 ×'+m+'，'+sec+' 秒）'}
-function lose(p,msg){const n=S.e*p;S.e-=n;S.fails++;return msg+'（−'+fmt(n)+'）'}
+/* 事件效果：回傳結果文字。整體節奏快了，所以「立刻拿」的秒數是原本的兩成、狂熱的秒數是四成 */
+function gain(sec,msg){const n=Math.max(perSec()*sec*.2,tapValue()*sec*.08,20);add(n);bump();sfx('coin');return msg+'（+'+fmt(n)+'）'}
+function buff(m,sec,msg){sec=Math.round(sec*.4);S.buff={m:m,until:S.t+sec};sfx('reward');return msg+'（產量 ×'+m+'，'+sec+' 秒）'}
+function lose(p,msg){const n=S.e*p;S.e-=n;S.fails++;sfx('error');return msg+'（−'+fmt(n)+'）'}
 
 /* ---------- 場景 ---------- */
 const $=id=>document.getElementById(id);
@@ -326,6 +601,7 @@ const PLANET='M100,12A80,80 0 1 1 99.9,12Z';
 const QUILT='<path class="quilt" d="M48,62Q78,96 60,148M100,34Q112,90 100,150M152,62Q124,98 142,148"/>';
 const PQUILT='<path class="quilt" d="M40,40Q100,92 40,146M100,14V170M160,40Q100,92 160,146"/>';
 const AHOGE='<path class="body" d="M96,31C92,16 104,8 110,16C114,22 108,28 102,24"/><path class="stitch thin" d="M96,31C92,16 104,8 110,16C114,22 108,28 102,24"/>';
+const CAP='<path d="M58,50Q72,-4 128,6Q112,26 142,50Z" fill="#A9C4F5"/><path class="stitch thin" d="M58,50Q72,-4 128,6Q112,26 142,50"/><circle class="f-patch" cx="130" cy="6" r="9"/><circle class="stitch thin" cx="130" cy="6" r="9"/>';
 function faceSvg(kind){
   const cx=100,cy=112,g=(x,inner)=>'<g transform="translate('+(cx+x)+','+cy+')">'+inner+'</g>';
   const blush=g(-44,'<ellipse cx="0" cy="12" rx="9" ry="5" fill="#F2879C" opacity=".55"/>')+g(44,'<ellipse cx="0" cy="12" rx="9" ry="5" fill="#F2879C" opacity=".55"/>');
@@ -336,47 +612,84 @@ function faceSvg(kind){
   else if(kind==='frown'){L='<path class="ink" d="M-8,3h16M-10,-9l16,6"/>';R='<path class="ink" d="M-8,3h16M10,-9l-16,6"/>';M='<path class="ink" d="M-8,19q8,-8 16,0"/>'}
   else if(kind==='roll'){L=R='<circle cx="0" cy="0" r="8.5" fill="#FFF9EE" stroke="#5A3A2E" stroke-width="2.5"/><circle class="fill-ink" cx="1" cy="-4.5" r="3.5"/>';M='<path class="ink" d="M-7,16h14"/>'}
   else if(kind==='joy'){L=R='<circle class="fill-ink" cx="0" cy="0" r="8"/><circle cx="-2.5" cy="-3" r="3" fill="#FFF9EE"/><circle cx="3" cy="3" r="1.4" fill="#FFF9EE"/>';M='<path d="M-12,10q12,20 24,0z" fill="#B94A63" stroke="#5A3A2E" stroke-width="2.5" stroke-linejoin="round"/>'}
-  else{L=R=shut;M='<circle class="fill-ink" cx="0" cy="13" r="3"/>';extra='<g class="snot" transform="translate(-100,-112)"><circle cx="120" cy="120" r="9" fill="#CFE6F4" stroke="#5A3A2E" stroke-width="2"/></g>'}
+  else if(kind==='calm'){L=R=shut;M='<circle class="fill-ink" cx="0" cy="13" r="3"/>'}
+  else{L=R=shut;M='<circle class="fill-ink" cx="0" cy="13" r="3"/>';extra='<g transform="translate(-100,-112)"><g class="snot"><circle cx="113" cy="131" r="7" fill="#CFE6F4" stroke="#5A3A2E" stroke-width="2"/></g></g>'}
   return blush+g(-28,L)+g(28,R)+g(0,M)+g(0,extra);
 }
+/* 棉被怪本體。o.thumb＝圖鑑用的小圖：不動、沒有 id、沒有縫線動畫 */
 function mon(cx,base,s,o){
-  o=o||{};const d=o.planet?PLANET:BODY;
+  o=o||{};const d=o.planet?PLANET:BODY,top=o.cap?CAP:AHOGE,th=o.thumb,ft=o.planet?' transform="translate(0,-16)"':'';
   return '<g transform="translate('+(cx-100*s)+','+(base-152*s)+') scale('+s+')">'+
-    '<defs><mask id="sewMask" maskUnits="userSpaceOnUse" x="-30" y="-30" width="260" height="230"><path class="m" pathLength="1" d="'+d+'" fill="none" stroke="#fff" stroke-width="10"/></mask></defs>'+
-    '<g class="blob" id="blob"'+(o.planet?' style="transform-origin:100px 92px"':'')+'>'+
-    '<g class="fillpart">'+(o.pre||'')+(o.planet?'<g transform="translate(0,-19)">'+AHOGE+'</g>':AHOGE)+'<path class="body" d="'+d+'"/>'+(o.planet?PQUILT:QUILT)+'</g>'+
-    '<path class="stitch" d="'+d+'" mask="url(#sewMask)"/>'+
-    '<g class="fillpart" id="faceG"'+(o.planet?' transform="translate(0,-16)"':'')+'></g>'+(o.post||'')+'</g></g>';
+    (th?'':'<defs><mask id="sewMask" maskUnits="userSpaceOnUse" x="-30" y="-30" width="260" height="230"><path class="m" pathLength="1" d="'+d+'" fill="none" stroke="#fff" stroke-width="10"/></mask></defs>')+
+    '<g'+(th?'':' class="blob" id="blob"'+(o.planet?' style="transform-origin:100px 92px"':''))+'>'+
+    '<g class="fillpart">'+(o.pre||'')+(o.planet?'<g transform="translate(0,-19)">'+top+'</g>':top)+'<path class="body" d="'+d+'"/>'+(o.planet?PQUILT:QUILT)+(o.mid||'')+'</g>'+
+    '<path class="stitch" d="'+d+'"'+(th?'':' mask="url(#sewMask)"')+'/>'+
+    (th?'<g'+ft+'>'+faceSvg('calm')+'</g>':'<g class="fillpart" id="faceG"'+ft+'></g>')+(o.post?'<g class="fillpart">'+o.post+'</g>':'')+'</g></g>';
 }
 const T=(d)=>'<path class="stitch thin" d="'+d+'"/>';
 const RX=(x,y,w,h,r,cls,extra)=>'<rect class="'+cls+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"'+(extra||'')+'/><rect class="stitch thin" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"'+(extra||'')+'/>';
+const CIR=(x,y,r,cls)=>'<circle class="'+cls+'" cx="'+x+'" cy="'+y+'" r="'+r+'"/><circle class="stitch thin" cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+const INK=(d,w)=>'<path class="ink" style="stroke-width:'+(w||2.4)+'" d="'+d+'"/>';
+const ZED=(x,y,k)=>INK('M'+x+','+y+'h'+10*k+'l'+(-10*k)+','+10*k+'h'+10*k,2.4);
 let curFace='';
-function drawScene(st,sew){
+/* 24 個型態的場景：每章一個場景，章內三個型態一個比一個大、多一樣東西 */
+function sceneBody(st,thumb){
+  const c=Math.floor(st/3),v=st%3,o=x=>Object.assign({thumb:thumb},x||{});
   const floor=T('M10,258h340');
-  const bed=T('M62,150v108M62,214h236v44M78,214v-16h204v16')+RX(88,180,52,20,10,'f-patch');
+  const bedFrame=T('M62,150v108M62,214h236v44M78,214v-16h204v16');
   let body='';
-  if(st===0)body=floor+bed+mon(205,200,.5);
-  else if(st===1)body=floor+bed+mon(200,200,.78);
-  else if(st===2){
-    const arms='<circle class="body" cx="12" cy="118" r="13"/><circle class="stitch thin" cx="12" cy="118" r="13"/><circle class="body" cx="188" cy="118" r="13"/><circle class="stitch thin" cx="188" cy="118" r="13"/>';
-    body=floor+bed+'<circle class="f-yellow" cx="318" cy="150" r="15"/><circle class="stitch thin" cx="318" cy="150" r="15"/><path class="ink" style="stroke-width:2.4" d="M318,142v9l6,3M306,134l5,5M330,134l-5,5"/>'+mon(186,202,1,{pre:arms});
-  }else if(st===3){
-    body=floor+T('M50,236v22M310,236v22')+RX(296,208,50,20,10,'f-patch',' transform="rotate(18 321 218)"')+mon(180,256,1.45);
-  }else if(st===4){
-    body=RX(14,18,58,58,8,'f-patch')+T('M43,18v58M14,47h58')+T('M318,0v22')+'<circle class="f-yellow" cx="318" cy="32" r="11"/><circle class="stitch thin" cx="318" cy="32" r="11"/>'+mon(180,262,1.9);
-  }else if(st===5){
-    let win='';for(let r=0;r<4;r++)for(let c=0;c<3;c++)win+='<rect class="f-yellow" x="'+(146+c*26)+'" y="'+(168+r*21)+'" width="14" height="11" rx="3"/>';
-    body=floor+RX(34,156,62,102,6,'f-patch')+RX(264,128,62,130,6,'f-patch')+RX(130,100,100,158,6,'f-patch')+win+mon(180,150,.98);
-  }else if(st===6){
-    let front='';[30,46,24,40,28,50,26,42,32].forEach((h,i)=>{front+=RX(6+i*39,258-h,31,h,5,'f-patch')+'<rect class="f-yellow" x="'+(14+i*39)+'" y="'+(266-h)+'" width="7" height="7" rx="2"/>'});
-    body=floor+mon(180,262,1.98)+front;
+  if(c===0){
+    const pillow=v===0?RX(88,180,52,20,10,'f-patch'):RX(86,187,58,13,6,'f-patch');
+    body=floor+bedFrame+pillow+(v===2?ZED(262,78,1)+ZED(280,56,.7):'')+mon(205,200,[.5,.62,.72][v],o());
+  }else if(c===1){
+    const pillow=RX(86,187,58,13,6,'f-patch');
+    const more='<path class="quilt" d="M26,108Q100,128 174,108"/>';
+    const belt=RX(13,133,174,13,5,'f-yellow');
+    body=floor+bedFrame+pillow+mon(200,200,[.78,.88,.96][v],o({mid:v>=1?more:'',post:v===2?belt:''}));
+  }else if(c===2){
+    const arms=CIR(12,118,13,'body')+CIR(188,118,13,'body');
+    const feet=CIR(64,151,13,'body')+CIR(136,151,13,'body');
+    const clock='<circle class="f-yellow" cx="318" cy="150" r="15"/><circle class="stitch thin" cx="318" cy="150" r="15"/>'+INK('M318,142v9l6,3M306,134l5,5M330,134l-5,5');
+    body=floor+bedFrame+RX(86,187,58,13,6,'f-patch')+clock+mon(186,v?196:202,1,o({pre:arms+(v?feet:''),cap:v===2}));
+  }else if(c===3){
+    const ward=RX(250,36,74,150,8,'f-patch')+T('M287,40v142')+'<circle class="fill-ink" cx="279" cy="110" r="2.5"/><circle class="fill-ink" cx="295" cy="110" r="2.5"/>';
+    const lamp=INK('M66,196v-98',3)+'<path class="f-yellow" d="M44,98l9,-30h26l9,30z"/>'+T('M44,98l9,-30h26l9,30z');
+    body=floor+T('M50,236v22M310,236v22')+(v>=1?ward:'')+(v===2?lamp:'')+RX(296,208,50,20,10,'f-patch',' transform="rotate(18 321 218)"')+mon(180,256,[1.45,1.55,1.66][v],o());
+  }else if(c===4){
+    const win=v<2?RX(14,18,58,58,8,'f-patch')+T('M43,18v58M14,47h58'):RX(34,36,36,36,6,'f-patch')+T('M52,36v36M34,54h36');
+    const lamp=T('M318,0v22')+'<circle class="f-yellow" cx="318" cy="32" r="11"/><circle class="stitch thin" cx="318" cy="32" r="11"/>';
+    const door=T('M300,52v210M300,52h40');
+    const bulgeR=CIR(318,232,24,'body')+'<path class="quilt" d="M306,222q12,12 24,0"/>';
+    const bulgeL=CIR(42,236,22,'body')+'<path class="quilt" d="M31,228q11,10 22,0"/>';
+    body=win+(v===2?T('M300,40v40'):lamp)+mon(180,262,[1.9,1.9,2.05][v],o())+(v>=1?door+bulgeR:'')+(v===2?bulgeL:'');
+  }else if(c===5){
+    let win='';for(let r=0;r<4;r++)for(let k=0;k<3;k++)win+='<rect class="f-yellow" x="'+(146+k*26)+'" y="'+(168+r*21)+'" width="14" height="11" rx="3"/>';
+    const roof=(x,y,w,h)=>{const d='M'+(x-5)+','+(y+6)+'Q'+(x+w/2)+','+(y-(h||30))+' '+(x+w+5)+','+(y+6)+'Z';return '<path class="body" d="'+d+'"/>'+T(d)};
+    let row='';[26,34,22,30,24,36,22,30].forEach((h,i)=>{const x=20+i*41;row+=RX(x,258-h,30,h,4,'f-patch')+roof(x,258-h,30,14)+'<rect class="f-yellow" x="'+(x+11)+'" y="'+(266-h)+'" width="8" height="7" rx="2"/>'});
+    body=floor+RX(34,156,62,102,6,'f-patch')+RX(264,128,62,130,6,'f-patch')+(v>=1?roof(34,156,62)+roof(264,128,62):'')+RX(130,100,100,158,6,'f-patch')+win+mon(180,150,[.98,1.04,1.1][v],o())+(v===2?row:'');
+  }else if(c===6){
+    let front='';
+    if(v===0)[30,46,24,40,28,50,26,42,32].forEach((h,i)=>{front+=RX(6+i*39,258-h,31,h,5,'f-patch')+'<rect class="f-yellow" x="'+(14+i*39)+'" y="'+(266-h)+'" width="7" height="7" rx="2"/>'});
+    if(v===1)[16,24,12,20,14,26,13,22,16,24,12,20,15,25,13,21,17].forEach((h,i)=>{front+=RX(12+i*20,256-h,15,h,3,'f-patch')});
+    let wave='';const wv=(y,x0)=>{let d='M'+x0+','+y;for(let x=x0;x<350;x+=24)d+='q6,-7 12,0t12,0';return '<path class="quilt" style="stroke:#7FB4DA;stroke-width:2.6" d="'+d+'"/>'};
+    if(v>=1)wave=wv(272,8)+wv(286,20);
+    if(v===2)wave+=wv(258,16);
+    const boat=(x,y)=>'<path class="f-patch" d="M'+x+','+y+'h40l-7,12h-26z"/>'+T('M'+x+','+y+'h40l-7,12h-26z')+INK('M'+(x+20)+','+y+'v-24',2.2)+'<path class="f-yellow" d="M'+(x+22)+','+(y-22)+'l14,16h-14z"/>';
+    body=(v===0?floor:'')+mon(180,262,[1.98,2.05,2.12][v],o())+front+wave+(v===2?boat(58,236)+boat(264,244):'');
   }else{
-    let stars='';[[30,40],[70,110],[326,150],[290,34],[44,226],[324,246],[140,22],[250,276]].forEach(p=>{stars+='<path class="ink" style="stroke-width:2.2" d="M'+(p[0]-5)+','+p[1]+'h10M'+p[0]+','+(p[1]-5)+'v10"/>'});
-    body=stars+'<circle class="f-yellow" cx="310" cy="72" r="13"/><circle class="stitch thin" cx="310" cy="72" r="13"/>'+mon(180,236,1.2,{planet:true});
+    let stars='';[[30,40],[70,110],[326,150],[290,34],[44,226],[324,246],[140,22],[250,276]].forEach(p=>{stars+=INK('M'+(p[0]-5)+','+p[1]+'h10M'+p[0]+','+(p[1]-5)+'v10',2.2)});
+    const moon='<circle class="f-yellow" cx="310" cy="72" r="13"/><circle class="stitch thin" cx="310" cy="72" r="13"/>';
+    const ringB='<g transform="rotate(-14 100 122)"><path d="M-26,122A126,30 0 0 1 226,122" fill="none" stroke="#F6CE6B" stroke-width="9" stroke-linecap="round"/><path class="stitch thin" d="M-26,122A126,30 0 0 1 226,122"/></g>';
+    const ringF='<g transform="rotate(-14 100 122)"><path d="M-26,122A126,30 0 0 0 226,122" fill="none" stroke="#F6CE6B" stroke-width="9" stroke-linecap="round"/><path class="stitch thin" d="M-26,122A126,30 0 0 0 226,122"/></g>';
+    let minis='';if(v===2)[[58,64,15],[304,150,13],[46,196,17],[316,226,15],[92,268,12],[262,274,14],[232,34,11]].forEach(p=>{minis+=CIR(p[0],p[1],p[2],'body')+'<path class="quilt" style="stroke-width:1.8" d="M'+(p[0]-p[2]*.6)+','+p[1]+'h'+p[2]*1.2+'M'+p[0]+','+(p[1]-p[2]*.6)+'v'+p[2]*1.2+'"/>'});
+    body=stars+(v===2?'':moon)+minis+mon(180,v===2?222:236,[1.2,1.12,.86][v],o({planet:true,pre:v>=1?ringB:'',post:v>=1?ringF:''}));
   }
-  $('sceneSvg').innerHTML='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+body+'</svg>';
+  return body;
+}
+function drawScene(st,sew){
+  $('sceneSvg').innerHTML='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+sceneBody(st)+'</svg>';
   curFace='';renderFace();
-  if(sew){const b=$('blob');b.classList.add('sewing');setTimeout(()=>b.classList.remove('sewing'),2500)}
+  if(sew){const b=$('blob');b.classList.add('sewing');setTimeout(()=>b.classList.remove('sewing'),1300)}
 }
 /* 表情：暫時表情優先，否則太久沒戳就流口水 */
 let tempExpr=null,tempUntil=0,lastTap=performance.now(),idleSaid=false;
@@ -387,7 +700,15 @@ function setExpr(k,ms){tempExpr=k;tempUntil=performance.now()+ms;renderFace()}
 let sayT;
 function say(text,ms){const b=$('bubble');b.textContent=text;b.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{b.hidden=true},ms||3200)}
 const POKE_LINES=['不要戳了，我在長大。','你今天也沒有要起床吧。','戳什麼戳，你老闆在找你。','再戳我就把你也捲進來。','……（裝睡）','好啦，九分鐘，最後一次。','你手指不會酸嗎。','我有在動，只是很慢。'];
-const STAGE_LINES=['','我捲起來了。看起來很好吃，但你不要想。','我長手了。第一件事是把鬧鐘吃掉。','床？什麼床？我沒看到床。','整間房都是我。房東還沒發現。','整棟樓都在睡。管委會也是。','市長說今天不用上班。他在我裡面。','從太空看，我是一顆粉紅色的球。'];
+const HOT_LINES=['好啦好啦我在長了，手不要停。','戳到發燙了。繼續，這是你今天唯一的成就。','再快一點我就要冒煙了。不要停。'];
+/* 飄字：最多 12 個，輪流重用 */
+const pops=[];let popI=0;
+function pop(x,y,text,cls){
+  let p=pops[popI];if(!p){p=document.createElement('div');$('scene').appendChild(p);pops[popI]=p}popI=(popI+1)%12;
+  p.className='pop';p.textContent=text;p.style.left=x+'px';p.style.top=y+'px';void p.offsetWidth;p.className='pop go'+(cls?' '+cls:'');
+}
+function bump(){const e=$('energy');e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}
+function jelly(){const bl=$('blob');if(bl&&!bl.classList.contains('sewing')){bl.classList.remove('jelly');void bl.getBoundingClientRect();bl.classList.add('jelly');clearTimeout(jelly.t);jelly.t=setTimeout(()=>bl.classList.remove('jelly'),560)}}
 
 /* ---------- 介面 ---------- */
 let tab='shop',shopKey='';
@@ -398,33 +719,54 @@ function badge(i){
 }
 function visibleGens(){let n=1;for(let i=1;i<GENS.length;i++){if(S.g[i-1]>0||S.g[i]>0||S.total>=GENS[i].base*.5)n=i+1;else break}return n}
 function renderShop(){
-  const n=visibleGens();shopKey='shop'+n;updateShop.sk='';
-  let h='<div class="list"><div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="9" width="30" height="18" rx="9" fill="var(--pink)"/><rect class="ink" style="stroke-width:2" x="3" y="9" width="30" height="18" rx="9"/></svg></span>'+
+  const n=visibleGens();shopKey='shop'+n+(S.fin?'f':'');updateShop.sk='';
+  let h='<div class="list">';
+  if(S.fin)h+='<div class="row can"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="var(--yellow)"/><circle class="ink" style="stroke-width:2" cx="18" cy="18" r="14"/><path class="ink" style="stroke-width:2.2" d="M12,19q6,6 12,0"/></svg></span>'+
+    '<div class="info"><b>再睡一輪</b><small>全破了。從一坨棉被重新長，產量永久 +50%。成就和累積總量都留著。</small></div><button class="buy snooze" data-buy="loop">重來<em>+50%</em></button></div>';
+  h+='<div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="9" width="30" height="18" rx="9" fill="var(--pink)"/><rect class="ink" style="stroke-width:2" x="3" y="9" width="30" height="18" rx="9"/></svg></span>'+
     '<div class="info"><b>加厚棉被<span id="tapLv"></span></b><small id="tapDesc"></small></div>'+
     '<button class="buy" id="buyTap" data-buy="tap">加厚<em></em></button></div>'+
     '<div class="row"><span class="badge"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="5" y="8" width="26" height="20" rx="10" fill="var(--yellow)"/><rect class="ink" style="stroke-width:2" x="5" y="8" width="26" height="20" rx="10"/><path class="ink" style="stroke-width:2.2" d="M13,14h9l-9,8h9"/></svg></span>'+
     '<div class="info"><b>貪睡鍵</b><small id="snoozeDesc"></small></div><button class="buy snooze" id="snoozeBtn" data-buy="snooze"></button></div>';
   for(let i=0;i<n;i++){
-    h+='<div class="row">'+badge(i)+'<div class="info"><b>'+GENS[i].n+'<span id="own'+i+'"></span></b><small>'+GENS[i].d+'</small><small>每個每秒 +'+fmt(GENS[i].rate)+'</small></div>'+
+    h+='<div class="row" id="row'+i+'">'+badge(i)+'<div class="info"><b>'+GENS[i].n+'<span id="own'+i+'"></span></b><small class="fl">'+GENS[i].d+'</small><small class="ms" id="ms'+i+'"></small></div>'+
       '<button class="buy" id="buy'+i+'" data-buy="'+i+'">購買<em></em></button></div>';
   }
   if(n<GENS.length)h+='<div class="row locked">'+badge(n)+'<div class="info"><b>？？？</b><small>還沒睡到這個境界。繼續躺。</small></div></div>';
-  h+='</div><div class="foot"><span>進度存在這台裝置的瀏覽器裡。按了貪睡鍵，離開的 9 小時內才會繼續長。</span><button id="reset">重新開始</button></div>';
+  h+='</div><div class="foot"><span>長按「購買」一次買 10 個。進度存在這台裝置的瀏覽器裡；按了貪睡鍵，離開的 9 小時內才會繼續長。</span><button id="reset">重新開始</button></div>';
   $('panel').innerHTML=h;updateShop();
 }
+function canBuyAny(){if(S.e>=tapCost())return true;const n=visibleGens();for(let i=0;i<n;i++)if(S.e>=genCost(i))return true;return false}
 function updateShop(){
+  $('tab-shop').classList.toggle('dot',tab!=='shop'&&canBuyAny());
   if(tab!=='shop')return;
-  if(shopKey!=='shop'+visibleGens()){renderShop();return}
+  if(shopKey!=='shop'+visibleGens()+(S.fin?'f':'')){renderShop();return}
   const tb=$('buyTap');tb.disabled=S.e<tapCost();tb.querySelector('em').textContent=fmt(tapCost());
   const left=(S.snoozeUntil||0)-Date.now(),sk=left>0?'on'+Math.ceil(left/60000):'off';if(updateShop.sk!==sk){updateShop.sk=sk;$('snoozeDesc').textContent=left>0?'還有 '+fmtDur(left)+'。這段時間你不在，我也會繼續長。':'按一下，接下來 9 小時你不在我也會繼續長。免費。';$('snoozeBtn').innerHTML=left>0?'再按<em>補滿</em>':'按下去<em>9 小時</em>'}
   $('tapLv').textContent='Lv '+S.tapLvl;$('tapDesc').textContent='每戳一下 +'+fmt(tapValue())+'。加厚後翻倍。';
-  for(let i=0;i<GENS.length;i++){const b=$('buy'+i);if(!b)break;const c=genCost(i);b.disabled=S.e<c;b.querySelector('em').textContent=fmt(c);$('own'+i).textContent='×'+S.g[i]}
+  for(let i=0;i<GENS.length;i++){
+    const b=$('buy'+i);if(!b)break;const c=genCost(i),n=S.g[i],can=S.e>=c;b.disabled=!can;b.querySelector('em').textContent=fmt(c);$('own'+i).textContent='×'+n;
+    $('row'+i).classList.toggle('can',can);
+    const nm=nextMile(n),each=GENS[i].rate*mileMult(n)*achMult()*permMult(S);
+    $('ms'+i).textContent='每個每秒 +'+fmt(each)+(nm?'　再 '+(nm-n)+' 個翻倍':'　已翻倍到頂');
+  }
 }
+const PIP='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">';
 function renderDex(){
-  let h='<h3 class="sec">型態 '+(S.stage+1)+' / '+STAGES.length+'</h3><div class="grid">';
-  STAGES.forEach((s,i)=>{h+=i<=S.stage?'<div class="card on"><b>'+s.n+'</b><small>'+s.d+'</small></div>':'<div class="card off"><b>？？？</b><small>累積 '+fmt(s.at)+' 能量後進化</small></div>'});
+  const top=Math.max(S.stage,S.top|0);
+  let h='<h3 class="sec">型態 '+(top+1)+' / '+STAGES.length+'　打倒的魔王 '+(S.wins|0)+'</h3>';
+  CHAPTERS.forEach((ch,c)=>{
+    h+='<h3 class="sec">第 '+'一二三四五六七八'[c]+' 章　'+ch+'</h3><div class="list">';
+    for(let i=c*3;i<c*3+3;i++){
+      const s=STAGES[i],bs=BOSSES[i],no='<i>'+String(i+1).padStart(2,'0')+'</i>';
+      if(i<=top)h+='<div class="card on form'+(i===S.stage?' now':'')+'" data-form="'+i+'"><span class="th">'+PIP+sceneBody(i,true)+'</svg></span><span class="tx"><b>'+no+s.n+'</b><small>'+s.d+'</small>'+
+        (i<top||S.fin||S.loop?'<small class="bs">打倒了：'+bs.n+'</small>':'<small>擋路的魔王：'+bs.n+'</small>')+'</span></div>';
+      else h+='<div class="card off form" data-form="'+i+'"><span class="th">？</span><span class="tx"><b>'+no+'？？？</b><small>'+(i===top+1?'累積 '+fmt(s.at)+' 能量，再打贏「'+BOSSES[i-1].n+'」':'還沒睡到這個境界。')+'</small></span></div>';
+    }
+    h+='</div>';
+  });
   const seen=EVENTS.filter(e=>S.seen[e.id]).length;
-  h+='</div><h3 class="sec">遇過的事件 '+seen+' / '+EVENTS.length+'</h3><div class="list">';
+  h+='<h3 class="sec">遇過的事件 '+seen+' / '+EVENTS.length+'</h3><div class="list">';
   EVENTS.forEach(e=>{h+=S.seen[e.id]?'<div class="card on"><b>'+e.t+'</b><small>'+e.x+'</small></div>':'<div class="card off"><b>？？？</b><small>還沒遇到。躺久了就會來。</small></div>'});
   $('panel').innerHTML=h+'</div>';
 }
@@ -435,27 +777,30 @@ function renderAch(){
 }
 function renderTab(){if(tab==='shop')renderShop();else if(tab==='dex')renderDex();else renderAch()}
 function updateTop(){
-  const zs=Math.min(5,Math.floor(Math.log10(S.e+1)/2)+1),eh=fmt(S.e)+' '+Array.from({length:zs},(_,i)=>'<i>'+(i%2?'z':'Z')+'</i>').join('');if(eh!==updateTop.h){updateTop.h=eh;$('energy').innerHTML=eh}$('rate').textContent='每秒 +'+fmt(perSec());
-  const st=STAGES[S.stage],nx=STAGES[S.stage+1];
-  $('stageName').textContent=st.n;
-  if(nx){$('stageBar').style.width=Math.min(100,(S.total-st.at)/(nx.at-st.at)*100)+'%';$('stageNext').textContent='進化 '+fmt(nx.at)}
-  else{$('stageBar').style.width='100%';$('stageNext').textContent='最終型態'}
-  const zl=(S.snoozeUntil||0)-Date.now(),zk=zl>0?'on'+Math.ceil(zl/60000):'off';if(updateTop.zk!==zk){updateTop.zk=zk;const z=$('snz');z.className='snz'+(zl>0?'':' off');z.textContent=zl>0?'貪睡中 剩 '+fmtDur(zl):'按貪睡鍵：離開 9 小時也會長'}
+  const zs=Math.min(3,Math.floor(Math.log10(S.e+1)/2)+1),eh=fmt(S.e)+' '+Array.from({length:zs},(_,i)=>'<i>'+(i%2?'z':'Z')+'</i>').join('');if(eh!==updateTop.h){updateTop.h=eh;$('energy').innerHTML=eh}$('rate').textContent='每秒 +'+fmt(perSec());
+  const st=STAGES[S.stage],na=nextAt(S),ready=bossReady(S),row=$('stageRow');
+  const nk=st.n+'|'+S.stage+'|'+(S.loop|0);if(updateTop.nk!==nk){updateTop.nk=nk;$('stageName').textContent=st.n;$('stageNo').textContent=(S.stage+1)+'/'+STAGES.length+(S.loop?' · 第 '+(S.loop+1)+' 輪':'')}
+  row.classList.toggle('ready',ready||!!B);
+  if(S.fin){$('stageBar').style.width='100%';$('stageNext').textContent='全破'}
+  else if(B){$('stageBar').style.width='100%';$('stageNext').textContent='魔王戰'}
+  else if(ready){$('stageBar').style.width='100%';$('stageNext').textContent='魔王來了'}
+  else{$('stageBar').style.width=Math.max(0,Math.min(100,(S.run-st.at)/(na-st.at)*100))+'%';$('stageNext').textContent=(S.stage<STAGES.length-1?'進化 ':'天亮 ')+fmt(na)}
+  const zl=(S.snoozeUntil||0)-Date.now(),zk=zl>0?'on'+Math.ceil(zl/60000):'off';if(updateTop.zk!==zk){updateTop.zk=zk;const z=$('snz');z.className='snz'+(zl>0?'':' off');z.textContent=zl>0?'貪睡中 剩 '+fmtDur(zl):'貪睡鍵：離開 9 小時也會長'}
   const b=$('buff');
-  if(buffMult()>1){b.hidden=false;b.textContent='賴床狂熱 ×'+S.buff.m+' · '+Math.ceil(S.buff.until-S.t)+' 秒'}else b.hidden=true;
+  if(buffMult()>1){b.hidden=false;b.textContent='狂熱 ×'+S.buff.m+' · '+Math.ceil(S.buff.until-S.t)+' 秒'}else b.hidden=true;
 }
-let toastTimer;
-function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},2800)}
+/* 提示訊息排隊顯示：進化、成就、里程碑常常同時發生，後面的不會把前面的蓋掉 */
+let toastTimer;const toastQ=[];
+function toast(msg){toastQ.push(msg);if(toastQ.length>4)toastQ.splice(0,toastQ.length-4);if(!toastTimer)nextToast()}
+function nextToast(){
+  const t=$('toast');toastTimer=0;if(!toastQ.length){t.hidden=true;return}
+  t.textContent=toastQ.shift();t.hidden=true;void t.offsetWidth;t.hidden=false;toastTimer=setTimeout(nextToast,toastQ.length?1700:2800);
+}
 
 /* ---------- 進度檢查 ---------- */
-function checkStage(){
-  let st=S.stage;while(STAGES[st+1]&&S.total>=STAGES[st+1].at)st++;
-  if(st!==S.stage){S.stage=st;drawScene(st,true);setTimeout(()=>{setExpr('joy',2600);say(STAGE_LINES[st]||STAGES[st].d,4200)},1900);toast('進化了：'+STAGES[st].n);if(tab==='dex')renderDex()}
-}
 function checkAch(){
-  let got=false;
-  ACH.forEach(a=>{if(!S.ach[a.id]&&a.c(S)){S.ach[a.id]=1;got=true;toast('成就解鎖：'+a.n)}});
-  if(got&&tab==='ach')renderAch();
+  const got=newAch(S);
+  if(got.length){toast('成就解鎖：'+got[got.length-1].n);sfx('reward');if(tab==='ach')renderAch()}
 }
 
 /* ---------- 事件 ---------- */
@@ -466,17 +811,18 @@ function showEvent(){
   const ev=src[Math.floor(Math.random()*src.length)];
   curEvent=ev;
   const el=$('event');
-  el.innerHTML='<h2>'+ev.t+'</h2><p>'+ev.x+'</p><div class="choices"><button data-ch="a">'+ev.a[0]+'</button><button data-ch="b">'+ev.b[0]+'</button></div>';
-  el.hidden=false;$('hint').hidden=true;
-  clearTimeout(evTimer);evTimer=setTimeout(()=>{if(curEvent===ev)closeEvent('你睡著了，事情自己解決了。')},20000);
+  el.innerHTML='<p><b>'+ev.t+'</b>'+ev.x+'</p><div class="choices"><button data-ch="a">'+ev.a[0]+'</button><button data-ch="b">'+ev.b[0]+'</button></div>';
+  el.hidden=false;$('scene').classList.add('has-event');sfx('toggle');
+  clearTimeout(evTimer);evTimer=setTimeout(()=>{if(curEvent===ev)closeEvent('你睡著了，事情自己解決了。')},12000);
 }
 function closeEvent(msg){
   const el=$('event');clearTimeout(evTimer);
-  if(msg){el.innerHTML='<h2>'+(curEvent?curEvent.t:'')+'</h2><div class="result">'+msg+'</div>';curEvent=null;evTimer=setTimeout(()=>closeEvent(),3600)}
-  else{el.hidden=true;curEvent=null}
-  S.nextEv=S.t+40+Math.random()*35;
+  if(msg){el.innerHTML='<h2>'+(curEvent?curEvent.t:'')+'</h2><div class="result">'+msg+'</div>';curEvent=null;evTimer=setTimeout(()=>closeEvent(),2000)}
+  else{el.hidden=true;curEvent=null;$('scene').classList.remove('has-event')}
+  S.nextEv=S.t+30+Math.random()*20;
 }
-$('event').addEventListener('pointerdown',e=>e.stopPropagation());
+/* 卡片上只有兩顆選項會攔住手指；戳到卡片其他地方照樣算戳棉被 */
+$('event').addEventListener('pointerdown',e=>{if(e.target.closest('[data-ch]'))e.stopPropagation()});
 $('event').addEventListener('click',e=>{
   e.stopPropagation();
   const b=e.target.closest('[data-ch]');if(!b||!curEvent)return;
@@ -485,45 +831,418 @@ $('event').addEventListener('click',e=>{
   closeEvent(msg);updateTop();updateShop();checkAch();if(tab==='dex')renderDex();save();
 });
 
+/* ---------- 夢話泡泡 ---------- */
+let zbNext=28,zbHide=0;
+function showZb(){
+  const z=$('zb'),sc=$('scene'),W=sc.clientWidth,H=sc.clientHeight;
+  z.style.left=(40+Math.random()*(W-80))+'px';z.style.top=(H*.34+Math.random()*H*.3)+'px';z.hidden=false;zbHide=S.t+6;
+}
+function hideZb(){$('zb').hidden=true;zbNext=S.t+25+Math.random()*15}
+/* 不攔事件：戳到泡泡同時也算戳了棉被一下（連戳的人不會覺得有一下被吃掉） */
+$('zb').addEventListener('pointerdown',e=>{
+  if($('zb').hidden||B)return;
+  const n=Math.max(15,basePerSec()*20),r=$('scene').getBoundingClientRect();add(n);pop(e.clientX-r.left,e.clientY-r.top,'+'+fmt(n),'crit');bump();sfx('coin');setExpr('joy',900);hideZb();updateTop();
+});
+
+/* ---------- 魔王的長相（八個家族；章內三隻用配件區分）---------- */
+const SKN='stroke="#5A3A2E" stroke-linecap="round" stroke-linejoin="round"',SK=SKN+' stroke-width="2.6"';
+function bface(cx,cy,gap){
+  const e=x=>'<path class="ec ink" style="stroke-width:2.8" d="M'+(x-6)+','+cy+'q6,5 12,0"/><g class="eo"><circle cx="'+x+'" cy="'+cy+'" r="8" fill="#FFF9EE" '+SK+'/><circle cx="'+x+'" cy="'+(cy+1)+'" r="3.6" fill="#5A3A2E"/></g>';
+  return e(cx-gap)+e(cx+gap)+'<path class="eo ink" style="stroke-width:2.8" d="M'+(cx-gap-9)+','+(cy-14)+'l13,5M'+(cx+gap+9)+','+(cy-14)+'l-13,5"/><path class="ink" style="stroke-width:2.8" d="M'+(cx-6)+','+(cy+17)+'q6,-5 12,0"/>';
+}
+const SH=(d,fill)=>'<path d="'+d+'" fill="'+fill+'"/><path class="stitch thin" d="'+d+'"/>';
+const SC=(x,y,r,fill)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/><circle class="stitch thin" cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+const SR=(x,y,w,h,r,fill)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'"/><rect class="stitch thin" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'"/>';
+const TX=(x,y,s,size)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+(size||10)+'" font-weight="900" fill="#5A3A2E">'+s+'</text>';
+const C_SKIN='#FBDDBF',C_Y='#F6CE6B',C_P='#E8869B',C_B='#A9C4F5',C_M='#A8DCC4',C_L='#D2B6F2',C_O='#F5B48A',C_W='#FFF9EE',C_I='#5A3A2E',C_H='#A08876';
+function clockArt(v){
+  const r=v?13:10;
+  return SC(27,22,r,C_P)+SC(73,22,r,C_P)+INK('M50,10v10M30,86l-7,9M70,86l7,9',2.8)+SC(50,56,34,C_Y)+bface(50,52,14)+
+    (v===2?INK('M88,44v-26',2.6)+SR(70,0,30,19,4,C_W)+TX(85,14,'罷工',10):'');
+}
+function bossArt(n){
+  const f=BOSSES[n-1].f,v=(n-1)%3;let a='';
+  if(f===0)a=clockArt(v);
+  else if(f===1){
+    const mini=(x,y)=>'<ellipse cx="'+(x-7)+'" cy="'+(y-7)+'" rx="8" ry="4" fill="'+C_W+'" '+SKN+' stroke-width="1.8"/><ellipse cx="'+(x+7)+'" cy="'+(y-7)+'" rx="8" ry="4" fill="'+C_W+'" '+SKN+' stroke-width="1.8"/>'+SC(x,y,8,C_L);
+    a='<ellipse cx="26" cy="30" rx="22" ry="11" fill="'+C_W+'" transform="rotate(-24 26 30)"/><ellipse class="stitch thin" cx="26" cy="30" rx="22" ry="11" transform="rotate(-24 26 30)"/>'+
+      '<ellipse cx="74" cy="30" rx="22" ry="11" fill="'+C_W+'" transform="rotate(24 74 30)"/><ellipse class="stitch thin" cx="74" cy="30" rx="22" ry="11" transform="rotate(24 74 30)"/>'+
+      INK('M50,82v16M30,66l-14,9M70,66l14,9M33,76l-9,14M67,76l9,14',2.6)+
+      '<ellipse cx="50" cy="56" rx="25" ry="29" fill="'+C_L+'"'+(v===1?' fill-opacity=".55"':'')+'/><ellipse class="stitch thin" cx="50" cy="56" rx="25" ry="29"/>'+bface(50,52,11)+
+      (v===1?TX(86,60,'？',16):'')+(v===2?mini(10,60)+mini(90,58):'');
+  }else if(f===2){
+    a=SC(50,13,12,C_H)+SC(50,50,37,C_H)+SC(50,57,29,C_SKIN)+bface(50,54,12)+
+      (v===1?INK('M88,30l6,56',3)+SR(84,84,16,12,4,C_B):'')+
+      (v===2?'<path d="M2,92q48,-14 96,0" fill="none" stroke="'+C_P+'" stroke-width="9" stroke-linecap="round"/>'+T('M2,92q48,-14 96,0')+SC(14,87,8,C_SKIN)+SC(86,87,8,C_SKIN):'');
+  }else if(f===3){
+    a=SC(50,55,32,C_M)+SH('M24,40q8,-22 26,-18q20,-6 26,18q-26,-12 -52,0z',C_H)+bface(50,56,12)+
+      '<path d="M16,56a34,34 0 0 1 68,0" fill="none" '+SKN+' stroke-width="4"/>'+SR(8,48,12,24,5,C_I)+SR(80,48,12,24,5,C_I)+
+      (v===1?SR(84,66,13,24,3,C_W)+INK('M88,84h5',2):'')+
+      (v===2?SH('M36,24L50,-6L64,24Z',C_Y)+SC(50,-6,4,C_P)+'<circle cx="14" cy="14" r="3" fill="'+C_P+'"/><circle cx="88" cy="10" r="3" fill="'+C_B+'"/><circle cx="92" cy="32" r="2.5" fill="'+C_Y+'"/><circle cx="6" cy="34" r="2.5" fill="'+C_M+'"/>':'');
+  }else if(f===4){
+    a=SC(50,54,33,C_O)+'<path d="M19,44q-6,-14 6,-18M81,44q6,-14 -6,-18" fill="none" '+SKN+' stroke-width="5"/>'+bface(50,52,13)+
+      '<circle cx="37" cy="52" r="11.5" fill="none" '+SKN+' stroke-width="2.2"/><circle cx="63" cy="52" r="11.5" fill="none" '+SKN+' stroke-width="2.2"/>'+INK('M48.5,52h3',2.2)+
+      '<path d="M34,71q16,-9 32,0q-16,8 -32,0z" fill="'+C_I+'"/>'+
+      (v===0?SR(66,0,34,20,9,C_W)+TX(83,14,'在嗎',10):'')+
+      (v===1?SC(88,78,9,C_Y)+INK('M88,87v12M88,94h6',2.6):'')+
+      (v===2?SC(86,82,14,C_Y)+TX(86,87,'$',15):'');
+  }else if(f===5){
+    if(v===0)a=INK('M22,68v28M78,68v28',3)+SR(12,58,76,13,5,C_H)+SR(22,6,56,52,12,C_B)+bface(50,28,12);
+    else if(v===1)a=SH('M10,38L66,12V90L10,64Z',C_O)+SR(64,6,16,90,7,C_Y)+SR(2,42,12,18,4,C_H)+bface(40,48,10)+INK('M88,30l8,-6M90,51h9M88,72l8,6',2.8);
+    else a=SH('M78,36L99,47L78,58Z',C_H)+SR(38,66,22,30,7,C_H)+SR(16,26,64,44,13,C_O)+SH('M20,30a30,24 0 0 1 60,0z',C_Y)+bface(48,48,11);
+  }else if(f===6){
+    a=SH('M36,72l14,9l14,-9v26h-28z',C_W)+SH('M50,80l-5,7l5,12l5,-12z',C_P)+SC(50,45,29,C_SKIN)+'<path d="M21,42c0,-32 58,-32 58,0c-16,-13 -42,-13 -58,0z" fill="'+C_I+'"/>'+bface(50,47,12)+
+      (v===0?SR(80,26,17,30,4,C_W)+INK('M85,50h7',2)+INK('M78,18q6,-6 12,-2M74,10q10,-10 22,-4',2.2):'')+
+      (v===1?'<rect x="1" y="3" width="98" height="96" rx="10" fill="none" '+SK+'/><circle cx="12" cy="14" r="4.5" fill="#B94A63"/>'+TX(30,18,'REC',9):'')+
+      (v===2?SR(64,-4,36,34,6,C_W)+'<path d="M64,6v-4q0,-6 6,-6h24q6,0 6,6v4z" fill="'+C_P+'"/>'+TX(82,25,'週一',11):'');
+  }else{
+    if(v===0)a=SH('M56,50L100,-2L84,34L104,30L70,66Z',C_O)+'<g transform="translate(-8,10) scale(.88)">'+clockArt(0)+'</g>';
+    else if(v===1)a=INK('M34,26l-8,-18M66,26l8,-18',2.8)+SC(25,6,5,C_Y)+SC(75,6,5,C_Y)+'<ellipse cx="50" cy="52" rx="36" ry="31" fill="'+C_M+'"/><ellipse class="stitch thin" cx="50" cy="52" rx="36" ry="31"/>'+SR(38,82,24,16,6,C_M)+bface(50,50,14)+
+      '<path d="M14,50a36,34 0 0 1 72,0" fill="none" '+SKN+' stroke-width="3.4"/>'+SR(8,46,11,18,5,C_I)+INK('M14,64q2,16 22,14',2.6)+SC(38,78,4,C_I);
+    else{let rays='';for(let i=0;i<10;i++){const t=i*Math.PI/5,x=50+Math.cos(t)*46,y=50+Math.sin(t)*46;rays+='<path d="M'+(50+Math.cos(t-.2)*34).toFixed(1)+','+(50+Math.sin(t-.2)*34).toFixed(1)+'L'+x.toFixed(1)+','+y.toFixed(1)+'L'+(50+Math.cos(t+.2)*34).toFixed(1)+','+(50+Math.sin(t+.2)*34).toFixed(1)+'Z" fill="'+C_O+'" '+SKN+' stroke-width="2"/>'}
+      a=rays+SC(50,50,31,C_Y)+bface(50,48,13)+'<ellipse cx="27" cy="60" rx="6" ry="3.5" fill="'+C_P+'" opacity=".7"/><ellipse cx="73" cy="60" rx="6" ry="3.5" fill="'+C_P+'" opacity=".7"/>'}
+  }
+  return '<svg viewBox="-6 -8 112 112" aria-hidden="true">'+a+'</svg>';
+}
+/* 要滑走的小東西，照家族換樣子 */
+function flyArt(f){
+  let a;
+  if(f===1)a='<ellipse cx="18" cy="20" rx="13" ry="7" fill="'+C_W+'" '+SKN+' stroke-width="2"/><ellipse cx="40" cy="20" rx="13" ry="7" fill="'+C_W+'" '+SKN+' stroke-width="2"/>'+SC(29,34,13,C_L)+INK('M29,47v8',2.4)+'<circle cx="24" cy="32" r="2" fill="'+C_I+'"/><circle cx="34" cy="32" r="2" fill="'+C_I+'"/>';
+  else if(f===4)a=SR(3,12,52,30,12,C_W)+SH('M16,40l-4,12l14,-11z',C_W)+TX(29,33,'在嗎',13);
+  else if(f===6)a=SR(14,2,30,54,7,C_W)+SC(29,22,8,C_M)+SC(29,44,6,C_P)+INK('M2,14q5,8 0,16M56,14q-5,8 0,16',2.4);
+  else a=SC(15,13,7,C_P)+SC(43,13,7,C_P)+INK('M17,50l-4,6M41,50l4,6',2.4)+SC(29,32,20,C_Y)+INK('M29,22v10l7,4',2.6);
+  return '<svg viewBox="0 0 58 58" aria-hidden="true">'+a+'</svg>';
+}
+
+/* ---------- 魔王戰 ----------
+   到門檻後出現「迎戰」按鈕（不自動開打）。打贏才進化；輸了什麼都不扣，3 秒後可以再打，而且牠的血少一成。
+   所有輸入都從場景的 pointer 事件進來，座標換成場景內的像素。 */
+let B=null,bossCool=0,readySaid=-1,fbShown=0;
+const el=(cls,html)=>{const d=document.createElement('div');d.className=cls;if(html!=null)d.innerHTML=html;return d};
+const dist=(ax,ay,bx,by)=>Math.hypot(ax-bx,ay-by);
+function setTip(t,alarm){const tip=$('bTip');tip.firstChild.textContent=t;tip.classList.toggle('alarm',!!alarm);tip.classList.remove('flash');void tip.offsetWidth;tip.classList.add('flash')}
+function place(e,x,y){e.style.left=x+'px';e.style.top=y+'px'}
+function bossHit(){const i=B.el.firstChild;i.classList.remove('hit');void i.offsetWidth;i.classList.add('hit')}
+/* 扣血。units 是傷害單位；血不會一次跨過這一段的底，這樣每一招都真的要打 */
+function hurt(units,x,y,word,cls,quiet){
+  if(!B||B.state!=='fight')return;
+  B.hp=Math.max(B.floor,B.hp-units*B.scale);
+  if(!quiet){bossHit();jelly();pop(x+(Math.random()-.5)*44,y-8+(Math.random()-.5)*22,word||'啪',cls||'dmg word');sfx('hit')}
+  if(B.hp<=B.floor+1e-6){if(B.pi<B.P-1){sfx('squish');nextPhase()}else bossWin()}
+}
+function miss(x,y,word,bad){pop(x,y,word,'bad');if(bad)sfx('error')}
+const MECHS={
+  /* 弱點：三個點輪流亮，戳亮的那個 ×3 */
+  weak:{
+    init(p,o){p.lit=o.lit||1.2;p.t=0;p.cur=-1;p.spots=[[-70,-4],[70,-4],[0,66]].map(q=>{const e=el('spot','戳');place(e,B.x+q[0],B.y+q[1]);$('bZone').appendChild(e);return{x:B.x+q[0],y:B.y+q[1],e:e}})},
+    tick(p,dt){p.t-=dt;if(p.t<=0){let n;do{n=Math.floor(Math.random()*3)}while(n===p.cur);p.cur=n;p.t=p.lit;p.spots.forEach((s,i)=>s.e.classList.toggle('lit',i===n))}},
+    down(p,x,y){const s=p.spots[p.cur];if(s&&dist(x,y,s.x,s.y)<40)hurt(3,x,y,'痛！','big word');else hurt(1,x,y)},
+    view(p){const s=p.spots[p.cur];return s?{x:s.x,y:s.y}:{}}
+  },
+  /* 移動：只有戳中牠才算 */
+  chase:{
+    init(p,o){p.v=o.v||130;p.invis=!!o.invis;const a=Math.random()*6.28;p.vx=Math.cos(a)*p.v;p.vy=Math.sin(a)*p.v*.7;p.turn=.8;p.c=0;p.hidden=false},
+    tick(p,dt){
+      B.x+=p.vx*dt;B.y+=p.vy*dt;
+      if(B.x<50){B.x=50;p.vx=Math.abs(p.vx)}if(B.x>B.W-50){B.x=B.W-50;p.vx=-Math.abs(p.vx)}
+      if(B.y<B.zt+40){B.y=B.zt+40;p.vy=Math.abs(p.vy)}if(B.y>B.zb+16){B.y=B.zb+16;p.vy=-Math.abs(p.vy)}
+      p.turn-=dt;if(p.turn<=0){p.turn=.5+Math.random()*.7;const a=Math.atan2(p.vy,p.vx)+(Math.random()-.5)*1.8;p.vx=Math.cos(a)*p.v;p.vy=Math.sin(a)*p.v*.75}
+      if(p.invis){p.c=(p.c+dt)%4;const h=p.c>2.5;if(h!==p.hidden){p.hidden=h;B.el.firstChild.style.opacity=h?.13:1;if(h)pop(B.x,B.y-40,'嗡——','bad')}}
+    },
+    down(p,x,y){if(dist(x,y,B.x,B.y)<54)hurt(3,x,y,'打到了！');else miss(x,y,'揮空')},
+    clean(){B.el.firstChild.style.opacity=1},
+    view(p){return{x:B.x,y:B.y,hidden:p.hidden}}
+  },
+  /* 不准動：牠閉眼才能戳，睜眼時戳會被發現（−2 秒）*/
+  stare:{
+    init(p,o){p.open=o.open||1.5;p.feint=o.feint||0;p.st='shut';p.t=1.3+Math.random()*.8;p.caught=0;p.bang=el('bang','！');p.bang.hidden=true;$('bZone').appendChild(p.bang)},
+    set(p,st){
+      p.st=st;B.el.classList.toggle('open',st==='open');$('fight').classList.toggle('watch',st==='open');p.bang.hidden=st!=='warn';place(p.bang,B.x,B.y-64);
+      if(st==='open'){p.t=p.open;p.age=0;p.caught=0;setTip('牠在看！不要動',1);sfx('toggle')}
+      else if(st==='warn'){p.t=.6;p.fake=Math.random()<p.feint}
+      else{p.t=1.4+Math.random()*1.1;setTip(MECH.stare.tip)}
+    },
+    tick(p,dt){p.t-=dt;if(p.st==='open')p.age+=dt;if(p.t<=0)this.set(p,p.st==='shut'?'warn':p.st==='warn'?(p.fake?'shut':'open'):'shut')},
+    down(p,x,y){
+      if(p.st==='open'){if(p.age<.22)return;if(!p.caught){p.caught=1;B.tLeft=Math.max(0,B.tLeft-2);miss(x,y,'被發現了！−2 秒',1);shake();buzz(30)}return}
+      hurt(3,x,y);
+    },
+    clean(p){B.el.classList.remove('open');$('fight').classList.remove('watch')},
+    view(p){return{st:p.st}}
+  },
+  /* 護盾連打：時限內戳滿才破，沒破牠回血 */
+  mash:{
+    init(p){p.need=mashNeed(B.n,B.fails);p.win=3.2;p.box=el('shield');$('bZone').appendChild(p.box);place(p.box,B.x,B.y+82);this.reset(p)},
+    reset(p){p.cnt=0;p.t=p.win;p.gap=0;this.draw(p)},
+    draw(p){p.box.innerHTML='連打破盾！<b>還要 '+Math.max(0,p.need-p.cnt)+' 下</b><u><i></i></u>';p.bar=p.box.querySelector('i');p.bar.style.width=(p.gap>0?0:p.t/p.win*100)+'%'},
+    tick(p,dt){
+      if(p.gap>0){p.gap-=dt;if(p.gap<=0)this.reset(p);return}
+      p.t-=dt;p.bar.style.width=Math.max(0,p.t/p.win*100)+'%';
+      if(p.t<=0){B.hp=Math.min(B.top,B.hp+B.max*.06);pop(B.x,B.y,'盾沒破，牠回血了','bad');sfx('error');this.reset(p)}
+    },
+    down(p,x,y){
+      if(p.gap>0){hurt(1,x,y);return}
+      p.cnt++;
+      if(p.cnt>=p.need){p.gap=.35;this.draw(p);hurt(1+.7*p.need,x,y,'破盾！','big word');buzz(20)}
+      else{this.draw(p);hurt(1,x,y)}
+    },
+    view(p){return{left:p.need-p.cnt}}
+  },
+  /* 選邊：牠預告要砸哪一邊，戳另一邊 */
+  side:{
+    init(p,o){p.tele=o.tele||.7;p.L=el('half l');p.R=el('half r');$('bZone').appendChild(p.L);$('bZone').appendChild(p.R);B.y=B.zt+46;this.set(p,'idle')},
+    set(p,st){
+      p.st=st;
+      if(st==='idle'){p.t=.8+Math.random()*.5;p.L.className='half l';p.R.className='half r';p.L.innerHTML=p.R.innerHTML=''}
+      else if(st==='tele'){p.t=p.tele;p.side=Math.random()<.5?'l':'r';const a=p.side==='l'?p.L:p.R,b=p.side==='l'?p.R:p.L;a.className='half '+p.side+' tele';a.innerHTML='<span><b>！</b>要砸這邊</span>';b.className='half '+(p.side==='l'?'r':'l')+' safe';b.innerHTML='<span>戳這邊</span>';sfx('toggle')}
+      else{p.t=1;const a=p.side==='l'?p.L:p.R;a.className='half '+p.side+' slam';a.innerHTML='<span><b>砰</b></span>'}
+    },
+    tick(p,dt){p.stun=Math.max(0,(p.stun||0)-dt);p.t-=dt;B.x+=((p.st==='idle'?B.W/2:p.side==='l'?B.W*.25:B.W*.75)-B.x)*Math.min(1,dt*9);if(p.t<=0)this.set(p,p.st==='idle'?'tele':p.st==='tele'?'slam':'idle')},
+    down(p,x,y){
+      const s=x<B.W/2?'l':'r';
+      if(p.st==='slam'&&s===p.side){p.stun=1;miss(x,y,'被砸到！暈 1 秒',1);shake();buzz(30);return}
+      if(p.stun>0){miss(x,y,'暈……');return}
+      hurt(2.4,x,y);
+    },
+    view(p){return{st:p.st,side:p.side,stun:p.stun||0}}
+  },
+  /* 按住：按住亮起來的被角，牠會換角拉 */
+  hold:{
+    init(p){p.pts=[.2,.5,.8].map(f=>{const e=el('grip','被角');const x=B.W*f,y=B.zb+14;place(e,x,y);$('bZone').appendChild(e);return{x:x,y:y,e:e}});p.rope=el('rope');$('bZone').appendChild(p.rope);B.y=B.zt+46;p.cur=-1;p.t=0;p.say=0},
+    tick(p,dt){
+      p.t-=dt;if(p.t<=0){let n;do{n=Math.floor(Math.random()*3)}while(n===p.cur);p.cur=n;p.t=2.3+Math.random()*.8;p.pts.forEach((s,i)=>s.e.className='grip'+(i===n?' on':''))}
+      const s=p.pts[p.cur];if(B.ptr.key&&B.ptr.down){B.ptr.x=s.x;B.ptr.y=s.y}const held=B.ptr.down&&dist(B.ptr.x,B.ptr.y,s.x,s.y)<52;
+      s.e.classList.toggle('held',held);
+      B.x+=(s.x-B.x)*Math.min(1,dt*5);
+      const dx=s.x-B.x,dy=s.y-(B.y+30);p.rope.style.width=Math.hypot(dx,dy)+'px';p.rope.style.transform='translate('+B.x+'px,'+(B.y+30)+'px) rotate('+Math.atan2(dy,dx)+'rad)';
+      if(held){p.say-=dt;const q=p.say<=0;if(q)p.say=.3;hurt(8.5*dt,s.x,s.y-40,'壓住！','dmg word',!q)}
+    },
+    down(p,x,y){const s=p.pts[p.cur];if(s&&dist(x,y,s.x,s.y)>=52)miss(x,y,'要按住亮的被角')},
+    view(p){const s=p.pts[p.cur];return s?{x:s.x,y:s.y}:{}}
+  },
+  /* 滑走：冒出來的東西要用滑的才弄得走 */
+  swipe:{
+    init(p){p.items=[];p.t=.15;p.fam=B.def.f;B.y=B.zt+46},
+    tick(p,dt){
+      p.t-=dt;
+      if(p.t<=0&&p.items.length<3){
+        p.t=.6;let x,y,k=0;do{x=44+Math.random()*(B.W-88);y=B.zt+112+Math.random()*Math.max(20,B.zb-B.zt-78);k++}while(k<12&&p.items.some(i=>dist(x,y,i.x,i.y)<70));
+        const e=el('fly',flyArt(p.fam));place(e,x,y);$('bZone').appendChild(e);p.items.push({x:x,y:y,e:e});
+      }
+    },
+    down(p,x,y){let best=null,bd=48;for(const i of p.items){const d=dist(x,y,i.x,i.y);if(d<bd){bd=d;best=i}}p.grab=best?{i:best,x:x,y:y}:null;if(!best)miss(x,y,'沒抓到')},
+    move(p,x,y){
+      const g=p.grab;if(!g)return;const dx=x-g.x,dy=y-g.y,d=Math.hypot(dx,dy);if(d<32)return;
+      p.grab=null;p.items=p.items.filter(i=>i!==g.i);const e=g.i.e;e.style.transform='translate('+dx/d*240+'px,'+dy/d*240+'px) rotate(200deg)';e.classList.add('gone');setTimeout(()=>e.remove(),340);
+      if(p.t>.25)p.t=.25;hurt(7.5,g.i.x,g.i.y,'滑走！');
+    },
+    up(p,x,y){const g=p.grab;if(g){p.grab=null;g.i.e.classList.remove('wig');void g.i.e.offsetWidth;g.i.e.classList.add('wig');miss(x,y-30,'要用滑的')}},
+    view(p){return{items:p.items.map(i=>({x:i.x,y:i.y}))}}
+  },
+  /* 節拍：外圈縮到粉紅圈的那一拍再戳 */
+  rhythm:{
+    init(p,o){p.beat=o.beat||.8;p.c=-p.beat*.5;p.done=-1;p.k=0;p.goal=el('ring goal');p.ring=el('ring');$('bZone').appendChild(p.goal);$('bZone').appendChild(p.ring);place(p.goal,B.x,B.y);place(p.ring,B.x,B.y)},
+    tick(p,dt){
+      p.c+=dt;const k=Math.floor(p.c/p.beat),ph=p.c/p.beat-k;       /* ph: 0 剛過拍點 → 1 下一拍 */
+      p.ring.style.transform='scale('+(1+1.5*(1-ph))+')';p.ring.style.opacity=.35+.6*ph;
+      if(k!==p.k&&p.c>0){p.k=k;p.goal.classList.remove('beat');void p.goal.offsetWidth;p.goal.classList.add('beat');B.el.classList.remove('pulse');void B.el.offsetWidth;B.el.classList.add('pulse')}
+    },
+    down(p,x,y){
+      const k=Math.round(p.c/p.beat),err=Math.abs(p.c-k*p.beat);
+      if(k<1||k===p.done){miss(x,y,k<1?'等圈圈':'一拍一下');return}
+      p.done=k;
+      if(err<.13)hurt(7,x,y,'準！','big word');else if(err<.27)hurt(4,x,y,'還行');else miss(x,y,'沒對到拍');
+    },
+    clean(){B.el.classList.remove('pulse')},
+    view(p){const k=Math.max(1,Math.ceil(p.c/p.beat-1e-9));return{toBeat:k*p.beat-p.c,beat:p.beat}}
+  }
+};
+function shake(){const s=$('scene');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
+function bossCard(html){const c=$('bCard');c.innerHTML=html;c.hidden=false}
+/* n：第幾隻（1–24）。opt.test＝測試用：不看條件、打贏不進化 */
+function startBoss(n,opt){
+  if(B||tutOn)return false;opt=opt||{};
+  if(curEvent||!$('event').hidden){closeEvent()}
+  $('zb').hidden=true;$('fightBtn').hidden=true;$('bubble').hidden=true;
+  const sc=$('scene'),W=sc.clientWidth,H=sc.clientHeight,def=BOSSES[n-1];
+  const fails=opt.fails!=null?opt.fails:S.bf,max=bossHp(n)*bossSoft(fails),zt=80,zb=Math.max(168,Math.round(H*.66));
+  B={n:n,def:def,test:!!opt.test,fails:fails,max:max,hp:max,top:max,floor:0,T:bossTime(n),tLeft:bossTime(n),scale:bossScale(n),pas:bossPassive(kindsOf(S)),P:def.m.length,pi:-1,
+    state:'intro',wait:1.5,W:W,H:H,zt:zt,zb:zb,x:W/2,y:(zt+zb)/2-4,ptr:{down:false,x:0,y:0},last:performance.now(),ph:null,mech:null,el:null};
+  $('bName').textContent=def.n;$('bZone').innerHTML='';
+  B.el=el('boss','<div class="in">'+bossArt(n)+'</div>');$('bZone').appendChild(B.el);B.el.hidden=true;
+  let pips='';for(let i=1;i<B.P;i++)pips+='<u style="left:'+(100*i/B.P)+'%"></u>';
+  $('bHpBox').querySelectorAll('u').forEach(u=>u.remove());$('bHpBox').insertAdjacentHTML('beforeend',pips);
+  $('bTip').firstChild.textContent='第 '+n+' 隻魔王';$('bTip').classList.remove('alarm');
+  bossCard('<div class="art">'+bossArt(n)+'</div><h2>'+def.n+'</h2><p>「'+def.q+'」</p><span class="how">'+MECH[def.m[0][0]].tip+'</span>');
+  sc.classList.add('infight');document.body.classList.add('fighting');$('fight').hidden=false;
+  drawBoss();updateTop();sfx('toggle');buzz(20);
+  requestAnimationFrame(bossFrame);
+  return true;
+}
+function nextPhase(){
+  if(B.mech&&B.mech.clean)B.mech.clean(B.ph);
+  B.pi++;B.top=B.max*(1-B.pi/B.P);B.floor=B.pi>=B.P-1?0:B.max*(1-(B.pi+1)/B.P);B.hp=Math.min(B.hp,B.top);
+  const z=$('bZone');[...z.children].forEach(c=>{if(c!==B.el)c.remove()});
+  B.x=B.W/2;B.y=(B.zt+B.zb)/2-4;B.ptr.down=false;
+  const m=B.def.m[B.pi];B.mech=MECHS[m[0]];B.ph={};B.mech.init(B.ph,m[1]||{});
+  setTip(MECH[m[0]].tip);B.state='pause';B.wait=B.pi?0.55:0.15;
+  if(B.pi)pop(B.W/2,B.zt+20,'牠換招了！','crit');
+}
+function drawBoss(){
+  if(!B)return;
+  B.el.style.transform='translate('+B.x+'px,'+B.y+'px)';
+  $('bHp').style.width=Math.max(0,B.hp/bossHp(B.n)*100)+'%';
+  const t=$('bTime');t.textContent=Math.max(0,B.tLeft).toFixed(1);t.classList.toggle('low',B.tLeft<5);
+}
+function bossFrame(ts){
+  if(!B)return;
+  const dt=Math.min(.1,Math.max(0,(ts-B.last)/1000));B.last=ts;
+  if(B.state==='intro'){B.wait-=dt;if(B.wait<=0){$('bCard').hidden=true;B.el.hidden=false;nextPhase()}}
+  else if(B.state==='pause'){B.wait-=dt;if(B.wait<=0)B.state='fight'}
+  else if(B.state==='fight'){
+    B.tLeft-=dt;
+    B.mech.tick(B.ph,dt);
+    if(B&&B.state==='fight'&&B.pas>0)hurt(B.pas*dt,0,0,'','',true);
+    if(B&&B.state==='fight'&&B.tLeft<=0)bossLose();
+  }else if(B.state==='win'||B.state==='lose'){B.wait-=dt;if(B.wait<=0){endBoss();return}}
+  drawBoss();
+  requestAnimationFrame(bossFrame);
+}
+function bossWin(){
+  if(B.mech&&B.mech.clean)B.mech.clean(B.ph);
+  B.state='win';B.wait=.75;B.hp=0;[...$('bZone').children].forEach(c=>{if(c!==B.el)c.remove()});
+  B.el.classList.add('out');shake();buzz(40);sfx('boss-down');pop(B.W/2,B.y,'打趴了！','crit');setTip('贏了');
+}
+function bossLose(){
+  if(B.mech&&B.mech.clean)B.mech.clean(B.ph);
+  B.state='lose';B.wait=2.2;[...$('bZone').children].forEach(c=>{if(c!==B.el)c.remove()});B.el.classList.add('laugh');
+  if(!B.test){loseBoss(S);save()}
+  bossCard('<h2>被叫醒了</h2><p>能量一點都沒少。'+(B.test||S.bf<5?'下次牠的血會少一成。':'')+'<br>等 3 秒就能再打。</p>');
+  sfx('lose');setExpr('roll',2600);
+}
+function endBoss(silent){
+  const b=B;B=null;
+  $('fight').hidden=true;$('fight').classList.remove('watch');$('bCard').hidden=true;$('bZone').innerHTML='';$('scene').classList.remove('infight');document.body.classList.remove('fighting');
+  S.nextEv=Math.max(S.nextEv,S.t+12);zbNext=Math.max(zbNext,S.t+10);
+  if(silent||!b)return;
+  if(b.state==='lose'){bossCool=performance.now()+3000;checkAch();updateTop();return}
+  if(b.test){toast('（測試）打贏了：'+b.def.n);updateTop();return}
+  const r=winBoss(S);
+  if(r.final){
+    toast('打倒了天亮：天沒亮。因為被你蓋住了。');say('天沒亮。因為被你蓋住了。想再來就去道具裡按「再睡一輪」。',6000);setExpr('joy',4000);
+  }else{
+    drawScene(S.stage,true);
+    setTimeout(()=>{setExpr('joy',2400);say(STAGES[S.stage].d,4200)},1000);
+    toast('打倒'+b.def.n+'，進化成「'+STAGES[S.stage].n+'」'+(r.chapter?'。棉被又厚了一層：產量永久 ×1.5':''));
+  }
+  const sc=$('scene');pop(sc.clientWidth/2,sc.clientHeight*.45,'+'+fmt(r.gain),'crit');
+  bump();sfx('win');if(!r.final)setTimeout(()=>sfx('evolve'),250);setTimeout(()=>sfx('reward'),700);
+  shopKey='';renderTab();checkAch();updateTop();save();
+}
+$('fightBtn').addEventListener('pointerdown',e=>{if(performance.now()-fbShown>=400)e.stopPropagation()});   /* 還在 0.4 秒保護期內：這一下照樣算戳棉被 */
+/* 按鈕剛冒出來的 0.4 秒不收：它出現在大家正在連戳的位置，免得手指還沒停就誤開戰 */
+$('fightBtn').addEventListener('click',e=>{e.stopPropagation();if(performance.now()-fbShown<400)return;if(bossReady(S))startBoss(S.stage+1)});
+function checkBoss(){
+  const show=!B&&!tutOn&&bossReady(S)&&performance.now()>=bossCool,fb=$('fightBtn');
+  if(show){
+    const k=S.stage+'|'+(S.loop|0)+'|'+S.bf;
+    if(fb.hidden||fb.dataset.k!==k){fb.dataset.k=k;fb.innerHTML='迎戰：'+BOSSES[S.stage].n+'<small>'+(S.bf?'牠的血少了 '+S.bf*10+'%。再來':'打贏才能進化')+'</small>';if(fb.hidden)fbShown=performance.now();fb.hidden=false}
+    if(readySaid!==S.stage){readySaid=S.stage;say('有東西來吵了。按「迎戰」把牠打跑，我才能長大。',4200);sfx('boss-appear')}
+  }else if(!fb.hidden)fb.hidden=true;
+}
+function scenePt(e){const r=$('scene').getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
+function bossDown(e){const [x,y]=scenePt(e);B.ptr.down=true;B.ptr.key=false;B.ptr.x=x;B.ptr.y=y;B.ptr.id=e.pointerId;if(B.state==='fight'&&B.mech.down)B.mech.down(B.ph,x,y)}
+function bossMove(e){if(!B||!B.ptr.down||e.pointerId!==B.ptr.id)return;const [x,y]=scenePt(e);B.ptr.x=x;B.ptr.y=y;if(B.state==='fight'&&B.mech.move)B.mech.move(B.ph,x,y)}
+function bossUp(e){if(!B||e.pointerId!==B.ptr.id)return;const [x,y]=scenePt(e);B.ptr.down=false;if(B.state==='fight'&&B.mech.up)B.mech.up(B.ph,x,y)}
+
 /* ---------- 操作 ---------- */
-const tapsT=[];let frownSaid=0;
+const tapsT=[];let hotSaid=0;
 function poke(x,y){
-  const v=tapValue();add(v);S.taps++;
   const now=performance.now();tapsT.push(now);while(tapsT[0]<now-1000)tapsT.shift();lastTap=now;idleSaid=false;
-  const sc=$('scene'),r=sc.getBoundingClientRect();
-  const p=document.createElement('div');p.className='pop';p.textContent='+'+fmt(v)+(S.taps%2?' z':' Z');
-  p.style.left=(x-r.left)+'px';p.style.top=(y-r.top)+'px';sc.appendChild(p);setTimeout(()=>p.remove(),920);
-  if(tapsT.length>=8){setExpr('frown',900);if(now-frownSaid>9000){frownSaid=now;say('慢一點啦，我會暈。')}}
-  else{setExpr('poke',380);if(S.taps%40===0)say(POKE_LINES[Math.floor(Math.random()*POKE_LINES.length)])}
-  const bl=$('blob');
-  if(bl&&!bl.classList.contains('sewing')){bl.classList.remove('jelly');void bl.getBoundingClientRect();bl.classList.add('jelly');clearTimeout(poke.t);poke.t=setTimeout(()=>bl.classList.remove('jelly'),560)}
+  /* 連戳獎勵：每秒 6 下以上連續 3 秒＝戳到發燙，戳擊 ×1.5；停手就結束 */
+  if(tapsT.length>=6){if(!hotStart)hotStart=now;if(!hot&&now-hotStart>=3000){hot=true;$('scene').classList.add('hot');if(now-hotSaid>20000){hotSaid=now;say(HOT_LINES[Math.floor(Math.random()*HOT_LINES.length)])}}}
+  else if(tapsT.length<4){hotStart=0;if(hot){hot=false;$('scene').classList.remove('hot')}}
+  const crit=chance(.08),v=tapValue()*(crit?5:1);add(v);S.taps++;
+  const r=$('scene').getBoundingClientRect();
+  pop(x-r.left,y-r.top,'+'+fmt(v)+(crit?'！':S.taps%2?' z':' Z'),crit?'crit':hot?'hot':'');
+  if(crit){setExpr('joy',500);sfx('squish');buzz(12)}else{setExpr(hot?'joy':'poke',380);sfx('tap')}
+  if(!hot&&S.taps%40===0)say(POKE_LINES[Math.floor(Math.random()*POKE_LINES.length)]);
+  jelly();
   $('hint').hidden=true;
   updateTop();tutHit('poke');
 }
 $('snz').addEventListener('pointerdown',e=>e.stopPropagation());$('snz').addEventListener('click',e=>{e.stopPropagation();pressSnooze()});
-$('scene').addEventListener('pointerdown',e=>{e.preventDefault();poke(e.clientX,e.clientY)});
+const sceneEl=$('scene');
+sceneEl.addEventListener('pointerdown',e=>{e.preventDefault();if(B){try{sceneEl.setPointerCapture(e.pointerId)}catch(x){}bossDown(e)}else poke(e.clientX,e.clientY)});
+sceneEl.addEventListener('pointermove',bossMove);
+sceneEl.addEventListener('pointerup',bossUp);sceneEl.addEventListener('pointercancel',bossUp);
 /* 連點時不要讓瀏覽器放大頁面。兩根手指同時碰到畫面一律擋掉：兩隻拇指輪流快點會被 iPhone 當成捏合放大 */
 ['touchstart','touchmove'].forEach(function(t){document.addEventListener(t,function(e){if(e.touches.length>1)e.preventDefault()},{passive:false})});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-/* （舊版這裡還有一層「350ms 內第二次 touchend 就擋掉」，它會把按鈕的連續點擊吃掉，已經拿掉。連點放大由 touch-action 負責。） */
-$('scene').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();const r=$('scene').getBoundingClientRect();poke(r.left+r.width/2,r.top+r.height/2)}});
+/* （舊版這裡還有一層「350ms 內第二次手指放開就擋掉」，它會把按鈕的連續點擊吃掉，已經拿掉。連點放大由 touch-action 負責。） */
+/* 鍵盤：空白鍵或 Enter＝戳一下。魔王戰裡也能用（按住＝按住被角、滑走的那招自動滑第一個、選邊那招自動戳安全的那邊） */
+function bossKey(down){
+  if(!B||B.state!=='fight')return;const m=B.def.m[B.pi][0],p=B.ph;
+  if(m==='hold'){B.ptr.down=down;B.ptr.key=down;return}
+  if(!down)return;
+  if(m==='swipe'){const it=p.items[0];if(it){B.mech.down(p,it.x,it.y);B.mech.move(p,it.x+60,it.y)}}
+  else if(m==='side')B.mech.down(p,B.W*(p.st!=='idle'&&p.side==='l'?.75:.25),B.H*.6);
+  else B.mech.down(p,B.x,B.y);
+}
+sceneEl.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&e.target===sceneEl){e.preventDefault();if(B){if(!e.repeat)bossKey(true)}else{const r=sceneEl.getBoundingClientRect();poke(r.left+r.width/2,r.top+r.height/2)}}});
+sceneEl.addEventListener('keyup',e=>{if(B&&(e.key===' '||e.key==='Enter'))bossKey(false)});
 document.querySelector('.tabs').addEventListener('click',e=>{
   const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
   document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));
-  $('panel').scrollTop=0;renderTab();
+  $('panel').scrollTop=0;renderTab();updateShop();sfx('toggle');
 });
-let resetArmed=0;
+/* 買東西。count＝一次最多買幾個（長按是 10）。回傳買了幾個 */
+function buyGen(i,count){
+  const n0=S.g[i],plan=bulkPlan(i,n0,S.e,count);if(!plan.k)return 0;
+  S.e-=plan.cost;S.g[i]+=plan.k;
+  for(const m of MILE)if(n0<m&&S.g[i]>=m){toast(GENS[i].n+' ×'+m+'：這種道具的產量翻倍');sfx('reward')}
+  if(i===0)setTimeout(()=>tutHit('buy'),0);
+  return plan.k;
+}
+function buyTap(count){let k=0;while(k<count&&S.e>=tapCost()){S.e-=tapCost();S.tapLvl++;k++}return k}
+function afterBuy(btn,k){
+  if(k){sfx('buy');if(btn){btn.classList.remove('bought');void btn.offsetWidth;btn.classList.add('bought')}}else sfx('error');
+  updateTop();updateShop();checkAch();save();
+}
+function doBuy(b,count){
+  const id=b.dataset.buy;let k=0;
+  if(id==='tap')k=buyTap(count);else k=buyGen(+id,count);
+  if(k>1)toast('一次買了 '+k+(id==='tap'?' 級「加厚棉被」':' 個「'+GENS[+id].n+'」'));
+  afterBuy($(id==='tap'?'buyTap':'buy'+id),k);return k;
+}
+let resetArmed=0,lpTimer=0,lpFired=false;
+const lpStop=()=>{clearTimeout(lpTimer);lpTimer=0};
+/* 長按購買：按住 0.42 秒一次買 10 個（買得起幾個算幾個），繼續按著每 0.35 秒再買一批 */
+$('panel').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('[data-buy]');lpStop();lpFired=false;
+  if(!b||b.disabled||!/^(tap|\d+)$/.test(b.dataset.buy))return;
+  const again=()=>{const bb=document.querySelector('[data-buy="'+b.dataset.buy+'"]');if(!bb||bb.disabled){lpStop();return}lpFired=true;doBuy(bb,10);buzz(10);lpTimer=setTimeout(again,350)};
+  lpTimer=setTimeout(again,420);
+});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('panel').addEventListener(t,lpStop));
+$('panel').addEventListener('scroll',lpStop,{passive:true});
+$('panel').addEventListener('contextmenu',e=>{if(e.target.closest('.buy'))e.preventDefault()});
 $('panel').addEventListener('click',e=>{
   const b=e.target.closest('[data-buy]');
   if(b){
+    if(lpFired){lpFired=false;return}          /* 長按已經買過了，放開手指的那一下不再多買一個 */
     if(b.dataset.buy==='snooze'){pressSnooze();return}
-    else if(b.dataset.buy==='tap'){const c=tapCost();if(S.e>=c){S.e-=c;S.tapLvl++}}
-    else{const i=+b.dataset.buy,c=genCost(i);if(S.e>=c){S.e-=c;S.g[i]++;if(i===0)setTimeout(()=>tutHit('buy'),0)}}
-    updateTop();updateShop();checkAch();save();return;
+    if(b.dataset.buy==='loop'){
+      if(!S.fin)return;
+      if(Date.now()-resetArmed<4000){resetArmed=0;newLoop(S);readySaid=-1;drawScene(0,true);closeEvent();shopKey='';renderTab();updateTop();save();toast('第 '+(S.loop+1)+' 輪。我縮回一坨了，但這次長得比較快。');sfx('evolve');checkAch()}
+      else{resetArmed=Date.now();b.innerHTML='再按一次<em>確定</em>'}
+      return;
+    }
+    doBuy(b,1);return;
   }
   if(e.target.id==='reset'){
-    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();drawScene(0);closeEvent();$('hint').hidden=false;renderTab();updateTop();toast('一切歸零。我縮回一坨了。')}
+    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();readySaid=-1;bossCool=0;drawScene(0);closeEvent();$('hint').hidden=false;shopKey='';renderTab();updateTop();checkBoss();toast('一切歸零。我縮回一坨了。')}
     else{resetArmed=Date.now();e.target.textContent='再按一次確認清除進度'}
   }
 });
@@ -535,8 +1254,10 @@ function tutHit(kind){if(tutOn&&tutWake&&kind===tutWant){const w=tutWake;tutWake
 function tutWait(kind){return new Promise(r=>{tutWant=kind;tutWake=r})}
 async function runTutorial(){
   const SS=window.SuisingStart;if(!SS||tutOn)return;
+  if(B)endBoss(true);
   tutOn=true;const N=6,ok=v=>tutOn&&v!=='skip';
   if(curEvent||!$('event').hidden)closeEvent();
+  $('zb').hidden=true;$('fightBtn').hidden=true;
   if(tab!=='shop'){const b=$('tab-shop');if(b)b.click()}
   /* 1. 戳 */
   for(let left=5;left>0;left--){
@@ -552,8 +1273,8 @@ async function runTutorial(){
     SS.say('買一個「打哈欠」。\n有了道具，你不戳我也會自己長。',{target:'#buy0',action:'free',hint:'按「購買」',step:3,of:N});
     if(!await tutWait('buy'))return;
   }else if(!ok(await SS.say('這排是道具。能量夠了就買，\n買了以後你不戳我也會自己長。',{target:'#buy0',step:3,of:N})))return;
-  /* 4. 進化 */
-  if(!ok(await SS.say('這條是進化進度。\n滿了我就大一號，最後包住整座城市。',{target:'#stageRow',step:4,of:N})))return;
+  /* 4. 進化和魔王 */
+  if(!ok(await SS.say('這條是進化進度。滿了魔王就來，\n打贏牠我才大一號。輸了不扣東西。',{target:'#stageRow',step:4,of:N})))return;
   /* 5. 貪睡鍵 */
   SS.say('走之前按貪睡鍵。\n按了，你離開的 9 小時我照樣長；沒按就走，我就不長。',{target:'#snz',action:'free',hint:'按貪睡鍵',step:5,of:N});
   if(!await tutWait('snooze'))return;
@@ -561,11 +1282,11 @@ async function runTutorial(){
   if(!ok(await SS.say('教完了。剩下的就是躺。\n道具旁邊還有圖鑑和成就，自己逛。',{step:6,of:N,button:'開始玩',skip:false,at:'top'})))return;
   SS.done();
 }
-addEventListener('suising:tutorial-end',()=>{tutOn=false;if(tutWake){const w=tutWake;tutWake=null;w(false)}S.nextEv=Math.max(S.nextEv,S.t+20);save()});
+addEventListener('suising:tutorial-end',()=>{tutOn=false;if(tutWake){const w=tutWake;tutWake=null;w(false)}S.nextEv=Math.max(S.nextEv,S.t+20);zbNext=Math.max(zbNext,S.t+12);save()});
 addEventListener('suising:start',e=>{if(e.detail&&e.detail.mode==='tutorial')runTutorial()});
 
 /* ---------- 主迴圈 ---------- */
-let last=0,acc=0,saveAcc=0;
+let last=0,acc=0,saveAcc=0,tipSaid=false;
 function tick(){
   const now=Date.now(),dt=Math.min((now-last)/1000,1);last=now;
   if(document.hidden)return;
@@ -573,27 +1294,43 @@ function tick(){
   S.t+=dt;add(perSec()*dt);
   acc+=dt;saveAcc+=dt;
   if(S.buff&&S.buff.until<=S.t)S.buff=null;
-  if(!tutOn&&!curEvent&&$('event').hidden&&S.t>=S.nextEv)showEvent();
-  checkStage();updateTop();
-  if(acc>=.3){acc=0;updateShop();checkAch();renderFace()}
+  if(!tutOn&&!B&&!curEvent&&$('event').hidden&&S.t>=S.nextEv)showEvent();
+  const z=$('zb');
+  if(!z.hidden&&S.t>=zbHide)hideZb();
+  else if(z.hidden&&!tutOn&&!B&&S.t>=zbNext&&S.total>=200)showZb();
+  if(hot&&performance.now()-lastTap>1500){hot=false;hotStart=0;$('scene').classList.remove('hot')}
+  checkBoss();updateTop();
+  if(acc>=.3){
+    acc=0;updateShop();checkAch();renderFace();
+    if(!tipSaid&&!tutOn&&!B&&S.taps>30){for(let i=0;i<GENS.length;i++)if(bulkPlan(i,S.g[i],S.e,5).k>=5){tipSaid=true;say('錢多的時候，長按「購買」可以一次買 10 個。',4500);break}}
+  }
   if(saveAcc>=5){saveAcc=0;save()}
 }
 function start(data){
   load(data);
   if(S.nextEv<S.t)S.nextEv=S.t+15;
+  zbNext=S.t+25+Math.random()*10;
   drawScene(S.stage);renderTab();updateTop();
   applyAway(S.ts);
+  if(S.mig){delete S.mig;afterStart(()=>{toast('改版了：型態變 24 個，每次進化前要先打魔王');say('我搬新家了。舊的進度都在，還多送你一筆搬家費。',6000)});save()}
   if(S.taps>0)$('hint').hidden=true;
   last=Date.now();setInterval(tick,100);
-  document.addEventListener('visibilitychange',()=>{last=Date.now();if(document.hidden)save();else{applyAway(S.ts);S.ts=Date.now()}});
+  document.addEventListener('visibilitychange',()=>{last=Date.now();if(B)B.last=performance.now();if(document.hidden)save();else{applyAway(S.ts);S.ts=Date.now()}});
   addEventListener('pagehide',save);
   try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(()=>S)}catch(e){}
 }
+/* 測試和除錯用：直接叫出某一隻魔王（不影響進度），或看現在這一場的狀態（座標是整頁的座標） */
+window.DuvetDebug={
+  boss:(n,fails)=>startBoss(n,{test:true,fails:fails||0}),
+  view:()=>{if(!B)return null;const r=$('scene').getBoundingClientRect(),v=B.mech&&B.mech.view?B.mech.view(B.ph):{};const o={state:B.state,n:B.n,mech:B.pi>=0?B.def.m[B.pi][0]:'',phase:B.pi,phases:B.P,hp:B.hp,max:B.max,tLeft:B.tLeft,W:B.W,H:B.H,left:r.left,top:r.top,bx:r.left+B.x,by:r.top+B.y};
+    for(const k in v){if(k==='x')o.x=r.left+v.x;else if(k==='y')o.y=r.top+v.y;else if(k==='items')o.items=v.items.map(i=>({x:r.left+i.x,y:r.top+i.y}));else o[k]=v[k]}return o},
+  state:()=>S
+};
 /* 在遊樂場網站上才有登入和雲端存檔；其他地方（例如預覽頁）照舊只存在瀏覽器裡 */
 window.SuisingGame={game:'duvet',get:()=>S,score:d=>(d&&Number(d.total))||0,flush:()=>save(),reward:'一小時的產量',
-  set:d=>{S=Object.assign(fresh(),d);while(S.g.length<GENS.length)S.g.push(0);S.ts=Date.now();shopKey='';updateShop.sk='';updateTop.zk='';drawScene(S.stage);renderTab();updateTop();save()}};
+  set:d=>{if(B)endBoss(true);S=Object.assign(fresh(),migrate(d)||{});delete S.mig;S.ts=Date.now();readySaid=-1;$('zb').hidden=true;zbNext=S.t+25;shopKey='';updateShop.sk='';updateTop.zk='';updateTop.nk='';drawScene(S.stage);renderTab();updateTop();checkBoss();save()}};
 /* 勾選通知的禮物：送目前一小時的產量（每個帳號一次，由伺服器把關；account.js 領到後會發這個事件） */
-addEventListener('suising:reward',e=>{if(!e.detail||e.detail.game!=='duvet')return;const gift=Math.max(Math.floor(basePerSec()*3600),300);add(gift);updateTop();save();toast('謝啦。這一小時算我送你的。（+'+fmt(gift)+'）')});
+addEventListener('suising:reward',e=>{if(!e.detail||e.detail.game!=='duvet')return;const gift=Math.max(Math.floor(basePerSec()*3600),300);add(gift);bump();sfx('reward');updateTop();save();toast('謝啦。這一小時算我送你的。（+'+fmt(gift)+'）')});
 if(/(^|\.)suising\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)){const sc=document.createElement('script');sc.src='/account.js';document.body.appendChild(sc)}
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
 else start(window.claude&&window.claude.hot&&window.claude.hot.data||{});

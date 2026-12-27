@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<!--
+  slug：d-dash
+  類型：一鍵節奏跑酷（自動前進、點一下跳），橫式；直拿時整個遊戲自動轉 90 度
+  存檔鍵：suising-d-dash-save-v1（靜音：suising-d-dash-mute）
+  數值表：<script> 開頭的 CFG 常數物件（物理、碰撞盒、重來時間、計分）；
+          小節樣式庫 PAT、十首曲子 SONGS、十關 LEVEL_DEFS 緊接在後面
+  結構：第一、二段是純邏輯（node 可跑，檔尾 module.exports 匯出 Logic），
+        第三段之後是聲音、畫面與操作（只在瀏覽器執行）
+  時鐘：物理是固定步長（每拍 96 步），步數由音樂時鐘 AudioContext.currentTime 換算，
+        沒有音訊時退回 performance.now()
+  未做事項：排行榜、關卡編輯器、自訂按鍵；曲子是音符資料即時合成，沒有人實際聽過成品
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>棉被節奏一鍵跳</title>
+<meta name="description" content="棉被自己往前衝，跟著拍子點一下跳過鬧鐘刺，撞到就整關重來。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="/account.js" data-game="d-dash" data-keys="suising-d-dash-save-v1" data-score="total"></script>
+<style>
+:root{
+  --cloth:#F8EFDF; --patch:#FFF9EE; --ink:#5A3A2E; --soft:#A08876;
+  --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B;
+  --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+*{touch-action:manipulation}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--cloth);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+[hidden]{display:none!important}
+
+/* 頂列：獨立元素，站方之後會換成共用導覽列；拿掉它下面的舞台會自己長滿 */
+#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;width:100%}
+#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;line-height:44px}
+#topbar b{font-weight:900;font-size:16px;letter-spacing:.06em}
+#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
+#muteBtn svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#muteBtn .off{display:none}
+#muteBtn.muted .on{display:none}
+#muteBtn.muted .off{display:inline}
+
+/* 舞台＝頂列以下的全部；#app 是橫式的遊戲根節點，直拿時由 JS 轉 90 度 */
+#stage{flex:1 1 auto;min-height:0;position:relative;overflow:hidden}
+#app{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;touch-action:none;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+/* 直拿轉 90 度時：遊戲的右邊＝手機的下緣（Home 條那一側） */
+#app.rot{--sl:0px;--sr:env(safe-area-inset-bottom,0px)}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+
+/* 遊玩中的抬頭列 */
+#hud{position:absolute;top:6px;left:max(12px,var(--sl));right:max(12px,var(--sr));display:flex;align-items:center;gap:10px;pointer-events:none;z-index:3}
+#hud button{pointer-events:auto}
+.btn-s{height:40px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-weight:700;font-size:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.btn-s:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
+.btn-s i{display:inline-block;width:10px;height:12px;border-left:3.5px solid var(--ink);border-right:3.5px solid var(--ink)}
+#prog{flex:1;height:14px;background:rgba(90,58,46,.13);border-radius:999px;overflow:hidden;position:relative}
+#progFill{position:absolute;inset:0;background:var(--pink);transform-origin:left center;transform:scaleX(0);border-radius:999px}
+#progBest{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);opacity:.45;left:0}
+#pct{font-family:var(--font-num);font-weight:800;font-size:22px;line-height:1;min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
+.tag{font-size:12px;font-weight:700;color:var(--ink);background:rgba(246,166,181,.4);border-radius:999px;padding:4px 10px;white-space:nowrap}
+#pracBtns{position:absolute;top:54px;right:max(12px,var(--sr));display:flex;gap:8px;z-index:3}
+#toast{position:absolute;top:54px;left:50%;transform:translateX(-50%);background:var(--patch);border-radius:14px;box-shadow:0 2px 0 rgba(90,58,46,.1);padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap;z-index:3;pointer-events:none;opacity:0;transition:opacity .12s}
+#toast.show{opacity:1}
+#app.tut #toast{top:116px}
+#tutCard{position:absolute;top:54px;left:50%;transform:translateX(-50%);background:var(--patch);border-radius:16px;box-shadow:0 3px 0 rgba(90,58,46,.1);padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;z-index:4;max-width:calc(100% - 32px)}
+#tutText{font-size:16px;font-weight:700;line-height:1.35;white-space:nowrap}
+#tutText em{font-style:normal;font-family:var(--font-num);font-weight:800;color:var(--pink-deep);margin-right:6px}
+#tutSkip{font-size:13px;color:var(--soft);font-weight:700;height:40px;padding:0 8px;text-decoration:underline;white-space:nowrap}
+
+/* 全螢幕層：開始、選關、暫停、通關 */
+.layer{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:10px max(16px,var(--sr)) 12px max(16px,var(--sl))}
+.layer.veil{background:rgba(248,239,223,.84)}
+.card{background:var(--patch);border-radius:22px;box-shadow:0 4px 0 rgba(90,58,46,.1);padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+h1{font-size:30px;font-weight:900;letter-spacing:.04em;line-height:1.15}
+h2{font-size:22px;font-weight:900;line-height:1.2}
+.lead{font-size:15px;font-weight:700;line-height:1.5}
+.sub{font-size:13px;color:var(--soft);line-height:1.45;font-weight:700}
+.btns{display:flex;flex-direction:column;gap:9px;width:100%}
+.row2{display:flex;gap:9px;width:100%}
+.row2 .btn{flex:1}
+.btn{height:48px;border:2px solid var(--ink);border-radius:16px;background:var(--patch);font-weight:900;font-size:17px;box-shadow:0 3px 0 rgba(90,58,46,.25);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;white-space:nowrap}
+.btn.main{background:var(--yellow)}
+.btn.sm{height:42px;font-size:15px}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
+.link{font-size:13px;color:var(--soft);font-weight:700;text-decoration:underline;height:32px;padding:0 10px}
+
+#start{justify-content:flex-end}
+#start .card{width:46%;min-width:300px;max-width:380px}
+#startStats{display:flex;gap:8px;justify-content:center}
+
+#levels{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;background:var(--cloth);padding-top:6px}
+.lv-head{display:flex;align-items:center;gap:10px;flex:0 0 42px}
+.lv-head h2{flex:1;text-align:left;font-size:19px}
+.chips{display:flex;gap:6px}
+.chip{font-size:14px;font-weight:700;border-radius:999px;padding:0 14px;height:38px;background:rgba(90,58,46,.08);color:var(--ink);white-space:nowrap}
+.chip.on{background:var(--pink)}
+.lv-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;gap:8px}
+.lv{background:var(--patch);border-radius:14px;box-shadow:0 3px 0 rgba(90,58,46,.1);padding:7px 10px 8px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;min-width:0;position:relative}
+.lv:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.1)}
+.lv .n{font-family:var(--font-num);font-weight:800;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:space-between}
+.lv .n span{font-family:var(--font-body);font-size:12px;font-weight:700;background:var(--yellow);border-radius:999px;padding:3px 8px}
+.lv .n span.p{background:rgba(90,58,46,.1)}
+.lv .t{font-size:14px;font-weight:900;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv .f{display:flex;gap:4px;align-items:center;font-size:12px;font-weight:700;color:var(--soft);white-space:nowrap}
+.lv .f b{font-weight:700;color:var(--ink);background:rgba(246,166,181,.4);border-radius:6px;padding:1px 6px}
+.lv .f b.fly{background:rgba(141,180,226,.45)}
+.lv .f b.flip{background:rgba(190,170,225,.5)}
+.lv .bar{height:8px;border-radius:999px;background:rgba(90,58,46,.12);overflow:hidden;flex:1}
+.lv .bar u{display:block;height:100%;background:var(--pink-deep);border-radius:999px}
+.lv .pc{display:flex;align-items:center;gap:6px;font-family:var(--font-num);font-weight:800;font-size:15px;line-height:1}
+.lv .bpm{margin-left:2px}
+#app.narrow .lv{padding:6px 8px 7px}
+#app.narrow .lv .bpm{display:none}
+#app.narrow .lv .t{font-size:13px}
+#app.narrow .lv-head h2{font-size:16px}
+.lv.lock{opacity:.55}
+.lv.lock .t{color:var(--soft)}
+
+#pause .card,#clear .card,#tutEnd .card{width:min(420px,92%)}
+.stats{display:flex;gap:8px;width:100%}
+.stat{flex:1;background:rgba(90,58,46,.06);border-radius:12px;padding:6px 4px;font-size:12px;color:var(--soft);font-weight:700;line-height:1.3}
+.stat b{display:block;font-family:var(--font-num);font-size:22px;color:var(--ink);line-height:1.1;font-weight:800}
+#resumeCount{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-weight:900;font-size:26px;background:var(--patch);border-radius:16px;padding:8px 20px;box-shadow:0 3px 0 rgba(90,58,46,.1);z-index:4;pointer-events:none}
+@media (max-height:420px){ h1{font-size:26px} .btn{height:44px} .card{padding:11px 16px;gap:6px} .lead{font-size:14px} }
+</style>
+</head>
+<body>
+<header id="topbar">
+  <a href="/">‹ 首頁</a>
+  <b>節奏一鍵跳</b>
+  <button id="muteBtn" aria-label="靜音切換">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  </button>
+</header>
+<main id="stage">
+  <div id="app">
+    <canvas id="cv"></canvas>
+
+    <div id="hud" hidden>
+      <button class="btn-s" id="pauseBtn" aria-label="暫停"><i></i>暫停</button>
+      <div id="prog"><div id="progFill"></div><div id="progBest"></div></div>
+      <div id="pct">0%</div>
+      <div class="tag" id="attTag">第 1 次</div>
+    </div>
+    <div id="pracBtns" hidden>
+      <button class="btn-s" id="cpAdd">＋ 存檔點</button>
+      <button class="btn-s" id="cpDel">－ 刪掉</button>
+    </div>
+    <div id="toast"></div>
+    <div id="tutCard" hidden><div id="tutText"></div><button id="tutSkip">跳過教學</button></div>
+    <div id="resumeCount" hidden>預備…</div>
+
+    <section id="start" class="layer">
+      <div class="card">
+        <h1>棉被節奏一鍵跳</h1>
+        <p class="lead" id="startLead">我自己會往前滾，你只要跟著拍子點。撞到鬧鐘算你的。</p>
+        <div id="startStats" hidden></div>
+        <div class="btns">
+          <button class="btn main" id="btnMain">新手教學</button>
+          <div class="row2">
+            <button class="btn sm" id="btnB">直接開始玩</button>
+            <button class="btn sm" id="btnC" hidden>新手教學</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="levels" class="layer" hidden>
+      <div class="lv-head">
+        <button class="btn-s" id="lvBack">‹ 返回</button>
+        <h2>選一首，撞到會唱為止</h2>
+        <div class="chips"><button class="chip on" id="modeNormal">正式</button><button class="chip" id="modePrac">練習（可放存檔點）</button></div>
+      </div>
+      <div class="lv-grid" id="lvGrid"></div>
+    </section>
+
+    <section id="pause" class="layer veil" hidden>
+      <div class="card">
+        <h2>暫停。我先瞇一下。</h2>
+        <p class="sub" id="pauseSub"></p>
+        <div class="btns">
+          <button class="btn main" id="btnResume">繼續</button>
+          <div class="row2">
+            <button class="btn sm" id="btnRestart">從頭重來</button>
+            <button class="btn sm" id="btnMode">改成練習模式</button>
+            <button class="btn sm" id="btnQuit">選關</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="clear" class="layer veil" hidden>
+      <div class="card">
+        <h2 id="clearTitle">通關</h2>
+        <p class="lead" id="clearLine"></p>
+        <div class="stats">
+          <div class="stat"><b id="stAtt">1</b>試了幾次</div>
+          <div class="stat"><b id="stGain">0</b>這次得分</div>
+          <div class="stat"><b id="stTotal">0</b>累積分數</div>
+        </div>
+        <div class="btns">
+          <button class="btn main" id="btnNext">下一首</button>
+          <div class="row2">
+            <button class="btn sm" id="btnAgain">再跑一次</button>
+            <button class="btn sm" id="btnClearQuit">選關</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tutEnd" class="layer veil" hidden>
+      <div class="card">
+        <h2>教學結束</h2>
+        <p class="lead">點、按住、踩墊子，就這三招。剩下的自己撞出來。</p>
+        <div class="btns">
+          <button class="btn main" id="btnTutGo">開始第 1 首</button>
+          <button class="btn sm" id="btnTutLv">先看有哪些歌</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+'use strict';
+/* =====================================================================
+   第一段：數值表（所有可調數值都在 CFG；關卡在 LEVEL_DEFS；曲子在 SONGS）
+   單位：距離＝格（一格是一個方塊寬），時間＝拍。一拍固定前進 BPB 格，
+   所以關卡裡東西擺在哪只跟拍子有關，BPM 只決定「一拍多久」。
+   ===================================================================== */
+var CFG = {
+  SUB: 96,            // 每拍的物理步數（固定步長；100 BPM 時約 160Hz，158 BPM 時約 253Hz）
+  BPB: 4,             // 每拍前進幾格
+  BAR: 16,            // 每小節幾格（4 拍）
+  G: 17.6,            // 滾動形態重力（格／拍²）→ 跳躍高度約 2.2 格
+  JUMP_BEATS: 1,      // 平地跳一次剛好滯空 1 拍（按住連跳＝每拍跳一下）
+  PAD_BEATS: 1.5,     // 黃色墊子把你彈 1.5 拍（高約 5 格）
+  FLY_UP: 20,         // 飛行：按住的上升加速度
+  FLY_DOWN: 16,       // 飛行：放開的下墜加速度
+  FLY_VMAX: 5,        // 飛行：垂直速度上限（格／拍）
+  FLIP_G: 24,         // 反重力形態的重力
+  FLIP_KICK: 6,       // 翻轉瞬間的起始速度
+  CEIL_FLY: 6.2,      // 飛行段天花板高度
+  CEIL_FLIP: 4.2,     // 反重力段天花板高度
+  P: 0.9,             // 主角實心碰撞盒邊長（踩方塊用）
+  HB: 0.5,            // 主角受傷盒邊長（比外觀小，手下留情）
+  SPIKE_W: 0.36,      // 鬧鐘刺受傷盒寬
+  SPIKE_H: 0.62,      // 鬧鐘刺受傷盒高
+  COL_INSET: 0.14,    // 鬧鐘塔左右內縮
+  COL_TIP: 0.12,      // 鬧鐘塔尖端內縮
+  MINE_R: 0.32,       // 漂浮鬧鐘受傷盒半邊長
+  PAD_HALF: 0.3,      // 墊子觸發半寬
+  RING_R: 0.85,       // 圈圈觸發半徑
+  BUF_TICKS: 8,       // 提早按的寬限：落地前這麼多步內按下，落地照樣跳（約 1/12 拍）
+  SNAP: 0.18,         // 差一點踩上方塊時幫你吸上去的高度
+  HUD_PX: 52,         // 畫面最上面留給進度條的高度（像素）
+  TOP_H: 6.3,         // 地板以上看得到幾格
+  GROUND_H: 0.9,      // 地板佔幾格
+  PLAYER_SX: 0.27,    // 主角在畫面橫向的位置（比例）
+  RESTART_MS: 330,    // 撞到之後多久重來（加上起跑預備 80ms，合計 < 500ms）
+  LEAD_S: 0.08,       // 起跑前的預備秒數（給音訊排程用）
+  RESUME_S: 0.7,      // 暫停後繼續的預備秒數
+  VOL: 0.8,           // 總音量
+  SCORE_CLEAR: 100,   // 通關基本分
+  SCORE_PER_LEVEL: 20,// 每高一關多給的通關分
+  SCORE_FIRST: 100,   // 第一次通關加分
+  LEVELS: 10
+};
+CFG.JUMP_V = CFG.G * (CFG.JUMP_BEATS * CFG.SUB + 1) / (2 * CFG.SUB);
+CFG.PAD_V = CFG.G * (CFG.PAD_BEATS * CFG.SUB + 1) / (2 * CFG.SUB);
+CFG.RING_V = CFG.JUMP_V;
+
+var ROLL = 0, FLY = 1, FLIP = 2;
+var FORM_KEY = { roll: ROLL, fly: FLY, flip: FLIP };
+var FORM_NAME = ['滾', '飛', '反'];
+var EV = { JUMP: 1, LAND: 2, PAD: 4, RING: 8, PORTAL: 16, FLIP: 32, DIE: 64, DONE: 128 };
+
+/* ---------- 小節樣式庫：一個樣式＝一小節（16 格）裡的東西 ----------
+   s<x>[,<y>] 地上的鬧鐘刺（x 是中心，可寫範圍 3-8）
+   c<x>[,<y>] 倒掛的鬧鐘刺（沒寫 y 就掛在該段的天花板）
+   b<x0>,<x1>,<y0>,<y1> 可以踩的拼布方塊
+   p<x> 黃色墊子　o<x>,<y> 黃色圈圈（空中再點一下）
+   k<x>,<h> 從地板長出來的鬧鐘塔　K<x>,<h> 從天花板垂下來的鬧鐘塔
+   m<x>,<y> 漂浮鬧鐘
+   節拍設計：在第 p 格起跳會越過中心在 p+2 的刺，所以刺放在 2、6、10、14 就是「正拍起跳」。 */
+var PAT = {
+  /* 滾 */
+  _: '', a: 's6', a2: 's14', b: 's2 s10', c: 's6 s14', h: 's6 s10 s14', q: 's2 s6 s10 s14',
+  d: 's5.5 s6.5', d2: 's5.5 s6.5 s13.5 s14.5',
+  dq: 's1.5 s2.5 s5.5 s6.5 s9.5 s10.5 s13.5 s14.5',
+  t: 's9 s10 s11', t2: 's3 s4 s5 s11 s12 s13',
+  sy: 's2 s5 s10 s13', sy2: 's3 s6 s9 s14',
+  w: 's5 s6.5', w2: 's1 s2.5 s9 s10.5', v: 's5 s6.75', v2: 's1 s2.75 s9 s10.75',
+  lo: 's2 c7,2.3 s12', lo2: 'c3,2.3 s6 c9,2.3 s14',
+  pl: 'b4,12,0,1 s8,1', pl2: 'b2,7,0,1 s8 s9 b10,15,0,1',
+  st: 'b4,8,0,1 b8,12,0,2 b12,16,0,3', hi: 'b0,16,0,3 s6,3 s12,3', dn: 'b0,4,0,3 b4,8,0,2 b8,12,0,1 s14',
+  pd: 'p4 s5-8', pd2: 'p2 s3-6 p10 s11-14', pb: 'p3 s4 s5 b6,12,0,3',
+  ro: 's3-8 o5,2.1', ro2: 's2-11 o4,2 o8,2.2', bh: 'b3,5,0,1 s8 b11,13,0,1',
+  /* 飛 */
+  f_: '', fa: 'k8,2.2', fb: 'K8,2.4', fc: 'k4,2.2 K12,2.4', fd: 'K4,2.4 k12,2.2',
+  fg: 'k8,1.7 K8,1.7', fz: 'k2,2.9 K8,3 k14,2.9', fw: 'k2,2.3 K6,2.3 k10,2.3 K14,2.3',
+  fn: 'k4,1.9 K4,1.9 k12,1.9 K12,1.9', fm: 'm4,3.1 m10,1.5 m10,4.7 m15,3.1',
+  fs: 'm2,1.5 m6,4.7 m10,1.5 m14,4.7', fh: 'k3,3.3 K9,3.3 k15,3.3',
+  ft: 's1-15 c1-15 m8,3.1', fx: 'k3,2.3 K3,1.9 k8,1.4 K8,2.8 k13,2.7 K13,1.5',
+  /* 反重力 */
+  x_: '', xa: 's6-10', xb: 'c6-10', xc: 's2-5 c9-12', xd: 'c2-5 s9-12',
+  xe: 's4-7 s12-15', xf: 'c4-7 c12-15',
+  xq: 's1-2 c5-6 s9-10 c13-14', xr: 'c1-2 s5-6 c9-10 s13-14',
+  xm: 's2-6 m9,2.1 c11-15'
+};
+
+/* ---------- 曲子：音符資料（音階級數），由檔案裡的小合成器演奏 ----------
+   旋律字串一小節 16 格（16 分音符）：1–9＝音階第幾級，a b c＝第 10 11 12 級，
+   z y x＝第 0 -1 -2 級（往下），「.」休止，「-」延長。ch＝每小節的和弦級數。 */
+var SCALES = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10], dor: [0, 2, 3, 5, 7, 9, 10] };
+var DRUMS = {
+  intro: ['x.......x.......', '................', '..x...x...x...x.'],
+  soft:  ['x.......x.x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.'],
+  four:  ['x...x...x...x...', '....x.......x...', '..x...x...x...x.'],
+  rock:  ['x.....x.x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'],
+  brk:   ['x..x..x...x.x...', '....x..x....x...', 'x.xxx.xxx.xxx.xx'],
+  boss:  ['x...x...x...x...', '....x..x....x.xx', 'xxxxxxxxxxxxxxxx'],
+  end:   ['x...............', '................', '................']
+};
+var BASS = {
+  walk: 'r...r...f...r...', oct: 'r.o.r.o.r.o.f.o.', drive: 'r.r.r.r.r.r.r.r.',
+  sync: 'r..r..r.r..r..f.', hold: 'r-------r---f---', end: 'r---------------'
+};
+var ARPS = { up: '0.1.2.1.0.1.2.1.', fast: '0121012101210121', wide: '0.2.3.2.1.2.3.2.', pulse: '0..0..0.0..0..0.' };
+
+var SONGS = [
+  { name: '賴床進行曲', bpm: 100, root: 60, scale: 'maj', lead: 'square', dr: 'soft', dr2: 'rock', bass: 'walk', arp: null, arp2: 'up',
+    I: { ch: [1, 4, 1, 5], mel: ['5...3...5...3...', '6...4...6...8...', '5...3...5.6.5.3.', '2...5...7.......'] },
+    A: { ch: [1, 6, 4, 5], mel: ['5.3.5.8...5.3...', '6.5.3.6...8.6...', '4.6.8.6.4.6.8...', '7.5.2.5.7...9...'] },
+    B: { ch: [4, 5, 3, 6], mel: ['8.8.6.4...6.8...', '9.9.7.5...7.9...', '7.5.3.5.7.5.3...', '8.6.3.6.8...a...'] },
+    X: { ch: [6, 4, 1, 5], mel: ['8.8a8.6.8.8a8.6.', '8.8a8.6.4.6.8...', '8.8a8.5.8.8a8.5.', '9.9b9.7.5.7.9...'] } },
+  { name: '枕頭彈彈', bpm: 108, root: 67, scale: 'maj', lead: 'triangle', dr: 'four', dr2: 'rock', bass: 'oct', arp: 'pulse', arp2: 'up',
+    I: { ch: [1, 1, 4, 5], mel: ['1..3..5.1..3..5.', '1..3..5.8..5..3.', '4..6..8.4..6..8.', '5..7..9.7...5...'] },
+    A: { ch: [1, 4, 5, 1], mel: ['3.5.8.5.3.5.8...', '4.6.8.6.4.6.9.8.', '7.9.7.5.7.9.c.9.', '8...5.3.1.......'] },
+    B: { ch: [6, 4, 1, 5], mel: ['6.8.a.8.6.8.a...', '6.8.b.8.6.8.b...', '5.8.a.8.5.8.a...', '9.7.5.7.9...7...'] },
+    X: { ch: [1, 5, 6, 4], mel: ['8.58.58.8.58.5a.', '9.59.59.9.59.5b.', 'a.6a.6a.a.6a.68.', '8.48.48.b.a.8.6.'] } },
+  { name: '鼻涕泡泡', bpm: 114, root: 65, scale: 'maj', lead: 'triangle', dr: 'soft', dr2: 'four', bass: 'hold', arp: 'up', arp2: 'wide',
+    I: { ch: [1, 3, 4, 5], mel: ['5---3---1---3---', '5---7---a---7---', '6---4---8---6---', '5---7---9-------'] },
+    A: { ch: [1, 5, 6, 3, 4, 1, 2, 5], mel: ['5.5.6.5.3...1...', '7.7.8.7.5...2...', '8.8.9.8.6...3...', '7.7.5.7.a...7...', '6.6.8.6.4...6...', '5.5.8.5.3...5...', '4.4.6.4.2...4...', '5.7.9.7.5.......'] },
+    B: { ch: [4, 5, 6, 6], mel: ['4.6.8.b.8.6.4.6.', '5.7.9.c.9.7.5.7.', '6.8.a.8.6.8.a.8.', 'a...8...6.......'] },
+    X: { ch: [6, 5, 4, 5], mel: ['8a8a6.8.8a8a6.8.', '9b9b7.9.9b9b7.9.', '8b8b6.8.8b8b6.8.', '9.7.5.7.9.b.c...'] } },
+  { name: '飄起來了', bpm: 120, root: 57, scale: 'min', lead: 'square', dr: 'four', dr2: 'soft', bass: 'oct', arp: 'up', arp2: 'wide',
+    I: { ch: [1, 6, 7, 1], mel: ['8---5---8---a---', '8---6---8---a---', '9---7---9---b---', 'a---8---5-------'] },
+    A: { ch: [1, 7, 6, 7], mel: ['8.a.c.a.8...5...', '9.b.9.b.9...7...', '8.a.8.a.8...6...', '9.7.9.b.9.......'] },
+    B: { ch: [6, 7, 1, 1], mel: ['a-----8-6-----8-', 'b-----9-7-----9-', 'c-----a-8-----a-', 'c---b---a---8---'] },
+    X: { ch: [1, 1, 6, 7], mel: ['8.8.c.8.8.8.c.8.', 'a.a.c.a.a.a.c.a.', '8.8.a.8.8.8.a.8.', '9.9.b.9.b.c.b.9.'] } },
+  { name: '鬧鐘不要吵', bpm: 126, root: 62, scale: 'dor', lead: 'square', dr: 'brk', dr2: 'four', bass: 'sync', arp: null, arp2: 'pulse',
+    I: { ch: [1, 4, 1, 4], mel: ['1..1..3.5..5..3.', '4..4..6.8..8..6.', '1..1..3.5..5..8.', '6..6..4.6...8...'] },
+    A: { ch: [1, 4, 7, 1], mel: ['5.5.3.5...8.5...', '6.6.4.6...8.6...', '7.7.4.7...9.7...', '8.5.3.5.1.......'] },
+    B: { ch: [4, 1, 4, 5], mel: ['8..6..4.8..6..4.', '8..5..3.8..5..3.', '8..6..4.6..8..b.', '9..7..5.7..9....'] },
+    C: { ch: [3, 4, 1, 1], mel: ['7.5.3.5.7.5.a.7.', '6.4.8.6.4.6.8.6.', '5.3.8.5.3.5.8.5.', '8...5...8.......'] },
+    X: { ch: [1, 7, 4, 5], mel: ['8.88.8a.8.88.85.', '9.99.9b.9.99.97.', '8.88.8b.8.88.86.', '9.99.9c.c.b.9.7.'] } },
+  { name: '天花板散步', bpm: 132, root: 64, scale: 'min', lead: 'sawtooth', dr: 'rock', dr2: 'four', bass: 'drive', arp: 'pulse', arp2: 'up',
+    I: { ch: [1, 1, 6, 6], mel: ['5...8...5...3...', '5...8...a...8...', '6...8...6...3...', '6...8...a.......'] },
+    A: { ch: [1, 6, 3, 7], mel: ['8.5.8.a.8.5.3.5.', '8.6.8.a.8.6.3.6.', '7.5.7.a.7.5.3.5.', '7.9.b.9.7...9...'] },
+    B: { ch: [4, 1, 4, 5], mel: ['4.8.4.8.6.8.6.8.', '5.8.5.8.3.8.3.8.', '4.8.4.8.6.b.6.b.', '5.9.5.9.7.9.7...'] },
+    C: { ch: [6, 7, 1, 1], mel: ['6.8.a.8.6.8.a.8.', '7.9.b.9.7.9.b.9.', '8.a.c.a.8.a.c.a.', 'c...a...8.......'] },
+    X: { ch: [1, 3, 6, 5], mel: ['8.8.8.a.8.8.5.8.', 'a.a.a.c.a.a.7.a.', '8.8.8.a.8.8.6.8.', '9.9.9.b.9.c.b.9.'] } },
+  { name: '被窩特快車', bpm: 138, root: 58, scale: 'maj', lead: 'square', dr: 'four', dr2: 'brk', bass: 'drive', arp: 'up', arp2: 'fast',
+    I: { ch: [1, 4, 1, 5], mel: ['8.8.8.8.a.a.8.8.', '8.8.8.8.b.b.8.8.', '8.8.8.8.a.a.c.c.', '9.9.9.9.c.c.9...'] },
+    A: { ch: [1, 5, 6, 4], mel: ['a.8.5.8.a.8.c...', '9.7.5.7.9.7.c...', 'a.8.6.8.a.8.6...', '8.6.4.6.8.6.b...'] },
+    B: { ch: [4, 4, 5, 5], mel: ['b...8.6.b...8.6.', 'b.8.6.8.b.8.6.8.', 'c...9.7.c...9.7.', 'c.9.7.9.c.9.7...'] },
+    C: { ch: [6, 4, 1, 5], mel: ['6.8.a.6.8.a.8.6.', '6.8.b.6.8.b.8.6.', '5.8.a.5.8.a.8.5.', '5.7.9.5.7.9.c...'] },
+    X: { ch: [1, 6, 4, 5], mel: ['aa8.aa8.aa8.c.a.', 'aa8.aa8.aa8.6.8.', 'bb8.bb8.bb8.6.8.', 'cc9.cc9.c.b.9.7.'] } },
+  { name: '熬夜星球', bpm: 144, root: 66, scale: 'min', lead: 'square', dr: 'brk', dr2: 'four', bass: 'sync', arp: 'wide', arp2: 'up',
+    I: { ch: [1, 7, 6, 5], mel: ['5---8---a---8---', '4---7---9---7---', '3---6---8---6---', '2---5---7-------'] },
+    A: { ch: [1, 6, 7, 5], mel: ['8..5..8.a..8..5.', '8..6..8.a..8..6.', '9..7..9.b..9..7.', '9..7..5.7..9....'] },
+    B: { ch: [6, 7, 1, 1], mel: ['6.a.8.a.6.a.8.a.', '7.b.9.b.7.b.9.b.', '8.c.a.c.8.c.a.c.', '8.c.a.c.8...5...'] },
+    C: { ch: [4, 5, 1, 1], mel: ['4.6.8.6.b.8.6.4.', '5.7.9.7.c.9.7.5.', '8.a.c.a.8.a.5.8.', '8...a...8.......'] },
+    X: { ch: [1, 1, 7, 6, 1, 1, 5, 5], mel: ['8.5.8.5.a.5.8.5.', '8.5.8.5.c.5.a.5.', '9.7.9.7.b.7.9.7.', '8.6.8.6.a.6.8.6.', '8.5.8.5.a.5.8.5.', 'c.a.8.a.c.a.8.5.', '9.7.5.7.9.7.5.7.', '9.b.c.b.9.7.5...'] } },
+  { name: '最後九分鐘', bpm: 150, root: 60, scale: 'min', lead: 'sawtooth', dr: 'rock', dr2: 'brk', bass: 'drive', arp: 'pulse', arp2: 'fast',
+    I: { ch: [1, 1, 4, 5], mel: ['1.1.1.3.1.1.5.3.', '1.1.1.3.1.1.5.8.', '4.4.4.6.4.4.8.6.', '5.5.5.7.5.7.9...'] },
+    A: { ch: [1, 3, 4, 5], mel: ['8.7.5.3.5.7.8...', 'a.9.7.5.7.9.a...', '8.6.4.6.8.b.8.6.', '9.7.5.7.9...7...'] },
+    B: { ch: [6, 7, 1, 5], mel: ['6.8.a.8.6.8.a.c.', '7.9.b.9.7.9.b.9.', '8.a.c.a.8.a.c.a.', '9.c.9.7.5.7.9...'] },
+    C: { ch: [4, 3, 6, 5], mel: ['8.6.4.6.8.6.4.6.', '7.5.3.5.7.5.a.7.', '6.8.a.8.6.8.a.8.', '7.9.7.5.7.......'] },
+    X: { ch: [1, 6, 4, 5], mel: ['8.8.7.8.a.8.7.5.', '8.8.6.8.a.8.6.3.', '8.8.6.8.b.8.6.4.', '9.9.7.9.c.b.9.7.'] } },
+  { name: '起床大魔王', bpm: 158, root: 62, scale: 'min', lead: 'sawtooth', dr: 'brk', dr2: 'rock', bass: 'drive', arp: 'fast', arp2: 'wide',
+    I: { ch: [1, 1, 6, 5], mel: ['1...1.1.5...3...', '1...1.1.5...8...', '6...6.6.8...6...', '5...5.5.7.9.....'] },
+    A: { ch: [1, 6, 3, 5], mel: ['8.5.3.5.8.5.a.8.', '8.6.3.6.8.6.a.8.', '7.5.3.5.7.5.a.7.', '9.7.5.7.9.c.9.7.'] },
+    B: { ch: [4, 5, 1, 1], mel: ['4.6.8.b.8.6.4.6.', '5.7.9.c.9.7.5.7.', '8.a.c.a.8.a.c.a.', 'c.a.8.a.c.......'] },
+    C: { ch: [6, 7, 5, 1], mel: ['a.8.6.8.a.8.6.8.', 'b.9.7.9.b.9.7.9.', 'c.9.7.9.c.9.7.9.', 'a.8.5.8.a.......'] },
+    X: { ch: [1, 7, 6, 5], mel: ['8.88a.8.5.8.a.8.', '9.99b.9.7.9.b.9.', '8.88a.8.6.8.a.8.', '9.99c.9.c.b.9.7.'] } }
+];
+
+/* ---------- 10 關：每段＝[形態, 曲子的哪一段, 一小節一個樣式] ----------
+   每關第一小節留白（起跑），最後一段 X 是魔王段，最後兩小節 E 是衝進被窩的收尾。 */
+var LEVEL_DEFS = [
+  { song: 0, sec: [
+    ['roll', 'I', '_ _ a a2'],
+    ['roll', 'A', 'a c a c b c a h'],
+    ['roll', 'B', 'c b c h a pd c pd'],
+    ['roll', 'X', 'c h c q h q'],
+    ['roll', 'E', '_ _']] },
+  { song: 1, sec: [
+    ['roll', 'I', '_ a c b'],
+    ['roll', 'A', 'c h pd c d c pd h'],
+    ['roll', 'B', 'pl c d b pl pd d2 h'],
+    ['roll', 'X', 'q d2 h pd q sy d2 q'],
+    ['roll', 'E', '_ _']] },
+  { song: 2, sec: [
+    ['roll', 'I', '_ a c d'],
+    ['roll', 'A', 'c ro c d pl ro h d2'],
+    ['roll', 'B', 'st hi dn c pd ro2 b d2'],
+    ['roll', 'X', 'q d2 sy h ro d2 q sy dq q'],
+    ['roll', 'E', '_ _']] },
+  { song: 3, sec: [
+    ['roll', 'I', '_ c d h'],
+    ['roll', 'A', 'c pd d2 ro h pl sy d'],
+    ['fly', 'B', 'f_ fa fb fc fd fg fa fz'],
+    ['roll', 'A', '_ c d2 h'],
+    ['roll', 'X', 'q d2 sy q dq h sy q'],
+    ['roll', 'E', '_ _']] },
+  { song: 4, sec: [
+    ['roll', 'I', '_ c b d'],
+    ['roll', 'A', 'h lo d2 pd ro2 lo sy q'],
+    ['fly', 'B', 'f_ fc fg fz fm fd fw fg'],
+    ['roll', 'C', '_ pb w2 w'],
+    ['roll', 'X', 'q sy d2 dq lo2 q w2 dq h q'],
+    ['roll', 'E', '_ _']] },
+  { song: 5, sec: [
+    ['roll', 'I', '_ c d2 h'],
+    ['roll', 'A', 'sy ro pl d2 pd2 lo q w'],
+    ['flip', 'B', 'x_ xa xb xc xd xe xf xq'],
+    ['roll', 'A', '_ d2 sy dq'],
+    ['fly', 'C', 'f_ fz fw fg'],
+    ['roll', 'X', '_ q dq v2 w2 dq q w2'],
+    ['roll', 'E', '_ _']] },
+  { song: 6, sec: [
+    ['roll', 'I', '_ d c h'],
+    ['roll', 'A', 'dq sy lo2 ro2 pb t pl sy2'],
+    ['fly', 'B', 'f_ fw fn fm fz fs fg fh'],
+    ['flip', 'C', 'x_ xq xc xm xr xd xq xr'],
+    ['roll', 'X', '_ dq q t2 sy2 dq ro2 q dq t'],
+    ['roll', 'E', '_ _']] },
+  { song: 7, sec: [
+    ['roll', 'I', '_ d2 h sy'],
+    ['roll', 'A', 'dq lo2 t st hi dn pd2 sy2'],
+    ['flip', 'B', 'x_ xq xm xr xc xq xr xm'],
+    ['fly', 'C', 'f_ fn fs ft fw fh fn fs'],
+    ['roll', 'A', '_ dq'],
+    ['roll', 'X', 'q dq t2 sy2 dq t q dq sy2 t2'],
+    ['roll', 'E', '_ _']] },
+  { song: 8, sec: [
+    ['roll', 'I', '_ d2 sy h'],
+    ['roll', 'A', 't dq lo2 sy2 ro2 t2 pb dq'],
+    ['fly', 'B', 'f_ fs fn ft fh fw fn fm'],
+    ['flip', 'C', 'x_ xr xq xm xq xr xm xq'],
+    ['roll', 'A', '_ t2'],
+    ['fly', 'X', 'f_ fn fx ft'],
+    ['roll', 'X', '_ dq t2 q sy2 dq t2 dq'],
+    ['roll', 'E', '_ _']] },
+  { song: 9, sec: [
+    ['roll', 'I', '_ dq sy2 t'],
+    ['roll', 'A', 't2 dq lo2 ro2 sy2 t2 dq pd2'],
+    ['flip', 'B', 'x_ xq xr xm xq xm xr xq'],
+    ['fly', 'C', 'f_ fn ft fs fh fx fn fw'],
+    ['roll', 'A', '_ t2 dq sy2'],
+    ['flip', 'X', 'x_ xq xr xq'],
+    ['fly', 'X', 'f_ fx fs fx'],
+    ['roll', 'X', '_ dq t2 dq sy2 t2'],
+    ['roll', 'E', '_ _']] }
+];
+/* 教學用的三小段（會循環，直到你真的做了那個動作）＋開始畫面的示範段 */
+var TUTORIAL_DEFS = [
+  { song: 0, loop: true, sec: [['roll', 'A', '_ a _ a']] },
+  { song: 0, loop: true, sec: [['roll', 'A', '_ q _ q']] },
+  { song: 0, loop: true, sec: [['roll', 'B', '_ pd _ pd']] }
+];
+var DEMO_DEF = { song: 0, loop: true, sec: [['roll', 'A', 'c c q c']] };
+
+/* =====================================================================
+   第二段：純邏輯（不碰畫面，node 可以直接跑）
+   ===================================================================== */
+function ceilOfForm(form) { return form === FLY ? CFG.CEIL_FLY : form === FLIP ? CFG.CEIL_FLIP : Infinity; }
+
+/* 把一小節的樣式字串展開成物件，bx＝這小節的起點（格） */
+function parseBar(tokens, bx, form, out) {
+  var ceil = ceilOfForm(form);
+  var toks = tokens.split(' ');
+  for (var i = 0; i < toks.length; i++) {
+    var tok = toks[i];
+    if (!tok) continue;
+    var k = tok.charAt(0), a = tok.slice(1).split(',');
+    if (k === 's' || k === 'c') {
+      var r = a[0].split('-'), from = +r[0], to = r.length > 1 ? +r[1] : from;
+      for (var v = from; v <= to + 1e-9; v += 1) {
+        var cx = bx + v, y = a.length > 1 ? +a[1] : (k === 's' ? 0 : ceil);
+        out.push({ k: 'h', art: k, cx: cx, base: y, bed: to - from >= 3,
+          x0: cx - CFG.SPIKE_W / 2, x1: cx + CFG.SPIKE_W / 2,
+          y0: k === 's' ? y : y - CFG.SPIKE_H, y1: k === 's' ? y + CFG.SPIKE_H : y });
+      }
+    } else if (k === 'k' || k === 'K') {
+      var kx = bx + (+a[0]), hgt = +a[1];
+      out.push({ k: 'h', art: k, cx: kx, h: hgt, base: k === 'k' ? 0 : ceil,
+        x0: kx - 0.5 + CFG.COL_INSET, x1: kx + 0.5 - CFG.COL_INSET,
+        y0: k === 'k' ? 0 : ceil - hgt + CFG.COL_TIP, y1: k === 'k' ? hgt - CFG.COL_TIP : ceil });
+    } else if (k === 'm') {
+      var mx = bx + (+a[0]), my = +a[1];
+      out.push({ k: 'h', art: 'm', cx: mx, cy: my, x0: mx - CFG.MINE_R, x1: mx + CFG.MINE_R, y0: my - CFG.MINE_R, y1: my + CFG.MINE_R });
+    } else if (k === 'b') {
+      out.push({ k: 'b', x0: bx + (+a[0]), x1: bx + (+a[1]), y0: +a[2], y1: +a[3] });
+    } else if (k === 'p') {
+      out.push({ k: 'p', x: bx + (+a[0]), y: a.length > 1 ? +a[1] : 0, x0: bx + (+a[0]) - 0.5, x1: bx + (+a[0]) + 0.5 });
+    } else if (k === 'o') {
+      out.push({ k: 'o', x: bx + (+a[0]), y: +a[1], x0: bx + (+a[0]) - 0.5, x1: bx + (+a[0]) + 0.5 });
+    } else {
+      throw new Error('看不懂的樣式：' + tok);
+    }
+  }
+}
+
+/* 這一關哪些位置（格）要敲「滴答」：就是玩家該動手的那一下，量化到 16 分音符 */
+function accentsOf(objs, barForm) {
+  var set = {}, i, o, groups = [];
+  for (i = 0; i < objs.length; i++) {
+    o = objs[i];
+    var form = barForm[Math.min(barForm.length - 1, Math.floor((o.cx !== undefined ? o.cx : o.x0) / CFG.BAR))];
+    if (o.k === 'p' || o.k === 'o') set[Math.round(o.x)] = 1;
+    else if (o.k === 'b') { if (o.y0 === 0 && o.y1 <= 2) set[Math.round(o.x0 - 2)] = 1; }
+    else if (o.art === 'k' || o.art === 'K' || o.art === 'm') set[Math.round(o.cx)] = 1;
+    else if (o.art === 's' || (o.art === 'c' && form === FLIP)) {
+      if (o.bed && form !== FLIP) continue;           // 墊子／圈圈底下的刺床不另外敲
+      var g = groups.length ? groups[groups.length - 1] : null;
+      if (g && g.art === o.art && Math.abs(o.cx - g.last) < 1.01 && g.base === o.base) { g.last = o.cx; }
+      else groups.push({ art: o.art, first: o.cx, last: o.cx, base: o.base });
+    }
+  }
+  for (i = 0; i < groups.length; i++) {
+    var gg = groups[i];
+    var form2 = barForm[Math.min(barForm.length - 1, Math.floor(gg.first / CFG.BAR))];
+    set[Math.round(form2 === FLIP ? gg.first - 2 : (gg.first + gg.last) / 2 - 2)] = 1;
+  }
+  var list = [];
+  for (var key in set) if (+key >= 0) list.push(+key);
+  list.sort(function (p, q) { return p - q; });
+  return list;
+}
+
+function buildLevel(def, index) {
+  var song = SONGS[def.song];
+  var L = { index: index, def: def, song: song, bpm: song.bpm, loop: !!def.loop,
+    objs: [], barForm: [], barSec: [], barPat: [], bossFrom: -1, inflate: 0 };
+  var bar = 0;
+  for (var s = 0; s < def.sec.length; s++) {
+    var form = FORM_KEY[def.sec[s][0]], part = def.sec[s][1], pats = def.sec[s][2].split(' ');
+    for (var j = 0; j < pats.length; j++) {
+      if (!(pats[j] in PAT)) throw new Error('沒有這個樣式：' + pats[j]);
+      L.barForm.push(form);
+      L.barSec.push({ part: part, j: j });
+      L.barPat.push(pats[j]);
+      if (part === 'X' && L.bossFrom < 0) L.bossFrom = bar;
+      parseBar(PAT[pats[j]], bar * CFG.BAR, form, L.objs);
+      bar++;
+    }
+  }
+  L.bars = bar;
+  L.len = bar * CFG.BAR;
+  L.beats = bar * 4;
+  L.lenTicks = L.beats * CFG.SUB;
+  L.endX = L.loop ? Infinity : L.len - 12;      // 終點的被窩
+  L.bossX = L.bossFrom >= 0 ? L.bossFrom * CFG.BAR : Infinity;
+  L.bossEndX = L.loop ? Infinity : L.len - 2 * CFG.BAR;
+  L.secPerBeat = 60 / L.bpm;
+  L.secPerTick = L.secPerBeat / CFG.SUB;
+  L.duration = L.beats * L.secPerBeat;
+  L.speed = CFG.BPB / L.secPerBeat;            // 格／秒
+  L.forms = [false, false, false];
+  for (var b2 = 0; b2 < L.barForm.length; b2++) L.forms[L.barForm[b2]] = true;
+  L.portals = [];
+  for (var b3 = 1; b3 < L.bars; b3++) if (L.barForm[b3] !== L.barForm[b3 - 1]) L.portals.push({ x: b3 * CFG.BAR, form: L.barForm[b3] });
+  var id = 0;
+  L.objs.sort(function (p, q) { return p.x0 - q.x0; });
+  L.cells = [];
+  for (var c = 0; c <= L.len + 2; c++) L.cells.push([]);
+  for (var i = 0; i < L.objs.length; i++) {
+    var o = L.objs[i];
+    o.id = id++;
+    o.boss = o.x0 >= L.bossX && o.x0 < L.bossEndX;
+    var c0 = Math.max(0, Math.floor(o.x0) - 1), c1 = Math.min(L.len + 2, Math.floor(o.x1) + 1);
+    for (var cc = c0; cc <= c1; cc++) L.cells[cc].push(o);
+  }
+  L.accents = accentsOf(L.objs, L.barForm);
+  L.evCache = {};
+  return L;
+}
+
+function newState(L) {
+  return { t: 0, y: 0, vy: 0, form: L.barForm[0], g: 1, ground: true, held: false, fresh: false, ring: -1, pad: -1, buf: 0, dead: false, done: false, ev: 0, jumps: 0 };
+}
+function cloneState(s) {
+  return { t: s.t, y: s.y, vy: s.vy, form: s.form, g: s.g, ground: s.ground, held: s.held, fresh: s.fresh, ring: s.ring, pad: s.pad, buf: s.buf, dead: s.dead, done: s.done, ev: 0, jumps: s.jumps };
+}
+function xOfTick(t) { return t * CFG.BPB / CFG.SUB; }
+
+/* 固定步長的一步。held＝這一步手指有沒有按著。整個遊戲（跟 node 裡的機器人）都只靠這個函式前進。 */
+function step(L, s, held) {
+  if (s.dead || s.done) return s;
+  var dt = 1 / CFG.SUB, P = CFG.P;
+  s.ev = 0;
+  if (held && !s.held) { s.fresh = true; s.buf = CFG.BUF_TICKS; }
+  else if (s.buf > 0) s.buf--;
+  if (!held) s.fresh = false;
+  s.held = held;
+  var x = (s.t + 1) * CFG.BPB / CFG.SUB;
+  var bar = Math.floor(x / CFG.BAR);
+  if (bar >= L.bars) bar = L.bars - 1;
+  var form = L.barForm[bar];
+  if (form !== s.form) {                          // 穿過形態門
+    if (form === FLY) s.vy *= 0.4;
+    s.form = form; s.g = 1; s.ground = false; s.ev |= EV.PORTAL;
+  }
+  var ceilY = ceilOfForm(form) - P;
+  var py = s.y;
+  if (form === ROLL) {
+    if (s.ground && (held || s.buf > 0)) { s.vy = CFG.JUMP_V * s.g; s.ground = false; s.fresh = false; s.buf = 0; s.ev |= EV.JUMP; s.jumps++; }
+    if (!s.ground) { s.vy -= CFG.G * s.g * dt; s.y += s.vy * dt; }
+  } else if (form === FLY) {
+    s.vy += (held ? CFG.FLY_UP : -CFG.FLY_DOWN) * dt;
+    if (s.vy > CFG.FLY_VMAX) s.vy = CFG.FLY_VMAX;
+    if (s.vy < -CFG.FLY_VMAX) s.vy = -CFG.FLY_VMAX;
+    s.y += s.vy * dt;
+    s.ground = false;
+  } else {
+    if (s.ground && (s.fresh || s.buf > 0)) { s.g = -s.g; s.vy = -s.g * CFG.FLIP_KICK; s.ground = false; s.fresh = false; s.buf = 0; s.ev |= EV.FLIP; s.jumps++; }
+    if (!s.ground) { s.vy -= CFG.FLIP_G * s.g * dt; s.y += s.vy * dt; }
+  }
+  var land = false, i, o;
+  if (s.y <= 1e-9) {
+    s.y = 0; if (s.vy < 0) s.vy = 0;
+    if (form !== FLY && s.g > 0 && !s.ground && !(s.ev & EV.JUMP)) land = true;
+  }
+  if (s.y >= ceilY - 1e-9) {
+    s.y = ceilY; if (s.vy > 0) s.vy = 0;
+    if (form !== FLY && s.g < 0 && !s.ground) land = true;
+  }
+  var near = L.cells[Math.floor(x)] || [];
+  var hw = P / 2, supported = (s.g > 0 && s.y <= 1e-9) || (s.g < 0 && s.y >= ceilY - 1e-9);
+  for (i = 0; i < near.length; i++) {
+    o = near[i];
+    if (o.k !== 'b') continue;
+    if (x + hw <= o.x0 || x - hw >= o.x1) continue;
+    if (s.y < o.y1 - 1e-9 && s.y + P > o.y0 + 1e-9) {
+      if (py >= o.y1 - CFG.SNAP) {                 // 從上面踩到
+        s.y = o.y1; if (s.vy < 0) s.vy = 0;
+        if (form !== FLY && s.g > 0 && !s.ground && !(s.ev & EV.JUMP)) land = true;
+        if (s.g > 0) supported = true;
+      } else if (py + P <= o.y0 + CFG.SNAP) {      // 從下面頂到
+        s.y = o.y0 - P; if (s.vy > 0) s.vy = 0;
+        if (form !== FLY && s.g < 0 && !s.ground) land = true;
+        if (s.g < 0) supported = true;
+      } else { s.dead = true; s.ev |= EV.DIE; s.t++; return s; }   // 撞到側面
+    } else if (s.g > 0 && Math.abs(s.y - o.y1) < 1e-6) supported = true;
+    else if (s.g < 0 && Math.abs(s.y + P - o.y0) < 1e-6) supported = true;
+  }
+  if (land) { s.ground = true; s.vy = 0; s.ev |= EV.LAND; }
+  else if (s.ground && !supported && form !== FLY) s.ground = false;   // 走出平台邊緣
+  var hx0 = x - CFG.HB / 2, hx1 = x + CFG.HB / 2, hy0 = s.y + (P - CFG.HB) / 2, hy1 = hy0 + CFG.HB, inf = L.inflate || 0;
+  for (i = 0; i < near.length; i++) {
+    o = near[i];
+    if (o.k === 'h') {
+      if (hx1 > o.x0 - inf && hx0 < o.x1 + inf && hy1 > o.y0 - inf * 0.5 && hy0 < o.y1 + inf * 0.5) { s.dead = true; s.ev |= EV.DIE; s.t++; return s; }
+    } else if (o.k === 'p') {
+      if (form !== FLY && s.g > 0 && s.pad !== o.id && Math.abs(x - o.x) <= CFG.PAD_HALF && Math.abs(s.y - o.y) < 0.25) {
+        s.vy = CFG.PAD_V; s.ground = false; s.pad = o.id; s.ev |= EV.PAD; s.ev &= ~EV.LAND;
+      }
+    } else if (o.k === 'o') {
+      if (form !== FLY && (s.fresh || s.buf > 0) && s.ring !== o.id) {
+        var dx = x - o.x, dy = s.y + P / 2 - o.y;
+        if (dx * dx + dy * dy < CFG.RING_R * CFG.RING_R) {
+          s.vy = CFG.RING_V * s.g; s.ground = false; s.fresh = false; s.buf = 0; s.ring = o.id; s.ev |= EV.RING; s.jumps++;
+        }
+      }
+    }
+  }
+  s.t++;
+  if (x >= L.endX) { s.done = true; s.ev |= EV.DONE; }
+  return s;
+}
+
+/* 照著輸入表（[[tick, 0/1], …]，tick 遞增）把整關跑完。回傳最後的狀態。 */
+function simulate(L, inputs, maxTicks) {
+  var s = newState(L), held = false, k = 0, lim = maxTicks || L.lenTicks + 10;
+  while (!s.dead && !s.done && s.t < lim) {
+    while (k < inputs.length && inputs[k][0] <= s.t) { held = !!inputs[k][1]; k++; }
+    step(L, s, held);
+  }
+  return s;
+}
+function progressOf(L, s) {
+  if (!isFinite(L.endX)) return 0;
+  return Math.max(0, Math.min(100, Math.floor(100 * xOfTick(s.t) / L.endX)));
+}
+
+/* 搜尋式機器人：每 D 步決定一次按或放，深度優先＋失敗狀態記憶。
+   inflate＝把所有鬧鐘的受傷盒左右各加寬幾格、上下各加一半去找路（找得到＝這條路至少有這麼多餘裕）。 */
+function solve(L, opts) {
+  opts = opts || {};
+  var D = opts.D || 6, maxNodes = opts.maxNodes || 4000000;
+  var LL = Object.create(L);
+  LL.inflate = opts.inflate || 0;
+  var failed = new Set(), nodes = 0, best = 0;
+  function key(s) {
+    return s.t + '|' + Math.round(s.y * 20) + '|' + Math.round(s.vy * 4) + '|' + s.form + (s.g > 0 ? 'u' : 'd') + (s.ground ? 1 : 0) + (s.held ? 1 : 0) + (s.fresh ? 1 : 0) + s.buf + '|' + s.ring;
+  }
+  var stack = [{ s: newState(LL), opt: 0, k: null, held: false }];
+  var path = [];
+  while (stack.length) {
+    var top = stack[stack.length - 1];
+    if (top.k === null) top.k = key(top.s);
+    if (top.opt >= 2) { failed.add(top.k); stack.pop(); path.pop(); continue; }
+    var prefer = top.s.form === FLY ? top.s.held : false;
+    var held = top.opt === 0 ? prefer : !prefer;
+    top.opt++;
+    var n = cloneState(top.s);
+    for (var i = 0; i < D && !n.dead && !n.done; i++) step(LL, n, held);
+    nodes++;
+    if (n.t > best) best = n.t;
+    if (n.done) { path.push(held); return { ok: true, inputs: pathToInputs(path, D), nodes: nodes, inflate: LL.inflate }; }
+    if (n.dead) continue;
+    if (failed.has(key(n))) continue;
+    if (nodes > maxNodes) break;
+    path.push(held);
+    stack.push({ s: n, opt: 0, k: null });
+  }
+  return { ok: false, nodes: nodes, bestX: xOfTick(best), inflate: LL.inflate };
+}
+function pathToInputs(path, D) {
+  var out = [], prev = false;
+  for (var i = 0; i < path.length; i++) if (path[i] !== prev) { out.push([i * D, path[i] ? 1 : 0]); prev = path[i]; }
+  return out;
+}
+
+/* ---------- 音樂：把一小節變成事件表（純資料，瀏覽器跟離線算圖共用） ---------- */
+function degToMidi(song, deg, octave) {
+  var d = deg - 1, o = Math.floor(d / 7), i = ((d % 7) + 7) % 7;
+  return song.root + SCALES[song.scale][i] + 12 * (o + (octave || 0));
+}
+var DEG_CHARS = { x: -2, y: -1, z: 0, a: 10, b: 11, c: 12 };
+function degOfChar(ch) { return ch >= '1' && ch <= '9' ? +ch : (ch in DEG_CHARS ? DEG_CHARS[ch] : null); }
+function partOf(song, name) {
+  if (name === 'E') return { ch: [1, 1], mel: ['8---5---3---1---', '1---------------'] };
+  return song[name] || song.A;
+}
+/* 回傳 [{b:小節內第幾拍, d:長度(拍), v:聲部, n:MIDI 音高}] */
+function barEvents(L, bar) {
+  if (L.evCache[bar]) return L.evCache[bar];
+  var song = L.song, sec = L.barSec[bar], P = partOf(song, sec.part), ev = [], i, ch;
+  var chord = P.ch[sec.j % P.ch.length], mel = P.mel[sec.j % P.mel.length];
+  var boss = sec.part === 'X', end = sec.part === 'E', intro = sec.part === 'I';
+  for (i = 0; i < 16; i++) {                         // 主旋律
+    var dg = degOfChar(mel.charAt(i));
+    if (dg === null) continue;
+    var len = 1;
+    while (i + len < 16 && mel.charAt(i + len) === '-') len++;
+    ev.push({ b: i / 4, d: len / 4, v: 'lead', n: degToMidi(song, dg, 0) });
+  }
+  var bassPat = BASS[end ? 'end' : intro ? 'hold' : boss ? 'drive' : song.bass];
+  for (i = 0; i < 16; i++) {                         // 貝斯
+    ch = bassPat.charAt(i);
+    if (ch === '.' || ch === '-') continue;
+    var bl = 1;
+    while (i + bl < 16 && bassPat.charAt(i + bl) === '-') bl++;
+    var bd = ch === 'f' ? chord + 4 : chord;
+    ev.push({ b: i / 4, d: Math.max(0.4, bl / 4), v: 'bass', n: degToMidi(song, bd, ch === 'o' ? -1 : -2) });
+  }
+  var arpName = end || intro ? null : boss ? 'fast' : (sec.part === 'A' ? song.arp : song.arp2);
+  if (arpName) {
+    var ap = ARPS[arpName], tones = [chord, chord + 2, chord + 4, chord + 7];
+    for (i = 0; i < 16; i++) {
+      ch = ap.charAt(i);
+      if (ch === '.') continue;
+      ev.push({ b: i / 4, d: 0.22, v: 'arp', n: degToMidi(song, tones[+ch], -1) });
+    }
+  }
+  if (end && sec.j === 0) ev.push({ b: 0, d: 3.5, v: 'arp', n: degToMidi(song, 1, -1) }, { b: 0, d: 3.5, v: 'arp', n: degToMidi(song, 3, -1) }, { b: 0, d: 3.5, v: 'arp', n: degToMidi(song, 5, -1) });
+  var dr = DRUMS[end ? 'end' : intro ? 'intro' : boss ? 'boss' : (sec.part === 'A' ? song.dr : song.dr2)];
+  for (i = 0; i < 16; i++) {
+    if (dr[0].charAt(i) === 'x') ev.push({ b: i / 4, d: 0.2, v: 'kick', n: 0 });
+    if (dr[1].charAt(i) === 'x') ev.push({ b: i / 4, d: 0.2, v: 'snare', n: 0 });
+    if (dr[2].charAt(i) === 'x') ev.push({ b: i / 4, d: 0.1, v: 'hat', n: 0 });
+  }
+  if (boss) for (i = 2; i < 16; i += 4) ev.push({ b: i / 4, d: 0.2, v: 'bell', n: degToMidi(song, chord + 4, 1) });
+  var x0 = bar * CFG.BAR;                            // 關卡自己的「滴答」：障礙該動手的那一下
+  for (i = 0; i < L.accents.length; i++) {
+    var ax = L.accents[i];
+    if (ax >= x0 && ax < x0 + CFG.BAR) ev.push({ b: (ax - x0) / CFG.BPB, d: 0.1, v: 'tick', n: (ax % 4 === 0) ? 1 : 0 });
+  }
+  L.evCache[bar] = ev;
+  return ev;
+}
+/* 節拍時鐘的換算（全檔案只有這幾個函式在算時間） */
+function beatToSec(L, beat) { return beat * L.secPerBeat; }
+function tickToSec(L, tick) { return tick * L.secPerTick; }
+function secToTick(L, sec) { return Math.floor(sec / L.secPerTick + 1e-7); }
+function beatToX(beat) { return beat * CFG.BPB; }
+
+/* ---------- 觸控座標換算（直拿時整個遊戲轉 90 度） ----------
+   rot＝true 時遊戲根節點是 translateX(w) rotate(90deg)（w＝舞台在螢幕上的寬），
+   邏輯座標 (x,y) 會畫在螢幕 (left + w - y, top + x)，所以反過來 x＝cy-top、y＝w-(cx-left)。 */
+function toLogical(cx, cy, rot, left, top, w) {
+  return rot ? { x: cy - top, y: w - (cx - left) } : { x: cx - left, y: cy - top };
+}
+function toScreen(x, y, rot, left, top, w) {
+  return rot ? { x: left + w - y, y: top + x } : { x: left + x, y: top + y };
+}
+
+/* ---------- 存檔 ---------- */
+var SAVE_KEY = 'suising-d-dash-save-v1', MUTE_KEY = 'suising-d-dash-mute';
+function blankSave() {
+  var z = function (v) { var a = []; for (var i = 0; i < CFG.LEVELS; i++) a.push(v); return a; };
+  return { v: 1, total: 0, wins: 0, tut: false, best: z(0), star: z(0), prac: z(0), att: z(0), last: 0, jumps: 0 };
+}
+function normSave(raw) {
+  var s = blankSave();
+  if (!raw || typeof raw !== 'object') return s;
+  var num = function (v, max) { v = Math.floor(+v || 0); return v < 0 ? 0 : (max !== undefined && v > max ? max : v); };
+  s.total = num(raw.total); s.wins = num(raw.wins); s.tut = !!raw.tut; s.jumps = num(raw.jumps);
+  s.last = num(raw.last, CFG.LEVELS - 1);
+  for (var i = 0; i < CFG.LEVELS; i++) {
+    if (Array.isArray(raw.best)) s.best[i] = num(raw.best[i], 100);
+    if (Array.isArray(raw.star)) s.star[i] = raw.star[i] ? 1 : 0;
+    if (Array.isArray(raw.prac)) s.prac[i] = raw.prac[i] ? 1 : 0;
+    if (Array.isArray(raw.att)) s.att[i] = num(raw.att[i], 99999);
+    if (s.star[i]) s.best[i] = 100;
+  }
+  return s;
+}
+function parseSave(str) { try { return normSave(JSON.parse(str)); } catch (e) { return blankSave(); } }
+function isUnlocked(save, i) { return i <= 0 || !!save.star[i - 1] || !!save.prac[i - 1] || !!save.star[i]; }
+function topUnlocked(save) { var t = 0; for (var i = 0; i < CFG.LEVELS; i++) if (isUnlocked(save, i)) t = i; return t; }
+function scoreForClear(i, first) { return CFG.SCORE_CLEAR + CFG.SCORE_PER_LEVEL * i + (first ? CFG.SCORE_FIRST : 0); }
+/* 一次嘗試結束（撞到或通關）時更新存檔；回傳這次加了幾分、是不是新紀錄 */
+function applyResult(save, i, pct, cleared, practice) {
+  var res = { gain: 0, newBest: false, first: false };
+  if (practice) { if (cleared) save.prac[i] = 1; return res; }
+  if (cleared) pct = 100;
+  if (pct > save.best[i]) { save.best[i] = pct; res.newBest = true; }
+  if (cleared) {
+    res.first = !save.star[i];
+    res.gain = scoreForClear(i, res.first);
+    save.star[i] = 1; save.wins++;
+  } else res.gain = Math.floor(pct / 10);
+  save.total += res.gain;
+  return res;
+}
+
+var LEVELS = null;
+function getLevels() {
+  if (!LEVELS) { LEVELS = []; for (var i = 0; i < LEVEL_DEFS.length; i++) LEVELS.push(buildLevel(LEVEL_DEFS[i], i)); }
+  return LEVELS;
+}
+
+var Logic = {
+  CFG: CFG, ROLL: ROLL, FLY: FLY, FLIP: FLIP, EV: EV, FORM_NAME: FORM_NAME, PAT: PAT, SONGS: SONGS, SCALES: SCALES,
+  LEVEL_DEFS: LEVEL_DEFS, TUTORIAL_DEFS: TUTORIAL_DEFS, DEMO_DEF: DEMO_DEF,
+  buildLevel: buildLevel, getLevels: getLevels, newState: newState, cloneState: cloneState, step: step, simulate: simulate,
+  solve: solve, progressOf: progressOf, xOfTick: xOfTick, ceilOfForm: ceilOfForm,
+  barEvents: barEvents, degToMidi: degToMidi, degOfChar: degOfChar, partOf: partOf,
+  beatToSec: beatToSec, tickToSec: tickToSec, secToTick: secToTick, beatToX: beatToX,
+  toLogical: toLogical, toScreen: toScreen,
+  SAVE_KEY: SAVE_KEY, MUTE_KEY: MUTE_KEY, blankSave: blankSave, normSave: normSave, parseSave: parseSave,
+  isUnlocked: isUnlocked, topUnlocked: topUnlocked, scoreForClear: scoreForClear, applyResult: applyResult
+};
+
+/* =====================================================================
+   第三段：聲音、畫面、操作（只在瀏覽器執行）
+   ===================================================================== */
+if (typeof document !== 'undefined') (function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SUB = CFG.SUB;
+  var ALL = getLevels();
+  var TUTS = TUTORIAL_DEFS.map(function (d, i) { return buildLevel(d, -1 - i); });
+  var DEMO = buildLevel(DEMO_DEF, -9);
+  var INK = '#5A3A2E', CLOTH = '#F8EFDF', PATCH = '#FFF9EE', PINK = '#F6A6B5', PINK_D = '#E8869B', YELLOW = '#F6CE6B';
+  var BLUE = '#8DB4E2', BLUE_L = '#B9D3F0', LAV = '#BEAAE1', BOSS_C = '#EE8A6B', GROUND = '#EFDDC2', SOFT = '#A08876';
+  var FORM_COL = [PINK_D, BLUE, LAV];
+  var TINTS = ['#F1E2C6', '#F6DDD3', '#E6EAD6', '#DCE8EE', '#F3DDBF', '#E5DCEE', '#F8DCC6', '#DAD8EA', '#EFD5D3', '#E8CECB'];
+  function nowS() { return performance.now() / 1000; }
+
+  /* ---------- 存檔 ---------- */
+  var save = blankSave(), muted = false;
+  try { var rawSave = localStorage.getItem(SAVE_KEY); if (rawSave) save = parseSave(rawSave); } catch (e) {}
+  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+  function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+  /* ---------- 小合成器 ---------- */
+  var ACtor = window.AudioContext || window.webkitAudioContext;
+  var AC = null, RIG = null;
+  function makeNoise(ctx) {
+    var n = ctx.sampleRate, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0), seed = 20261;
+    for (var i = 0; i < n; i++) { seed = (seed * 1664525 + 1013904223) >>> 0; d[i] = seed / 2147483648 - 1; }
+    return buf;
+  }
+  /* 一組混音台：所有聲音 → 壓縮器 → 總音量 → 輸出 */
+  function makeRig(ctx, out) {
+    var comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.12;
+    var master = ctx.createGain();
+    master.gain.value = CFG.VOL;
+    comp.connect(master); master.connect(out);
+    return { ctx: ctx, comp: comp, master: master, noise: makeNoise(ctx) };
+  }
+  /* 一首歌用的音軌：主旋律先過低通，聽起來比較軟 */
+  function makeBus(A) {
+    var g = A.ctx.createGain(); g.gain.value = 1; g.connect(A.comp);
+    var lp = A.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.6; lp.connect(g);
+    return { bus: g, lead: lp };
+  }
+  function midiHz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+  function tone(A, dest, t, hz, dur, type, vol, atk, dec) {
+    var o = A.ctx.createOscillator(), g = A.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(hz, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + atk);
+    g.gain.setTargetAtTime(vol * 0.5, t + atk, dec);
+    g.gain.setTargetAtTime(0.0001, t + dur, 0.02);
+    o.connect(g); g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.15);
+    return o;
+  }
+  function noiseHit(A, dest, t, dur, vol, type, hz) {
+    var s = A.ctx.createBufferSource(), f = A.ctx.createBiquadFilter(), g = A.ctx.createGain();
+    s.buffer = A.noise; f.type = type; f.frequency.value = hz;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(dest);
+    s.start(t, (t * 7.31) % 0.8, dur + 0.05);
+  }
+  /* 把一個音樂事件變成聲音。瀏覽器播放跟離線算圖都走這裡。 */
+  function playEv(A, dest, ev, t, L) {
+    var spb = L.secPerBeat, o;
+    if (ev.v === 'lead') tone(A, dest.lead, t, midiHz(ev.n), Math.max(0.06, ev.d * spb * 0.9), L.song.lead, L.song.lead === 'triangle' ? 0.17 : 0.085, 0.008, 0.12);
+    else if (ev.v === 'bass') tone(A, dest.bus, t, midiHz(ev.n), Math.max(0.08, ev.d * spb * 0.9), 'triangle', 0.24, 0.006, 0.2);
+    else if (ev.v === 'arp') tone(A, dest.bus, t, midiHz(ev.n), ev.d * spb, 'triangle', 0.055, 0.004, 0.08);
+    else if (ev.v === 'kick') {
+      o = tone(A, dest.bus, t, 150, 0.13, 'sine', 0.5, 0.002, 0.06);
+      o.frequency.exponentialRampToValueAtTime(44, t + 0.1);
+    } else if (ev.v === 'snare') {
+      noiseHit(A, dest.bus, t, 0.13, 0.17, 'highpass', 1500);
+      tone(A, dest.bus, t, 190, 0.05, 'triangle', 0.1, 0.002, 0.03);
+    } else if (ev.v === 'hat') noiseHit(A, dest.bus, t, 0.035, 0.05, 'highpass', 7000);
+    else if (ev.v === 'tick') {
+      tone(A, dest.bus, t, ev.n ? 2100 : 1560, 0.03, 'sine', 0.1, 0.001, 0.012);
+      noiseHit(A, dest.bus, t, 0.015, 0.03, 'bandpass', 3200);
+    } else if (ev.v === 'bell') {
+      tone(A, dest.bus, t, midiHz(ev.n), 0.05, 'square', 0.028, 0.001, 0.02);
+      tone(A, dest.bus, t + spb / 8, midiHz(ev.n), 0.05, 'square', 0.028, 0.001, 0.02);
+    }
+  }
+  function audioInit() {
+    if (AC || !ACtor) return;
+    try {
+      AC = new ACtor(); RIG = makeRig(AC, AC.destination); RIG.master.gain.value = muted ? 0 : CFG.VOL;
+      AC.onstatechange = function () { attachAudio(); };
+    } catch (e) { AC = null; RIG = null; }
+  }
+  /* 手機瀏覽器要等手指離開螢幕那一下才肯開聲音，所以 pointerdown 跟 pointerup 都會來叫一次 */
+  function audioWake() {
+    audioInit();
+    if (AC && AC.state !== 'running' && !document.hidden) {
+      try { var pr = AC.resume(); if (pr && pr.then) pr.then(attachAudio, function () {}); } catch (e) {}
+    }
+  }
+  function latency() {
+    if (!AC) return 0;
+    var l = +AC.outputLatency || +AC.baseLatency || 0;
+    return l > 0.15 ? 0.15 : l < 0 ? 0 : l;
+  }
+
+  /* 節拍排程器：每 40ms 把接下來 0.3 秒內的音符排進 AudioContext 的時間軸。
+     t0＝第 0 拍在音訊時鐘上的時刻；遊戲的步數也是從同一個 t0 算，所以畫面跟音樂不會漂開。 */
+  var sched = null;
+  function musicStop() {
+    if (!sched) return;
+    clearInterval(sched.timer);
+    var g = sched.dest.bus, lp = sched.dest.lead;
+    try { g.gain.setTargetAtTime(0, AC.currentTime, 0.008); } catch (e) {}
+    setTimeout(function () { try { lp.disconnect(); g.disconnect(); } catch (e) {} }, 400);
+    sched = null;
+  }
+  function musicStart(L, t0, fromBeat) {
+    musicStop();
+    if (!AC || !RIG) return;
+    sched = { L: L, t0: t0, from: fromBeat, bar: Math.floor(fromBeat / 4), dest: makeBus(RIG), timer: 0 };
+    sched.timer = setInterval(musicPump, 40);
+    musicPump();
+  }
+  function musicPump() {
+    if (!sched || !AC) return;
+    var L = sched.L, spb = L.secPerBeat, now = AC.currentTime, horizon = now + 0.3;
+    while (sched.t0 + sched.bar * 4 * spb < horizon) {
+      if (!L.loop && sched.bar >= L.bars) { return; }
+      var evs = barEvents(L, sched.bar % L.bars);
+      for (var i = 0; i < evs.length; i++) {
+        var beat = sched.bar * 4 + evs[i].b;
+        if (beat < sched.from - 1e-6) continue;
+        var t = sched.t0 + beat * spb;
+        if (t < now - 0.02) continue;
+        playEv(RIG, sched.dest, evs[i], Math.max(t, now), L);
+      }
+      sched.bar++;
+    }
+  }
+  /* 離線把整首歌算出來量音量（自我驗證用：確認不是靜音、沒有破音） */
+  function renderLevel(i, rate) {
+    var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var L = ALL[i];
+    rate = rate || 22050;
+    var ctx = new OC(1, Math.ceil((L.duration + 0.6) * rate), rate);
+    var A = makeRig(ctx, ctx.destination), dest = makeBus(A), notes = 0;
+    for (var b = 0; b < L.bars; b++) {
+      var evs = barEvents(L, b);
+      for (var k = 0; k < evs.length; k++) { playEv(A, dest, evs[k], 0.05 + (b * 4 + evs[k].b) * L.secPerBeat, L); notes++; }
+    }
+    return ctx.startRendering().then(function (buf) {
+      var d = buf.getChannelData(0), peak = 0, sum = 0, win = Math.floor(rate), quiet = 0, wins = 0;
+      for (var s = 0; s < d.length; s++) { var a = Math.abs(d[s]); if (a > peak) peak = a; sum += d[s] * d[s]; }
+      for (var w = 0; w + win <= d.length; w += win) {
+        var ws = 0;
+        for (var q = w; q < w + win; q++) ws += d[q] * d[q];
+        wins++;
+        if (Math.sqrt(ws / win) < 0.01) quiet++;
+      }
+      return { level: i + 1, notes: notes, seconds: d.length / rate, peak: peak, rms: Math.sqrt(sum / d.length), quietSeconds: quiet, windows: wins };
+    });
+  }
+
+  /* 音效（全部即時合成） */
+  function sfx(name) {
+    if (!AC || !RIG || AC.state !== 'running') return;
+    var t = AC.currentTime + 0.005, d = RIG.comp, o;
+    if (name === 'click') tone(RIG, d, t, 700, 0.04, 'square', 0.05, 0.002, 0.02);
+    else if (name === 'jump') { o = tone(RIG, d, t, 420, 0.07, 'triangle', 0.07, 0.003, 0.04); o.frequency.exponentialRampToValueAtTime(700, t + 0.07); }
+    else if (name === 'flip') { o = tone(RIG, d, t, 300, 0.1, 'sine', 0.1, 0.003, 0.05); o.frequency.exponentialRampToValueAtTime(760, t + 0.1); }
+    else if (name === 'pad') { o = tone(RIG, d, t, 280, 0.2, 'triangle', 0.14, 0.004, 0.1); o.frequency.exponentialRampToValueAtTime(1100, t + 0.18); }
+    else if (name === 'ring') { tone(RIG, d, t, 1320, 0.12, 'sine', 0.1, 0.002, 0.05); tone(RIG, d, t + 0.05, 1760, 0.14, 'sine', 0.08, 0.002, 0.06); }
+    else if (name === 'portal') { noiseHit(RIG, d, t, 0.25, 0.08, 'bandpass', 900); o = tone(RIG, d, t, 200, 0.22, 'sawtooth', 0.04, 0.01, 0.1); o.frequency.exponentialRampToValueAtTime(900, t + 0.2); }
+    else if (name === 'crash') { noiseHit(RIG, d, t, 0.28, 0.3, 'lowpass', 1800); o = tone(RIG, d, t, 220, 0.25, 'sawtooth', 0.12, 0.002, 0.1); o.frequency.exponentialRampToValueAtTime(55, t + 0.24); }
+    else if (name === 'coin') { tone(RIG, d, t, 1568, 0.06, 'square', 0.05, 0.002, 0.03); tone(RIG, d, t + 0.07, 2093, 0.12, 'square', 0.05, 0.002, 0.05); }
+    else if (name === 'ok') { tone(RIG, d, t, 784, 0.09, 'triangle', 0.12, 0.003, 0.05); tone(RIG, d, t + 0.1, 1175, 0.16, 'triangle', 0.12, 0.003, 0.08); }
+    else if (name === 'flag') { tone(RIG, d, t, 880, 0.07, 'sine', 0.1, 0.002, 0.04); tone(RIG, d, t + 0.08, 1175, 0.1, 'sine', 0.1, 0.002, 0.05); }
+    else if (name === 'clear') { [523, 659, 784, 1047, 1319].forEach(function (hz, i) { tone(RIG, d, t + i * 0.09, hz, i === 4 ? 0.4 : 0.12, 'triangle', 0.13, 0.004, 0.1); }); }
+  }
+  function setMuted(m) {
+    muted = m;
+    $('muteBtn').classList.toggle('muted', m);
+    try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch (e) {}
+    if (RIG) RIG.master.gain.value = m ? 0 : CFG.VOL;
+  }
+
+  /* ---------- 版面：橫式；直拿時把 #app 轉 90 度 ---------- */
+  var app = $('app'), stage = $('stage'), cv = $('cv'), c = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1, ROT = false, B = 40, groundY = 0, SP = {}, stageBox = { left: 0, top: 0, w: 0 };
+  function layout() {
+    var sw = stage.clientWidth, sh = stage.clientHeight;
+    if (!sw || !sh) return;
+    var r = stage.getBoundingClientRect();
+    ROT = sh > sw;
+    W = ROT ? sh : sw; H = ROT ? sw : sh;
+    app.style.width = W + 'px'; app.style.height = H + 'px';
+    app.style.transform = ROT ? 'translateX(' + sw + 'px) rotate(90deg)' : '';
+    app.classList.toggle('rot', ROT);
+    stageBox = { left: r.left, top: r.top, w: sw };
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    var rows = CFG.TOP_H + CFG.GROUND_H, room = H - CFG.HUD_PX;
+    B = Math.min(room / rows, W / 19);
+    groundY = CFG.HUD_PX + CFG.TOP_H * B + (room - rows * B) / 2;
+    app.classList.toggle('narrow', W < 720);
+    makeSprites();
+  }
+  function pointOf(e) { return toLogical(e.clientX, e.clientY, ROT, stageBox.left, stageBox.top, stageBox.w); }
+
+  /* ---------- 畫圖：全部自己用 canvas 畫，平塗色＋深棕描邊 ---------- */
+  function sprite(wB, hB, fn) {
+    var s = B * DPR * 1.5, k = document.createElement('canvas');
+    k.width = Math.ceil(wB * s); k.height = Math.ceil(hB * s);
+    var g = k.getContext('2d');
+    g.scale(s, s); g.lineJoin = 'round'; g.lineCap = 'round';
+    fn(g);
+    return k;
+  }
+  function clockFace(g, x, y, r, angry) {
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = PATCH; g.fill();
+    g.lineWidth = r * 0.22; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - r * 0.62); g.moveTo(x, y); g.lineTo(x + r * 0.45, y + r * 0.2);
+    g.lineWidth = r * 0.2; g.stroke();
+    if (angry) {
+      g.beginPath(); g.moveTo(x - r * 0.75, y - r * 0.75); g.lineTo(x - r * 0.2, y - r * 0.45);
+      g.moveTo(x + r * 0.75, y - r * 0.75); g.lineTo(x + r * 0.2, y - r * 0.45); g.stroke();
+    }
+  }
+  /* 鬧鐘刺：尖尖的藍色鬧鐘，原點在底邊中央 */
+  function spikeArt(g) {
+    g.beginPath();
+    g.moveTo(-0.44, 0); g.quadraticCurveTo(-0.3, -0.3, -0.07, -0.93); g.quadraticCurveTo(0, -1.03, 0.07, -0.93);
+    g.quadraticCurveTo(0.3, -0.3, 0.44, 0); g.closePath();
+    g.fillStyle = BLUE; g.fill(); g.lineWidth = 0.065; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.moveTo(-0.2, -0.52); g.quadraticCurveTo(-0.1, -0.8, -0.03, -0.88); g.lineWidth = 0.05; g.strokeStyle = BLUE_L; g.stroke();
+    g.strokeStyle = INK;
+    clockFace(g, 0.02, -0.27, 0.17, false);
+  }
+  function mineArt(g) {
+    var i;
+    g.fillStyle = BLUE; g.strokeStyle = INK; g.lineWidth = 0.06;
+    for (i = 0; i < 8; i++) {
+      var a = i * 0.7854 + 0.3927;
+      g.beginPath();
+      g.moveTo(Math.cos(a - 0.3) * 0.34, Math.sin(a - 0.3) * 0.34);
+      g.lineTo(Math.cos(a) * 0.58, Math.sin(a) * 0.58);
+      g.lineTo(Math.cos(a + 0.3) * 0.34, Math.sin(a + 0.3) * 0.34);
+      g.closePath(); g.fill(); g.stroke();
+    }
+    g.beginPath(); g.arc(0, 0, 0.38, 0, 6.2832); g.fill(); g.stroke();
+    clockFace(g, 0, 0, 0.24, true);
+  }
+  function padArt(g) {
+    g.beginPath();
+    g.moveTo(-0.46, 0); g.quadraticCurveTo(-0.5, -0.3, -0.2, -0.3); g.lineTo(0.2, -0.3); g.quadraticCurveTo(0.5, -0.3, 0.46, 0); g.closePath();
+    g.fillStyle = YELLOW; g.fill(); g.lineWidth = 0.06; g.strokeStyle = INK; g.stroke();
+    g.setLineDash([0.07, 0.07]); g.lineWidth = 0.035;
+    g.beginPath(); g.moveTo(-0.32, -0.15); g.lineTo(0.32, -0.15); g.stroke(); g.setLineDash([]);
+  }
+  function ringArt(g) {
+    g.beginPath(); g.arc(0, 0, 0.42, 0, 6.2832); g.arc(0, 0, 0.2, 0, 6.2832, true);
+    g.fillStyle = YELLOW; g.fill('evenodd');
+    g.lineWidth = 0.06; g.strokeStyle = INK;
+    g.beginPath(); g.arc(0, 0, 0.42, 0, 6.2832); g.stroke();
+    g.beginPath(); g.arc(0, 0, 0.2, 0, 6.2832); g.stroke();
+  }
+  function makeSprites() {
+    SP.s = sprite(1.2, 1.2, function (g) { g.translate(0.6, 1.14); spikeArt(g); });
+    SP.c = sprite(1.2, 1.2, function (g) { g.translate(0.6, 0.06); g.scale(1, -1); spikeArt(g); });
+    SP.m = sprite(1.3, 1.3, function (g) { g.translate(0.65, 0.65); mineArt(g); });
+    SP.p = sprite(1.1, 0.45, function (g) { g.translate(0.55, 0.4); padArt(g); });
+    SP.o = sprite(1, 1, function (g) { g.translate(0.5, 0.5); ringArt(g); });
+  }
+
+  /* 棉被怪：麻糬形、針腳、呆毛、閉眼、腮紅、鼻涕泡。x,y＝中心，r＝半徑（像素） */
+  function drawMonster(g, x, y, r, rot, sx, sy, mood, bubble) {
+    g.save();
+    g.translate(x, y); g.scale(sx, sy); g.rotate(rot);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath();                                   // 呆毛
+    g.moveTo(-r * 0.05, -r * 0.92); g.quadraticCurveTo(-r * 0.05, -r * 1.42, r * 0.32, -r * 1.3);
+    g.lineWidth = r * 0.26; g.strokeStyle = INK; g.stroke();
+    g.lineWidth = r * 0.13; g.strokeStyle = PINK; g.stroke();
+    g.beginPath(); g.ellipse(0, 0, r, r * 0.94, 0, 0, 6.2832);
+    g.fillStyle = PINK; g.fill(); g.lineWidth = Math.max(2, r * 0.11); g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.ellipse(0, 0, r * 0.78, r * 0.72, 0, 0, 6.2832);  // 針腳
+    g.setLineDash([r * 0.2, r * 0.17]); g.lineWidth = Math.max(1.2, r * 0.07); g.strokeStyle = PINK_D; g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#F28BA1';                         // 腮紅
+    g.beginPath(); g.ellipse(-r * 0.5, r * 0.2, r * 0.17, r * 0.1, 0, 0, 6.2832); g.fill();
+    g.beginPath(); g.ellipse(r * 0.5, r * 0.2, r * 0.17, r * 0.1, 0, 0, 6.2832); g.fill();
+    g.strokeStyle = INK; g.lineWidth = Math.max(1.6, r * 0.1);
+    if (mood === 'happy') {                          // 笑眼
+      g.beginPath(); g.arc(-r * 0.3, -r * 0.02, r * 0.15, 3.4, 6.02); g.stroke();
+      g.beginPath(); g.arc(r * 0.3, -r * 0.02, r * 0.15, 3.4, 6.02); g.stroke();
+      g.beginPath(); g.arc(0, r * 0.2, r * 0.13, 0.2, 2.94); g.stroke();
+    } else if (mood === 'dead') {                    // 撞到：叉叉眼
+      g.beginPath();
+      g.moveTo(-r * 0.44, -r * 0.24); g.lineTo(-r * 0.18, r * 0.02); g.moveTo(-r * 0.18, -r * 0.24); g.lineTo(-r * 0.44, r * 0.02);
+      g.moveTo(r * 0.44, -r * 0.24); g.lineTo(r * 0.18, r * 0.02); g.moveTo(r * 0.18, -r * 0.24); g.lineTo(r * 0.44, r * 0.02); g.stroke();
+      g.beginPath(); g.arc(0, r * 0.42, r * 0.13, 3.5, 5.92); g.stroke();
+    } else {                                         // 不想起床的閉眼
+      g.beginPath(); g.arc(-r * 0.3, -r * 0.12, r * 0.15, 0.4, 2.74); g.stroke();
+      g.beginPath(); g.arc(r * 0.3, -r * 0.12, r * 0.15, 0.4, 2.74); g.stroke();
+      g.beginPath(); g.arc(r * 0.16, r * 0.32, r * (0.1 + 0.07 * bubble), 0, 6.2832);
+      g.fillStyle = '#CFE6F5'; g.fill(); g.lineWidth = Math.max(1.2, r * 0.07); g.stroke();
+    }
+    g.restore();
+  }
+  /* 飛行用的小枕頭（有翅膀） */
+  function drawPillow(g, x, y, r, tilt, flap) {
+    g.save(); g.translate(x, y); g.rotate(tilt);
+    g.lineJoin = 'round';
+    g.fillStyle = PATCH; g.strokeStyle = INK; g.lineWidth = Math.max(2, r * 0.1);
+    var wy = Math.sin(flap) * r * 0.25;
+    g.beginPath(); g.ellipse(-r * 1.25, r * 0.55 - wy, r * 0.5, r * 0.24, -0.5, 0, 6.2832); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(r * 1.25, r * 0.55 - wy, r * 0.5, r * 0.24, 0.5, 0, 6.2832); g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(-r * 1.1, r * 0.55); g.quadraticCurveTo(-r * 1.25, r * 1.25, -r * 0.7, r * 1.2); g.lineTo(r * 0.7, r * 1.2);
+    g.quadraticCurveTo(r * 1.25, r * 1.25, r * 1.1, r * 0.55); g.quadraticCurveTo(0, r * 0.85, -r * 1.1, r * 0.55); g.closePath();
+    g.fillStyle = BLUE_L; g.fill(); g.stroke();
+    g.setLineDash([r * 0.16, r * 0.14]); g.lineWidth = Math.max(1, r * 0.06);
+    g.beginPath(); g.moveTo(-r * 0.75, r * 1.02); g.lineTo(r * 0.75, r * 1.02); g.stroke(); g.setLineDash([]);
+    g.restore();
+  }
+  /* 魔王：追著你的大鬧鐘 */
+  function drawBoss(g, x, y, r, t, pulse, mad) {
+    g.save(); g.translate(x, y + Math.sin(t * 9) * r * 0.05); g.rotate(Math.sin(t * 22) * 0.05 * (0.4 + pulse));
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = Math.max(2.5, r * 0.07);
+    var leg = Math.sin(t * 16);
+    g.beginPath(); g.moveTo(-r * 0.45, r * 0.8); g.lineTo(-r * 0.6 + leg * r * 0.25, r * 1.22);
+    g.moveTo(r * 0.45, r * 0.8); g.lineTo(r * 0.6 - leg * r * 0.25, r * 1.22); g.stroke();
+    g.fillStyle = YELLOW;                              // 兩顆鈴
+    g.beginPath(); g.ellipse(-r * 0.62, -r * 0.88, r * 0.4, r * 0.28, -0.6, 0, 6.2832); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(r * 0.62, -r * 0.88, r * 0.4, r * 0.28, 0.6, 0, 6.2832); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, -r); g.lineTo(Math.sin(t * 40) * r * 0.3 * (0.3 + pulse), -r * 1.3); g.stroke();
+    g.beginPath(); g.arc(0, 0, r, 0, 6.2832); g.fillStyle = BOSS_C; g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, 0, r * 0.76, 0, 6.2832); g.fillStyle = PATCH; g.fill(); g.stroke();
+    g.beginPath();                                    // 指針
+    g.moveTo(0, 0); g.lineTo(Math.cos(t * 5) * r * 0.5, Math.sin(t * 5) * r * 0.5);
+    g.moveTo(0, 0); g.lineTo(Math.cos(t * 0.7 - 1) * r * 0.32, Math.sin(t * 0.7 - 1) * r * 0.32); g.stroke();
+    g.fillStyle = INK;                                // 兇眼睛
+    g.beginPath(); g.arc(-r * 0.3, -r * 0.12, r * 0.09, 0, 6.2832); g.arc(r * 0.3, -r * 0.12, r * 0.09, 0, 6.2832); g.fill();
+    g.beginPath(); g.moveTo(-r * 0.52, -r * 0.42); g.lineTo(-r * 0.14, -r * 0.26); g.moveTo(r * 0.52, -r * 0.42); g.lineTo(r * 0.14, -r * 0.26); g.stroke();
+    g.beginPath();
+    if (mad) g.arc(0, r * 0.52, r * 0.22, 3.5, 5.92); else g.arc(0, r * 0.3, r * 0.22, 0.4, 2.74);
+    g.stroke();
+    g.restore();
+  }
+  function rrect(g, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  function hash(n) { var x = Math.sin(n * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); }
+
+  /* ---------- 一次遊玩（run）與時鐘 ---------- */
+  var run = null, screen = 'start', practice = false, tutStep = 0;
+  var aOff = null, lastA = -1, lastAp = 0;
+  var fx = { parts: [], trail: [], ripples: [], shake: 0, flash: 0, flashCol: PATCH, sq: 1, rot: 0, flipA: 0, toastT: 0 };
+  var pointers = {}, keyDown = false, lastPoint = null;
+
+  function newRun(L, mode) {
+    run = { L: L, mode: mode, s: newState(L), phase: 'play', t0p: 0, t0a: 0, lat: 0, useAudio: false, q: [], held: false, down: false,
+      cps: [], script: null, si: 0, attempt: 1, deadAt: 0, doneAt: 0, chain: 0, tutDone: 0, loops: 0, bossSeen: false, lastPct: -1, log: [], restartMs: 0, startTick: 0, maxLag: 0 };
+    fx.parts.length = 0; fx.trail.length = 0;
+    return run;
+  }
+  /* 把「第 s.t 步」對到時鐘上：lead 秒之後開始走。音樂從同一個時間點、同一拍開始。 */
+  function anchor(lead) {
+    var L = run.L, off = run.s.t * L.secPerTick, p = nowS();
+    run.useAudio = false; run.lat = 0;
+    if (run.mode !== 'demo' && AC && AC.state === 'running') {
+      run.lat = latency();
+      run.t0a = AC.currentTime + lead - off;
+      run.useAudio = true; aOff = null; lastA = -1; lastAp = p;
+      musicStart(L, run.t0a, run.s.t / SUB);
+      run.t0p = p + lead + run.lat - off;
+    } else {
+      musicStop();
+      run.t0p = p + lead - off;
+    }
+  }
+  /* 現在是這一關的第幾秒。優先用音樂時鐘（用 performance.now 補間，避免音訊時鐘一格一格跳）。 */
+  function gameSec() {
+    var p = nowS();
+    if (run.useAudio && AC && AC.state === 'running') {
+      var a = AC.currentTime;
+      if (a !== lastA) { lastA = a; lastAp = p; }
+      else if (p - lastAp > 0.25) { run.useAudio = false; musicStop(); return p - run.t0p; }   // 音訊時鐘卡住了，改用系統時鐘
+      var raw = a - p;
+      if (aOff === null || Math.abs(raw - aOff) > 0.05) aOff = raw; else aOff += (raw - aOff) * 0.03;
+      var ta = p + aOff - run.t0a - run.lat;
+      run.t0p = p - ta;
+      return ta;
+    }
+    return p - run.t0p;
+  }
+  /* 聲音比遊戲晚醒（第一次觸控）：把正在跑的這一局接到音樂時鐘上，音樂從現在這一拍接著放 */
+  function attachAudio() {
+    if (!run || run.mode === 'demo' || run.phase !== 'play' || run.useAudio || !AC || AC.state !== 'running') return;
+    var p = nowS(), gs = p - run.t0p;
+    run.lat = latency();
+    run.t0a = AC.currentTime - run.lat - gs;
+    run.useAudio = true; aOff = null; lastA = -1; lastAp = p;
+    musicStart(run.L, run.t0a, Math.max(0, (gs + 0.06) / run.L.secPerBeat));
+  }
+  function beginRun(fromState) {
+    run.s = fromState ? cloneState(fromState) : newState(run.L);
+    run.phase = 'play'; run.q.length = 0; run.si = 0; run.chain = 0; run.held = false; run.startTick = run.s.t;
+    if (run.script) { while (run.si < run.script.length && run.script[run.si][0] < run.s.t) { run.held = !!run.script[run.si][1]; run.si++; } }
+    else if (run.down) run.q.push([run.s.t, 1]);
+    fx.trail.length = 0; fx.sq = 1;
+    anchor(CFG.LEAD_S);
+    if (run.deadAt) run.restartMs = Math.round((nowS() + CFG.LEAD_S - run.deadAt) * 1000);
+  }
+  function pressInput(down, e) {
+    if (!run || run.mode === 'demo' || run.script) return;
+    run.down = down;
+    if (run.phase !== 'play') return;
+    var age = e && e.timeStamp ? (performance.now() - e.timeStamp) / 1000 : 0;     // 事件發生到現在過了多久（主執行緒忙的時候才會大）
+    if (!(age > 0 && age < 0.1)) age = 0;
+    var tick = Math.max(run.s.t, secToTick(run.L, Math.max(0, gameSec() - age)));
+    if (run.q.length && tick <= run.q[run.q.length - 1][0]) tick = run.q[run.q.length - 1][0] + 1;   // 再短的點擊也至少算一步
+    run.q.push([tick, down ? 1 : 0]);
+  }
+  function demoHold(L, s) {
+    var x = xOfTick(s.t), near = L.cells[Math.floor(x + 2)] || [];
+    for (var i = 0; i < near.length; i++) if (near[i].k === 'h' && near[i].cx > x + 1.5 && near[i].cx < x + 2.3) return true;
+    return false;
+  }
+  function advance() {
+    if (!run || run.phase !== 'play') return;
+    var L = run.L, s = run.s, target = secToTick(L, gameSec());
+    if (target - s.t > SUB * 6 && run.mode !== 'demo') { pauseGame(); return; }    // 分頁卡太久：直接暫停
+    while (s.t < target && !s.dead && !s.done) {
+      while (run.q.length && run.q[0][0] <= s.t) { var e = run.q.shift(); run.held = !!e[1]; run.log.push([s.t, e[1]]); if (!e[1]) run.chain = 0; }
+      if (run.script) while (run.si < run.script.length && run.script[run.si][0] <= s.t) { run.held = !!run.script[run.si][1]; run.si++; }
+      if (run.mode === 'demo') run.held = demoHold(L, s);
+      step(L, s, run.held);
+      if (s.ev) onEvents(s.ev);
+      if (L.loop && s.t >= L.lenTicks) {            // 循環段：接回開頭（音樂排程器自己會接）
+        s.t -= L.lenTicks; s.ring = -1; s.pad = -1;
+        run.t0p += L.duration; run.t0a += L.duration; run.loops++;
+        target -= L.lenTicks; fx.trail.length = 0;
+        for (var i = 0; i < run.q.length; i++) run.q[i][0] -= L.lenTicks;
+      }
+    }
+  }
+
+  /* ---------- 事件 → 回饋 ---------- */
+  var CRASH = ['撞到了啦。重來。', '鬧鐘一分，你零分。', '手指還沒醒喔？', '跟拍子，不是跟感覺。', '我會痛的耶。', '再一次，這次認真點。', '剛剛那下是在按什麼。', '沒關係，反正痛的是我。'];
+  var CRASH_EARLY = ['才剛出門就撞。', '開頭就撞，厲害。'];
+  var CRASH_LATE = ['都快到了你給我撞這個！', '差一點點。氣死。', '被窩就在前面欸！'];
+  var CLEAR = ['過了。我可以回去睡了吧。', '居然過了，鬧鐘哭哭。', '算你厲害，被窩我先躺。'];
+  var FORM_HINT = ['回到地上滾：點一下跳', '飛行：按住往上飄，放開往下掉', '反重力：點一下翻到天花板'];
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function toast(text, sec) {
+    var el = $('toast');
+    el.textContent = text; el.classList.add('show');
+    fx.toastT = nowS() + (sec || 1.3);
+  }
+  function burst(x, y, n, col, speed) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.2832, v = speed * (0.4 + Math.random() * 0.8);
+      fx.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + speed * 0.4, life: 0, max: 0.35 + Math.random() * 0.3, r: 0.08 + Math.random() * 0.12, col: col });
+    }
+  }
+  function onEvents(ev) {
+    var s = run.s, x = xOfTick(s.t), demo = run.mode === 'demo';
+    if (ev & EV.JUMP) { fx.sq = 1.22; if (!demo) sfx('jump'); run.chain++; if (run.mode === 'tut') tutCheck('jump'); }
+    if (ev & EV.FLIP) { fx.sq = 1.25; if (!demo) sfx('flip'); }
+    if (ev & EV.LAND) {
+      fx.sq = 0.7;
+      for (var i = 0; i < 4; i++) fx.parts.push({ x: x - 0.2 + Math.random() * 0.4, y: s.g > 0 ? s.y : s.y + CFG.P, vx: (i % 2 ? 1 : -1) * (1 + Math.random() * 2), vy: s.g * (1 + Math.random() * 1.5), life: 0, max: 0.3, r: 0.1, col: '#E3CDB0' });
+    }
+    if (ev & EV.PAD) { fx.sq = 1.35; burst(x, s.y, 8, YELLOW, 5); if (!demo) sfx('pad'); if (run.mode === 'tut') tutCheck('pad'); }
+    if (ev & EV.RING) { fx.sq = 1.25; burst(x, s.y + 0.45, 8, YELLOW, 4); if (!demo) sfx('ring'); }
+    if (ev & EV.PORTAL) { fx.flash = 0.5; fx.flashCol = FORM_COL[s.form]; if (!demo) { sfx('portal'); toast(FORM_HINT[s.form], 1.8); } }
+    if (ev & EV.DIE) onDeath();
+    if (ev & EV.DONE) onClear();
+  }
+  function onDeath() {
+    var s = run.s, L = run.L, x = xOfTick(s.t);
+    run.phase = 'dead'; run.deadAt = nowS();
+    burst(x, s.y + 0.45, 16, PINK, 7); burst(x, s.y + 0.45, 8, PATCH, 5);
+    fx.shake = 1; fx.flash = 0.55; fx.flashCol = PATCH;
+    if (run.mode === 'demo') return;
+    musicStop(); sfx('crash');
+    if (navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+    var pct = progressOf(L, s);
+    if (run.mode === 'normal') {
+      var res = applyResult(save, L.index, pct, false, false);
+      save.att[L.index]++; save.jumps += s.jumps; s.jumps = 0; storeSave();
+      toast(res.newBest && pct >= 5 ? '新紀錄 ' + pct + '%。勉強誇你一下。' : pct < 6 ? pick(CRASH_EARLY) : pct >= 80 ? pick(CRASH_LATE) : pick(CRASH), 1.4);
+      run.attempt++;
+    } else if (run.mode === 'practice') {
+      toast(run.cps.length ? '回存檔點。' : pick(CRASH), 1.1);
+      run.attempt++;
+    } else if (run.mode === 'tut') toast('撞到了，再來。', 1.1);
+  }
+  function onClear() {
+    var L = run.L;
+    run.phase = 'clear'; run.doneAt = nowS();
+    burst(L.endX + 1, 1, 22, YELLOW, 7); burst(L.endX + 1, 1, 14, PINK, 6);
+    if (run.mode === 'demo') return;
+    sfx('clear');
+    var prac = run.mode === 'practice';
+    var res = applyResult(save, L.index, 100, true, prac);
+    if (!prac) { save.att[L.index]++; save.jumps += run.s.jumps; }
+    save.last = Math.min(CFG.LEVELS - 1, topUnlocked(save));
+    storeSave();
+    run.result = res;
+    setTimeout(function () { if (run && run.phase === 'clear' && run.L === L) showClear(res, prac); }, 1100);
+  }
+  /* 教學：等玩家真的做了那個動作才往下 */
+  var TUT_TEXT = ['點一下螢幕，我就會跳。跳過那根鬧鐘刺。', '按住不放，我會一下一下連續跳。連跳三下看看。', '黃色墊子會把我彈很高，滾過去就好，不用按。'];
+  var TUT_OK = ['會跳了嘛。', '對，就是按著不放。', '彈得好高。'];
+  function tutCheck(what) {
+    if (run.tutDone) return;
+    var ok = (tutStep === 0 && what === 'jump') || (tutStep === 1 && what === 'jump' && run.chain >= 3) || (tutStep === 2 && what === 'pad');
+    if (!ok) return;
+    run.tutDone = nowS();
+    sfx('ok'); toast(TUT_OK[tutStep], 1.2);
+  }
+  function tutNext() {
+    if (tutStep >= 2) {
+      save.tut = true; storeSave();
+      run.phase = 'pause'; musicStop();
+      hideAll(); $('tutEnd').hidden = false;
+      return;
+    }
+    startTutorial(tutStep + 1);
+  }
+
+  /* ---------- 畫面切換 ---------- */
+  function hideAll() {
+    ['start', 'levels', 'pause', 'clear', 'tutEnd', 'hud', 'pracBtns', 'tutCard', 'resumeCount'].forEach(function (id) { $(id).hidden = true; });
+    $('toast').classList.remove('show');
+    app.classList.remove('tut');
+  }
+  function showStart() {
+    screen = 'start'; musicStop(); hideAll();
+    var returning = save.tut || save.total > 0 || save.att[0] > 0;
+    var stars = save.star.reduce(function (a, b) { return a + b; }, 0);
+    $('btnMain').textContent = returning ? '繼續玩' : '新手教學';
+    $('btnB').textContent = returning ? '選關卡' : '直接開始玩';
+    $('btnC').hidden = !returning;
+    $('startLead').textContent = returning ? '又來了喔。第 ' + (save.last + 1) + ' 首還在等你撞。' : '我自己會往前滾，你只要跟著拍子點。撞到鬧鐘算你的。';
+    var st = $('startStats');
+    st.hidden = !returning;
+    st.innerHTML = '<span class="tag">通關 ' + stars + '／' + CFG.LEVELS + '</span><span class="tag">累積 ' + save.total + ' 分</span>';
+    $('start').hidden = false;
+    newRun(DEMO, 'demo'); beginRun(null);
+  }
+  function showLevels() {
+    screen = 'levels'; musicStop(); hideAll();
+    if (!run || run.mode !== 'demo') { newRun(DEMO, 'demo'); beginRun(null); }
+    $('modeNormal').classList.toggle('on', !practice);
+    $('modePrac').classList.toggle('on', practice);
+    var html = '';
+    for (var i = 0; i < ALL.length; i++) {
+      var L = ALL[i], open = isUnlocked(save, i), best = save.best[i];
+      var badge = save.star[i] ? '<span>通關</span>' : save.prac[i] ? '<span class="p">練習過</span>' : '';
+      var forms = '<b>滾</b>' + (L.forms[1] ? '<b class="fly">飛</b>' : '') + (L.forms[2] ? '<b class="flip">反</b>' : '');
+      html += '<button class="lv' + (open ? '' : ' lock') + '" data-i="' + i + '">' +
+        '<div class="n">' + (i < 9 ? '0' : '') + (i + 1) + badge + '</div>' +
+        '<div class="t">' + L.song.name + '</div>' +
+        '<div class="f">' + forms + '<span class="bpm">' + L.bpm + ' 拍</span></div>' +
+        (open ? '<div class="pc"><div class="bar"><u style="width:' + best + '%"></u></div>' + best + '%</div>' : '<div class="f">先過第 ' + i + ' 首</div>') +
+        '</button>';
+    }
+    $('lvGrid').innerHTML = html;
+    $('levels').hidden = false;
+  }
+  function startLevel(i, prac) {
+    screen = 'play'; practice = !!prac; hideAll();
+    audioWake();
+    newRun(ALL[i], prac ? 'practice' : 'normal');
+    run.attempt = prac ? 1 : save.att[i] + 1;
+    save.last = i; storeSave();
+    $('hud').hidden = false; $('pracBtns').hidden = !prac;
+    $('progBest').style.left = save.best[i] + '%';
+    $('progBest').hidden = prac || save.best[i] <= 0 || save.best[i] >= 100;
+    pointers = {}; run.down = false;
+    beginRun(null);
+    if (prac) toast('練習模式：隨時按「＋ 存檔點」', 2.2);
+    else if (i === 2 && !save.star[2]) toast('黃色圈圈：在空中碰到時再點一下', 2.4);
+    else if (run.attempt === 1) toast('第 ' + (i + 1) + ' 首：' + ALL[i].song.name, 1.8);
+  }
+  function startTutorial(stepIdx) {
+    screen = 'tut'; tutStep = stepIdx; hideAll();
+    audioWake();
+    newRun(TUTS[stepIdx], 'tut');
+    $('tutCard').hidden = false; app.classList.add('tut');
+    $('tutText').innerHTML = '<em>' + (stepIdx + 1) + '／3</em>' + TUT_TEXT[stepIdx];
+    pointers = {}; run.down = false;
+    beginRun(null);
+  }
+  function pauseGame() {
+    if (!run || run.mode === 'demo' || (run.phase !== 'play' && run.phase !== 'dead')) return;
+    if (run.phase === 'dead') { run.s = run.cps.length ? cloneState(run.cps[run.cps.length - 1]) : newState(run.L); }
+    run.phase = 'pause'; musicStop();
+    if (run.mode === 'tut') return;                 // 教學沒有暫停選單，回來時直接接著跑
+    $('pauseSub').textContent = '第 ' + (run.L.index + 1) + ' 首「' + run.L.song.name + '」　' + (run.mode === 'practice' ? '練習模式' : '最佳 ' + save.best[run.L.index] + '%');
+    $('btnMode').textContent = run.mode === 'practice' ? '改成正式模式' : '改成練習模式';
+    $('pause').hidden = false;
+  }
+  function resumeGame() {
+    if (!run || run.phase !== 'pause') return;
+    $('pause').hidden = true;
+    audioWake();
+    run.phase = 'play'; run.q.length = 0; run.held = false; run.down = false; pointers = {};
+    if (run.script) { run.si = 0; while (run.si < run.script.length && run.script[run.si][0] < run.s.t) { run.held = !!run.script[run.si][1]; run.si++; } }
+    anchor(CFG.RESUME_S);
+    $('resumeCount').hidden = false;
+  }
+  function showClear(res, prac) {
+    var i = run.L.index, last = i >= CFG.LEVELS - 1;
+    $('clearTitle').textContent = prac ? '練習跑完了' : '第 ' + (i + 1) + ' 首通關';
+    $('clearLine').textContent = prac ? '存檔點不算數喔。正式來一次，我才認。' : last ? '十首全破。你是都不用睡覺嗎。' : pick(CLEAR);
+    $('stAtt').textContent = run.attempt;
+    $('stGain').textContent = '+' + res.gain;
+    $('stTotal').textContent = save.total;
+    $('btnNext').textContent = prac ? '正式挑戰這首' : last ? '回選關' : '下一首';
+    $('hud').hidden = true; $('pracBtns').hidden = true;
+    $('clear').hidden = false;
+    if (res.gain > 0) sfx('coin');
+  }
+
+  /* ---------- 每一格畫面 ---------- */
+  var camX = 0, lastFrame = 0, frameN = 0;
+  function X(wx) { return (wx - camX) * B + W * (run.mode === 'demo' ? 0.15 : CFG.PLAYER_SX); }
+  function Y(wy) { return groundY - wy * B; }
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!run || !W) return;
+    var p = nowS(), dt = Math.min(0.05, p - lastFrame || 0.016);
+    lastFrame = p; frameN++;
+    advance();
+    if (run.phase === 'play' && run.s.t > run.startTick + 50) { var lag = gameSec() - run.s.t * run.L.secPerTick; if (lag > run.maxLag) run.maxLag = lag; }
+    if (run.phase === 'dead' && p - run.deadAt >= CFG.RESTART_MS / 1000) {
+      beginRun(run.mode === 'practice' && run.cps.length ? run.cps[run.cps.length - 1] : null);
+    }
+    if (run.mode === 'tut' && run.tutDone && p - run.tutDone > 1.1 && run.phase !== 'pause') tutNext();
+    if (fx.toastT && p > fx.toastT) { fx.toastT = 0; $('toast').classList.remove('show'); }
+    updateFx(dt);
+    if (screen !== 'levels') draw(p);
+    updateHud();
+  }
+  function updateFx(dt) {
+    var i, q;
+    for (i = fx.parts.length - 1; i >= 0; i--) {
+      q = fx.parts[i]; q.life += dt;
+      if (q.life >= q.max) { fx.parts.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy -= 14 * dt;
+    }
+    for (i = fx.ripples.length - 1; i >= 0; i--) { fx.ripples[i].t += dt; if (fx.ripples[i].t > 0.35) fx.ripples.splice(i, 1); }
+    fx.sq += (1 - fx.sq) * Math.min(1, dt * 14);
+    fx.shake = Math.max(0, fx.shake - dt * 4);
+    fx.flash = Math.max(0, fx.flash - dt * 2.2);
+    var s = run.s;
+    fx.flipA += ((s.g < 0 ? Math.PI : 0) - fx.flipA) * Math.min(1, dt * 16);
+  }
+  function updateHud() {
+    if (screen !== 'play' || $('hud').hidden) return;
+    var pct = progressOf(run.L, run.s);
+    $('progFill').style.transform = 'scaleX(' + Math.min(1, xOfTick(run.s.t) / run.L.endX).toFixed(4) + ')';
+    if (pct !== run.lastPct) { run.lastPct = pct; $('pct').textContent = pct + '%'; }
+    var att = '第 ' + run.attempt + ' 次';
+    if ($('attTag').textContent !== att) $('attTag').textContent = att;
+    if (!$('resumeCount').hidden && gameSec() >= run.s.t * run.L.secPerTick) $('resumeCount').hidden = true;
+  }
+
+  function draw(p) {
+    var L = run.L, s = run.s, demo = run.mode === 'demo';
+    var gs = run.phase === 'play' ? Math.max(gameSec(), 0) : s.t * L.secPerTick;
+    var px = run.phase === 'play' ? Math.min(Math.max(gs / L.secPerBeat * CFG.BPB, xOfTick(s.t) - 0.05), xOfTick(s.t) + 0.05) : xOfTick(s.t);
+    if (px < xOfTick(run.s.t) && run.phase !== 'play') px = xOfTick(s.t);
+    var beat = px / CFG.BPB, bfrac = beat - Math.floor(beat), pulse = Math.exp(-bfrac * 5);
+    var inBoss = px >= L.bossX - 2 && px < L.bossEndX + 8;
+    camX = run.phase === 'clear' ? Math.min(px, L.endX + 1.5) : px;
+    var bgX = camX + run.loops * L.len;
+    var tint = L.index >= 0 ? TINTS[L.index] : TINTS[0];
+    var i, o, sx;
+
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    c.fillStyle = CLOTH; c.fillRect(0, 0, W, H);
+    c.save();
+    var zoom = (demo ? 1.4 : 1) * (1 + (inBoss ? 0.012 : 0.006) * pulse);   // 跟著拍子微微脹一下
+    c.translate(0, H); c.scale(zoom, zoom); c.translate(0, -H);
+    if (fx.shake > 0) c.translate((Math.random() - 0.5) * 10 * fx.shake, (Math.random() - 0.5) * 8 * fx.shake);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+
+    /* 布料底紋（最慢的視差） */
+    c.strokeStyle = 'rgba(90,58,46,.05)'; c.lineWidth = 1.5;
+    var gap = 34, shift = (bgX * B * 0.12) % gap;
+    c.beginPath();
+    for (i = -H; i < W + H + gap; i += gap) { c.moveTo(i - shift, 0); c.lineTo(i - shift + H, H); c.moveTo(i - shift, 0); c.lineTo(i - shift - H, H); }
+    c.stroke();
+    /* 遠景：一顆顆枕頭山 */
+    var par = 0.25, span = 5.2, first = Math.floor((bgX * par - 6) / span);
+    c.fillStyle = inBoss ? '#F3D3CB' : tint;
+    for (i = first; i < first + Math.ceil(W / B / span) + 4; i++) {
+      var hx = (i * span - bgX * par) * B + W * 0.2, hh = (2 + hash(i) * 2.4) * B * (1 + 0.04 * pulse), hw = (2.6 + hash(i + 50) * 1.4) * B;
+      c.beginPath(); c.ellipse(hx, groundY, hw, hh, 0, Math.PI, 0); c.fill();
+    }
+    /* 中景：床柱（頂端一顆圓球） */
+    par = 0.5; span = 7.5;
+    first = Math.floor((bgX * par - 4) / span);
+    c.fillStyle = 'rgba(90,58,46,.07)';
+    for (i = first; i < first + Math.ceil(W / B / span) + 3; i++) {
+      var bx2 = (i * span - bgX * par) * B + W * 0.2, bh2 = (1.6 + hash(i + 9) * 1.8) * B;
+      rrect(c, bx2 - B * 0.22, groundY - bh2, B * 0.44, bh2 + B, B * 0.2); c.fill();
+      c.beginPath(); c.arc(bx2, groundY - bh2 - B * 0.2, B * 0.36, 0, 6.2832); c.fill();
+    }
+
+    var x0 = camX - (W * 0.3) / B - 2, x1 = camX + W / B + 2;
+    /* 天花板（飛行段、反重力段） */
+    var bar0 = Math.max(0, Math.floor(x0 / CFG.BAR)), bar1 = Math.min(L.bars - 1, Math.floor(x1 / CFG.BAR));
+    for (i = bar0; i <= bar1; i++) {
+      var cy = ceilOfForm(L.barForm[i]);
+      if (!isFinite(cy)) continue;
+      var cxa = X(i * CFG.BAR), cw = CFG.BAR * B + 1;
+      c.fillStyle = GROUND; c.fillRect(cxa, -B * 3, cw, Y(cy) + B * 3);
+      c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(cxa, Y(cy)); c.lineTo(cxa + cw, Y(cy)); c.stroke();
+      c.setLineDash([7, 6]); c.lineWidth = 1.5; c.strokeStyle = SOFT; c.beginPath(); c.moveTo(cxa, Y(cy) - 7); c.lineTo(cxa + cw, Y(cy) - 7); c.stroke(); c.setLineDash([]);
+      if (i === 0 || L.barForm[i - 1] !== L.barForm[i]) { c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(cxa, Y(cy)); c.lineTo(cxa, -B * 3); c.stroke(); }
+      if (i === L.bars - 1 || L.barForm[i + 1] !== L.barForm[i]) { c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(cxa + cw, Y(cy)); c.lineTo(cxa + cw, -B * 3); c.stroke(); }
+    }
+    /* 地板：一條床墊，拍點上有小記號 */
+    c.fillStyle = GROUND; c.fillRect(-W, groundY, W * 3, H - groundY + B * 4);
+    c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(-W, groundY); c.lineTo(W * 2, groundY); c.stroke();
+    c.setLineDash([7, 6]); c.lineWidth = 1.5; c.strokeStyle = SOFT; c.lineDashOffset = (camX * B) % 13;
+    c.beginPath(); c.moveTo(-W, groundY + 8); c.lineTo(W * 2, groundY + 8); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+    c.fillStyle = 'rgba(90,58,46,.22)';
+    for (i = Math.floor(x0 / 4) * 4; i < x1; i += 4) {
+      var big = i % 16 === 0, near = Math.abs(i - px) < 0.6 ? pulse : 0;
+      c.beginPath(); c.arc(X(i), groundY + 20 + (big ? 2 : 0), (big ? 4.5 : 3) + near * 3, 0, 6.2832); c.fill();
+    }
+    /* 形態門 */
+    for (i = 0; i < L.portals.length; i++) {
+      var po = L.portals[i];
+      if (po.x < x0 - 2 || po.x > x1 + 2) continue;
+      var pxs = X(po.x), ph = Math.min(4.6, ceilOfForm(po.form), ceilOfForm(L.barForm[Math.floor(po.x / CFG.BAR) - 1])) * B;
+      c.lineWidth = B * 0.34; c.strokeStyle = INK;
+      c.beginPath(); c.ellipse(pxs, groundY - ph / 2, B * 0.62, ph / 2 - B * 0.2, 0, 0, 6.2832); c.stroke();
+      c.lineWidth = B * 0.34 - 5; c.strokeStyle = FORM_COL[po.form]; c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = PATCH; c.setLineDash([5, 5]); c.stroke(); c.setLineDash([]);
+    }
+    /* 終點的被窩 */
+    if (isFinite(L.endX) && L.endX < x1 + 6) drawBed(X(L.endX + 0.2), groundY, B, run.phase === 'clear');
+
+    /* 關卡物件 */
+    var seen = frameN, c0 = Math.max(0, Math.floor(x0)), c1 = Math.min(L.cells.length - 1, Math.ceil(x1));
+    for (var cell = c0; cell <= c1; cell += 2) {
+      var list = L.cells[cell];
+      for (i = 0; i < list.length; i++) {
+        o = list[i];
+        if (o.seen === seen) continue;
+        o.seen = seen;
+        if (o.k === 'b') drawBlock(o);
+        else if (o.k === 'h') {
+          var pop = 1;
+          if (o.boss && !demo) pop = Math.max(0, Math.min(1, (13.2 - (o.cx - px)) / 1.2));     // 魔王段：鬧鐘是現丟的
+          if (pop <= 0) continue;
+          drawHazard(o, pop);
+        } else if (o.k === 'p') {
+          c.drawImage(SP.p, X(o.x) - 0.55 * B, Y(o.y) - 0.4 * B, 1.1 * B, 0.45 * B);
+          c.strokeStyle = 'rgba(246,206,107,' + (0.45 + 0.5 * pulse) + ')'; c.lineWidth = 3;
+          c.beginPath(); c.moveTo(X(o.x) - 7, Y(o.y) - B * 0.55 - pulse * 4); c.lineTo(X(o.x), Y(o.y) - B * 0.55 - 7 - pulse * 4); c.lineTo(X(o.x) + 7, Y(o.y) - B * 0.55 - pulse * 4); c.stroke();
+        } else if (o.k === 'o') {
+          var used = s.ring === o.id, rs = (used ? 1.3 : 1 + 0.1 * pulse) * B;
+          c.globalAlpha = used ? 0.35 : 1;
+          c.drawImage(SP.o, X(o.x) - rs / 2, Y(o.y) - rs / 2, rs, rs);
+          c.globalAlpha = 1;
+        }
+      }
+    }
+    /* 練習模式的存檔點小旗子 */
+    for (i = 0; i < run.cps.length; i++) {
+      var cp = run.cps[i], fxp = X(xOfTick(cp.t)), fyp = Y(cp.y);
+      c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(fxp, fyp); c.lineTo(fxp, fyp - B * 1.1); c.stroke();
+      c.fillStyle = i === run.cps.length - 1 ? YELLOW : PATCH;
+      c.beginPath(); c.moveTo(fxp, fyp - B * 1.1); c.lineTo(fxp + B * 0.55, fyp - B * 0.88); c.lineTo(fxp, fyp - B * 0.66); c.closePath(); c.fill(); c.stroke();
+    }
+    /* 魔王大鬧鐘 */
+    if (isFinite(L.bossX) && px > L.bossX - 6) {
+      var into = Math.min(1, (px - (L.bossX - 6)) / 6), out = Math.max(0, (px - L.bossEndX) / 10);
+      var bossWx = px - 5.4 - (1 - into) * 6 - out * 10 + Math.sin(p * 2.2) * 0.25 + (run.phase === 'dead' ? Math.min(2.5, (p - run.deadAt) * 9) : 0);
+      var bossY = s.form === ROLL ? 1.7 : 1.7 + s.y * 0.55;
+      if (run.phase !== 'clear') drawBoss(c, X(bossWx), Y(bossY), B * 1.55, p, pulse, run.phase !== 'dead');
+    }
+    /* 拖尾 */
+    var cyW = s.y + CFG.P / 2, pr = B * 0.47;
+    if (run.phase === 'play' && frameN % 2 === 0) { fx.trail.push({ x: px, y: cyW }); if (fx.trail.length > 9) fx.trail.shift(); }
+    for (i = 0; i < fx.trail.length; i++) {
+      var tr = fx.trail[i], k = (i + 1) / (fx.trail.length + 1);
+      c.globalAlpha = 0.1 + 0.3 * k; c.fillStyle = FORM_COL[s.form] === PINK_D ? PINK : FORM_COL[s.form];
+      c.beginPath(); c.arc(X(tr.x), Y(tr.y), pr * (0.3 + 0.55 * k), 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+    /* 主角 */
+    if (run.phase !== 'dead') {
+      var mx = X(px), my = Y(cyW), sq = fx.sq, bubble = 0.5 + 0.5 * pulse;
+      if (run.phase === 'clear') {
+        var kk = Math.min(1, (p - run.doneAt) / 0.45);
+        mx = X(L.endX + 0.2 + kk * 1.6); my = groundY - B * (0.95 + Math.sin(kk * 3.1416) * 1.6);
+        drawMonster(c, mx, my, pr * 1.05, -0.25 * (1 - kk), 1, 1, kk >= 1 ? 'sleep' : 'happy', 0.5 + 0.5 * Math.sin(p * 3));
+      } else if (s.form === FLY) {
+        var tilt = -Math.atan2(s.vy, CFG.BPB) * 0.55;
+        drawPillow(c, mx, my, pr, tilt, p * 18);
+        drawMonster(c, mx, my, pr, tilt, 1, 1, 'sleep', bubble);
+      } else if (s.form === FLIP) {
+        c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.arc(mx, my, pr * 1.28, 0, 6.2832); c.stroke();
+        c.strokeStyle = LAV; c.lineWidth = 2.6; c.stroke();
+        drawMonster(c, mx, my, pr * 0.92, fx.flipA, 1 / Math.sqrt(sq), sq, 'sleep', bubble);
+      } else {
+        var stretchY = sq, stretchX = 1 / Math.sqrt(sq);
+        drawMonster(c, mx, my + (1 - stretchY) * pr * s.g, pr, (px + run.loops * L.len) * 0.95, stretchX, stretchY, 'sleep', bubble);
+      }
+    }
+    else {                                           // 撞到的那一瞬間：叉叉眼往後彈飛
+      var dk = Math.min(1, (p - run.deadAt) / (CFG.RESTART_MS / 1000));
+      c.globalAlpha = 1 - dk * 0.7;
+      drawMonster(c, X(px - dk * 1.4), Y(cyW + s.g * Math.sin(dk * 2.6) * 1.5), pr * (1 + 0.15 * dk), -dk * 2.4, 1, 1, 'dead', 0);
+      c.globalAlpha = 1;
+    }
+    /* 粒子 */
+    for (i = 0; i < fx.parts.length; i++) {
+      var q = fx.parts[i];
+      c.globalAlpha = 1 - q.life / q.max; c.fillStyle = q.col;
+      c.beginPath(); c.arc(X(q.x), Y(q.y), q.r * B, 0, 6.2832); c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke();
+    }
+    c.globalAlpha = 1;
+    c.restore();
+
+    /* 魔王段：上下兩條警報色帶跟著拍子閃 */
+    if (inBoss && !demo && px < L.bossEndX) {
+      c.fillStyle = 'rgba(238,138,107,' + (0.1 + 0.22 * pulse) + ')';
+      c.fillRect(0, H - 7, W, 7); c.fillRect(0, 0, W, 5);
+    }
+    if (fx.flash > 0) { c.globalAlpha = fx.flash * 0.6; c.fillStyle = fx.flashCol; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+    for (i = 0; i < fx.ripples.length; i++) {
+      var rp = fx.ripples[i], rk = rp.t / 0.35;
+      c.globalAlpha = 0.5 * (1 - rk); c.strokeStyle = INK; c.lineWidth = 2.5;
+      c.beginPath(); c.arc(rp.x, rp.y, 10 + rk * 26, 0, 6.2832); c.stroke();
+    }
+    c.globalAlpha = 1;
+    if (isFinite(L.bossX) && !run.bossSeen && px >= L.bossX - 4 && run.mode !== 'demo' && run.phase === 'play') { run.bossSeen = true; toast('魔王段！大鬧鐘追來了', 1.6); }
+    if (px < L.bossX - 8) run.bossSeen = false;
+  }
+  function drawBlock(o) {
+    var x = X(o.x0), y = Y(o.y1), w = (o.x1 - o.x0) * B, h = (o.y1 - o.y0) * B + (o.y0 === 0 ? 2 : 0);
+    rrect(c, x, y, w, h, 7); c.fillStyle = PATCH; c.fill();
+    c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke();
+    c.setLineDash([6, 5]); c.lineWidth = 1.5; c.strokeStyle = PINK_D;
+    rrect(c, x + 6, y + 6, w - 12, h - 12, 4); c.stroke(); c.setLineDash([]);
+  }
+  function drawHazard(o, pop) {
+    var x = X(o.cx), a = o.art, y, top;
+    if (a === 's' || a === 'c') {
+      y = Y(o.base);
+      var sz = 1.2 * B * pop;
+      if (a === 's') c.drawImage(SP.s, x - sz / 2, y - 1.14 * B * pop, sz, sz);
+      else c.drawImage(SP.c, x - sz / 2, y - 0.06 * B * pop, sz, sz);
+    } else if (a === 'm') {
+      var ms = 1.3 * B * pop * (1 + 0.04 * Math.sin(frameN * 0.2 + o.id));
+      c.drawImage(SP.m, x - ms / 2, Y(o.cy) - ms / 2, ms, ms);
+    } else {
+      /* 鬧鐘塔：條紋柱子＋尖頂 */
+      var up = a === 'k', hgt = o.h * pop, dir = up ? -1 : 1;
+      y = Y(o.base); top = y + dir * hgt * B;
+      var bodyEnd = top - dir * 0.85 * B, hw = 0.37 * B;
+      c.fillStyle = BLUE; c.strokeStyle = INK; c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(x - hw, y); c.lineTo(x - hw, bodyEnd);
+      c.quadraticCurveTo(x - hw * 0.5, top + dir * 0.2 * B, x, top);
+      c.quadraticCurveTo(x + hw * 0.5, top + dir * 0.2 * B, x + hw, bodyEnd);
+      c.lineTo(x + hw, y); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = BLUE_L; c.lineWidth = 3;
+      for (var yy = y + dir * 0.3 * B; dir * (bodyEnd - dir * 0.5 * B - yy) > 0; yy += dir * 0.42 * B) { c.beginPath(); c.moveTo(x - hw + 5, yy); c.lineTo(x + hw - 5, yy); c.stroke(); }
+      c.strokeStyle = INK;
+      clockFace(c, x, bodyEnd - dir * 0.12 * B, 0.21 * B, true);
+    }
+  }
+  function drawBed(x, gy, b, asleep) {
+    c.strokeStyle = INK; c.lineWidth = 2.5; c.lineJoin = 'round';
+    c.fillStyle = '#D9B48A'; rrect(c, x + b * 3.6, gy - b * 2.1, b * 0.45, b * 2.1, 6); c.fill(); c.stroke();     // 床頭板
+    c.fillStyle = PATCH; rrect(c, x, gy - b * 0.7, b * 3.8, b * 0.7, 8); c.fill(); c.stroke();                  // 床墊
+    c.fillStyle = PATCH; rrect(c, x + b * 2.5, gy - b * 1.15, b * 1.1, b * 0.5, 9); c.fill(); c.stroke();       // 枕頭
+    c.fillStyle = PINK; rrect(c, x - b * 0.1, gy - b * 0.95, b * 2.5, b * 0.75, 12); c.fill(); c.stroke();      // 被子
+    c.setLineDash([6, 5]); c.lineWidth = 1.5; c.strokeStyle = PINK_D;
+    rrect(c, x + b * 0.05, gy - b * 0.8, b * 2.2, b * 0.45, 8); c.stroke(); c.setLineDash([]);
+    if (asleep) {
+      c.strokeStyle = INK; c.lineWidth = 2.5;
+      var t = nowS();
+      for (var i = 0; i < 3; i++) {
+        var k = ((t * 0.6 + i / 3) % 1), zx = x + b * (2.6 + k * 1.2), zy = gy - b * (1.9 + k * 1.6), zs = b * (0.14 + 0.12 * k);
+        c.globalAlpha = 1 - k;
+        c.beginPath(); c.moveTo(zx - zs, zy - zs); c.lineTo(zx + zs, zy - zs); c.lineTo(zx - zs, zy + zs); c.lineTo(zx + zs, zy + zs); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- 操作 ---------- */
+  function tap(el, fn) {
+    var skip = false;                                  // pointerdown 已經處理過的那一下，後面跟來的 click 不要再算一次
+    el.addEventListener('pointerdown', function (e) { if (e.button > 0) return; skip = true; e.preventDefault(); e.stopPropagation(); audioWake(); sfx('click'); fn(e); });
+    el.addEventListener('click', function (e) { if (skip) { skip = false; return; } audioWake(); fn(e); });
+  }
+  app.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('button,a')) return;
+    e.preventDefault();
+    audioWake();
+    pointers[e.pointerId] = 1;
+    var pt = pointOf(e);
+    lastPoint = pt;
+    fx.ripples.push({ x: pt.x, y: pt.y, t: 0 });
+    if (screen === 'start' || screen === 'levels') { sfx('click'); return; }
+    pressInput(true, e);
+  });
+  function release(e) {
+    audioWake();
+    if (!(e.pointerId in pointers)) return;
+    delete pointers[e.pointerId];
+    for (var k in pointers) return;
+    if (!keyDown) pressInput(false, e);
+  }
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') {
+      e.preventDefault();
+      if (e.repeat || keyDown) return;
+      keyDown = true; audioWake(); pressInput(true);
+    } else if (e.code === 'Escape' || e.code === 'KeyP') { if (run && run.phase === 'pause') resumeGame(); else pauseGame(); }
+  });
+  window.addEventListener('keyup', function (e) {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') { keyDown = false; pressInput(false); }
+  });
+  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  tap($('muteBtn'), function () { setMuted(!muted); });
+  tap($('btnMain'), function () {
+    if ($('btnMain').textContent === '繼續玩') startLevel(Math.min(save.last, topUnlocked(save)), false);
+    else startTutorial(0);
+  });
+  tap($('btnB'), function () {
+    if ($('btnB').textContent === '選關卡') showLevels();
+    else startLevel(0, false);
+  });
+  tap($('btnC'), function () { startTutorial(0); });
+  tap($('tutSkip'), function () { save.tut = true; storeSave(); showStart(); });
+  tap($('btnTutGo'), function () { startLevel(0, false); });
+  tap($('btnTutLv'), function () { showLevels(); });
+  tap($('lvBack'), function () { showStart(); });
+  tap($('modeNormal'), function () { practice = false; showLevels(); });
+  tap($('modePrac'), function () { practice = true; showLevels(); });
+  $('lvGrid').addEventListener('pointerdown', function (e) {
+    var b = e.target.closest ? e.target.closest('.lv') : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation(); audioWake();
+    var i = +b.getAttribute('data-i');
+    if (!isUnlocked(save, i)) { sfx('click'); b.querySelector('.f:last-child').textContent = '還沒開。先過第 ' + i + ' 首'; return; }
+    sfx('ok'); startLevel(i, practice);
+  });
+  tap($('pauseBtn'), function () { pauseGame(); });
+  tap($('btnResume'), function () { resumeGame(); });
+  tap($('btnRestart'), function () { var i = run.L.index, pr = run.mode === 'practice'; startLevel(i, pr); });
+  tap($('btnMode'), function () { var i = run.L.index, pr = run.mode !== 'practice'; startLevel(i, pr); });
+  tap($('btnQuit'), function () { showLevels(); });
+  tap($('btnNext'), function () {
+    var i = run.L.index;
+    if (run.mode === 'practice') startLevel(i, false);
+    else if (i >= CFG.LEVELS - 1) showLevels();
+    else startLevel(i + 1, false);
+  });
+  tap($('btnAgain'), function () { startLevel(run.L.index, run.mode === 'practice'); });
+  tap($('btnClearQuit'), function () { showLevels(); });
+  tap($('cpAdd'), function () {
+    if (!run || run.mode !== 'practice' || run.phase !== 'play' || run.s.dead) return;
+    run.cps.push(cloneState(run.s)); sfx('flag'); toast('存檔點放好了。', 0.9);
+  });
+  tap($('cpDel'), function () {
+    if (!run || run.mode !== 'practice') return;
+    if (run.cps.length) { run.cps.pop(); toast(run.cps.length ? '刪掉一個。' : '存檔點清光了，撞到從頭來。', 1); } else toast('沒有存檔點可以刪。', 0.9);
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      pauseGame();
+      if (AC && AC.state === 'running') { try { AC.suspend(); } catch (e) {} }
+    } else {
+      audioWake();
+      if (run && run.mode === 'tut' && run.phase === 'pause' && $('tutEnd').hidden) { run.phase = 'play'; run.q.length = 0; run.held = false; anchor(CFG.RESUME_S); }
+      if (run && run.mode === 'demo') { run.t0p = nowS() - run.s.t * run.L.secPerTick; }
+    }
+  });
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
+  if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
+
+  /* 自我驗證用的小窗口（不影響遊戲）：讓測試腳本可以開關卡、餵輸入、離線算曲子 */
+  window.__dash = {
+    Logic: Logic,
+    get run() { return run; }, get save() { return save; }, get screen() { return screen; },
+    get view() { return { W: W, H: H, rot: ROT, B: B, box: stageBox }; },
+    get lastPoint() { return lastPoint; },
+    audioState: function () { return AC ? AC.state : 'none'; },
+    /* 音樂時鐘算出來的秒數 vs. 物理實際走到的秒數（應該差不到一格畫面） */
+    sync: function () {
+      if (!run || !AC) return null;
+      return { useAudio: run.useAudio, music: !!sched, audioSec: AC.currentTime - run.t0a - run.lat, simSec: run.s.t * run.L.secPerTick, phase: run.phase, restartMs: run.restartMs, maxLagMs: run.maxLag * 1000, tickMs: run.L.secPerTick * 1000 };
+    },
+    start: function (i, prac, script) { startLevel(i, prac); if (script) { run.script = script; beginRun(null); } },
+    render: renderLevel
+  };
+
+  setMuted(muted);
+  layout();
+  showStart();
+  requestAnimationFrame(frame);
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
+</script>
+</body>
+</html>

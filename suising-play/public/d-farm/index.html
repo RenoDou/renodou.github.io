@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>棉被種田收成</title>
+<meta name="description" content="一小塊田，每天播種、澆水、收成、出貨，跟六位鄰居交朋友，順便派小棉球出門散步帶種子回來，把社區告示板修好。">
+<!--
+  slug：d-farm
+  類型：種田經營（直式、單屏）
+  存檔鍵：suising-d-farm-save-v1（靜音鍵 suising-d-farm-mute）
+  數值表：<script> 裡第一段「數值表 CFG」，內容表（作物 CROPS、動物 ANIMALS、鄰居 NEIGHBORS、告示板 BOARD、季末事件 EVENTS）緊接在後
+  結構：1 數值表與內容 → 2 純邏輯（node 可跑，檔尾 module.exports）→ 3 圖（SVG 字串）→ 4 聲音 → 5 介面
+  散步券：每個真實日 3 張，只看裝置日期，不讀步數、不讀定位。
+  未做事項：作物沒有品質星等；鄰居沒有各自的劇情事件，只有送禮、回禮與解鎖；動物只有 3 種各 1 隻、不能取名；
+            沒有釣魚、挖礦、料理；第 4 年以後季末事件強度不再增加。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="/account.js" data-game="d-farm" data-keys="suising-d-farm-save-v1" data-score="total"></script>
+<style>
+:root{
+  --cloth:#F8EFDF; --patch:#FFF9EE; --ink:#5A3A2E; --soft:#A08876;
+  --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B;
+  --leaf:#9CCB86; --soil:#DDB892; --soil-wet:#B98C68; --sky:#CFE6F4;
+  --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
+  --flat:0 3px 0 rgba(90,58,46,.25);
+  --flat-soft:0 2px 0 rgba(90,58,46,.10);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+*{touch-action:manipulation}
+html,body{height:100%}
+body{
+  overflow:hidden; background:var(--cloth); color:var(--ink);
+  font-family:var(--font-body); font-size:15px; line-height:1.35;
+  display:flex; flex-direction:column;
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block;width:100%;height:100%;overflow:visible}
+.num{font-family:var(--font-num);font-weight:800}
+.ii{display:inline-block;width:17px;height:17px;vertical-align:-3px;flex:none}
+.ii svg{width:100% !important;height:100% !important}
+
+/* ---------- 頂列（獨立元素，拿掉不影響下面） ---------- */
+#topbar{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;width:100%;max-width:462px;margin:0 auto}
+#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;height:44px;display:flex;align-items:center}
+#topbar b{font-weight:900;font-size:16px;letter-spacing:.08em}
+#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
+#muteBtn span{width:36px;height:32px;border:2px solid var(--ink);border-radius:10px;background:var(--patch);box-shadow:var(--flat);display:flex;align-items:center;justify-content:center}
+#muteBtn svg{width:22px;height:22px}
+
+/* ---------- 遊戲本體 ---------- */
+#game{flex:1;min-height:0;position:relative;width:100%;max-width:462px;margin:0 auto;padding:0 16px 10px;display:flex;flex-direction:column;gap:6px}
+
+#hud{flex:none;display:flex;gap:6px;align-items:stretch;height:42px}
+.pill{background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:4px;padding:0 9px;min-width:0}
+.pill .ic{width:22px;height:22px;flex:none}
+.pill b{font-size:18px;line-height:1}
+#moneyPill{flex:none;min-width:72px;flex-direction:column;align-items:stretch;justify-content:center;gap:1px;padding:0 10px}
+#moneyPill div{display:flex;align-items:center;gap:5px;height:19px}
+#moneyPill .ic{width:17px;height:17px}
+#moneyPill b{font-size:16px}
+#moneyPill div+div b{font-size:14px}
+#dayPill{flex:1;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;padding:0 10px}
+#dayPill .row1{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden}
+#dayPill .row1 small{font-size:12px;color:var(--soft);font-weight:700;flex:none}
+#dayPill .row1 small.warn{color:var(--pink-deep)}
+.bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--yellow);border-radius:6px}
+.bar i.late{background:var(--pink-deep)}
+.hbtn{flex:none;width:54px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:39px}
+.hbtn .ic{width:18px;height:18px}
+.hbtn:active,.btn:active,.tool:active,.nbtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
+.bump{animation:bump .3s ease-out}
+
+/* 農場：唯一有針腳外框的場景 */
+#farm{flex:1;min-height:0;border:2.5px dashed var(--ink);border-radius:18px;padding:6px;background:#E3EBC8;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden;touch-action:none;transition:background .8s}
+#farm.s1{background:#D5E8BC}
+#farm.s2{background:#F1DFB8}
+#farm.s3{background:#E9EFF2}
+#farm.shake{animation:shake .4s linear infinite}
+#lane{flex:3 1 52px;min-height:48px;display:flex;align-items:flex-end;gap:6px;position:relative}
+#sky{position:absolute;left:-6px;right:-6px;top:-6px;bottom:0;pointer-events:none;overflow:hidden}
+#sky .hill{position:absolute;bottom:-34px;height:74px;border-radius:50%;background:rgba(111,168,106,.16)}
+#farm.s2 #sky .hill{background:rgba(201,122,50,.13)}
+#farm.s3 #sky .hill{background:rgba(255,255,255,.75)}
+#sky .h1{left:-12%;width:62%}
+#sky .h2{left:38%;width:78%;bottom:-44px}
+#sky .cloud{position:absolute;width:64px;height:30px;opacity:.8;animation:drift 26s ease-in-out infinite alternate}
+#sky .c1{left:14%;top:14px}
+#sky .c2{left:62%;top:38px;width:48px;height:22px;animation-duration:34s}
+#sky .sunny{position:absolute;right:16px;top:12px;width:34px;height:34px}
+#boardBtn{flex:none;width:58px;height:54px;position:relative;display:flex;align-items:flex-end;justify-content:center}
+#boardBtn svg{width:54px;height:54px}
+#path{flex:1;min-width:0;position:relative;height:48px}
+#path .road{position:absolute;left:0;right:0;bottom:3px;height:15px;border-radius:8px;background:#EBD9B8}
+#farm.s3 #path .road{background:#F7F3EA}
+#path .flw{position:absolute;bottom:14px;width:17px;height:21px;margin-left:-8px;transform-origin:50% 100%;animation:sway 2.6s ease-in-out infinite}
+#path .flw.new{animation:sprout .5s cubic-bezier(.3,1.6,.5,1),sway 2.6s ease-in-out .5s infinite}
+#puff{position:absolute;bottom:5px;left:0;width:32px;height:32px;margin-left:-16px;animation:hop .42s ease-in-out infinite;pointer-events:none}
+#puff.idle{animation:breathe 2.4s ease-in-out infinite}
+#puff.back{animation:hop .5s ease-in-out infinite}
+#puffTip{position:absolute;bottom:36px;left:0;transform:translateX(-50%);background:var(--patch);border-radius:9px;font-size:11px;font-weight:900;padding:1px 7px;white-space:nowrap;box-shadow:var(--flat-soft);display:none;pointer-events:none}
+#puffTip.on{display:block;animation:popin .3s ease-out}
+#gate{flex:none;width:36px;height:48px;position:relative}
+
+#grid{flex:none;display:grid;grid-template-columns:repeat(5,var(--cell,58px));grid-auto-rows:var(--cell,58px);gap:4px;justify-content:center;position:relative}
+.plot{position:relative;border-radius:12px;background:var(--soil);border:2px dashed var(--ink);padding:0;transition:background .3s;overflow:visible}
+.plot.wet{background:var(--soil-wet)}
+.plot.locked{background:rgba(90,58,46,.05);border:0}
+#farm.s3 .plot.locked{background:rgba(90,58,46,.04)}
+.plot.next{border:2px dashed rgba(90,58,46,.35);background:rgba(255,249,238,.35)}
+.plot.next .plus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-num);font-size:24px;font-weight:800;color:var(--soft)}
+.plot svg{position:absolute;inset:0;pointer-events:none}
+.plot .crop{position:absolute;inset:0;transform-origin:50% 86%;pointer-events:none}
+.plot.ripe .crop{animation:ripe 1.3s ease-in-out infinite}
+.plot.pop .crop{animation:plantpop .32s cubic-bezier(.3,1.7,.5,1)}
+.plot.grow .crop{animation:growpop .5s cubic-bezier(.3,1.7,.5,1)}
+.plot.gulp{animation:gulp .3s ease-out}
+.plot .dry{position:absolute;right:1px;top:1px;width:15px;height:15px;opacity:.85;animation:bob 1.4s ease-in-out infinite}
+.plot.hint{box-shadow:0 0 0 3px var(--yellow);animation:hint 1s ease-in-out infinite;z-index:2}
+.plot .gone{position:absolute;inset:0;animation:gone .6s ease-in forwards}
+
+#yard{flex:2 1 52px;min-height:48px;max-height:110px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-items:center}
+.ytile{position:relative;height:100%;max-height:78px;min-height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0}
+.ytile svg{width:auto;height:100%;max-height:64px;max-width:100%;aspect-ratio:1}
+.ytile.empty{opacity:.35}
+.ytile .badge,.nbtn .badge,.tool .badge{position:absolute;top:-3px;right:0;min-width:20px;height:20px;border-radius:10px;background:var(--pink-deep);color:#fff;border:2px solid var(--ink);font-size:12px;line-height:16px;text-align:center;padding:0 4px;font-family:var(--font-num);font-weight:800}
+.ytile .lbl{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;background:var(--patch);border-radius:7px;padding:0 5px;white-space:nowrap;line-height:15px}
+.ytile.ready svg{animation:wig .8s ease-in-out infinite}
+.ytile.hint{box-shadow:0 0 0 3px var(--yellow);animation:hint 1s ease-in-out infinite}
+.ytile.thump svg{animation:thump .4s cubic-bezier(.3,1.6,.5,1)}
+
+#weather{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:16px}
+#weather i{position:absolute;top:-20px;width:2px;height:13px;border-radius:2px;background:#9DBFDD;opacity:.75;animation:rain .7s linear infinite}
+#weather.snow i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.95;animation:snow 3.4s linear infinite}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:40;overflow:visible}
+#fx .fly{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;transition:transform .5s cubic-bezier(.5,-.3,.7,1),opacity .5s}
+#fx .txt{position:absolute;font-family:var(--font-num);font-weight:800;font-size:17px;color:var(--ink);text-shadow:0 2px 0 var(--patch),0 -2px 0 var(--patch),2px 0 0 var(--patch),-2px 0 0 var(--patch);animation:floatup .9s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
+#fx .drop{position:absolute;width:7px;height:9px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#8FC1E8;border:1.5px solid var(--ink);animation:drop .45s ease-in forwards}
+#fx .bit{position:absolute;width:8px;height:8px;border-radius:50%;animation:bit .55s ease-out forwards}
+#fx .heart{position:absolute;width:20px;height:20px;margin:-10px;animation:floatup 1s ease-out forwards}
+
+/* 季末事件 */
+#evLayer{position:absolute;inset:0;z-index:20;display:none}
+#evLayer.on{display:block}
+.threat{position:absolute;padding:0;animation:dropin .3s cubic-bezier(.3,1.5,.5,1)}
+.threat svg{position:absolute;inset:-4px;width:auto;height:auto;animation:wig .35s linear infinite}
+.threat .ring{position:absolute;left:4px;right:4px;bottom:-3px;height:7px;border-radius:4px;background:var(--patch);border:1.5px solid var(--ink);overflow:hidden}
+.threat .ring i{display:block;height:100%;background:var(--pink-deep);width:100%}
+.threat.hit{animation:gulp .15s ease-out}
+.threat.out{animation:poof .3s ease-out forwards;pointer-events:none}
+#evBar{position:absolute;left:8px;right:8px;top:8px;z-index:21;background:var(--patch);border-radius:12px;box-shadow:var(--flat-soft);font-size:13px;font-weight:900;padding:6px 10px;display:none;text-align:center}
+#evBar.on{display:block}
+
+#talk{flex:none;height:44px;display:flex;align-items:center;gap:8px}
+#talk .mon{width:44px;height:44px;flex:none;animation:breathe 3.2s ease-in-out infinite;transform-origin:50% 90%}
+#bubble{flex:1;min-width:0;background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);padding:4px 12px;font-size:13px;font-weight:700;line-height:1.3;height:42px;display:flex;align-items:center;position:relative}
+#bubble::before{content:"";position:absolute;left:-6px;top:15px;border:6px solid transparent;border-right-color:var(--patch);border-left:0}
+#bubble.tut{background:#FDEBC2}
+#bubble.tut::before{border-right-color:#FDEBC2}
+#bubble.pulse{animation:bump .3s ease-out}
+#skipTut{flex:none;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;height:44px;padding:0 2px;display:none}
+#skipTut.on{display:block}
+
+#tools{flex:none;height:58px;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;padding:2px 2px 5px;margin:0 -2px}
+#tools::-webkit-scrollbar{display:none}
+.tool{flex:none;position:relative;width:54px;height:51px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:11px;font-weight:900;line-height:1.1;white-space:nowrap}
+.tool svg{width:28px;height:28px;flex:none}
+.tool.sel{background:var(--pink);transform:translateY(-2px);box-shadow:0 5px 0 rgba(90,58,46,.25)}
+.tool.late{opacity:.6}
+.tool.wide{width:auto;padding:0 12px;flex-direction:row;gap:6px;font-size:13px}
+.tool .ii{width:22px;height:22px}
+.tool .ii svg{width:100%;height:100%}
+.tool.hint{box-shadow:0 0 0 3px var(--yellow),var(--flat);animation:hint 1s ease-in-out infinite}
+.tool .badge{background:var(--patch);color:var(--ink);top:-5px;right:-5px}
+
+#nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;height:42px}
+.nbtn{position:relative;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px;height:39px;white-space:nowrap;padding:0 2px}
+.nbtn svg{width:20px;height:20px;flex:none}
+.nbtn .badge{top:-7px;right:-3px}
+.nbtn .badge.y{background:var(--yellow);color:var(--ink)}
+
+.btn{border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-weight:900;font-size:14px;padding:7px 12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.btn.pri{background:var(--yellow)}
+.btn.pink{background:var(--pink)}
+.btn.big{font-size:17px;padding:12px 18px;border-radius:14px;width:100%}
+.btn.off{opacity:.45}
+.btn svg{width:18px;height:18px;flex:none}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:7px;padding:1px 6px;background:#EFE2CC;white-space:nowrap}
+.tag.hot{background:#FCD7DE}.tag.ok{background:#D9EBCB}.tag.y{background:#FBE7AE}
+
+/* ---------- 底部面板與彈窗 ---------- */
+#sheet{position:absolute;inset:0;z-index:60;display:none;background:rgba(90,58,46,.38);align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet.center{align-items:center;padding:0 20px}
+#panel{width:100%;max-height:92%;background:var(--cloth);border-radius:20px 20px 0 0;padding:14px 16px 16px;display:flex;flex-direction:column;gap:9px;animation:rise .25s ease-out;position:relative}
+#sheet.center #panel{border-radius:20px;animation:popin .3s cubic-bezier(.3,1.5,.5,1);text-align:center;align-items:center;padding:18px 16px 16px;overflow:hidden}
+#panel h2{font-size:18px;font-weight:900;display:flex;align-items:center;gap:8px;padding-right:40px;flex:none}
+#sheet.center #panel h2{padding:0;justify-content:center}
+#panel h2 svg{width:26px;height:26px;flex:none}
+#panel p{font-size:13px;color:var(--soft);font-weight:700;flex:none}
+#panel .x{position:absolute;top:6px;right:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;opacity:.6}
+#panel .x svg{width:22px;height:22px}
+.tabs{display:flex;gap:6px;flex:none}
+.tabs button{flex:1;height:34px;border-radius:10px;background:#EFE2CC;font-size:13px;font-weight:900;color:var(--soft)}
+.tabs button.on{background:var(--pink);color:var(--ink)}
+.list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;scrollbar-width:none;padding-bottom:3px;width:100%}
+.list::-webkit-scrollbar{display:none}
+.row{flex:none;min-height:56px;background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:8px;padding:6px 8px;text-align:left}
+.row .ic{width:40px;height:40px;flex:none}
+.row .mid{flex:1;min-width:0}
+.row .t{font-size:14px;font-weight:900;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.row .d{font-size:12px;color:var(--soft);font-weight:700;line-height:1.3}
+.row .btn{flex:none;min-width:62px;min-height:38px}
+.row .btn .ic{width:16px;height:16px}
+.row.dim{opacity:.55}
+.row.done{background:#E4EFD6}
+.hearts{display:inline-flex;gap:1px}
+.hearts svg{width:13px;height:13px}
+.picks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%}
+.pick{position:relative;aspect-ratio:1;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);padding:3px}
+.pick .n{position:absolute;right:3px;bottom:0;font-size:13px}
+.pick .m{position:absolute;left:1px;top:-4px;width:17px;height:17px}
+.sumlist{width:100%;display:flex;flex-direction:column;gap:5px;max-height:38vh;overflow-y:auto;touch-action:pan-y;scrollbar-width:none}
+.sumlist::-webkit-scrollbar{display:none}
+.srow{display:flex;align-items:center;gap:6px;background:var(--patch);border-radius:11px;padding:5px 10px;font-size:13px;font-weight:700;text-align:left;box-shadow:var(--flat-soft)}
+.srow svg{width:22px;height:22px;flex:none}
+.srow b{margin-left:auto;font-size:15px;white-space:nowrap}
+.srow.hl{background:#FDEBC2}
+.srow .por{width:44px;height:44px;flex:none}
+.srow .por svg{width:44px;height:44px}
+.bigart{width:92px;height:92px;flex:none}
+.bigart.sleep{animation:breathe 3.2s ease-in-out infinite;transform-origin:50% 90%}
+.bignum{font-size:34px;line-height:1;display:flex;align-items:center;gap:6px;justify-content:center}
+.bignum svg{width:30px;height:30px}
+.tix{display:flex;gap:8px;justify-content:center}
+.tix div{width:64px;height:40px}
+.tix div.used{opacity:.3}
+.wbar{width:100%;height:12px;border-radius:7px;background:#EFE2CC;overflow:hidden}
+.wbar i{display:block;height:100%;background:var(--pink-deep);width:0}
+.bgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:100%;flex:none}
+.bgrid div{height:34px;border-radius:8px;background:#E6D6BC;display:flex;align-items:center;justify-content:center}
+.bgrid div.on{background:var(--patch);box-shadow:var(--flat-soft)}
+.bgrid svg{width:24px;height:24px}
+
+/* ---------- 開始畫面 ---------- */
+#start{position:absolute;inset:0;z-index:80;background:var(--cloth);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:10px 28px 20px;text-align:center}
+#start.hide{display:none}
+#start .crew{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:clamp(110px,24vh,180px)}
+#start .crew .m0{height:100%;aspect-ratio:1;animation:breathe 3.2s ease-in-out infinite;transform-origin:50% 90%}
+#start .crew .m1,#start .crew .m2{height:50%;aspect-ratio:1;animation:ripe 1.5s ease-in-out infinite;transform-origin:50% 90%}
+#start .crew .m2{animation-delay:-.7s}
+#start h1{font-size:33px;font-weight:900;letter-spacing:.05em;line-height:1.1}
+#start h1 small{display:block;font-size:14px;color:var(--soft);letter-spacing:.3em;margin-bottom:6px}
+#start p{font-size:15px;font-weight:700;color:var(--soft);max-width:300px}
+#start .btns{display:flex;flex-direction:column;gap:12px;width:100%;max-width:280px;margin-top:4px}
+#start .note{font-size:12px;color:var(--soft);min-height:16px}
+
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.96)}}
+@keyframes drift{0%{transform:translateX(-14px)}100%{transform:translateX(22px)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1.05,.95)}50%{transform:translateY(-6px) scale(.96,1.04)}}
+@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes sprout{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes ripe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.06,.94) translateY(1px)}}
+@keyframes plantpop{0%{transform:scale(.2)}100%{transform:scale(1)}}
+@keyframes growpop{0%{transform:scale(.6,.6)}60%{transform:scale(1.12,1.15)}100%{transform:scale(1)}}
+@keyframes gulp{0%{transform:scale(1)}40%{transform:scale(.92)}100%{transform:scale(1)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes thump{0%{transform:scale(1)}30%{transform:scale(1.2,.8)}100%{transform:scale(1)}}
+@keyframes wig{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes hint{0%,100%{box-shadow:0 0 0 3px var(--yellow)}50%{box-shadow:0 0 0 6px rgba(246,206,107,.45)}}
+@keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,1px)}75%{transform:translate(2px,-1px)}}
+@keyframes rain{0%{transform:translate(0,0)}100%{transform:translate(-30px,700px)}}
+@keyframes snow{0%{transform:translate(0,0)}50%{transform:translate(14px,350px)}100%{transform:translate(-6px,700px)}}
+@keyframes floatup{0%{opacity:0;margin-top:6px}15%{opacity:1}100%{opacity:0;margin-top:-34px}}
+@keyframes drop{0%{transform:translateY(-22px);opacity:1}80%{opacity:1}100%{transform:translateY(8px) scale(1.6,.3);opacity:0}}
+@keyframes bit{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+@keyframes gone{0%{transform:scale(1) rotate(0);opacity:1}100%{transform:scale(.2) rotate(40deg) translateY(-30px);opacity:0}}
+@keyframes dropin{0%{transform:translateY(-40px) scale(.5);opacity:0}100%{transform:none;opacity:1}}
+@keyframes poof{0%{transform:scale(1);opacity:1}100%{transform:scale(1.7) rotate(30deg);opacity:0}}
+@keyframes rise{0%{transform:translateY(40px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes popin{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes snot{0%,100%{transform:scale(.7)}50%{transform:scale(1.15)}}
+.snot{transform-origin:42px 46px;animation:snot 3.2s ease-in-out infinite}
+@media (max-height:720px){ #sky .cloud,#sky .sunny{display:none} }
+@media (max-height:600px){ #talk{height:38px} #talk .mon{width:38px;height:38px} #bubble{height:36px;font-size:12px} }
+</style>
+</head>
+<body>
+<header id="topbar"><a href="/">‹ 首頁</a><b>種田</b><button id="muteBtn" aria-label="靜音"><span id="muteIc"></span></button></header>
+
+<main id="game">
+  <div id="hud">
+    <div class="pill" id="moneyPill"><div><i class="ic" id="coinIc"></i><b class="num" id="coins">0</b></div><div><i class="ic" id="petalIc"></i><b class="num" id="petals">0</b></div></div>
+    <button class="pill" id="dayPill" data-act="forecast"><div class="row1"><span id="dayName">春 第 1 天</span><small id="dayNote">晴</small></div><div class="bar"><i id="clockBar"></i></div></button>
+    <button class="hbtn" id="sleepBtn" data-act="sleep"><i class="ic" id="sleepIc"></i>睡覺</button>
+  </div>
+
+  <div id="farm">
+    <div id="lane">
+      <div id="sky"><i class="hill h1"></i><i class="hill h2"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="sunny" id="sunny"></i></div>
+      <button id="boardBtn" data-act="board" aria-label="告示板"></button>
+      <div id="path"><div class="road"></div><div id="flowers"></div><div id="puff" class="idle"></div><div id="puffTip"></div></div>
+      <div id="gate"></div>
+    </div>
+    <div id="grid"><div id="evLayer"></div></div>
+    <div id="yard"></div>
+    <div id="weather"></div>
+    <div id="evBar"></div>
+    <div id="fx"></div>
+  </div>
+
+  <div id="talk"><div class="mon" id="mon"></div><div id="bubble"></div><button id="skipTut" data-act="skip-tut">跳過教學</button></div>
+  <div id="tools"></div>
+  <div id="nav"></div>
+
+  <div id="sheet"><div id="panel"></div></div>
+
+  <div id="start">
+    <div class="crew"><div class="m1" id="crew1"></div><div class="m0" id="crew0"></div><div class="m2" id="crew2"></div></div>
+    <h1><small>種了就能睡</small>棉被種田收成</h1>
+    <p id="startLine">一小塊田，澆水、收成、出貨。我負責躺著出一張嘴，你負責其他全部。</p>
+    <div class="btns" id="startBtns"></div>
+    <div class="note" id="startNote"></div>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. 數值表 CFG（所有可調數值都在這裡）
+   ===================================================================== */
+const CFG = {
+  SAVE_KEY: 'suising-d-farm-save-v1',
+  MUTE_KEY: 'suising-d-farm-mute',
+  DAY_SEC: 90,                 // 遊戲裡的一天（秒）
+  SEASON_DAYS: 28,             // 一季幾天
+  WEEK: 7,                     // 行情每幾天換一次
+  START_COINS: 40,
+  START_SEEDS: [[0, 6], [1, 2]],   // 開局種子：[作物, 數量]
+  START_RIPE: 2,               // 開局田裡已經長好的小蘿蔔（前房客留下的）
+  // 田：5×4 格，依等級解鎖
+  GRID_COLS: 5, GRID_ROWS: 4,
+  PLOT_LEVELS: [6, 9, 12, 16, 20],
+  PLOT_COST: [0, 200, 700, 2000, 5000],
+  PLOT_CELLS: [0, 1, 2, 5, 6, 7, 10, 11, 12, 3, 8, 13, 15, 16, 17, 18, 4, 9, 14, 19],
+  // 行情與天氣
+  HOT_MULT: 1.3,               // 本週熱門作物的出貨倍率
+  RAIN: [0.20, 0.15, 0.12, 0.10],  // 各季下雨（冬天是下雪）機率
+  BOARD_SELL: 0.03,            // 每修好一塊告示，出貨價 +3%
+  PERK_SELL: 0.10, PERK_DISC: 0.8, PERK_LONG: 20, PERK_CALM: 3,
+  // 鄰居
+  FRIEND_LV: [0, 5, 12, 22, 35, 50],
+  GIFT: { love: 5, like: 3, meh: 1, hate: -2 },
+  HELP_LV: 3,                  // 好感 3 級以上：季末會來幫忙
+  RETURN_CHANCE: 0.04,         // 每級每天回禮機率
+  LV5_BONUS: 200,
+  // 散步券
+  TICKETS: 3, WALK_MS: 30000, FLOWER_MAX: 99,
+  FLOWER_PETAL_PER: 5, FLOWER_PETAL_CAP: 3,   // 路邊每 5 朵花每天多 1 片花瓣，最多 3
+  // 設備
+  SPRINKLER_COST: [400, 800, 1400, 2200],     // 每級多灑一排
+  FERT_PETALS: 2,              // 幾片花瓣換一包肥料
+  // 季末大事件
+  DEF_MAX: 5, DEF_COST_BASE: 30, DEF_COST_STEP: 20, DEF_BLOCK: 2,
+  EV_BASE: 7, EV_PER_SEASON: 1, EV_PER_YEAR: 3, EV_YEAR_CAP: 4,
+  EV_TAPS: 3,                  // 每個威脅要點幾下
+  EV_TIME: 3.4,                // 每個威脅停留秒數
+  EV_GAP: 0.95,                // 威脅出現間隔（秒）
+  EV_WIN_LOSS: 0.25,           // 損失不超過這個比例算守住
+  EV_MIN_PLANTED: 4,           // 田裡至少幾株才算一場
+  EV_BONUS: 15,                // 守住時每株的獎勵金（× 季數）
+  EV_PETALS: 5,
+  BOARD_SCORE: 200
+};
+
+const SEASONS = ['春', '夏', '秋', '冬'];
+const EVENTS = [
+  { n: '鬧鐘蝗蟲群', foe: '鬧鐘蝗蟲', def: '稻草棉被人', verb: '按掉', d: '一整群長翅膀的鬧鐘，邊響邊啃菜。' },
+  { n: '賴床號颱風', foe: '怪風', def: '防風沙包', verb: '壓住', d: '颱風也賴床，拖到季末才來，一來就掀田。' },
+  { n: '起床氣寒流', foe: '霜塊', def: '保暖稻草蓆', verb: '敲碎', d: '冷到菜都有起床氣，一結霜就整株報銷。' },
+  { n: '踢被暴風雪', foe: '雪球', def: '小暖爐', verb: '拍掉', d: '半夜踢被等級的大雪，會把田整個蓋住。' }
+];
+
+/* 作物 16 種：s 季節、days 幾個有澆水的日子成熟、regrow 收成後幾天再長一次、rare 要靠鄰居解鎖或散步帶回 */
+const CROPS = [
+  { n: '小蘿蔔', s: 0, days: 1, cost: 5, sell: 9, habit: 'root', d: '一天就好。跟我的耐心一樣短。' },
+  { n: '高麗菜', s: 0, days: 2, cost: 10, sell: 22, habit: 'head', d: '兩天。包得比我的棉被還緊。' },
+  { n: '草莓', s: 0, days: 3, regrow: 2, cost: 30, sell: 20, habit: 'bush', d: '種一次可以一直收，懶人首選，就是我。' },
+  { n: '鬱金香', s: 0, days: 3, cost: 18, sell: 45, habit: 'flower', rare: 1, d: '不能吃，但是有人就愛這個。' },
+  { n: '小黃瓜', s: 1, days: 1, cost: 6, sell: 11, habit: 'vine', d: '一天一條，敷臉還是吃掉隨便你。' },
+  { n: '玉米', s: 1, days: 2, cost: 12, sell: 26, habit: 'stalk', d: '長得比我站起來還高。雖然我不站。' },
+  { n: '番茄', s: 1, days: 3, regrow: 2, cost: 36, sell: 23, habit: 'vine', d: '可以一直收。水果還是蔬菜，吵完再叫我。' },
+  { n: '西瓜', s: 1, days: 3, cost: 24, sell: 54, habit: 'creep', rare: 1, d: '夏天的本體。很重，不要叫我搬。' },
+  { n: '地瓜', s: 2, days: 1, cost: 7, sell: 13, habit: 'root', d: '烤的時候叫我，其他時候不要。' },
+  { n: '茄子', s: 2, days: 2, cost: 14, sell: 30, habit: 'bush', d: '紫得很有個性，有人看到就皺眉。' },
+  { n: '南瓜', s: 2, days: 3, cost: 21, sell: 51, habit: 'creep', d: '三天。大到可以當枕頭，硬了點。' },
+  { n: '稻穗', s: 2, days: 3, cost: 28, sell: 64, habit: 'grass', rare: 1, d: '越飽滿頭越低。我頭低是因為想睡。' },
+  { n: '白蘿蔔', s: 3, days: 1, cost: 8, sell: 15, habit: 'root', d: '冬天的一天菜，煮湯就對了。' },
+  { n: '大白菜', s: 3, days: 2, cost: 16, sell: 34, habit: 'head', d: '火鍋沒有它不行。我沒有棉被也不行。' },
+  { n: '老薑', s: 3, days: 3, cost: 24, sell: 57, habit: 'root', d: '很辣。越老越辣，跟隔壁阿姨一樣。' },
+  { n: '棉花', s: 3, days: 3, regrow: 2, cost: 60, sell: 30, habit: 'bush', rare: 1, d: '我的親戚。可以一直收，拜託溫柔一點。' }
+];
+/* 動物與產物（物品編號 16、17、18 接在作物後面） */
+const ANIMALS = [
+  { n: '母雞', prod: '雞蛋', sell: 18, cost: 150, every: 1, pet: 1, d: '每天摸一下，隔天給你一顆蛋。' },
+  { n: '綿羊', prod: '毛球', sell: 55, cost: 450, every: 2, pet: 1, need: 'sheep', d: '摸兩天給一顆毛球。長得很像我表弟。' },
+  { n: '蜂箱', prod: '蜂蜜', sell: 30, cost: 300, every: 1, pet: 0, flowers: 6, d: '路邊要先有 6 朵花。不用摸，拜託不要摸。' }
+];
+const N_CROPS = CROPS.length, N_ITEMS = N_CROPS + ANIMALS.length;
+function itemName(i) { return i < N_CROPS ? CROPS[i].n : ANIMALS[i - N_CROPS].prod; }
+function itemBase(i) { return i < N_CROPS ? CROPS[i].sell : ANIMALS[i - N_CROPS].sell; }
+
+/* 鄰居 6 位：love +5、like +3、hate −2、其他 +1；unlock：幾級解鎖什麼 */
+const PERKS = {
+  seed3: '商店開賣「鬱金香」種子', seed7: '商店開賣「西瓜」種子', seed11: '商店開賣「稻穗」種子', seed15: '商店開賣「棉花」種子',
+  disc: '所有種子八折', more: '散步多帶 1 包種子、1 片花瓣', calm: '季末大事件少 3 隻', long: '每天多 20 秒',
+  sell: '出貨價 +10%', spr: '商店開賣灑水器', fert: '每天早上送 1 包肥料', sheep: '可以養綿羊'
+};
+const NEIGHBORS = [
+  { n: '枕頭婆婆', k: 'pillow', love: [1, 8, 15], like: [0, 13, 16, 5], hate: [14, 6], unlock: { 2: 'seed3', 4: 'disc' },
+    hi: '年輕人，多睡一點才會長高。', yes: '哎唷，這個婆婆最喜歡了。', ok: '有心就好，婆婆收下了。', no: '這個……婆婆牙口不好。' },
+  { n: '拖鞋阿伯', k: 'slipper', love: [7, 5, 14], like: [4, 10, 12, 18], hate: [3, 2], unlock: { 2: 'seed7', 4: 'more' },
+    hi: '我每天走三圈，你咧？喔你不用走。', yes: '讚啦！這個配啤酒剛好。', ok: '好啦好啦，放那邊。', no: '這不能配飯啦，拿回去。' },
+  { n: '鬧鐘小弟', k: 'clock', love: [2, 10, 18], like: [6, 7, 8, 0], hate: [9, 12], unlock: { 2: 'calm', 4: 'long' },
+    hi: '我壞掉了，不會響。大家終於喜歡我了。', yes: '甜的！我今天不響給你看！', ok: '謝謝，我本來就不會響。', no: '嗚，這個苦苦的，我要響了。' },
+  { n: '檯燈姐', k: 'lamp', love: [3, 6, 11], like: [2, 15, 9, 17], hate: [8, 0], unlock: { 2: 'seed11', 4: 'sell' },
+    hi: '晚睡的人我都認識，你不算。', yes: '有品味。我幫你打個光。', ok: '還行，擺著好看。', no: '這個會讓我燈泡變暗。' },
+  { n: '熱水袋阿姨', k: 'bottle', love: [14, 13, 16], like: [1, 10, 11, 5], hate: [7, 4], unlock: { 2: 'spr', 4: 'fert' },
+    hi: '手這麼冰！有沒有在吃飯？', yes: '這個補！阿姨煮湯給你喝。', ok: '乖，阿姨收著。', no: '太冰了太冰了，吃了會感冒。' },
+  { n: '毛襪兄弟', k: 'socks', love: [9, 4, 17], like: [0, 12, 3, 15], hate: [5, 13], unlock: { 2: 'sheep', 4: 'seed15' },
+    hi: '我們永遠一起行動。洗衣機那次不算。', yes: '一人一半！耶！', ok: '收到，我們會分著用。', no: '這個會卡在毛裡面，不要。' }
+];
+/* 社區告示板 8 塊：c 金幣、pe 花瓣、it 物品、lv3 幾位鄰居 3 級、fl 路邊幾朵花、all 其他都修好 */
+const BOARD = [
+  { n: '把歪掉的木板釘回去', c: 100, d: '先讓它站直，像我一樣是不可能的。' },
+  { n: '春之公告「播種祭」', it: [[2, 5]], pe: 3, d: '草莓交出來，海報我來畫（用腳）。' },
+  { n: '夏之公告「乘涼大會」', it: [[5, 8]], pe: 4, d: '玉米烤一烤，大家就會出現了。' },
+  { n: '秋之公告「南瓜枕頭賽」', it: [[10, 6]], pe: 4, d: '比誰的南瓜最好躺。' },
+  { n: '冬之公告「火鍋夜」', it: [[13, 8]], pe: 4, d: '大白菜越多越好，鍋我有。' },
+  { n: '鄰居大合照', lv3: 3, c: 400, d: '要有 3 位鄰居跟你熟到願意入鏡。' },
+  { n: '路邊花圃的小牌子', fl: 8, pe: 8, d: '小棉球種的花，總要有人掛名。' },
+  { n: '金色圖釘', c: 5000, all: 1, d: '最後一顆。釘上去，告示板就修好了。' }
+];
+
+/* =====================================================================
+   2. 純邏輯（不碰畫面，node 可以直接跑）
+   ===================================================================== */
+function hash01(a, b) {
+  let x = ((a | 0) ^ Math.imul((b | 0) + 0x7F4A7C15, 0x9E3779B1)) >>> 0;
+  x ^= x >>> 16; x = Math.imul(x, 0x85EBCA6B) >>> 0;
+  x ^= x >>> 13; x = Math.imul(x, 0xC2B2AE35) >>> 0;
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+function rnd(S) {            // 存檔裡帶狀態的亂數（可重現）
+  S.rs = (S.rs + 0x6D2B79F5) >>> 0;
+  let t = S.rs;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function seasonOfDay(d) { return Math.floor((d - 1) / CFG.SEASON_DAYS) % 4; }
+function season(S) { return seasonOfDay(S.d); }
+function year(S) { return Math.floor((S.d - 1) / (CFG.SEASON_DAYS * 4)) + 1; }
+function dom(S) { return (S.d - 1) % CFG.SEASON_DAYS + 1; }
+function isEventDay(S) { return dom(S) === CFG.SEASON_DAYS; }
+function eventPending(S) { return isEventDay(S) && !S.ev; }   // 季末那天一早就來，處理完才能收成
+function isRain(S, d) {
+  d = d || S.d;
+  if (d <= 1 || (d - 1) % CFG.SEASON_DAYS + 1 === CFG.SEASON_DAYS) return false;
+  return hash01(S.seed, d) < CFG.RAIN[seasonOfDay(d)];
+}
+function hotCrop(S, d) {     // 本週熱門：當季 4 種裡的一種
+  d = d || S.d;
+  return seasonOfDay(d) * 4 + Math.floor(hash01(S.seed ^ 0x5BD1E995, Math.floor((d - 1) / CFG.WEEK)) * 4);
+}
+function bits(n) { let c = 0; while (n) { c += n & 1; n >>>= 1; } return c; }
+function nbLevel(pts) { let l = 0; for (let i = 0; i < CFG.FRIEND_LV.length; i++) if (pts >= CFG.FRIEND_LV[i]) l = i; return l; }
+function perk(S, id) {
+  for (let i = 0; i < NEIGHBORS.length; i++) {
+    const u = NEIGHBORS[i].unlock, lv = nbLevel(S.nb[i][0]);
+    for (const k in u) if (u[k] === id && lv >= +k) return true;
+  }
+  return false;
+}
+function helpers(S) { let c = 0; for (let i = 0; i < S.nb.length; i++) if (nbLevel(S.nb[i][0]) >= CFG.HELP_LV) c++; return c; }
+function dayLen(S) { return CFG.DAY_SEC + (perk(S, 'long') ? CFG.PERK_LONG : 0); }
+function sellMult(S) { return 1 + CFG.BOARD_SELL * bits(S.bd) + (perk(S, 'sell') ? CFG.PERK_SELL : 0); }
+function priceOf(S, item, d) {
+  return Math.round(itemBase(item) * sellMult(S) * (item === hotCrop(S, d) ? CFG.HOT_MULT : 1));
+}
+function seedCost(S, c) { return Math.max(1, Math.round(CROPS[c].cost * (perk(S, 'disc') ? CFG.PERK_DISC : 1))); }
+function seedOnSale(S, c) { return CROPS[c].s === season(S) && (!CROPS[c].rare || perk(S, 'seed' + c)); }
+function canRipenInTime(S, c) { return dom(S) + CROPS[c].days <= CFG.SEASON_DAYS; }
+function plotRow(i) { return Math.floor(CFG.PLOT_CELLS[i] / CFG.GRID_COLS); }
+function autoWet(S, i) { return isRain(S) || plotRow(i) < S.sp; }
+function isRipe(p) { return !!p && p.g >= CROPS[p.c].days; }
+function stageOf(p) {        // 0 種子 1 芽 2 葉 3 熟
+  if (!p) return -1;
+  const f = p.g / CROPS[p.c].days;
+  if (f >= 1) return 3;
+  if (f >= 0.5) return 2;
+  if (f > 0 || p.w) return 1;
+  return 0;
+}
+
+function newState(seed) {
+  seed = (seed >>> 0) || 1;
+  const S = {
+    v: 1, seed: seed, rs: seed, total: 0, wins: 0,
+    c: CFG.START_COINS, pe: 0, d: 1, t: CFG.DAY_SEC,
+    lv: 0, sp: 0, fz: 0, df: 0, ev: 0, bd: 0, fl: 0, tut: 0, end: 0,
+    sd: new Array(N_CROPS).fill(0), iv: new Array(N_ITEMS).fill(0), bx: new Array(N_ITEMS).fill(0),
+    p: new Array(CFG.PLOT_LEVELS[0]).fill(null),
+    nb: NEIGHBORS.map(() => [0, 0, 0]),          // [好感點數, 上次送禮日, 已知喜好位元]
+    an: ANIMALS.map(() => [0, 0, 0, 0]),         // [有沒有, 今天摸了沒, 可收幾個, 累積天數]
+    tk: ['', CFG.TICKETS], wk: null,
+    st: { har: 0, ship: 0, gift: 0, walk: 0, inc: 0 }   // inc：今天已入帳（只給結算畫面用）
+  };
+  CFG.START_SEEDS.forEach(a => { S.sd[a[0]] = a[1]; });
+  for (let i = 0; i < CFG.START_RIPE; i++) S.p[i] = { c: 0, g: 1, w: 0 };
+  return S;
+}
+
+/* ---------- 田裡的動作 ---------- */
+function plant(S, i, c) {
+  if (i < 0 || i >= S.p.length) return { ok: false, err: 'range' };
+  if (S.p[i]) return { ok: false, err: 'busy' };
+  if (!CROPS[c] || CROPS[c].s !== season(S)) return { ok: false, err: 'season' };
+  if (S.sd[c] <= 0) return { ok: false, err: 'noseed' };
+  S.sd[c]--;
+  S.p[i] = { c: c, g: 0, w: autoWet(S, i) ? 1 : 0 };
+  return { ok: true };
+}
+function water(S, i) {
+  const p = S.p[i];
+  if (!p) return { ok: false, err: 'empty' };
+  if (isRipe(p)) return { ok: false, err: 'ripe' };
+  if (p.w) return { ok: false, err: 'wet' };
+  p.w = 1; return { ok: true };
+}
+function fertilize(S, i) {
+  const p = S.p[i];
+  if (!p) return { ok: false, err: 'empty' };
+  if (isRipe(p)) return { ok: false, err: 'ripe' };
+  if (S.fz <= 0) return { ok: false, err: 'none' };
+  S.fz--; p.g++; return { ok: true, ripe: isRipe(p) };
+}
+function harvest(S, i) {
+  const p = S.p[i];
+  if (eventPending(S)) return { ok: false, err: 'event' };
+  if (!isRipe(p)) return { ok: false, err: 'notripe' };
+  const cr = CROPS[p.c];
+  S.iv[p.c]++; S.st.har++;
+  if (cr.regrow) { p.g = cr.days - cr.regrow; } else S.p[i] = null;
+  return { ok: true, crop: p.c, regrow: !!cr.regrow };
+}
+function ship(S, item, n) {
+  n = Math.min(n, S.iv[item] || 0);
+  if (n <= 0) return { ok: false };
+  S.iv[item] -= n; S.bx[item] += n; return { ok: true, n: n };
+}
+function shipAll(S) { let n = 0; for (let i = 0; i < N_ITEMS; i++) { const r = ship(S, i, S.iv[i]); if (r.ok) n += r.n; } return n; }
+function unship(S, item) { const n = S.bx[item]; if (!n) return { ok: false }; S.bx[item] = 0; S.iv[item] += n; return { ok: true, n: n }; }
+function boxValue(S) { let v = 0; for (let i = 0; i < N_ITEMS; i++) v += S.bx[i] * priceOf(S, i); return v; }
+function bagCount(S) { let n = 0; for (let i = 0; i < N_ITEMS; i++) n += S.iv[i]; return n; }
+
+/* ---------- 鄰居 ---------- */
+function reaction(nb, item) {
+  const N = NEIGHBORS[nb];
+  return N.love.indexOf(item) >= 0 ? 'love' : N.like.indexOf(item) >= 0 ? 'like' : N.hate.indexOf(item) >= 0 ? 'hate' : 'meh';
+}
+function canGift(S, nb) { return S.nb[nb][1] !== S.d; }
+function gift(S, nb, item) {
+  const st = S.nb[nb];
+  if (!st) return { ok: false, err: 'range' };
+  if (st[1] === S.d) return { ok: false, err: 'today' };
+  if (!(S.iv[item] > 0)) return { ok: false, err: 'none' };
+  const r = reaction(nb, item), before = nbLevel(st[0]);
+  S.iv[item]--; st[1] = S.d; st[2] |= (1 << item);
+  st[0] = Math.max(0, Math.min(99, st[0] + CFG.GIFT[r]));
+  S.st.gift++;
+  const lv = nbLevel(st[0]), out = { ok: true, react: r, delta: CFG.GIFT[r], lv: lv, lvUp: lv > before, unlocks: [], bonus: 0 };
+  if (lv > before) {
+    for (let l = before + 1; l <= lv; l++) {
+      if (NEIGHBORS[nb].unlock[l]) out.unlocks.push(NEIGHBORS[nb].unlock[l]);
+      // 升級時多透露一個喜好
+      const N = NEIGHBORS[nb], pool = N.love.concat(N.hate, N.like);
+      for (let k = 0; k < pool.length; k++) if (!(st[2] & (1 << pool[k]))) { st[2] |= (1 << pool[k]); out.reveal = pool[k]; break; }
+      if (l === 5) { S.c += CFG.LV5_BONUS; S.total += CFG.LV5_BONUS; out.bonus = CFG.LV5_BONUS; }
+    }
+  }
+  return out;
+}
+
+/* ---------- 商店 ---------- */
+function defCost(S) { return Math.round((CFG.DEF_COST_BASE + CFG.DEF_COST_STEP * S.df) * (1 + 0.5 * (Math.min(year(S), CFG.EV_YEAR_CAP) - 1))); }
+function buy(S, kind, a, n) {
+  let cost = 0;
+  if (kind === 'seed') {
+    n = n || 1;
+    if (!seedOnSale(S, a)) return { ok: false, err: 'lock' };
+    cost = seedCost(S, a) * n;
+    if (S.c < cost) return { ok: false, err: 'coin' };
+    S.c -= cost; S.sd[a] += n;
+  } else if (kind === 'plot') {
+    if (S.lv >= CFG.PLOT_LEVELS.length - 1) return { ok: false, err: 'max' };
+    cost = CFG.PLOT_COST[S.lv + 1];
+    if (S.c < cost) return { ok: false, err: 'coin' };
+    S.c -= cost; S.lv++;
+    while (S.p.length < CFG.PLOT_LEVELS[S.lv]) S.p.push(null);
+  } else if (kind === 'spr') {
+    if (!perk(S, 'spr')) return { ok: false, err: 'lock' };
+    if (S.sp >= CFG.SPRINKLER_COST.length) return { ok: false, err: 'max' };
+    cost = CFG.SPRINKLER_COST[S.sp];
+    if (S.c < cost) return { ok: false, err: 'coin' };
+    S.c -= cost; S.sp++;
+    for (let i = 0; i < S.p.length; i++) if (S.p[i] && !isRipe(S.p[i]) && plotRow(i) < S.sp) S.p[i].w = 1;
+  } else if (kind === 'def') {
+    if (S.df >= CFG.DEF_MAX) return { ok: false, err: 'max' };
+    cost = defCost(S);
+    if (S.c < cost) return { ok: false, err: 'coin' };
+    S.c -= cost; S.df++;
+  } else if (kind === 'animal') {
+    const A = ANIMALS[a];
+    if (!A || S.an[a][0]) return { ok: false, err: 'max' };
+    if (A.need && !perk(S, A.need)) return { ok: false, err: 'lock' };
+    if (A.flowers && S.fl < A.flowers) return { ok: false, err: 'lock' };
+    cost = A.cost;
+    if (S.c < cost) return { ok: false, err: 'coin' };
+    S.c -= cost; S.an[a] = [1, 0, 0, 0];
+  } else if (kind === 'fert') {
+    if (S.pe < CFG.FERT_PETALS) return { ok: false, err: 'petal' };
+    S.pe -= CFG.FERT_PETALS; S.fz++;
+  } else return { ok: false, err: 'kind' };
+  return { ok: true, cost: cost };
+}
+
+/* ---------- 動物 ---------- */
+function tapAnimal(S, a) {
+  const st = S.an[a];
+  if (!st || !st[0]) return { ok: false, err: 'none' };
+  if (st[2] > 0) { const n = st[2]; st[2] = 0; S.iv[N_CROPS + a] += n; return { ok: true, got: n }; }
+  if (!ANIMALS[a].pet) return { ok: false, err: 'nopet' };
+  if (st[1]) return { ok: false, err: 'petted' };
+  st[1] = 1; return { ok: true, pet: true };
+}
+
+/* ---------- 睡覺結算：出貨入帳 → 長大 → 動物 → 換日／換季 → 早上 ---------- */
+function endDay(S) {
+  if (eventPending(S)) eventResolve(S, eventTargets(S));   // 保險：沒處理就睡＝全部沒守住（介面不會走到這裡）
+  const out = { day: S.d, sold: [], income: 0, grew: 0, dry: 0, ripe: 0, withered: 0, gifts: [], petals: 0, newSeason: false, newYear: false, pity: false, fert: 0 };
+  for (let i = 0; i < N_ITEMS; i++) if (S.bx[i] > 0) {
+    const pr = priceOf(S, i), n = S.bx[i];
+    out.sold.push([i, n, pr * n]); out.income += pr * n; S.st.ship += n; S.bx[i] = 0;
+  }
+  S.c += out.income; S.total += out.income;
+  for (let i = 0; i < S.p.length; i++) {
+    const p = S.p[i];
+    if (!p || isRipe(p)) continue;
+    if (p.w) { p.g++; out.grew++; } else out.dry++;
+    p.w = 0;
+  }
+  for (let a = 0; a < ANIMALS.length; a++) {
+    const st = S.an[a], A = ANIMALS[a];
+    if (!st[0]) continue;
+    if (!A.pet || st[1]) { st[3]++; if (st[3] >= A.every) { st[3] = 0; st[2] = Math.min(3, st[2] + 1); } }
+    st[1] = 0;
+  }
+  const oldSeason = season(S), oldYear = year(S);
+  S.d++;
+  S.ev = 0;
+  if (season(S) !== oldSeason) {
+    out.newSeason = true; out.newYear = year(S) !== oldYear; S.df = 0;
+    for (let i = 0; i < S.p.length; i++) if (S.p[i] && CROPS[S.p[i].c].s !== season(S)) { S.p[i] = null; out.withered++; }
+  }
+  // 鄰居回禮
+  const sn = season(S);
+  for (let i = 0; i < NEIGHBORS.length; i++) {
+    const lv = nbLevel(S.nb[i][0]);
+    if (lv < 1 || rnd(S) >= CFG.RETURN_CHANCE * lv) continue;
+    if (rnd(S) < 0.6) { const c = sn * 4 + Math.floor(rnd(S) * 3), n = 2; S.sd[c] += n; out.gifts.push({ nb: i, c: c, n: n }); }
+    else { const n = 1 + Math.floor(rnd(S) * 2); S.pe += n; out.gifts.push({ nb: i, pe: n }); }
+  }
+  // 路邊的花掉花瓣
+  out.petals = Math.min(CFG.FLOWER_PETAL_CAP, Math.floor(S.fl / CFG.FLOWER_PETAL_PER));
+  S.pe += out.petals;
+  if (perk(S, 'fert')) { S.fz++; out.fert = 1; }
+  // 早上：下雨、灑水器
+  out.rain = isRain(S);
+  for (let i = 0; i < S.p.length; i++) {
+    const p = S.p[i];
+    if (!p) continue;
+    if (isRipe(p)) out.ripe++; else if (autoWet(S, i)) p.w = 1;
+  }
+  // 同情種子：沒錢、沒種子、沒作物、沒貨，才不會卡死
+  if (isBroke(S)) { const c = sn * 4; S.sd[c] += 3; out.pity = true; }
+  S.t = dayLen(S);
+  out.hot = hotCrop(S);
+  out.evIn = CFG.SEASON_DAYS - dom(S);
+  return out;
+}
+function isBroke(S) {
+  const sn = season(S);
+  if (S.c >= seedCost(S, sn * 4)) return false;
+  for (let c = sn * 4; c < sn * 4 + 4; c++) if (S.sd[c] > 0) return false;
+  for (let i = 0; i < S.p.length; i++) if (S.p[i]) return false;
+  for (let i = 0; i < N_ITEMS; i++) if (S.iv[i] > 0 || S.bx[i] > 0) return false;
+  for (let a = 0; a < ANIMALS.length; a++) if (S.an[a][0]) return false;
+  return true;
+}
+
+/* ---------- 散步券：看真實日期，一天 3 張 ---------- */
+function dateKey(dt) { return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+function refreshTickets(S, key) {
+  if (S.tk[0] === key) return false;
+  S.tk = [key, CFG.TICKETS]; return true;
+}
+function walkLoot(S) {
+  const sn = season(S), seeds = {}, more = perk(S, 'more') ? 1 : 0;
+  const picks = 2 + more + (rnd(S) < 0.4 ? 1 : 0);
+  for (let k = 0; k < picks; k++) {
+    // 季末最後一週有一半機會帶回下一季的種子
+    const s = (dom(S) > CFG.SEASON_DAYS - CFG.WEEK && rnd(S) < 0.5) ? (sn + 1) % 4 : sn;
+    const r = rnd(S) * 11;             // 一般作物各 3 份，稀有 2 份
+    const c = s * 4 + (r < 3 ? 0 : r < 6 ? 1 : r < 9 ? 2 : 3);
+    seeds[c] = (seeds[c] || 0) + (CROPS[c].rare || CROPS[c].regrow ? 1 : 2);
+  }
+  const list = Object.keys(seeds).map(k => [+k, seeds[k]]);
+  const petals = 2 + Math.floor(rnd(S) * 3) + Math.min(2, Math.floor(S.fl / 6)) + more;
+  return { s: list, p: petals };
+}
+function startWalk(S, nowMs) {
+  if (S.wk) return { ok: false, err: 'busy' };
+  if (S.tk[1] <= 0) return { ok: false, err: 'ticket' };
+  S.tk[1]--;
+  const loot = walkLoot(S);
+  S.wk = { e: nowMs + CFG.WALK_MS, s: loot.s, p: loot.p };
+  return { ok: true };
+}
+function walkLeft(S, nowMs) {   // 還要幾毫秒（時鐘被往回調也不會卡住）
+  if (!S.wk) return -1;
+  if (S.wk.e - nowMs > CFG.WALK_MS) S.wk.e = nowMs + CFG.WALK_MS;
+  return Math.max(0, S.wk.e - nowMs);
+}
+function claimWalk(S, nowMs) {
+  if (!S.wk || walkLeft(S, nowMs) > 0) return { ok: false };
+  const w = S.wk; S.wk = null;
+  w.s.forEach(a => { S.sd[a[0]] += a[1]; });
+  S.pe += w.p; S.fl = Math.min(CFG.FLOWER_MAX, S.fl + 1); S.st.walk++;
+  return { ok: true, seeds: w.s, petals: w.p };
+}
+
+/* ---------- 季末大事件 ---------- */
+function eventInfo(S) {
+  const s = season(S), y = Math.min(year(S), CFG.EV_YEAR_CAP);
+  const strength = Math.max(1, CFG.EV_BASE + s * CFG.EV_PER_SEASON + (y - 1) * CFG.EV_PER_YEAR - (perk(S, 'calm') ? CFG.PERK_CALM : 0));
+  const planted = [];
+  for (let i = 0; i < S.p.length; i++) if (S.p[i]) planted.push(i);
+  const hp = helpers(S), block = S.df * CFG.DEF_BLOCK + hp;
+  const raw = Math.min(strength, planted.length), threats = Math.max(0, raw - block);
+  return { type: s, strength: strength, planted: planted.length, plots: planted, helpers: hp, block: block, raw: raw, blocked: raw - threats, threats: threats };
+}
+function eventTargets(S) {
+  const info = eventInfo(S), a = info.plots.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a.slice(0, info.threats);
+}
+function eventResolve(S, lost) {
+  const info = eventInfo(S), s = info.type;
+  let n = 0;
+  (lost || []).forEach(i => { if (S.p[i]) { S.p[i] = null; n++; } });
+  const fought = info.planted >= CFG.EV_MIN_PLANTED;
+  const win = fought && n <= Math.floor(info.planted * CFG.EV_WIN_LOSS);
+  const saved = info.planted - n;
+  let bonus = 0, petals = 0;
+  if (win) { bonus = saved * CFG.EV_BONUS * (s + 1); petals = CFG.EV_PETALS; S.c += bonus; S.total += bonus; S.pe += petals; S.wins++; }
+  S.ev = 1;
+  return { win: win, fought: fought, lost: n, saved: saved, bonus: bonus, petals: petals, planted: info.planted };
+}
+
+/* ---------- 社區告示板 ---------- */
+function boardNeeds(S, k) {      // 回傳還缺什麼（空陣列＝可以修）
+  const B = BOARD[k], miss = [];
+  if (S.bd & (1 << k)) return ['done'];
+  if (B.c && S.c < B.c) miss.push('c');
+  if (B.pe && S.pe < B.pe) miss.push('pe');
+  if (B.it) B.it.forEach(a => { if (S.iv[a[0]] < a[1]) miss.push('it'); });
+  if (B.lv3 && helpers(S) < B.lv3) miss.push('lv3');
+  if (B.fl && S.fl < B.fl) miss.push('fl');
+  if (B.all && bits(S.bd) < BOARD.length - 1) miss.push('all');
+  return miss;
+}
+function boardRestore(S, k) {
+  if (!BOARD[k] || boardNeeds(S, k).length) return { ok: false };
+  const B = BOARD[k];
+  if (B.c) S.c -= B.c;
+  if (B.pe) S.pe -= B.pe;
+  if (B.it) B.it.forEach(a => { S.iv[a[0]] -= a[1]; });
+  S.bd |= (1 << k); S.total += CFG.BOARD_SCORE;
+  const done = bits(S.bd) === BOARD.length;
+  if (done && !S.end) { S.end = 1; S.wins++; }
+  return { ok: true, done: done };
+}
+
+/* ---------- 存檔：純 JSON、短鍵名、讀舊檔時缺什麼補什麼 ---------- */
+function pack(S) {
+  return {
+    v: 1, total: S.total, wins: S.wins, seed: S.seed, rs: S.rs, c: S.c, pe: S.pe, d: S.d, t: Math.round(S.t),
+    lv: S.lv, sp: S.sp, fz: S.fz, df: S.df, ev: S.ev, bd: S.bd, fl: S.fl, tut: S.tut, end: S.end,
+    sd: S.sd, iv: S.iv, bx: S.bx,
+    p: S.p.map(p => p ? [p.c, p.g, p.w] : 0),
+    nb: S.nb, an: S.an, tk: S.tk,
+    wk: S.wk ? [S.wk.e, S.wk.p, S.wk.s] : 0,
+    st: [S.st.har, S.st.ship, S.st.gift, S.st.walk]
+  };
+}
+function unpack(o) {
+  if (!o || typeof o !== 'object') return null;
+  const S = newState(o.seed || 1), num = (x, d, lo, hi) => (typeof x === 'number' && isFinite(x)) ? Math.max(lo, Math.min(hi, Math.floor(x))) : d;
+  S.rs = num(o.rs, S.seed, 0, 4294967295);
+  S.total = num(o.total, 0, 0, 1e12); S.wins = num(o.wins, 0, 0, 1e6);
+  S.c = num(o.c, CFG.START_COINS, 0, 1e9); S.pe = num(o.pe, 0, 0, 1e6); S.d = num(o.d, 1, 1, 1e6);
+  S.lv = num(o.lv, 0, 0, CFG.PLOT_LEVELS.length - 1); S.sp = num(o.sp, 0, 0, CFG.SPRINKLER_COST.length);
+  S.fz = num(o.fz, 0, 0, 999); S.df = num(o.df, 0, 0, CFG.DEF_MAX); S.ev = num(o.ev, 0, 0, 1);
+  S.bd = num(o.bd, 0, 0, (1 << BOARD.length) - 1); S.fl = num(o.fl, 0, 0, CFG.FLOWER_MAX);
+  S.tut = num(o.tut, 0, 0, 1); S.end = num(o.end, 0, 0, 1);
+  const arr = (src, dst, hi) => { if (Array.isArray(src)) for (let i = 0; i < dst.length; i++) dst[i] = num(src[i], dst[i], 0, hi); };
+  S.sd.fill(0); arr(o.sd, S.sd, 9999); arr(o.iv, S.iv, 9999); arr(o.bx, S.bx, 9999);
+  S.p = new Array(CFG.PLOT_LEVELS[S.lv]).fill(null);
+  if (Array.isArray(o.p)) for (let i = 0; i < S.p.length; i++) {
+    const a = o.p[i];
+    if (Array.isArray(a) && CROPS[a[0]]) S.p[i] = { c: a[0], g: num(a[1], 0, 0, 9), w: a[2] ? 1 : 0 };
+  }
+  if (Array.isArray(o.nb)) for (let i = 0; i < S.nb.length; i++) if (Array.isArray(o.nb[i])) S.nb[i] = [num(o.nb[i][0], 0, 0, 99), num(o.nb[i][1], 0, 0, 1e6), num(o.nb[i][2], 0, 0, (1 << N_ITEMS) - 1)];
+  if (Array.isArray(o.an)) for (let i = 0; i < S.an.length; i++) if (Array.isArray(o.an[i])) S.an[i] = [o.an[i][0] ? 1 : 0, o.an[i][1] ? 1 : 0, num(o.an[i][2], 0, 0, 3), num(o.an[i][3], 0, 0, 9)];
+  if (Array.isArray(o.tk)) S.tk = [String(o.tk[0] || '').slice(0, 10), num(o.tk[1], CFG.TICKETS, 0, CFG.TICKETS)];
+  if (Array.isArray(o.wk) && Array.isArray(o.wk[2])) {
+    S.wk = { e: num(o.wk[0], 0, 0, 1e15), p: num(o.wk[1], 0, 0, 99), s: o.wk[2].filter(a => Array.isArray(a) && CROPS[a[0]]).slice(0, 6).map(a => [a[0], num(a[1], 1, 1, 9)]) };
+  }
+  if (Array.isArray(o.st)) { S.st.har = num(o.st[0], 0, 0, 1e9); S.st.ship = num(o.st[1], 0, 0, 1e9); S.st.gift = num(o.st[2], 0, 0, 1e9); S.st.walk = num(o.st[3], 0, 0, 1e9); }
+  S.t = num(o.t, dayLen(S), 0, dayLen(S));
+  return S;
+}
+
+/* ---------- 自動玩家（給 node 自測跑整年經濟用） ---------- */
+function botDay(S, opt) {
+  opt = opt || {};
+  const log = { planted: 0, harvested: 0 };
+  if (eventPending(S)) {
+    const t = eventTargets(S), skill = opt.skill == null ? 0.6 : opt.skill;
+    log.event = eventResolve(S, t.slice(0, Math.round(t.length * (1 - skill))));
+  }
+  for (let i = 0; i < S.p.length; i++) if (isRipe(S.p[i])) { harvest(S, i); log.harvested++; }
+  for (let a = 0; a < ANIMALS.length; a++) { tapAnimal(S, a); tapAnimal(S, a); }
+  if (opt.board) for (let k = 0; k < BOARD.length; k++) boardRestore(S, k);
+  // 告示板要用的貨先留著
+  const keep = new Array(N_ITEMS).fill(0);
+  if (opt.board) BOARD.forEach((B, k) => { if (!(S.bd & (1 << k)) && B.it) B.it.forEach(a => { keep[a[0]] = a[1]; }); });
+  // 送禮：送對方最愛或喜歡的
+  if (opt.gifts) for (let n = 0; n < NEIGHBORS.length; n++) {
+    if (!canGift(S, n)) continue;
+    const want = NEIGHBORS[n].love.concat(NEIGHBORS[n].like);
+    for (let k = 0; k < want.length; k++) if (S.iv[want[k]] > keep[want[k]]) { gift(S, n, want[k]); break; }
+  }
+  for (let i = 0; i < N_ITEMS; i++) ship(S, i, Math.max(0, S.iv[i] - keep[i]));
+  if (S.lv < CFG.PLOT_LEVELS.length - 1 && S.c >= CFG.PLOT_COST[S.lv + 1] + 60) buy(S, 'plot');
+  if (opt.animals) for (let a = 0; a < ANIMALS.length; a++) if (S.c > ANIMALS[a].cost * 2) buy(S, 'animal', a);
+  if (opt.def && dom(S) >= 22 && S.c > 400) while (S.df < 3 && buy(S, 'def').ok);
+  if (S.c > 2000) buy(S, 'spr');
+  // 播種：挑當季買得到、來得及、每天賺最多的
+  const sn = season(S);
+  for (let i = 0; i < S.p.length; i++) {
+    if (S.p[i]) continue;
+    let best = -1, bv = 0;
+    for (let c = sn * 4; c < sn * 4 + 4; c++) {
+      if (!canRipenInTime(S, c)) continue;
+      let growing = 0;
+      for (let j = 0; j < S.p.length; j++) if (S.p[j] && S.p[j].c === c) growing++;
+      if (keep[c] > S.iv[c] + growing && (S.sd[c] > 0 || (seedOnSale(S, c) && S.c >= seedCost(S, c)))) { best = c; break; }   // 告示板要的先種
+      const have = S.sd[c] > 0;
+      if (!have && (!seedOnSale(S, c) || S.c < seedCost(S, c))) continue;
+      const cr = CROPS[c], left = CFG.SEASON_DAYS - dom(S);
+      const n = cr.regrow ? 1 + Math.floor((left - cr.days) / cr.regrow) : 1;
+      const v = (n * priceOf(S, c) - (have ? 0 : seedCost(S, c))) / (cr.regrow ? left : cr.days);
+      if (v > bv) { bv = v; best = c; }
+    }
+    if (best < 0) continue;
+    if (S.sd[best] <= 0) buy(S, 'seed', best, 1);
+    if (plant(S, i, best).ok) log.planted++;
+  }
+  for (let i = 0; i < S.p.length; i++) water(S, i);
+  log.sum = endDay(S);
+  return log;
+}
+
+/* =====================================================================
+   3. 圖：全部是自己畫的 SVG 字串（平塗＋墨線；縫上去的東西才用虛線針腳）
+   ===================================================================== */
+const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', DPINK = '#E8869B', YEL = '#F6CE6B', SOFT = '#A08876';
+const LEAF = '#9CCB86', DLEAF = '#6FA86A', WOOD = '#C9A27A', BLUE = '#CFE6F4', LAV = '#D2B6F2', MINT = '#A8DCC4', PEACH = '#F5B48A';
+function svg(inner, vb) { return '<svg viewBox="' + (vb || '0 0 64 64') + '" aria-hidden="true">' + inner + '</svg>'; }
+function F(d, fill, w) { return '<path d="' + d + '" fill="' + fill + '" stroke="' + INK + '" stroke-width="' + (w || 2.4) + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+function L(d, w, col) { return '<path d="' + d + '" fill="none" stroke="' + (col || INK) + '" stroke-width="' + (w || 2.4) + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+function sh(d, fill, w) {    // 縫上去的：底色＋虛線針腳
+  return '<path d="' + d + '" fill="' + fill + '"/><path d="' + d + '" fill="none" stroke="' + INK + '" stroke-width="' + (w || 2.4) + '" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4.5 4.5"/>';
+}
+function C(cx, cy, r, fill, w) { return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + fill + '" stroke="' + INK + '" stroke-width="' + (w || 2.4) + '"/>'; }
+function E(cx, cy, rx, ry, fill, w) { return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + fill + '" stroke="' + INK + '" stroke-width="' + (w || 2.4) + '"/>'; }
+function dot(cx, cy, r, col) { return '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r || 2.4) + '" fill="' + (col || INK) + '"/>'; }
+function blush(cx, cy, rx) { return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (rx || 4) + '" ry="' + ((rx || 4) * 0.58) + '" fill="#F2879C" opacity=".6"/>'; }
+function face(cx, cy, g) { g = g || 7; return dot(cx - g, cy) + dot(cx + g, cy) + L('M' + (cx - 3) + ' ' + (cy + 4) + 'q3 3 6 0', 2) + blush(cx - g - 5, cy + 5, 3.4) + blush(cx + g + 5, cy + 5, 3.4); }
+function at(x, y, s, inner) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + inner + '</g>'; }
+
+/* 棉被怪：麻糬形、腮紅、呆毛、閉眼、鼻涕泡 */
+const MON_BODY = 'M10 54C5 54 5 45 9 37C14 21 23 14 32 14C41 14 50 21 55 37C59 45 59 54 54 54Z';
+function monsterSvg(mood) {
+  let f;
+  if (mood === 'joy') f = dot(22, 38, 3.4) + dot(42, 38, 3.4) + F('M26 44q6 9 12 0z', '#B94A63', 2);
+  else if (mood === 'frown') f = L('M18 39h8M38 39h8M17 33l9 3M47 33l-9 3') + L('M28 48q4 -4 8 0');
+  else f = L('M18 38q4 4 8 0M38 38q4 4 8 0') + dot(32, 45, 1.8) + '<circle class="snot" cx="42" cy="46" r="5" fill="#CFE6F4" stroke="' + INK + '" stroke-width="1.6"/>';
+  return svg(sh('M30 15C28 6 35 2 38 7C40 10 37 13 34 11', PINK) + sh(MON_BODY, PINK) +
+    L('M18 27Q28 38 22 52M32 16Q36 36 32 53M46 27Q37 38 43 52', 1.6, DPINK) + blush(14, 45, 4.5) + blush(50, 45, 4.5) + f);
+}
+
+/* 物品圖示（32×32）：0–15 作物、16 蛋、17 毛球、18 蜂蜜 */
+const ITEM_ART = [
+  w => F('M16 12C12 3 7 5 9 10C5 9 6 14 12 13Z', LEAF, w) + F('M16 12C20 3 25 5 23 10C27 9 26 14 20 13Z', LEAF, w) + F('M7 17C7 10 25 10 25 17C25 24 19 25 16 30C13 25 7 24 7 17Z', '#F08BA0', w) + L('M11 16q1 -2 3 -2', 1.6, PATCH),
+  w => C(16, 17, 12, '#BFE0A0', w) + L('M16 6C11 12 11 23 16 29M16 6C21 12 21 23 16 29M5 14C9 12 11 15 12 19M27 14C23 12 21 15 20 19', w * 0.75),
+  w => F('M16 30C8 25 4 17 7 12C10 8 22 8 25 12C28 17 24 25 16 30Z', '#EE6B7B', w) + F('M8 10L12.500 6L16 10L19.500 6L24 10L19 13H13Z', LEAF, w) + dot(12, 17, 1.1, PATCH) + dot(20, 17, 1.1, PATCH) + dot(16, 21, 1.1, PATCH) + dot(13, 24, 1.1, PATCH) + dot(19, 24, 1.1, PATCH),
+  w => L('M16 18V30', w, DLEAF) + F('M16 29C9 28 7 22 8 19C13 20 16 24 16 29Z', LEAF, w) + F('M8 5C8 15 12 19 16 19C20 19 24 15 24 5L20 10L16 4L12 10Z', PINK, w),
+  w => '<g transform="rotate(-38 16 16)">' + F('M3 16C3 9 9 11 16 11C23 11 29 9 29 16C29 23 23 21 16 21C9 21 3 23 3 16Z', '#8CC084', w) + dot(10, 15, 1, DLEAF) + dot(16, 17, 1, DLEAF) + dot(22, 15, 1, DLEAF) + '</g>',
+  w => F('M10 23C9 12 12 3 16 3C20 3 23 12 22 23Z', YEL, w) + L('M13 9h6M12 14h8M12 19h8', 1.3, '#D9A441') + F('M16 30C8 29 5 20 8 13C13 17 15 22 16 30Z', LEAF, w) + F('M16 30C24 29 27 20 24 13C19 17 17 22 16 30Z', LEAF, w),
+  w => C(16, 18, 11.500, '#EE6B5E', w) + F('M16 12L11 7L13 11.500L8 12L13 14L16 13L19 14L24 12L19 11.500L21 7Z', LEAF, w * 0.8) + L('M10 19q0 -3 2 -4', 1.6, PATCH),
+  w => C(16, 17, 12.500, '#8CC084', w) + L('M9 7.500C6 13 6 21 9 26.500M16 5C14 12 14 22 16 29M23 7.500C26 13 26 21 23 26.500', w, '#4F8F5B') + L('M16 4.500q1 -3 4 -3', w * 0.8),
+  w => F('M2 18C5 10 13 8 20 10C25 11 30 13 30 16C28 21 24 24 17 25C9 26 4 23 2 18Z', '#D98C7A', w) + L('M10 15l2 1M18 14l2 2M14 20l2 1', 1.4, '#A8604F'),
+  w => F('M12 9C3 14 3 26 11 29C20 31 26 23 22 12Z', '#9B7BC4', w) + F('M10 11C12 5 19 4 24 13C20 11 17 14 14 11Z', LEAF, w) + L('M19 7L22 3', w) + L('M9 20q0 -4 3 -6', 1.6, '#C9B3E6'),
+  w => F('M14 9L15 3H19L18 9Z', LEAF, w) + E(16, 19, 13, 10, '#F2A65A', w) + L('M16 9C12 13 12 25 16 29M16 9C20 13 20 25 16 29M8 12C5 17 6 23 9 27M24 12C27 17 26 23 23 27', w * 0.7, '#C97A32'),
+  w => L('M9 30C9 19 13 9 23 5', w, '#C9A23F') + L('M9 30C7 24 4 21 2 20', w * 0.8, DLEAF) + [[23, 6], [20, 10], [25, 11], [18, 14], [23, 16], [17, 19], [21, 21]].map(p => E(p[0], p[1], 2.600, 3.400, YEL, w * 0.7)).join(''),
+  w => F('M16 10C11 2 7 4 9 9C12 9 14 10 16 12Z', LEAF, w) + F('M16 10C21 2 25 4 23 9C20 9 18 10 16 12Z', LEAF, w) + F('M10 12C10 9 22 9 22 12C23 21 19 27 16 31C13 27 9 21 10 12Z', PATCH, w) + L('M13 16h3M15 21h3', 1.4, '#D9CDB8'),
+  w => F('M9 29C4 19 7 6 16 3C25 6 28 19 23 29Z', '#CFE8B0', w) + F('M13 29C11 20 13 12 16 7C19 12 21 20 19 29Z', PATCH, w * 0.8),
+  w => F('M5 21C2 15 8 12 12 14C12 8 19 7 20 12C25 9 30 13 28 18C30 22 26 27 21 24C17 28 11 27 10 23C7 24 6 23 5 21Z', '#E8C98F', w) + L('M12 14q2 2 1 4M20 12q0 3 -2 4M21 24q-1 -2 1 -4', 1.4, '#B99757'),
+  w => F('M9 21C11 27 21 27 23 21L16 31Z', '#B58B63', w) + F('M16 4C20 4 22 7 21 10C25 10 28 14 25 18C26 22 20 25 16 22C12 25 6 22 7 18C4 14 7 10 11 10C10 7 12 4 16 4Z', '#FFFFFF', w),
+  w => F('M16 3C22 3 27 14 27 20C27 26 22 30 16 30C10 30 5 26 5 20C5 14 10 3 16 3Z', '#FFF3DC', w) + L('M10 17q1 -5 4 -8', 1.6, '#FFFFFF'),
+  w => F('M16 4C20 3 24 6 24 9C28 10 30 15 27 18C29 22 26 27 21 26C19 30 13 30 11 26C6 27 3 22 5 18C2 15 4 10 8 9C8 6 12 3 16 4Z', '#F3EDE4', w) + L('M10 15q6 -4 12 0M9 20q7 4 14 0', 1.5, '#CDBFAE'),
+  w => F('M8 12H24V25Q24 30 19 30H13Q8 30 8 25Z', YEL, w) + F('M6 6H26V12H6Z', WOOD, w) + L('M12 17v6M12 17q4 -2 8 0', 1.6, '#D9A441')
+];
+function itemInner(i, w) { return ITEM_ART[i](w || 2); }
+function itemSvg(i) { return svg(itemInner(i, 2), '0 0 32 32'); }
+
+/* 田裡的作物（64×64，地面在 y=52 附近）：種子 → 芽 → 葉 → 成熟（每種都不同） */
+const LEAVES = {
+  root: F('M32 52C25 44 20 40 21 34C27 35 31 42 32 52Z', LEAF) + F('M32 52C39 44 44 40 43 34C37 35 33 42 32 52Z', LEAF) + F('M32 52C28 42 29 32 32 28C35 32 36 42 32 52Z', LEAF),
+  head: F('M32 52C20 52 14 46 16 40C24 39 30 44 32 52Z', LEAF) + F('M32 52C44 52 50 46 48 40C40 39 34 44 32 52Z', LEAF) + F('M32 52C25 46 25 37 32 33C39 37 39 46 32 52Z', '#BFE0A0'),
+  bush: F('M14 50C10 40 18 30 26 33C28 24 40 25 41 33C50 31 54 42 50 50Z', LEAF) + L('M24 42q3 -3 6 0M36 40q3 -3 6 0', 1.6, DLEAF),
+  vine: L('M32 54V16', 2.6, WOOD) + F('M32 44C24 44 20 38 22 34C28 34 32 38 32 44Z', LEAF) + F('M32 36C40 36 44 30 42 26C36 26 32 30 32 36Z', LEAF) + F('M32 27C25 27 22 22 24 18C29 18 32 22 32 27Z', LEAF),
+  stalk: L('M32 54V14', 3, DLEAF) + F('M32 44C22 42 16 34 16 30C24 30 31 36 32 44Z', LEAF) + F('M32 36C42 34 48 26 48 22C40 22 33 28 32 36Z', LEAF) + F('M32 24C26 22 23 16 24 12C29 13 32 18 32 24Z', LEAF),
+  flower: L('M32 54V30', 2.6, DLEAF) + F('M32 50C23 49 19 42 20 38C27 39 32 44 32 50Z', LEAF) + F('M32 46C41 45 45 38 44 34C37 35 32 40 32 46Z', LEAF) + F('M32 32C28 30 28 24 32 20C36 24 36 30 32 32Z', '#BFE0A0'),
+  creep: L('M10 50C20 40 30 54 42 44C48 40 52 44 56 42', 2.6, DLEAF) + F('M18 46C14 40 16 34 20 32C24 36 23 42 18 46Z', LEAF) + F('M36 48C34 41 37 36 42 35C45 40 42 45 36 48Z', LEAF) + F('M50 43C48 38 50 34 54 33C56 37 54 41 50 43Z', LEAF),
+  grass: L('M24 54C24 40 20 30 16 24M32 54C32 38 32 28 32 18M40 54C40 40 44 30 48 24M28 54C27 44 25 38 23 34M36 54C37 44 39 38 41 34', 2.8, DLEAF)
+};
+const SEED_ART = F('M18 53Q32 39 46 53Z', '#C9A27A') + dot(27, 49, 1.8) + dot(34, 46, 1.8) + dot(38, 50, 1.8);
+const SPROUT_ART = L('M32 53V42', 2.6, DLEAF) + F('M32 43C25 43 21 38 22 34C28 34 32 38 32 43Z', LEAF) + F('M32 43C39 43 43 38 42 34C36 34 32 38 32 43Z', LEAF);
+const MOUND = F('M14 56Q32 44 50 56Z', '#C9A27A');
+const RIPE_ART = [
+  () => at(11, 12, 1.3, itemInner(0, 1.9)) + MOUND,
+  () => LEAVES.head + at(12, 20, 1.25, itemInner(1, 1.9)),
+  () => LEAVES.bush + at(13, 30, 0.6, itemInner(2, 3.2)) + at(32, 26, 0.6, itemInner(2, 3.2)) + at(24, 38, 0.6, itemInner(2, 3.2)),
+  () => at(8, 8, 1.5, itemInner(3, 1.7)),
+  () => LEAVES.vine + at(8, 22, 0.75, itemInner(4, 2.8)) + at(32, 30, 0.75, itemInner(4, 2.8)),
+  () => LEAVES.stalk + at(34, 26, 0.7, itemInner(5, 2.8)) + at(10, 34, 0.7, itemInner(5, 2.8)),
+  () => LEAVES.vine + at(12, 16, 0.55, itemInner(6, 3.4)) + at(34, 22, 0.55, itemInner(6, 3.4)) + at(14, 36, 0.55, itemInner(6, 3.4)) + at(33, 40, 0.5, itemInner(6, 3.4)),
+  () => LEAVES.creep + at(11, 13, 1.3, itemInner(7, 1.9)),
+  () => LEAVES.creep + at(9, 22, 1.2, itemInner(8, 2)) + MOUND,
+  () => LEAVES.bush + at(10, 22, 0.75, itemInner(9, 2.8)) + at(32, 26, 0.75, itemInner(9, 2.8)),
+  () => LEAVES.creep + at(8, 14, 1.4, itemInner(10, 1.8)),
+  () => L('M24 54C24 42 22 32 18 26M32 54V24M40 54C40 42 42 32 46 26', 2.8, '#C9A23F') + [[14, 22], [11, 27], [17, 28], [32, 18], [28, 23], [36, 23], [32, 28], [50, 22], [47, 28], [53, 27]].map(p => E(p[0], p[1], 3, 4, YEL, 1.8)).join(''),
+  () => at(12, 8, 1.3, itemInner(12, 1.9)) + MOUND,
+  () => LEAVES.head + at(12, 12, 1.25, itemInner(13, 1.9)),
+  () => LEAVES.root + at(12, 26, 1.15, itemInner(14, 2)) + MOUND,
+  () => L('M32 54V30M32 44L20 34M32 40L44 30', 2.6, '#9B7450') + F('M32 54C25 52 22 47 23 44C29 44 32 49 32 54Z', LEAF) + at(8, 16, 0.7, itemInner(15, 2.8)) + at(34, 12, 0.7, itemInner(15, 2.8)) + at(21, 4, 0.7, itemInner(15, 2.8))
+];
+function cropSvg(p) {
+  const st = stageOf(p);
+  if (st === 3) return svg(RIPE_ART[p.c]());
+  if (st === 2) return svg(LEAVES[CROPS[p.c].habit]);
+  if (st === 1) return svg(SPROUT_ART);
+  return svg(SEED_ART);
+}
+const TUFT_ART = [
+  svg(L('M20 44q0 -8 -4 -11M20 44q1 -7 5 -9M42 30q0 -7 -3 -9M42 30q1 -6 4 -7', 2, '#A9C48C')),
+  svg(L('M30 40q0 -8 -4 -11M30 40q1 -7 5 -9', 2, '#A9C48C') + '<ellipse cx="46" cy="46" rx="6" ry="4" fill="#D8CDB8"/>'),
+  svg(L('M44 44q0 -8 -4 -11M44 44q1 -7 5 -9M18 26q0 -6 -3 -8M18 26q1 -5 4 -6', 2, '#A9C48C'))
+];
+const DRY_SVG = svg(F('M16 4C22 13 26 17 26 21C26 27 21 30 16 30C11 30 6 27 6 21C6 17 10 13 16 4Z', '#CFE6F4', 2.6), '0 0 32 32');
+
+/* 小圖示（32×32） */
+const ICON = {
+  coin: svg(C(16, 16, 12, YEL, 2.4) + dot(12, 15, 1.8) + dot(20, 15, 1.8) + L('M13 20q3 2.500 6 0', 1.8), '0 0 32 32'),
+  petal: svg(F('M16 28C6 22 5 11 10 6C13 4 16 7 16 10C16 7 19 4 22 6C27 11 26 22 16 28Z', PINK, 2.4) + L('M16 12v9', 1.6, DPINK), '0 0 32 32'),
+  can: svg(F('M7 13H21V27H7Z', '#A9C4F5', 2.4) + L('M21 17L28 11M26 9l4 4', 2.6) + L('M7 16C1 16 1 25 7 24', 2.4) + L('M10 13V9h8v4', 2.2), '0 0 32 32'),
+  fert: svg(F('M8 9C8 6 24 6 24 9L26 27C26 30 6 30 6 27Z', '#E9D3B0', 2.4) + L('M9 11h14', 2) + at(9, 13, 0.45, F('M16 28C6 22 5 11 10 6C13 4 16 7 16 10C16 7 19 4 22 6C27 11 26 22 16 28Z', PINK, 3.6)), '0 0 32 32'),
+  moon: svg(F('M21 4C13 5 8 11 8 18C8 25 14 29 20 29C24 29 27 27 28 25C21 26 16 21 16 15C16 10 18 6 21 4Z', YEL, 2.4), '0 0 32 32'),
+  sun: svg(C(16, 16, 7, YEL, 2.4) + L('M16 3v3M16 26v3M3 16h3M26 16h3M7 7l2 2M23 23l2 2M7 25l2 -2M23 9l2 -2', 2.2), '0 0 32 32'),
+  rain: svg(F('M9 19C4 19 4 12 9 12C9 6 19 5 21 11C27 10 28 19 23 19Z', BLUE, 2.4) + L('M11 23l-1 4M17 23l-1 4M23 23l-1 4', 2.2, '#7FA9CF'), '0 0 32 32'),
+  shop: svg(F('M5 13H27V28H5Z', PATCH, 2.4) + F('M3 13L6 5H26L29 13C29 16 24 16 24 13C24 16 19 16 19 13C19 16 13 16 13 13C13 16 8 16 8 13C8 16 3 16 3 13Z', PINK, 2.2) + F('M13 19h6v9h-6Z', YEL, 2), '0 0 32 32'),
+  people: svg(C(11, 12, 5, PEACH, 2.2) + C(22, 13, 4.500, MINT, 2.2) + F('M3 28C3 20 19 20 19 28Z', PEACH, 2.2) + F('M16 28C17 21 29 21 29 28Z', MINT, 2.2), '0 0 32 32'),
+  walk: svg(F('M16 5C20 5 22 8 21 10C25 10 27 14 25 17C27 21 22 25 18 23C15 26 9 24 9 20C5 18 6 12 10 11C10 8 12 5 16 5Z', '#FFFFFF', 2.2) + L('M13 24v4M19 24v4', 2.4) + dot(13, 15, 1.4) + dot(19, 15, 1.4), '0 0 32 32'),
+  board: svg(L('M9 20V29M23 20V29', 2.6) + F('M4 6H28V21H4Z', WOOD, 2.4) + F('M8 10h7v7h-7Z', PATCH, 1.6) + F('M18 9h6v5h-6Z', YEL, 1.6), '0 0 32 32'),
+  x: svg(L('M8 8L24 24M24 8L8 24', 3.4), '0 0 32 32'),
+  heart: svg(F('M16 27C6 20 4 13 8 9C11 6 15 8 16 11C17 8 21 6 24 9C28 13 26 20 16 27Z', DPINK, 2.6), '0 0 32 32'),
+  heart0: svg(F('M16 27C6 20 4 13 8 9C11 6 15 8 16 11C17 8 21 6 24 9C28 13 26 20 16 27Z', '#EFE2CC', 2.6), '0 0 32 32'),
+  lock: svg(F('M8 14H24V28H8Z', '#E6D6BC', 2.4) + L('M11 14V10C11 4 21 4 21 10V14', 2.6) + dot(16, 21, 2), '0 0 32 32'),
+  check: svg(C(16, 16, 12, '#BFE0A0', 2.4) + L('M10 16l4 4l8 -9', 3), '0 0 32 32'),
+  spk: svg(F('M5 12H10L17 6V26L10 20H5Z', PATCH, 2.2) + L('M21 11q4 5 0 10M24.500 8q6 8 0 16', 2.2), '0 0 32 32'),
+  spk0: svg(F('M5 12H10L17 6V26L10 20H5Z', PATCH, 2.2) + L('M21 12l7 8M28 12l-7 8', 2.4), '0 0 32 32'),
+  ticket: svg(sh('M3 4H61V14C56 14 56 26 61 26V36H3V26C8 26 8 14 3 14Z', YEL, 2.4) + L('M44 8V32', 1.8, SOFT) + at(15, 7, 0.8, F('M16 5C20 5 22 8 21 10C25 10 27 14 25 17C27 21 22 25 18 23C15 26 9 24 9 20C5 18 6 12 10 11C10 8 12 5 16 5Z', '#FFFFFF', 2.6) + dot(13, 15, 1.6) + dot(19, 15, 1.6)), '0 0 64 40'),
+  spr: svg(L('M16 30V15', 3) + F('M10 9H22V15H10Z', '#A9C4F5', 2.4) + L('M7 7q-3 -1 -4 2M25 7q3 -1 4 2M16 5V2M10 4L8 1M22 4l2 -3', 2, '#7FA9CF'), '0 0 32 32'),
+  plot: svg(sh('M5 8H27V26H5Z', '#DDB892', 2.2) + L('M16 21v-6M16 16q-4 0 -5 -3M16 16q4 0 5 -3', 2.2, DLEAF), '0 0 32 32'),
+  seedbag: i => svg(F('M7 8L9 4H23L25 8V27Q25 30 22 30H10Q7 30 7 27Z', '#F1E3C8', 2.2) + L('M7 9H25', 1.8) + at(9, 12, 0.44, itemInner(i, 3.6)), '0 0 32 32')
+};
+
+/* 場景物件（64×64） */
+const BOX_SVG = svg(sh('M8 26H56V56H8Z', WOOD) + sh('M5 16H59V28H5Z', '#DDBB8F') + L('M22 28V56M42 28V56', 1.8, '#A8835C') + F('M26 34h12v9h-12Z', PATCH, 2) + L('M29 38.500h6', 1.8));
+function boardSvg(n) {
+  let s = L('M18 44V60M46 44V60', 3) + sh('M6 12H58V46H6Z', WOOD);
+  const cols = [PATCH, PINK, YEL, PEACH, BLUE, MINT, LAV, '#FFE9A8'];
+  for (let k = 0; k < 8; k++) {
+    const x = 11 + (k % 4) * 11.500, y = 17 + Math.floor(k / 4) * 13.500;
+    s += (n & (1 << k)) ? '<rect x="' + x + '" y="' + y + '" width="8.5" height="10" rx="1.500" fill="' + cols[k] + '" stroke="' + INK + '" stroke-width="1.4"/>' + dot(x + 4.250, y + 2, 1.1, k === 7 ? '#D9A441' : DPINK)
+      : '<rect x="' + x + '" y="' + y + '" width="8.5" height="10" rx="1.500" fill="none" stroke="' + INK + '" stroke-width="1.2" stroke-dasharray="2 2.500" opacity=".4"/>';
+  }
+  return svg(s);
+}
+const GATE_SVG = svg(L('M10 62V20M54 62V20', 3.4) + sh('M4 10H60V24H4Z', WOOD) + L('M18 17h28', 2.2, PATCH), '0 0 64 64');
+function flowerSvg(k) {
+  const col = [PINK, YEL, '#FFFFFF', LAV, PEACH, DPINK][k % 6];
+  let s = L('M16 38V18', 2.4, DLEAF) + F('M16 32C10 31 8 27 9 24C13 25 16 28 16 32Z', LEAF, 2);
+  if (k % 3 === 0) s += [[16, 6], [10, 11], [22, 11], [12, 18], [20, 18]].map(p => C(p[0], p[1], 4.200, col, 1.8)).join('') + C(16, 13, 3, YEL, 1.8);
+  else if (k % 3 === 1) s += F('M9 6C9 14 12 18 16 18C20 18 23 14 23 6L19.500 10L16 5L12.500 10Z', col, 2);
+  else s += C(16, 12, 7.500, col, 2) + C(16, 12, 2.800, '#C9A23F', 1.6);
+  return svg(s, '0 0 32 40');
+}
+const PUFF_SVG = svg(F('M32 8C39 8 43 13 42 18C50 18 54 26 49 32C53 39 45 48 37 45C33 51 23 49 21 43C12 44 8 35 13 29C8 22 14 14 22 16C22 11 26 8 32 8Z', '#FFFFFF', 2.6) +
+  L('M25 49v7M39 49v7', 3) + dot(26, 28, 2.6) + dot(38, 28, 2.6) + L('M29 33q3 3 6 0', 2) + blush(21, 33, 3.6) + blush(43, 33, 3.6) + F('M44 36q8 -2 9 5q0 6 -7 5q-5 -1 -2 -10Z', '#E9D3B0', 2) + L('M46 36l4 -4', 2));
+const ANIMAL_ART = [
+  svg(F('M27 16C24 9 30 8 31 13C32 6 38 8 36 14C40 11 43 16 38 19Z', DPINK) + F('M14 56C6 42 16 20 32 20C48 20 58 42 50 56Z', PATCH) + F('M40 34l12 4l-12 5Z', YEL) + dot(33, 32, 2.6) + blush(26, 38, 4) + L('M22 44q6 5 2 10', 2, '#D9CDB8') + L('M26 56v5M38 56v5', 2.6, '#D9A441')),
+  svg(L('M22 50v9M42 50v9', 3) + F('M32 10C39 9 43 14 42 18C50 17 56 25 51 32C56 39 48 49 40 46C35 52 25 51 22 45C13 47 7 38 12 31C7 24 14 15 22 17C22 12 26 9 32 10Z', '#F6F1EA', 2.6) + F('M22 27C22 20 42 20 42 27C42 39 37 43 32 43C27 43 22 39 22 27Z', '#8A6B5C', 2.4) + dot(28, 30, 2.2, PATCH) + dot(36, 30, 2.2, PATCH) + L('M30 36q2 2 4 0', 1.8, PATCH) + F('M22 26l-7 -2l3 7Z', '#8A6B5C', 2) + F('M42 26l7 -2l-3 7Z', '#8A6B5C', 2)),
+  svg(sh('M12 54C10 44 14 16 32 14C50 16 54 44 52 54Z', YEL) + L('M17 28h30M14 38h36M13 47h38', 2, '#D9A441') + F('M27 54V46C27 40 37 40 37 46V54Z', '#8A6B5C', 2.2) + L('M8 56H56', 3) + at(40, 2, 0.5, E(14, 14, 7, 5, PATCH, 3) + E(22, 22, 10, 8, YEL, 4) + L('M19 15v14M25 15v14', 4)))
+];
+const ANIMAL_GHOST = svg('<path d="M14 54C8 42 16 20 32 20C48 20 56 42 50 54Z" fill="none" stroke="' + INK + '" stroke-width="2.4" stroke-dasharray="4.500 4.500" stroke-linecap="round"/>' + '<text x="32" y="46" text-anchor="middle" font-size="20" font-weight="800" fill="' + INK + '" font-family="Baloo 2,sans-serif">+</text>');
+const NB_ART = {
+  pillow: () => C(32, 12, 7, '#D9D2CC') + sh('M10 20Q32 13 54 20Q59 34 54 50Q32 57 10 50Q5 34 10 20Z', '#DCE8F8') + L('M10 20l-4 -4M54 20l4 -4M10 50l-4 4M54 50l4 4', 2) + C(24, 33, 6, 'none', 2) + C(40, 33, 6, 'none', 2) + L('M30 33h4', 2) + dot(24, 33, 2) + dot(40, 33, 2) + L('M28 43q4 3 8 0', 2) + blush(17, 42) + blush(47, 42),
+  slipper: () => sh('M5 48q0 -6 7 -6h42q6 0 6 6q0 6 -6 6h-42q-7 0 -7 -6Z', '#C9A27A') + sh('M7 43C7 23 21 13 35 16C46 19 50 31 50 43Z', '#9DBFA6') + dot(22, 29, 2.4) + dot(36, 29, 2.4) + L('M16 24l8 2M42 24l-8 2', 2) + F('M21 36q4 -4 8 0q4 -4 8 0q-4 4 -8 1q-4 3 -8 -1Z', '#8A6B5C', 1.8),
+  clock: () => C(17, 13, 6.500, YEL) + C(47, 13, 6.500, YEL) + L('M20 55l-4 5M44 55l4 5') + C(32, 36, 21, PATCH) + L('M22 33q3 3 6 0M36 33q3 3 6 0', 2.2) + L('M29 42q3 2 6 0', 2) + blush(20, 40) + blush(44, 40) + F('M40 16l10 6l-3 5l-10 -6Z', '#F5D7C0', 1.8) + L('M43 20l3 2', 1.6),
+  lamp: () => L('M32 40V54', 3) + sh('M18 54H46V60H18Z', '#C9A27A') + sh('M14 40L22 10H42L50 40Z', YEL) + dot(26, 27, 2.4) + dot(38, 27, 2.4) + L('M22 23l3 2M42 23l-3 2M23 20l2 3M41 20l-2 3', 1.8) + F('M29 32q3 4 6 0Z', '#B94A63', 1.6) + blush(21, 33, 3.4) + blush(43, 33, 3.4),
+  bottle: () => sh('M26 3h12v9h-12Z', '#D98C7A') + sh('M20 12h24q9 0 9 10v26q0 10 -10 10h-22q-10 0 -10 -10v-26q0 -10 9 -10Z', '#F7B9A0') + F('M12 40q20 8 40 0v8q-20 8 -40 0Z', '#A9C4F5', 2) + face(32, 28),
+  socks: () => sh('M10 8h14v26l12 8q4 4 0 9q-4 4 -9 1l-17 -12Z', MINT) + L('M10 14h14', 2) + dot(14, 24, 2) + dot(21, 24, 2) + L('M15 29q3 2 5 0', 1.8) +
+    sh('M34 6h14v26l10 8q4 4 0 9q-4 4 -9 1l-15 -12Z', LAV) + L('M34 12h14', 2) + dot(38, 22, 2) + dot(45, 22, 2) + L('M39 27q3 2 5 0', 1.8)
+};
+function nbSvg(i) { return svg(NB_ART[NEIGHBORS[i].k]()); }
+const FOE_ART = [
+  svg(F('M18 26C6 20 4 32 14 34Z', BLUE, 2) + F('M46 26C58 20 60 32 50 34Z', BLUE, 2) + C(22, 16, 5, YEL) + C(42, 16, 5, YEL) + C(32, 36, 17, PATCH) + dot(25, 34, 2.6) + dot(39, 34, 2.6) + L('M20 28l8 3M44 28l-8 3', 2.4) + F('M27 42q5 6 10 0Z', '#B94A63', 1.8) + L('M24 52l-3 6M40 52l3 6', 2.4)),
+  svg(L('M8 30C8 14 32 10 40 20C46 28 38 38 30 34C24 31 27 24 32 26', 4, '#9DBFDD') + L('M14 46C26 54 48 52 54 40M10 54C20 60 36 60 44 56', 3.4, '#9DBFDD') + dot(44, 30, 2.6) + dot(54, 30, 2.6) + L('M40 25l6 2M58 25l-6 2', 2.2) + L('M46 37q3 -3 6 0', 2)),
+  svg(F('M32 6L42 22L58 24L46 36L50 54L32 46L14 54L18 36L6 24L22 22Z', '#DCEBF7', 2.4) + dot(26, 30, 2.4) + dot(38, 30, 2.4) + L('M22 25l6 2M42 25l-6 2', 2.2) + L('M28 38q4 -3 8 0', 2)),
+  svg(F('M10 50C6 34 18 18 32 18C46 18 58 34 54 50Z', '#FFFFFF', 2.4) + F('M20 22C24 12 40 12 44 22Z', '#FFFFFF', 2.4) + dot(26, 36, 2.6) + dot(38, 36, 2.6) + L('M22 30l6 3M42 30l-6 3', 2.2) + L('M28 44q4 -3 8 0', 2) + L('M6 52H58', 2.4))
+];
+const CLOUD_SVG = svg('<path d="M10 26C2 26 2 15 10 15C10 5 26 3 30 11C36 4 50 8 48 16C58 15 60 26 52 26Z" fill="#FFFFFF"/>', '0 0 64 30');
+const DEF_ART = [
+  svg(L('M32 60V30M14 34H50', 3.2, '#9B7450') + sh('M18 30C16 44 20 52 22 56H42C44 52 48 44 46 30Z', PINK) + C(32, 20, 11, '#F1E3C8') + L('M27 19l3 3M30 19l-3 3M34 19l3 3M37 19l-3 3', 1.8) + L('M28 26h8', 1.8) + F('M20 12L32 2L44 12Z', YEL, 2.2)),
+  svg(sh('M6 40q0 -8 8 -8h18q8 0 8 8v6q0 8 -8 8h-18q-8 0 -8 -8Z', '#E9D3B0') + sh('M28 44q0 -8 8 -8h14q8 0 8 8v4q0 8 -8 8h-14q-8 0 -8 -8Z', '#DDBB8F') + sh('M18 22q0 -8 8 -8h14q8 0 8 8v4q0 8 -8 8h-14q-8 0 -8 -8Z', '#F1E3C8') + L('M24 20h10', 1.8, SOFT)),
+  svg(sh('M8 18H56V52H8Z', '#EBCF8E') + L('M8 28H56M8 38H56M20 18V52M32 18V52M44 18V52', 1.6, '#C9A23F')),
+  svg(sh('M14 20H50V54H14Z', '#D98C7A') + F('M20 26H44V44H20Z', '#5A3A2E', 2) + L('M24 40q2 -8 4 -3q2 -10 4 0q2 -8 4 -1q2 -5 4 4', 2.2, YEL) + L('M18 58H26M38 58H46', 3) + L('M26 14q-2 -4 0 -7M34 14q-2 -4 0 -7', 2, SOFT))
+];
+
+/* =====================================================================
+   4–5. 聲音與介面（只在瀏覽器裡跑）
+   ===================================================================== */
+if (typeof document !== 'undefined') (function () {
+  const $ = id => document.getElementById(id);
+
+  /* ---------- 聲音：Web Audio 即時合成 ---------- */
+  const Snd = (function () {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx = null, master = null, muted = false;
+    try { muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) {}
+    function unlock() {
+      if (!AC) return;
+      try {
+        if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ctx.destination); }
+        if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+      } catch (e) { ctx = null; }
+    }
+    function tone(f, dur, type, vol, delay, slide) {
+      if (!ctx || muted) return;
+      try {
+        const t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+      } catch (e) {}
+    }
+    function noise(dur, vol, delay, freq) {
+      if (!ctx || muted) return;
+      try {
+        const t = ctx.currentTime + (delay || 0), n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+        const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.value = freq || 1200; s.buffer = buf; g.gain.value = vol || 0.2;
+        s.connect(f); f.connect(g); g.connect(master); s.start(t);
+      } catch (e) {}
+    }
+    const fx = {
+      click() { tone(520, 0.06, 'triangle', 0.22); },
+      no() { tone(180, 0.12, 'square', 0.1); },
+      plant() { noise(0.06, 0.3, 0, 320); tone(300, 0.09, 'sine', 0.25, 0.03, 520); },                    // 招牌：噗一聲塞進土裡
+      water() { noise(0.22, 0.14, 0, 2600); tone(900, 0.07, 'sine', 0.12, 0.05, 500); tone(1100, 0.07, 'sine', 0.1, 0.14, 600); },   // 招牌：澆水
+      harvest() { tone(440, 0.07, 'triangle', 0.25, 0, 880); tone(988, 0.1, 'triangle', 0.2, 0.06); },    // 招牌：啵一聲拔起來
+      ship() { noise(0.08, 0.3, 0, 260); tone(150, 0.1, 'sine', 0.25); },
+      coin() { tone(1180, 0.07, 'square', 0.1); tone(1570, 0.16, 'square', 0.1, 0.07); },
+      buy() { tone(784, 0.06, 'triangle', 0.2); tone(1047, 0.1, 'triangle', 0.2, 0.06); },
+      pet() { tone(660, 0.1, 'sine', 0.2, 0, 880); },
+      good() { tone(660, 0.09, 'triangle', 0.25); tone(990, 0.14, 'triangle', 0.25, 0.08); },
+      bad() { tone(240, 0.12, 'sawtooth', 0.1); tone(180, 0.18, 'sawtooth', 0.1, 0.1); },
+      up() { tone(523, 0.08, 'triangle', 0.22); tone(659, 0.08, 'triangle', 0.22, 0.07); tone(784, 0.14, 'triangle', 0.22, 0.14); },
+      night() { [659, 523, 440, 330].forEach((f, i) => tone(f, 0.3, 'sine', 0.2, i * 0.18)); },
+      morning() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.12, 'triangle', 0.2, i * 0.09)); },
+      walk() { tone(700, 0.1, 'sine', 0.18, 0, 1000); tone(900, 0.12, 'sine', 0.18, 0.12, 1300); },
+      back() { tone(784, 0.12, 'sine', 0.25); tone(988, 0.2, 'sine', 0.25, 0.13); },
+      alarm() { for (let i = 0; i < 4; i++) { tone(880, 0.07, 'square', 0.1, i * 0.16); tone(660, 0.07, 'square', 0.1, i * 0.16 + 0.08); } },
+      hit() { noise(0.04, 0.25, 0, 900); tone(320, 0.05, 'square', 0.1); },
+      repel() { noise(0.1, 0.25, 0, 500); tone(500, 0.12, 'triangle', 0.22, 0, 1200); },
+      eaten() { tone(200, 0.2, 'sawtooth', 0.12, 0, 90); },
+      win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.25, i * 0.11)); tone(1319, 0.5, 'triangle', 0.25, 0.68); }
+    };
+    function play(n) { if (fx[n]) fx[n](); }
+    function setMuted(m) {
+      muted = m;
+      try { localStorage.setItem(CFG.MUTE_KEY, m ? '1' : '0'); } catch (e) {}
+      if (master) master.gain.value = m ? 0 : 0.5;
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (!ctx) return;
+      try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) {}
+    });
+    return { unlock: unlock, play: play, setMuted: setMuted, isMuted: () => muted };
+  })();
+
+  /* ---------- 存檔 ---------- */
+  let S = null, hadSave = false;
+  function load() {
+    try {
+      const raw = localStorage.getItem(CFG.SAVE_KEY);
+      if (raw) { const o = unpack(JSON.parse(raw)); if (o) { S = o; hadSave = true; } }
+    } catch (e) { S = null; }
+    if (!S) S = newState((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  }
+  function save() { try { localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(pack(S))); } catch (e) {} }
+
+  const ui = { started: false, tool: 'can', sheet: null, tut: 0, event: null, sayT: 0, idleT: 0, saveT: 0, sleepArm: 0, walkTold: false, drag: null, lateTold: false };
+  const cellEls = [];
+  const ii = s => '<span class="ii">' + s + '</span>';
+  const money = n => ii(ICON.coin) + '<span class="num">' + n + '</span>';
+  const petal = n => ii(ICON.petal) + '<span class="num">' + n + '</span>';
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const EV_SHORT = ['蝗蟲', '颱風', '寒流', '暴雪'];
+
+  /* ---------- 棉被怪講話 ---------- */
+  function say(text, mood, ms) {
+    const b = $('bubble');
+    b.textContent = text; b.classList.toggle('tut', false);
+    b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
+    $('mon').innerHTML = monsterSvg(mood || 'sleep');
+    ui.sayT = (ms || 4200) / 1000;
+  }
+  function tutSay(text) {
+    const b = $('bubble');
+    b.textContent = text; b.classList.add('tut');
+    b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
+    $('mon').innerHTML = monsterSvg('joy'); ui.sayT = 1e9;
+  }
+  function counts() {
+    let ripe = 0, dry = 0, empty = 0, seeds = 0;
+    for (let i = 0; i < S.p.length; i++) { const p = S.p[i]; if (!p) empty++; else if (isRipe(p)) ripe++; else if (!p.w) dry++; }
+    const sn = season(S);
+    for (let c = sn * 4; c < sn * 4 + 4; c++) seeds += S.sd[c];
+    return { ripe: ripe, dry: dry, empty: empty, seeds: seeds };
+  }
+  function idleLine() {
+    const k = counts();
+    if (k.ripe) return '有 ' + k.ripe + ' 株長好了。點一下收成，不要讓它等。';
+    if (S.wk && walkLeft(S, Date.now()) === 0) return '小棉球回來了，在路邊等你。點牠。';
+    if (k.empty && k.seeds) return '還有 ' + k.empty + ' 格空地。下面選種子，再點土。';
+    if (k.dry) return '有 ' + k.dry + ' 株還沒喝水。拿澆水壺，滑過去比較快。';
+    if (bagCount(S)) return '背包裡有貨。點出貨箱放進去，睡覺時結算。';
+    if (k.empty && !k.seeds && S.c >= seedCost(S, season(S) * 4)) return '沒種子了。去商店買，空地不會自己長菜。';
+    if (S.tk[1] > 0 && !S.wk) return '今天的散步券還有 ' + S.tk[1] + ' 張。派小棉球去，反正不是我走。';
+    return pick(['沒事做了？那就睡覺。這個我最會。', '田顧好了。按「睡覺」，明天再說。', '你看，種田就是這樣，忙一下、躺很久。', '去找鄰居聊聊？送對東西他們會給好處。']);
+  }
+
+  /* ---------- 畫面更新 ---------- */
+  function layout() {
+    const f = $('farm'), w = f.clientWidth - 12, hgt = f.clientHeight - 12;
+    const byW = Math.floor((w - 16) / 5), byH = Math.floor((hgt - 48 - 48 - 10 - 12) / 4);
+    const cell = Math.max(40, Math.min(byW, byH, 78));
+    $('grid').style.setProperty('--cell', cell + 'px');
+  }
+  function buildGrid() {
+    const g = $('grid'), ev = $('evLayer');
+    for (let c = 0; c < CFG.GRID_COLS * CFG.GRID_ROWS; c++) {
+      const b = document.createElement('button');
+      b.className = 'plot'; b.dataset.cell = c;
+      g.insertBefore(b, ev); cellEls.push(b);
+    }
+  }
+  function plotOfCell(c) { return CFG.PLOT_CELLS.indexOf(c); }
+  function plotEl(i) { return cellEls[CFG.PLOT_CELLS[i]]; }
+  function renderPlot(i, anim) {
+    const el = plotEl(i);
+    if (i >= S.p.length) {
+      const next = S.lv < CFG.PLOT_LEVELS.length - 1 && i < CFG.PLOT_LEVELS[S.lv + 1];
+      el.className = 'plot ' + (next ? 'next' : 'locked');
+      el.innerHTML = next ? '<span class="plus">+</span>' : TUFT_ART[CFG.PLOT_CELLS[i] % 3];
+      return;
+    }
+    const p = S.p[i], hint = el.classList.contains('hint');
+    el.className = 'plot' + (p && p.w ? ' wet' : '') + (isRipe(p) ? ' ripe' : '') + (anim ? ' ' + anim : '') + (hint ? ' hint' : '');
+    el.innerHTML = p ? '<div class="crop">' + cropSvg(p) + '</div>' + (!isRipe(p) && !p.w ? '<i class="dry">' + DRY_SVG + '</i>' : '') : '';
+  }
+  function renderGrid(anim) { for (let i = 0; i < CFG.PLOT_CELLS.length; i++) renderPlot(i, i < S.p.length && S.p[i] ? anim : ''); }
+  function renderHud() {
+    $('coins').textContent = S.c >= 100000 ? (S.c / 10000).toFixed(1) + '萬' : S.c; $('petals').textContent = S.pe;
+    const y = year(S);
+    $('dayName').textContent = (y > 1 ? y + '年' : '') + SEASONS[season(S)] + ' 第 ' + dom(S) + ' 天';
+    const left = CFG.SEASON_DAYS - dom(S), note = $('dayNote');
+    if (left === 0) { note.textContent = EV_SHORT[season(S)] + '來了'; note.className = 'warn'; }
+    else if (left <= 6) { note.textContent = left + ' 天後' + EV_SHORT[season(S)]; note.className = 'warn'; }
+    else { note.textContent = isRain(S) ? (season(S) === 3 ? '下雪' : '下雨') : '晴'; note.className = ''; }
+  }
+  function renderClock() {
+    const b = $('clockBar'), f = Math.max(0, S.t / dayLen(S));
+    b.style.width = (f * 100).toFixed(1) + '%'; b.classList.toggle('late', S.t <= 15);
+  }
+  function renderYard() {
+    const bag = bagCount(S), bv = boxValue(S);
+    let s = '<button class="ytile" id="boxTile" data-act="ship" aria-label="出貨箱">' + BOX_SVG + (bag ? '<span class="badge">' + bag + '</span>' : '') + '<span class="lbl">' + (bv ? '$' + bv : '出貨箱') + '</span></button>';
+    for (let a = 0; a < ANIMALS.length; a++) {
+      const st = S.an[a];
+      if (st[0]) s += '<button class="ytile' + (st[2] ? ' ready' : '') + '" data-act="animal" data-a="' + a + '" aria-label="' + ANIMALS[a].n + '">' + ANIMAL_ART[a] + (st[2] ? '<span class="badge">' + st[2] + '</span>' : (ANIMALS[a].pet && !st[1] ? '<span class="lbl">摸摸</span>' : '')) + '</button>';
+      else s += '<button class="ytile empty" data-act="shop" data-tab="pets" aria-label="還沒養">' + ANIMAL_GHOST + '</button>';
+    }
+    s += '<button class="ytile" data-act="forecast" aria-label="防災">' + DEF_ART[season(S)] + '<span class="badge">' + S.df + '</span><span class="lbl">防災</span></button>';
+    $('yard').innerHTML = s;
+  }
+  function flowerX(k) { return 17 + ((k * 37 + (k % 3) * 11) % 80); }
+  function renderLane(newFlower) {
+    $('boardBtn').innerHTML = boardSvg(S.bd);
+    let s = '';
+    const n = Math.min(S.fl, 26);
+    for (let k = 0; k < n; k++) s += '<i class="flw' + (newFlower && k === n - 1 ? ' new' : '') + '" style="left:' + flowerX(k) + '%;animation-delay:' + (-(k % 5) * 0.4) + 's">' + flowerSvg(k) + '</i>';
+    $('flowers').innerHTML = s;
+  }
+  function seasonSeeds() { const sn = season(S), a = []; for (let c = sn * 4; c < sn * 4 + 4; c++) if (S.sd[c] > 0) a.push(c); return a; }
+  function renderTools() {
+    const seeds = seasonSeeds();
+    if (typeof ui.tool === 'number' && seeds.indexOf(ui.tool) < 0) ui.tool = seeds.length ? seeds[0] : 'can';
+    if (ui.tool === 'fert' && S.fz <= 0) ui.tool = 'can';
+    let s = '<button class="tool' + (ui.tool === 'can' ? ' sel' : '') + '" data-act="tool" data-tool="can" id="canBtn">' + ICON.can + '澆水壺</button>';
+    if (S.fz > 0) s += '<button class="tool' + (ui.tool === 'fert' ? ' sel' : '') + '" data-act="tool" data-tool="fert">' + ICON.fert + '肥料<span class="badge">' + S.fz + '</span></button>';
+    seeds.forEach(c => {
+      s += '<button class="tool' + (ui.tool === c ? ' sel' : '') + (canRipenInTime(S, c) ? '' : ' late') + '" data-act="tool" data-tool="' + c + '">' + ICON.seedbag(c) + CROPS[c].n + '<span class="badge">' + S.sd[c] + '</span></button>';
+    });
+    s += '<button class="tool wide" data-act="shop" data-tab="seeds">' + ii(ICON.shop) + (seeds.length ? '補種子' : '買種子') + '</button>';
+    $('tools').innerHTML = s;
+  }
+  function renderNav() {
+    const ready = S.wk && walkLeft(S, Date.now()) === 0;
+    $('nav').innerHTML =
+      '<button class="nbtn" data-act="shop">' + ICON.shop + '商店</button>' +
+      '<button class="nbtn" data-act="people">' + ICON.people + '鄰居</button>' +
+      '<button class="nbtn" data-act="walk" id="walkBtn">' + ICON.walk + '散步' + (ready ? '<span class="badge">!</span>' : (S.tk[1] > 0 && !S.wk ? '<span class="badge y">' + S.tk[1] + '</span>' : '')) + '</button>' +
+      '<button class="nbtn" data-act="board">' + ICON.board + '告示板</button>';
+  }
+  function renderWeather() {
+    const w = $('weather'), rain = isRain(S);
+    w.className = season(S) === 3 ? 'snow' : '';
+    let s = '';
+    if (rain) for (let k = 0; k < 16; k++) s += '<i style="left:' + ((k * 53) % 104) + '%;animation-delay:' + (-(k * 0.37) % 3).toFixed(2) + 's"></i>';
+    w.innerHTML = s;
+    $('farm').className = 's' + season(S);
+    $('sunny').innerHTML = rain ? '' : (season(S) === 3 ? '' : ICON.sun);
+  }
+  function renderAll(anim) { renderHud(); renderClock(); renderGrid(anim); renderYard(); renderLane(); renderTools(); renderNav(); renderWeather(); }
+  function bump(id) { const e = $(id); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+
+  /* ---------- 小特效 ---------- */
+  function fxPos(el) { const a = el.getBoundingClientRect(), b = $('fx').getBoundingClientRect(); return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, w: a.width }; }
+  function fxAdd(cls, html, x, y, ms) {
+    const e = document.createElement('div');
+    e.className = cls; e.innerHTML = html || ''; e.style.left = x + 'px'; e.style.top = y + 'px';
+    $('fx').appendChild(e); setTimeout(() => e.remove(), ms || 900);
+    return e;
+  }
+  function floatText(el, text) { const p = fxPos(el); fxAdd('txt', text, p.x, p.y - p.w * 0.3, 900); }
+  function splash(el) {
+    const p = fxPos(el);
+    for (let k = 0; k < 4; k++) { const d = fxAdd('drop', '', p.x - 14 + k * 9 + Math.random() * 4, p.y - 6 + Math.random() * 8, 500); d.style.animationDelay = (k * 0.04) + 's'; }
+  }
+  function bits2(el, col, n) {
+    const p = fxPos(el);
+    for (let k = 0; k < (n || 5); k++) {
+      const d = fxAdd('bit', '', p.x - 4, p.y + 6, 600), a = Math.PI * (1.1 + 0.8 * Math.random());
+      d.style.background = col; d.style.setProperty('--dx', (Math.cos(a) * 26).toFixed(0) + 'px'); d.style.setProperty('--dy', (Math.sin(a) * 26).toFixed(0) + 'px');
+    }
+  }
+  function flyTo(fromEl, toEl, html, done) {
+    const a = fxPos(fromEl), b = fxPos(toEl), e = fxAdd('fly', html, a.x, a.y, 620);
+    requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transform = 'translate(' + (b.x - a.x) + 'px,' + (b.y - a.y) + 'px) scale(.6)'; e.style.opacity = '.4'; }));
+    setTimeout(() => { if (done) done(); }, 480);
+  }
+  function thump(el) { if (!el) return; el.classList.remove('thump'); void el.offsetWidth; el.classList.add('thump'); }
+
+  /* ---------- 田裡的操作 ---------- */
+  function afterAction() { tutCheck(); ui.idleT = 6; ui.saveT = Math.min(ui.saveT, 0.5); }
+  function doPlant(i, c) {
+    const r = plant(S, i, c);
+    if (!r.ok) return false;
+    Snd.play('plant'); renderPlot(i, 'pop'); bits2(plotEl(i), '#B98C68', 5);
+    if (S.sd[c] <= 0) {
+      const left = seasonSeeds();
+      if (!left.length) { ui.tool = 'can'; if (!ui.tut) say('種子用完了，幫你換成澆水壺。不用謝。', 'joy'); }
+    }
+    renderTools(); ui.did.plant = true; afterAction(); return true;
+  }
+  function doWater(i) {
+    if (!water(S, i).ok) return false;
+    Snd.play('water'); splash(plotEl(i)); renderPlot(i, 'gulp'); ui.did.water = true; afterAction(); return true;
+  }
+  function doFert(i) {
+    const r = fertilize(S, i);
+    if (!r.ok) return false;
+    Snd.play('up'); renderPlot(i, 'grow'); bits2(plotEl(i), PINK, 6); renderTools(); afterAction(); return true;
+  }
+  function doHarvest(i) {
+    const r = harvest(S, i);
+    if (!r.ok) return false;
+    Snd.play('harvest');
+    const el = plotEl(i);
+    floatText(el, '+1'); bits2(el, LEAF, 4);
+    flyTo(el, $('boxTile'), itemSvg(r.crop), () => { renderYard(); thump($('boxTile')); });
+    renderPlot(i, r.regrow ? 'grow' : ''); ui.did.harvest = true; afterAction(); return true;
+  }
+  function handlePlot(i, viaDrag) {
+    if (ui.event || !ui.started) return;
+    if (i >= S.p.length) {
+      if (!viaDrag && plotEl(i).classList.contains('next')) { Snd.play('click'); openSheet('shop', 'gear'); }
+      return;
+    }
+    const p = S.p[i];
+    if (isRipe(p)) { doHarvest(i); return; }
+    if (!p) {
+      if (typeof ui.tool === 'number') { if (!doPlant(i, ui.tool) && !viaDrag) Snd.play('no'); }
+      else if (!viaDrag) {
+        Snd.play('no');
+        say(seasonSeeds().length ? '這格是空的。先在下面選一包種子，再點它。' : '這格是空的，而且你沒種子。去商店。', 'frown');
+      }
+      return;
+    }
+    if (ui.tool === 'fert') { if (!doFert(i) && !viaDrag) Snd.play('no'); return; }
+    if (!p.w) { doWater(i); return; }
+    if (!viaDrag) { Snd.play('no'); say(pick(['澆過了。再澆它會跟我一樣泡爛。', '它今天喝飽了。明天早上才會長。', '還沒好。睡一覺它就長大，跟我一樣。']), 'frown'); }
+  }
+  function cellAt(x, y) {
+    const e = document.elementFromPoint(x, y), b = e && e.closest ? e.closest('.plot') : null;
+    return b ? +b.dataset.cell : -1;
+  }
+  $('grid').addEventListener('pointerdown', function (e) {
+    Snd.unlock();
+    if (ui.event) return;
+    const c = cellAt(e.clientX, e.clientY);
+    if (c < 0) return;
+    ui.drag = { seen: {} }; ui.drag.seen[c] = 1;
+    handlePlot(plotOfCell(c), false);
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!ui.drag) return;
+    const c = cellAt(e.clientX, e.clientY);
+    if (c < 0 || ui.drag.seen[c]) return;
+    ui.drag.seen[c] = 1; handlePlot(plotOfCell(c), true);
+  });
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { ui.drag = null; }));
+
+  /* ---------- 教學：三步，等玩家真的做了才往下 ---------- */
+  function clearHints() { document.querySelectorAll('.hint').forEach(e => e.classList.remove('hint')); }
+  function tutShow() {
+    clearHints();
+    $('skipTut').classList.toggle('on', ui.tut > 0);
+    if (!ui.tut) return;
+    // 中途才來看教學的人：那一步沒東西可做就直接往下
+    if (ui.tut === 1 && !S.p.some(p => !p)) ui.tut = 2;
+    if (ui.tut === 2 && !S.p.some(p => p && !isRipe(p) && !p.w)) ui.tut = 3;
+    if (ui.tut === 1) {
+      if (!seasonSeeds().length) { S.sd[season(S) * 4] += 2; }
+      if (typeof ui.tool !== 'number') { ui.tool = seasonSeeds()[0]; }
+      renderTools();
+      tutSay('教學 1/3：種子幫你拿好了。點一塊空的土，把它種下去。');
+      for (let i = 0; i < S.p.length; i++) if (!S.p[i]) plotEl(i).classList.add('hint');
+    } else if (ui.tut === 2) {
+      renderTools();
+      if (ui.tool !== 'can') { tutSay('教學 2/3：點下面的「澆水壺」。'); $('canBtn').classList.add('hint'); }
+      else {
+        tutSay('教學 2/3：再點剛種的那格，澆水。有澆水，睡一覺才會長。');
+        for (let i = 0; i < S.p.length; i++) if (S.p[i] && !isRipe(S.p[i]) && !S.p[i].w) plotEl(i).classList.add('hint');
+      }
+    } else if (ui.tut === 3) {
+      let ripe = false;
+      for (let i = 0; i < S.p.length; i++) if (isRipe(S.p[i])) { ripe = true; plotEl(i).classList.add('hint'); }
+      if (ripe && !bagCount(S)) tutSay('教學 3/3：那幾株是前房客留下的，長好了。點一下收成。');
+      else if (ui.sheet && ui.sheet.name === 'ship') { clearHints(); tutSay('教學 3/3：按「全部放進去」。'); }
+      else { clearHints(); tutSay('教學 3/3：收到背包了。點左下的出貨箱，放進去賣。'); $('boxTile').classList.add('hint'); }
+    }
+  }
+  function tutCheck() {
+    if (!ui.tut) return;
+    let has = false; for (let i = 0; i < N_ITEMS; i++) if (S.bx[i] > 0) has = true;
+    if (ui.tut === 1 && ui.did.plant) { ui.tut = 2; Snd.play('good'); }
+    if (ui.tut === 2 && ui.did.water) { ui.tut = 3; Snd.play('good'); }
+    if (ui.tut === 3 && !has && !bagCount(S)) {
+      let ripe = false; for (let i = 0; i < S.p.length; i++) if (isRipe(S.p[i])) ripe = true;
+      if (!ripe) { S.iv[season(S) * 4]++; renderYard(); }      // 極少數情況：沒東西可收，直接塞一顆
+    }
+    if (ui.tut === 3 && has) { endTut(true); return; }
+    tutShow();
+  }
+  function startTut() { ui.tut = 1; ui.did = {}; tutShow(); }
+  function endTut(done) {
+    ui.tut = 0; S.tut = 1; clearHints(); $('skipTut').classList.remove('on'); save();
+    if (done) { Snd.play('win'); say('教學結束。箱子裡的貨睡覺時結算。把剩下的種完、澆完，按右上「睡覺」。', 'joy', 9000); }
+    else say('好，不囉嗦。點土播種、澆水、收成，弄完按「睡覺」。', 'sleep', 6000);
+    renderTools();
+  }
+
+  /* ---------- 面板 ---------- */
+  function openSheet(name, arg) {
+    ui.sheet = { name: name, arg: arg };
+    renderSheet();
+    $('sheet').classList.add('on');
+    if (ui.tut) tutShow();
+  }
+  function closeSheet() {
+    ui.sheet = null; $('sheet').classList.remove('on');
+    renderHud(); renderYard(); renderTools(); renderNav(); renderLane();
+    if (ui.tut) tutShow();
+  }
+  const CENTER = { summary: 1, loot: 1, evIntro: 1, evResult: 1, ending: 1, giftDone: 1 };
+  const LOCKED = { summary: 1, evIntro: 1, evResult: 1 };
+  function renderSheet() {
+    if (!ui.sheet) return;
+    const n = ui.sheet.name, a = ui.sheet.arg, keep = document.querySelector('#panel .list');
+    const top = keep ? keep.scrollTop : 0;
+    $('sheet').classList.toggle('center', !!CENTER[n]);
+    const x = LOCKED[n] ? '' : '<button class="x" data-act="close" aria-label="關閉">' + ICON.x + '</button>';
+    $('panel').innerHTML = SHEETS[n](a) + x;
+    const now = document.querySelector('#panel .list');
+    if (now && top) now.scrollTop = top;
+  }
+  function row(icon, title, desc, right, cls) {
+    return '<div class="row' + (cls ? ' ' + cls : '') + '"><div class="ic">' + icon + '</div><div class="mid"><div class="t">' + title + '</div><div class="d">' + desc + '</div></div>' + (right || '') + '</div>';
+  }
+  function buyBtn(act, label, ok, attrs) { return '<button class="btn' + (ok ? '' : ' off') + '" data-act="' + act + '"' + (attrs || '') + '>' + label + '</button>'; }
+  function nbWho(perkId) {
+    for (let i = 0; i < NEIGHBORS.length; i++) for (const k in NEIGHBORS[i].unlock) if (NEIGHBORS[i].unlock[k] === perkId) return NEIGHBORS[i].n + ' ' + k + ' 級';
+    return '';
+  }
+  function hearts(lv) { let s = '<span class="hearts">'; for (let k = 1; k <= 5; k++) s += k <= lv ? ICON.heart : ICON.heart0; return s + '</span>'; }
+
+  const SHEETS = {
+    shop(tab) {
+      tab = tab || 'seeds';
+      const sn = season(S);
+      let list = '';
+      if (tab === 'seeds') {
+        for (let c = sn * 4; c < sn * 4 + 4; c++) {
+          const cr = CROPS[c], cost = seedCost(S, c);
+          const tags = '<span class="tag">' + cr.days + ' 天</span>' + (cr.regrow ? '<span class="tag ok">連收</span>' : '') + (hotCrop(S) === c ? '<span class="tag hot">熱門</span>' : '') + (canRipenInTime(S, c) ? '' : '<span class="tag y">來不及</span>');
+          if (seedOnSale(S, c)) {
+            list += row(ICON.seedbag(c), cr.n + tags, '賣 $' + priceOf(S, c) + '．有 ' + S.sd[c] + ' 包<br>' + cr.d,
+              '<div style="display:flex;flex-direction:column;gap:6px">' + buyBtn('buy-seed', '買 ' + money(cost), S.c >= cost, ' data-c="' + c + '" data-n="1"') + buyBtn('buy-seed', '×5 ' + money(cost * 5), S.c >= cost * 5, ' data-c="' + c + '" data-n="5"') + '</div>');
+          } else {
+            list += row(ICON.lock, cr.n + tags, '還沒開賣（' + nbWho('seed' + c) + '）。散步偶爾會撿到。' + (S.sd[c] ? '你有 ' + S.sd[c] + ' 包。' : ''), '', 'dim');
+          }
+        }
+      } else if (tab === 'gear') {
+        if (S.lv < CFG.PLOT_LEVELS.length - 1) {
+          const cost = CFG.PLOT_COST[S.lv + 1];
+          list += row(ICON.plot, '擴田', CFG.PLOT_LEVELS[S.lv] + ' 格 → ' + CFG.PLOT_LEVELS[S.lv + 1] + ' 格。地越大，你越忙，我越閒。', buyBtn('buy', money(cost), S.c >= cost, ' data-k="plot"'));
+        } else list += row(ICON.check, '擴田', '20 格全開了。再大我翻身會壓到菜。', '', 'done');
+        if (!perk(S, 'spr')) list += row(ICON.lock, '灑水器', '還沒開賣（' + nbWho('spr') + '）。', '', 'dim');
+        else if (S.sp < CFG.SPRINKLER_COST.length) list += row(ICON.spr, '灑水器 <span class="tag">' + S.sp + '/4 排</span>', '每買一台，由上往下多一排每天自動澆水。', buyBtn('buy', money(CFG.SPRINKLER_COST[S.sp]), S.c >= CFG.SPRINKLER_COST[S.sp], ' data-k="spr"'));
+        else list += row(ICON.check, '灑水器', '四排全自動。你現在跟我一樣不用動了。', '', 'done');
+        const E = EVENTS[sn];
+        list += row(DEF_ART[sn], E.def + ' <span class="tag">' + S.df + '/' + CFG.DEF_MAX + '</span>', '季末「' + E.n + '」時，每個擋下 ' + CFG.DEF_BLOCK + ' 隻。換季歸零。', S.df < CFG.DEF_MAX ? buyBtn('buy', money(defCost(S)), S.c >= defCost(S), ' data-k="def"') : '');
+        list += row(ICON.fert, '花瓣肥料 <span class="tag">有 ' + S.fz + ' 包</span>', '撒下去馬上多長一天。' + CFG.FERT_PETALS + ' 片花瓣換一包。', buyBtn('buy', petal(CFG.FERT_PETALS), S.pe >= CFG.FERT_PETALS, ' data-k="fert"'));
+      } else {
+        for (let a = 0; a < ANIMALS.length; a++) {
+          const A = ANIMALS[a];
+          if (S.an[a][0]) list += row(ANIMAL_ART[a], A.n, '已經住在院子裡了。' + A.prod + '一個賣 $' + priceOf(S, N_CROPS + a) + '。', '', 'done');
+          else if (A.need && !perk(S, A.need)) list += row(ICON.lock, A.n, '還不能養（' + nbWho(A.need) + '）。', '', 'dim');
+          else if (A.flowers && S.fl < A.flowers) list += row(ICON.lock, A.n, A.d + '（現在 ' + S.fl + ' 朵）', '', 'dim');
+          else list += row(ANIMAL_ART[a], A.n, A.d + A.prod + '賣 $' + priceOf(S, N_CROPS + a) + '。', buyBtn('buy', money(A.cost), S.c >= A.cost, ' data-k="animal" data-a="' + a + '"'));
+        }
+      }
+      const tb = (k, t) => '<button class="' + (tab === k ? 'on' : '') + '" data-act="shop" data-tab="' + k + '">' + t + '</button>';
+      return '<h2>' + ICON.shop + '商店　' + money(S.c) + '</h2><div class="tabs">' + tb('seeds', SEASONS[sn] + '季種子') + tb('gear', '設備') + tb('pets', '動物') + '</div><div class="list scroll">' + list + '</div>';
+    },
+    ship() {
+      let list = '', any = false, total = 0;
+      for (let i = 0; i < N_ITEMS; i++) if (S.iv[i] > 0) {
+        any = true; total += S.iv[i] * priceOf(S, i);
+        list += row(itemSvg(i), itemName(i) + ' ×' + S.iv[i] + (hotCrop(S) === i ? '<span class="tag hot">熱門</span>' : ''), '一個 $' + priceOf(S, i) + '．在背包',
+          buyBtn('ship1', '放 1', true, ' data-i="' + i + '"'));
+      }
+      for (let i = 0; i < N_ITEMS; i++) if (S.bx[i] > 0) {
+        list += row(itemSvg(i), itemName(i) + ' ×' + S.bx[i], '在箱子裡．$' + S.bx[i] * priceOf(S, i), buyBtn('unship', '拿回', true, ' data-i="' + i + '"'), 'done');
+      }
+      if (!list) list = '<p style="text-align:center;padding:18px 0">背包跟箱子都是空的。<br>先去田裡收成，箱子不會自己生菜。</p>';
+      const hc = hotCrop(S);
+      return '<h2>' + ii(BOX_SVG) + '出貨箱</h2><p>放進去的東西，睡覺時結算。本週熱門：' + CROPS[hc].n + '（賣價 ×' + CFG.HOT_MULT + '）。要送鄰居的自己留著。</p>' +
+        '<div class="list scroll">' + list + '</div>' +
+        '<div class="srow hl">箱子裡現在值<b class="num">$' + boxValue(S) + '</b></div>' +
+        (any ? '<button class="btn big pri" data-act="ship-all" id="shipAllBtn">全部放進去（+$' + total + '）</button>' : '<button class="btn big" data-act="close">好</button>');
+    },
+    people() {
+      let list = '';
+      for (let i = 0; i < NEIGHBORS.length; i++) {
+        const N = NEIGHBORS[i], lv = nbLevel(S.nb[i][0]);
+        const steps = [[2, PERKS[N.unlock[2]]], [CFG.HELP_LV, '季末來幫忙擋 1 隻'], [4, PERKS[N.unlock[4]]], [5, '滿級紅包 $' + CFG.LV5_BONUS]];
+        let nxt = '滿級了。季末會來幫忙。';
+        for (let k = 0; k < steps.length; k++) if (lv < steps[k][0]) { nxt = steps[k][0] + ' 級：' + steps[k][1]; break; }
+        list += row(nbSvg(i), N.n + ' ' + hearts(lv), nxt, canGift(S, i) ? buyBtn('nb', '送禮', true, ' data-n="' + i + '"') : '<span class="tag ok">今天送過</span>');
+      }
+      return '<h2>' + ICON.people + '鄰居</h2><p>每人每天可以送一樣東西。送到喜歡的升得快，送到討厭的會扣。</p><div class="list scroll">' + list + '</div>';
+    },
+    nb(n) {
+      const N = NEIGHBORS[n], st = S.nb[n], lv = nbLevel(st[0]);
+      const known = (arr) => arr.filter(i => st[2] & (1 << i)).map(i => ii(itemSvg(i))).join('') || '還不知道';
+      let picks = '';
+      for (let i = 0; i < N_ITEMS; i++) if (S.iv[i] > 0) {
+        const kn = st[2] & (1 << i), r = reaction(n, i);
+        const m = kn ? (r === 'love' || r === 'like' ? ICON.heart : r === 'hate' ? ICON.x : '') : '';
+        picks += '<button class="pick" data-act="gift" data-n="' + n + '" data-i="' + i + '" aria-label="' + itemName(i) + '">' + itemSvg(i) + (m ? '<i class="m">' + m + '</i>' : '') + '<span class="n num">' + S.iv[i] + '</span></button>';
+      }
+      const nextPts = lv < 5 ? '再 ' + (CFG.FRIEND_LV[lv + 1] - st[0]) + ' 點升級' : '滿級了';
+      return '<h2>' + ii(nbSvg(n)) + N.n + ' ' + hearts(lv) + '</h2>' +
+        '<div class="srow"><div class="por">' + nbSvg(n) + '</div><span>「' + N.hi + '」</span></div>' +
+        '<p>喜歡：' + known(N.love.concat(N.like)) + '　討厭：' + known(N.hate) + '　（' + nextPts + '）</p>' +
+        (picks ? '<p>選一樣背包裡的東西送出去：</p><div class="list scroll"><div class="picks">' + picks + '</div></div>'
+          : '<p style="padding:14px 0;text-align:center">背包是空的。先去收成，不要兩手空空按人家門鈴。</p>') +
+        '<button class="btn big" data-act="people">回鄰居名單</button>';
+    },
+    giftDone(a) {
+      const N = NEIGHBORS[a.n], r = a.r, good = r.react === 'love' || r.react === 'like';
+      let s = '<div class="bigart">' + nbSvg(a.n) + '</div><h2>' + N.n + '</h2><p style="font-size:15px;color:var(--ink)">「' + (r.react === 'hate' ? N.no : good ? N.yes : N.ok) + '」</p>' +
+        '<div class="sumlist"><div class="srow' + (good ? ' hl' : '') + '">' + ICON.heart + '好感' + (r.delta >= 0 ? ' +' : ' ') + r.delta + (r.react === 'love' ? '（最愛）' : r.react === 'like' ? '（喜歡）' : r.react === 'hate' ? '（討厭）' : '（普通）') + '<b>' + hearts(r.lv) + '</b></div>';
+      if (r.lvUp) s += '<div class="srow hl">' + ICON.check + '升到 ' + r.lv + ' 級！' + (r.lv === CFG.HELP_LV ? '季末會來幫忙。' : '') + '</div>';
+      r.unlocks.forEach(u => { s += '<div class="srow hl">' + ICON.check + '解鎖：' + PERKS[u] + '</div>'; });
+      if (r.bonus) s += '<div class="srow hl">' + ICON.coin + '滿級紅包<b class="num">+$' + r.bonus + '</b></div>';
+      if (r.reveal != null) s += '<div class="srow">' + itemSvg(r.reveal) + '偷偷告訴你：' + (reaction(a.n, r.reveal) === 'hate' ? '討厭' : '喜歡') + itemName(r.reveal) + '</div>';
+      return s + '</div><button class="btn big pri" data-act="people">好</button>';
+    },
+    walk() {
+      const now = Date.now(), left = S.wk ? walkLeft(S, now) : -1;
+      let tix = '<div class="tix">';
+      for (let k = 0; k < CFG.TICKETS; k++) tix += '<div class="' + (k < S.tk[1] ? '' : 'used') + '">' + ICON.ticket + '</div>';
+      tix += '</div>';
+      let body;
+      if (left > 0) body = '<p>小棉球正在外面晃。你可以關掉這裡繼續種田，牠自己會回來。</p><div class="wbar"><i id="walkBar"></i></div><p id="walkLeft">還有 ' + Math.ceil(left / 1000) + ' 秒</p><button class="btn big" data-act="close">回去種田</button>';
+      else if (left === 0) body = '<p>回來了，背包鼓鼓的。</p><button class="btn big pri" data-act="claim">看看帶了什麼</button>';
+      else if (S.tk[1] > 0) body = '<p>用一張券，小棉球出門散步 ' + (CFG.WALK_MS / 1000) + ' 秒，帶回當季種子跟花瓣，沿路再種一朵花。</p><button class="btn big pri" data-act="walk-go" id="walkGo">派小棉球去散步</button>';
+      else body = '<p>今天的券用完了。明天再來，會補滿 ' + CFG.TICKETS + ' 張。</p><button class="btn big" data-act="close">好吧</button>';
+      return '<h2>' + ICON.walk + '散步券</h2>' + tix +
+        '<p>每天 ' + CFG.TICKETS + ' 張，只看日期。不算步數、不看你人在哪，我自己都不走了還管你。</p>' + body +
+        '<div class="srow">' + ii(flowerSvg(S.fl)) + '路邊的花 ' + S.fl + ' 朵<b style="font-size:12px;color:var(--soft)">每 ' + CFG.FLOWER_PETAL_PER + ' 朵每天多 1 片花瓣（最多 ' + CFG.FLOWER_PETAL_CAP + '）</b></div>';
+    },
+    loot(r) {
+      let s = '<div class="bigart">' + PUFF_SVG + '</div><h2>小棉球回來了</h2><p>牠說外面很好玩。我不信。</p><div class="sumlist">';
+      r.seeds.forEach(a => { s += '<div class="srow">' + ICON.seedbag(a[0]) + CROPS[a[0]].n + '種子' + (CROPS[a[0]].s !== season(S) ? '<span class="tag">' + SEASONS[CROPS[a[0]].s] + '季才能種</span>' : CROPS[a[0]].rare ? '<span class="tag hot">稀有</span>' : '') + '<b class="num">+' + a[1] + '</b></div>'; });
+      s += '<div class="srow">' + ICON.petal + '花瓣<b class="num">+' + r.petals + '</b></div>';
+      s += '<div class="srow hl">' + ii(flowerSvg(S.fl - 1)) + '沿路種了一朵花<b class="num">共 ' + S.fl + ' 朵</b></div>';
+      return s + '</div><button class="btn big pri" data-act="close">收下</button>';
+    },
+    board() {
+      let grid = '<div class="bgrid">', list = '';
+      for (let k = 0; k < BOARD.length; k++) grid += '<div class="' + (S.bd & (1 << k) ? 'on' : '') + '">' + (S.bd & (1 << k) ? ICON.check : '<span class="num" style="color:var(--soft)">' + (k + 1) + '</span>') + '</div>';
+      grid += '</div>';
+      const order = BOARD.map((_, k) => k).sort((a, b) => ((S.bd >> a) & 1) - ((S.bd >> b) & 1) || a - b);
+      for (let q = 0; q < order.length; q++) {
+        const k = order[q], B = BOARD[k], done = S.bd & (1 << k), miss = boardNeeds(S, k);
+        let need = [];
+        if (B.c) need.push(money(B.c));
+        if (B.pe) need.push(petal(S.pe + '/' + B.pe));
+        if (B.it) B.it.forEach(a => need.push(ii(itemSvg(a[0])) + CROPS[a[0]].n + ' ' + S.iv[a[0]] + '/' + a[1]));
+        if (B.lv3) need.push('3 級鄰居 ' + helpers(S) + '/' + B.lv3);
+        if (B.fl) need.push('路邊的花 ' + S.fl + '/' + B.fl);
+        if (B.all) need.push('其他 ' + Math.min(7, bits(S.bd)) + '/7');
+        list += row(done ? ICON.check : ICON.board, (k + 1) + '. ' + B.n, done ? '修好了。' : need.join('　') + '<br>' + B.d,
+          done ? '' : buyBtn('fix', '修', !miss.length, ' data-k="' + k + '"'), done ? 'done' : '');
+      }
+      return '<h2>' + ICON.board + '社區告示板　' + bits(S.bd) + '/8</h2><p>每修好一塊，出貨價永久 +3%（現在 +' + Math.round(CFG.BOARD_SELL * bits(S.bd) * 100) + '%）。全部修好，這個社區就算被你救起來了。</p>' + grid + '<div class="list scroll">' + list + '</div>';
+    },
+    forecast() {
+      const sn = season(S), E = EVENTS[sn], info = eventInfo(S), left = CFG.SEASON_DAYS - dom(S), hc = hotCrop(S);
+      const tomo = isRain(S, S.d + 1);
+      let s = '<h2>' + ii(FOE_ART[sn]) + '預報與防災</h2>' +
+        '<div class="list scroll">' +
+        row(isRain(S) ? ICON.rain : ICON.sun, '今天' + (isRain(S) ? (sn === 3 ? '下雪' : '下雨') + '，不用澆水' : '晴天') + '．明天' + (tomo ? (sn === 3 ? '下雪' : '下雨') : '晴'), '下雨下雪那天，田會自己濕。') +
+        row(itemSvg(hc), '本週熱門：' + CROPS[hc].n, '出貨價 ×' + CFG.HOT_MULT + '，一個 $' + priceOf(S, hc) + '。每 ' + CFG.WEEK + ' 天換一次。') +
+        row(FOE_ART[sn], '季末：' + E.n + (left ? '（' + left + ' 天後）' : '（就是今天）'), E.d + '第 ' + CFG.SEASON_DAYS + ' 天一早就來，田裡有幾株就來幾隻，最多 ' + info.strength + ' 隻。') +
+        row(DEF_ART[sn], '你的防備：擋 ' + info.block + ' 隻', E.def + ' ' + S.df + ' 個（每個擋 ' + CFG.DEF_BLOCK + '）＋來幫忙的鄰居 ' + info.helpers + ' 位。沒擋下的要自己' + E.verb + '。',
+          S.df < CFG.DEF_MAX ? buyBtn('buy', money(defCost(S)), S.c >= defCost(S), ' data-k="def"') : '<span class="tag ok">買滿了</span>') +
+        row(ICON.coin, '守住有獎', '損失不超過四分之一就算守住：每株留下來的發 $' + CFG.EV_BONUS * (sn + 1) + '，再送 ' + CFG.EV_PETALS + ' 片花瓣。換季後，這一季的作物都會枯掉。') +
+        '</div>';
+      return s;
+    },
+    summary(r) {
+      const sn = season(S), y = year(S);
+      let s = '<div class="bigart sleep">' + monsterSvg('sleep') + '</div><h2>' + ii(ICON.moon) + '第 ' + ((r.day - 1) % CFG.SEASON_DAYS + 1) + ' 天結束</h2>' +
+        '<div class="bignum num">' + ICON.coin + '+' + r.income + '</div><div class="sumlist scroll">';
+      r.sold.forEach(a => { s += '<div class="srow">' + itemSvg(a[0]) + itemName(a[0]) + ' ×' + a[1] + '<b class="num">+$' + a[2] + '</b></div>'; });
+      if (!r.sold.length) s += '<div class="srow">' + BOX_SVG + '出貨箱是空的，今天沒進帳。</div>';
+      if (r.grew) s += '<div class="srow">' + svg(SPROUT_ART, '14 28 36 28') + '有澆水的 ' + r.grew + ' 株長大了</div>';
+      if (r.dry) s += '<div class="srow">' + DRY_SVG + r.dry + ' 株沒喝到水，原地發呆一天</div>';
+      r.gifts.forEach(g => { s += '<div class="srow">' + nbSvg(g.nb) + NEIGHBORS[g.nb].n + '回禮：' + (g.pe ? '花瓣' : CROPS[g.c].n + '種子') + '<b class="num">+' + (g.pe || g.n) + '</b></div>'; });
+      if (r.petals) s += '<div class="srow">' + ICON.petal + '路邊的花掉了花瓣<b class="num">+' + r.petals + '</b></div>';
+      if (r.fert) s += '<div class="srow">' + ICON.fert + '熱水袋阿姨送的肥料<b class="num">+1</b></div>';
+      if (r.pity) s += '<div class="srow hl">' + ICON.seedbag(sn * 4) + '你窮到我看不下去，送你 3 包種子</div>';
+      if (r.newSeason) s += '<div class="srow hl">' + ICON.sun + (r.newYear ? '第 ' + y + ' 年．' : '') + SEASONS[sn] + '天到了！商店換新種子' + (r.withered ? '，上一季的 ' + r.withered + ' 株枯了' : '') + '</div>';
+      if (r.ripe) s += '<div class="srow hl">' + ICON.check + '明早有 ' + r.ripe + ' 株可以收成</div>';
+      if (r.rain) s += '<div class="srow">' + ICON.rain + '明天' + (sn === 3 ? '下雪' : '下雨') + '，不用澆水</div>';
+      if ((S.d - 1) % CFG.WEEK === 0) s += '<div class="srow">' + itemSvg(r.hot) + '新的一週，熱門換成' + CROPS[r.hot].n + '</div>';
+      if (r.evIn === 0) s += '<div class="srow hl">' + FOE_ART[sn] + '明天一早「' + EVENTS[sn].n + '」就到！</div>';
+      else if (r.evIn <= 6) s += '<div class="srow">' + FOE_ART[sn] + EVENTS[sn].n + '還有 ' + r.evIn + ' 天，記得準備</div>';
+      const line = r.income >= 200 ? '賺這麼多，可以買更厚的棉被了。' : r.income > 0 ? pick(['有進帳，可以安心睡。', '還行。夢裡見。', '今天辛苦了。我是說你，不是我。']) : pick(['沒進帳也沒關係，我也一整天沒動。', '明天再賺。先睡再說。']);
+      return s + '</div><p>' + line + '</p><button class="btn big pri" data-act="wake" id="wakeBtn">起床（嘖）</button>';
+    },
+    evIntro(info) {
+      const E = EVENTS[info.type];
+      let s = '<div class="bigart" style="animation:wig .4s linear infinite">' + FOE_ART[info.type] + '</div><h2>' + E.n + '來了！</h2><p>' + E.d + '</p><div class="sumlist">';
+      if (!info.planted) s += '<div class="srow">田裡空空的，牠們看一圈就會走。</div>';
+      else {
+        s += '<div class="srow">' + FOE_ART[info.type] + '衝著你的 ' + info.planted + ' 株作物來<b class="num">' + info.raw + ' 隻</b></div>';
+        s += '<div class="srow' + (info.blocked ? ' hl' : '') + '">' + DEF_ART[info.type] + E.def + ' ' + S.df + ' 個＋鄰居 ' + info.helpers + ' 位，擋下<b class="num">' + info.blocked + ' 隻</b></div>';
+        s += '<div class="srow">' + ICON.x + (info.threats ? '剩下的你自己' + E.verb + '，每隻點 ' + CFG.EV_TAPS + ' 下' : '全部擋下了，你可以繼續躺') + '<b class="num">' + info.threats + ' 隻</b></div>';
+      }
+      return s + '</div><button class="btn big pri" data-act="ev-go" id="evGo">' + (info.threats ? '上！' : '看牠們走') + '</button>';
+    },
+    evResult(r) {
+      const sn = season(S), E = EVENTS[sn];
+      let s = '<div class="bigart">' + monsterSvg(r.win ? 'joy' : r.fought ? 'frown' : 'sleep') + '</div>';
+      if (!r.fought) s += '<h2>平安度過</h2><p>田裡不到 ' + CFG.EV_MIN_PLANTED + ' 株，沒什麼好搶的，' + E.foe + '看一圈就走了。沒損失，也沒獎金。' + (r.lost ? '（被弄壞 ' + r.lost + ' 株）' : '') + '</p>';
+      else if (r.win) s += '<h2>守住了！</h2><p>' + (r.lost ? '被弄壞 ' + r.lost + ' 株，還在可以接受的範圍。' : '一株都沒少。你今天比我有用。') + '</p><div class="sumlist"><div class="srow hl">' + ICON.coin + '留下 ' + r.saved + ' 株的獎勵金<b class="num">+$' + r.bonus + '</b></div><div class="srow">' + ICON.petal + '鄰居送的花瓣<b class="num">+' + r.petals + '</b></div></div>';
+      else s += '<h2>沒守住…</h2><p>' + r.planted + ' 株被弄壞 ' + r.lost + ' 株。下次早點買' + E.def + '、多交幾個鄰居。剩下長好的趕快收。</p>';
+      return s + '<button class="btn big pri" data-act="ev-done" id="evDone">' + (r.win ? '收成去' : '好吧') + '</button>';
+    },
+    ending() {
+      return '<div class="bigart">' + boardSvg(255) + '</div><h2>告示板修好了！</h2><p>八塊都釘回去了。鄰居現在每天來看公告，順便吵我睡覺。算了，這次不跟你計較。</p>' +
+        '<div class="sumlist"><div class="srow hl">' + ICON.check + '社區重建完成，出貨價永久 +24%</div><div class="srow">' + ICON.coin + '累積賺到<b class="num">$' + S.total + '</b></div></div>' +
+        '<p>田還是可以一直種下去。</p><button class="btn big pri" data-act="close">繼續種田</button>';
+    }
+  };
+
+  /* ---------- 睡覺與起床 ---------- */
+  function doSleep(auto) {
+    if (ui.tut) { Snd.play('no'); tutSay('先把教學做完（或按右邊跳過），再睡。我也很想睡。'); setTimeout(tutShow, 2200); return; }
+    if (ui.event) return;
+    const k = counts();
+    if (!auto && (k.dry || k.ripe) && S.t > 8 && ui.sleepArm <= 0) {
+      ui.sleepArm = 4; Snd.play('click');
+      say((k.ripe ? '還有 ' + k.ripe + ' 株沒收' : '還有 ' + k.dry + ' 株沒澆水') + '。真的要睡，就再按一次。', 'frown', 4000);
+      return;
+    }
+    ui.sleepArm = 0; ui.lateTold = false;
+    Snd.play('night');
+    const r = endDay(S);
+    save();
+    openSheet('summary', r);
+    if (r.income > 0) setTimeout(() => Snd.play('coin'), 700);
+  }
+  function wake() {
+    ui.sheet = null; $('sheet').classList.remove('on');
+    renderAll('grow'); Snd.play('morning');
+    const sn = season(S);
+    if (eventPending(S)) { say('外面好吵……是' + EVENTS[sn].n + '！', 'frown', 5000); setTimeout(startEvent, 500); return; }
+    if (dom(S) === 1 && S.d > 1) say(['春天。花粉跟我一樣到處飄。新種子上架了。', '夏天到了。熱到我想把自己掀開。新種子上架了。', '秋天。最好睡的季節，新種子上架了。', '冬天。請不要拿走我，我是說棉被。新種子上架了。'][sn], 'joy', 6000);
+    else if (isRain(S)) say(sn === 3 ? '下雪了。雪會自己融進土裡，今天不用澆水。' : '下雨了，今天不用澆水。老天爺比你勤勞。', 'joy', 5000);
+    else say(idleLine(), 'sleep', 5000);
+  }
+
+  /* ---------- 季末大事件 ---------- */
+  function startEvent() {
+    if (!eventPending(S) || ui.event || ui.sheet) return;
+    Snd.play('alarm');
+    openSheet('evIntro', eventInfo(S));
+  }
+  function runEvent() {
+    const info = eventInfo(S);
+    ui.sheet = null; $('sheet').classList.remove('on');
+    if (!info.threats) { finishEvent([]); return; }
+    ui.event = { type: info.type, targets: eventTargets(S), next: 0, spawnT: 0.4, live: [], lost: [], total: info.threats, gap: Math.max(0.55, CFG.EV_GAP - 0.08 * (Math.min(year(S), CFG.EV_YEAR_CAP) - 1)) };
+    $('evLayer').classList.add('on'); $('evLayer').innerHTML = '';
+    $('evBar').classList.add('on');
+    if (info.type === 1) $('farm').classList.add('shake');
+    evBar();
+  }
+  function evBar() {
+    const ev = ui.event, E = EVENTS[ev.type];
+    $('evBar').textContent = E.verb + E.foe + '！每隻點 ' + CFG.EV_TAPS + ' 下　還有 ' + (ev.total - ev.next + ev.live.length) + ' 隻';
+  }
+  function tickEvent(dt) {
+    const ev = ui.event;
+    ev.spawnT -= dt;
+    if (ev.next < ev.targets.length && ev.spawnT <= 0) {
+      ev.spawnT = ev.gap;
+      const plot = ev.targets[ev.next++], cell = plotEl(plot), b = document.createElement('button');
+      b.className = 'threat'; b.style.left = cell.offsetLeft + 'px'; b.style.top = cell.offsetTop + 'px'; b.style.width = cell.offsetWidth + 'px'; b.style.height = cell.offsetHeight + 'px';
+      b.innerHTML = FOE_ART[ev.type] + '<span class="ring"><i></i></span>';
+      const th = { plot: plot, el: b, hits: 0, t: CFG.EV_TIME };
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation(); Snd.unlock();
+        if (th.t <= 0 || th.hits >= CFG.EV_TAPS) return;
+        th.hits++;
+        b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+        if (th.hits >= CFG.EV_TAPS) { Snd.play('repel'); b.classList.add('out'); floatText(cell, '走開！'); ev.live.splice(ev.live.indexOf(th), 1); setTimeout(() => b.remove(), 300); evBar(); }
+        else Snd.play('hit');
+      });
+      $('evLayer').appendChild(b); ev.live.push(th); Snd.play('click'); evBar();
+    }
+    for (let k = ev.live.length - 1; k >= 0; k--) {
+      const th = ev.live[k];
+      th.t -= dt;
+      th.el.querySelector('.ring i').style.width = Math.max(0, th.t / CFG.EV_TIME * 100) + '%';
+      if (th.t <= 0) {
+        ev.live.splice(k, 1); ev.lost.push(th.plot); th.el.remove(); Snd.play('eaten');
+        const cell = plotEl(th.plot), crop = cell.querySelector('.crop');
+        if (crop) crop.className = 'gone';
+        floatText(cell, '沒了…'); evBar();
+      }
+    }
+    if (ev.next >= ev.targets.length && !ev.live.length) finishEvent(ev.lost);
+  }
+  function finishEvent(lost) {
+    ui.event = null;
+    $('evLayer').classList.remove('on'); $('evLayer').innerHTML = ''; $('evBar').classList.remove('on'); $('farm').classList.remove('shake');
+    const r = eventResolve(S, lost);
+    save();
+    setTimeout(() => { renderAll(); Snd.play(r.win ? 'win' : r.fought ? 'bad' : 'good'); openSheet('evResult', r); }, lost.length ? 650 : 200);
+  }
+
+  /* ---------- 按鈕 ---------- */
+  function act(el) {
+    const a = el.dataset.act;
+    if (ui.event) return;               // 季末事件進行中，只能打怪
+    if (a === 'start-tut' || a === 'start-play') {
+      Snd.play('click'); ui.started = true; $('start').classList.add('hide');
+      layout(); renderAll();
+      if (eventPending(S)) { say('一回來就遇到' + EVENTS[season(S)].n + '……', 'frown'); setTimeout(startEvent, 600); S.tut = 1; return; }
+      if (a === 'start-tut') startTut();
+      else { S.tut = 1; say(hadSave ? '你回來了。田沒跑掉，我也沒動過。' : '好，直接上工。點土播種、澆水，長好的點一下收成。', 'joy', 6000); if (seasonSeeds().length) { ui.tool = seasonSeeds()[0]; renderTools(); } }
+      return;
+    }
+    if (a === 'skip-tut') { Snd.play('click'); endTut(false); return; }
+    if (a === 'close') {
+      Snd.play('click');
+      const was = ui.sheet && ui.sheet.name;
+      closeSheet();
+      if (was === 'loot') renderLane(true);
+      return;
+    }
+    if (a === 'tool') {
+      const t = el.dataset.tool; ui.tool = (t === 'can' || t === 'fert') ? t : +t;
+      Snd.play('click'); renderTools();
+      if (typeof ui.tool === 'number' && !canRipenInTime(S, ui.tool)) say('現在種' + CROPS[ui.tool].n + '來不及長好，換季就枯了。', 'frown');
+      if (ui.tut) tutShow();
+      return;
+    }
+    if (a === 'sleep') { doSleep(false); return; }
+    if (a === 'wake') { wake(); return; }
+    if (ui.tut && (a === 'shop' || a === 'people' || a === 'walk' || a === 'board' || a === 'forecast' || a === 'puff' || a === 'animal')) { Snd.play('no'); return; }
+    if (a === 'shop') { Snd.play('click'); openSheet('shop', el.dataset.tab || (ui.sheet && ui.sheet.name === 'shop' ? ui.sheet.arg : 'seeds')); return; }
+    if (a === 'people' || a === 'board' || a === 'forecast' || a === 'ship') { Snd.play('click'); openSheet(a); return; }
+    if (a === 'walk') { Snd.play('click'); refreshTickets(S, dateKey(new Date())); openSheet('walk'); return; }
+    if (a === 'nb') { Snd.play('click'); openSheet('nb', +el.dataset.n); return; }
+    if (a === 'buy-seed') {
+      const r = buy(S, 'seed', +el.dataset.c, +el.dataset.n);
+      if (r.ok) { Snd.play('buy'); if (typeof ui.tool !== 'number') ui.tool = +el.dataset.c; } else Snd.play('no');
+      renderSheet(); renderHud(); save(); return;
+    }
+    if (a === 'buy') {
+      const k = el.dataset.k, r = buy(S, k, el.dataset.a ? +el.dataset.a : undefined);
+      if (r.ok) {
+        Snd.play(k === 'plot' || k === 'animal' ? 'up' : 'buy');
+        if (k === 'plot') { closeSheet(); renderGrid(); say('田變大了。恭喜，你的工作也變多了。', 'joy'); for (let i = CFG.PLOT_LEVELS[S.lv - 1]; i < S.p.length; i++) renderPlot(i, 'pop'); }
+        else if (k === 'animal') { closeSheet(); say(ANIMALS[+el.dataset.a].n + '搬進來了。' + (ANIMALS[+el.dataset.a].pet ? '每天點牠摸一下。' : '牠會自己忙，不用管。'), 'joy'); }
+        else { renderSheet(); if (k === 'spr') renderGrid(); }
+      } else { Snd.play('no'); }
+      renderHud(); save(); return;
+    }
+    if (a === 'ship1' || a === 'ship-all' || a === 'unship') {
+      if (a === 'ship1') ship(S, +el.dataset.i, 1); else if (a === 'unship') unship(S, +el.dataset.i); else shipAll(S);
+      Snd.play('ship'); save();
+      if (a === 'ship-all') { closeSheet(); thump($('boxTile')); if (!ui.tut) say('放好了，值 $' + boxValue(S) + '。睡覺的時候結算。', 'joy'); tutCheck(); }
+      else { renderSheet(); tutCheck(); }
+      return;
+    }
+    if (a === 'gift') {
+      const n = +el.dataset.n, r = gift(S, n, +el.dataset.i);
+      if (!r.ok) { Snd.play('no'); return; }
+      Snd.play(r.lvUp ? 'up' : r.react === 'hate' ? 'bad' : 'good'); save();
+      openSheet('giftDone', { n: n, r: r }); return;
+    }
+    if (a === 'animal') {
+      const n = +el.dataset.a, r = tapAnimal(S, n);
+      if (r.ok && r.got) { Snd.play('harvest'); floatText(el, '+' + r.got + ' ' + ANIMALS[n].prod); flyTo(el, $('boxTile'), itemSvg(N_CROPS + n), renderYard); }
+      else if (r.ok) { Snd.play('pet'); const p = fxPos(el); fxAdd('heart', ICON.heart, p.x, p.y - 16, 1000); renderYard(); say(pick(['牠看起來很滿意。我也想被摸。算了不要。', '摸了。' + (n === 1 ? '後天' : '明天') + '會有' + ANIMALS[n].prod + '。']), 'joy'); }
+      else { Snd.play('no'); say(r.err === 'nopet' ? '蜜蜂不能摸。牠們自己會忙，明天再來收。' : '今天摸過了。再摸牠會跟我一樣有起床氣。', 'frown'); }
+      save(); return;
+    }
+    if (a === 'walk-go') {
+      const r = startWalk(S, Date.now());
+      if (r.ok) { Snd.play('walk'); ui.walkTold = false; save(); closeSheet(); say('小棉球出門了。' + (CFG.WALK_MS / 1000) + ' 秒就回來，你先忙你的。', 'joy'); }
+      else Snd.play('no');
+      return;
+    }
+    if (a === 'claim' || a === 'puff') {
+      if (S.wk && walkLeft(S, Date.now()) === 0) {
+        const r = claimWalk(S, Date.now());
+        if (r.ok) { Snd.play('good'); save(); $('puffTip').classList.remove('on'); openSheet('loot', r); }
+      } else if (a === 'puff') {
+        Snd.play('click');
+        if (S.wk) say('牠還在外面晃，等一下就回來。', 'sleep'); else { refreshTickets(S, dateKey(new Date())); openSheet('walk'); }
+      }
+      return;
+    }
+    if (a === 'fix') {
+      const r = boardRestore(S, +el.dataset.k);
+      if (!r.ok) { Snd.play('no'); return; }
+      Snd.play(r.done ? 'win' : 'up'); save(); renderLane();
+      if (r.done) openSheet('ending'); else renderSheet();
+      return;
+    }
+    if (a === 'ev-go') { Snd.play('click'); runEvent(); return; }
+    if (a === 'ev-done') { Snd.play('click'); closeSheet(); renderAll(); say(idleLine(), 'sleep'); return; }
+  }
+  document.addEventListener('pointerdown', function (e) {
+    Snd.unlock();
+    ui.eatClick = false;
+    if (e.target === $('sheet') && ui.sheet && !LOCKED[ui.sheet.name]) { ui.eatClick = true; const was = ui.sheet.name; closeSheet(); if (was === 'loot') renderLane(true); return; }
+    const el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el || el.closest('.scroll') || el.closest('#tools')) return;
+    ui.eatClick = true;                 // 這一下已經處理過：面板關掉後，同一次點擊不要再落到底下的按鈕
+    act(el);
+  });
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el || !(el.closest('.scroll') || el.closest('#tools')) || ui.eatClick) return;
+    act(el);
+  });
+  $('path').addEventListener('pointerdown', function () { if (ui.started && !ui.tut) act({ dataset: { act: 'puff' } }); });
+  $('muteBtn').addEventListener('pointerdown', function () {
+    Snd.unlock(); Snd.setMuted(!Snd.isMuted()); $('muteIc').innerHTML = Snd.isMuted() ? ICON.spk0 : ICON.spk; Snd.play('click');
+  });
+  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('visibilitychange', function () { if (document.hidden && S) save(); });
+  window.addEventListener('pagehide', function () { if (S) save(); });
+  window.addEventListener('resize', function () { layout(); });
+
+  /* ---------- 主迴圈 ---------- */
+  let last = Date.now();
+  function frame() {
+    const now = Date.now(), dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    if (ui.started && !document.hidden) {
+      const paused = !!ui.sheet || !!ui.tut || !!ui.event || eventPending(S);
+      if (ui.event) tickEvent(dt);
+      if (!paused) {
+        S.t -= dt;
+        if (S.t <= 15 && !ui.lateTold) { ui.lateTold = true; say('天快黑了。還沒弄完的快弄，我眼皮撐不住了。', 'frown'); }
+        if (S.t <= 0) { S.t = 0; say('天黑了。我先睡，你自便。', 'sleep'); doSleep(true); }
+        renderClock();
+        if (ui.sleepArm > 0) ui.sleepArm -= dt;
+        ui.sayT -= dt;
+        if (ui.sayT <= 0) { $('bubble').textContent = idleLine(); $('mon').innerHTML = monsterSvg('sleep'); ui.sayT = 7; }
+      }
+      tickWalk(now);
+      ui.saveT -= dt;
+      if (ui.saveT <= 0) { ui.saveT = 5; save(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  function tickWalk(now) {
+    const puff = $('puff'), tip = $('puffTip');
+    if (!S.wk) { if (puff.className !== 'idle') { puff.className = 'idle'; puff.style.left = '14px'; tip.classList.remove('on'); } return; }
+    const left = walkLeft(S, now), f = 1 - left / CFG.WALK_MS;
+    if (left > 0) {
+      const x = f < 0.5 ? f * 2 : (1 - f) * 2, w = $('path').clientWidth;
+      const px = 14 + x * (w - 28);
+      puff.className = f < 0.5 ? 'go' : 'back'; puff.style.left = px + 'px'; puff.style.transform = '';
+      const msg = f > 0.16 && f < 0.3 ? '撿到種子！' : f > 0.44 && f < 0.58 ? '種了一朵花' : f > 0.7 && f < 0.84 ? '花瓣！' : '';
+      tip.textContent = msg; tip.style.left = px + 'px'; tip.classList.toggle('on', !!msg);
+      const bar = $('walkBar');
+      if (bar) { bar.style.width = (f * 100).toFixed(0) + '%'; $('walkLeft').textContent = '還有 ' + Math.ceil(left / 1000) + ' 秒'; }
+    } else if (!ui.walkTold) {
+      ui.walkTold = true;
+      puff.className = 'idle'; puff.style.left = '14px';
+      tip.textContent = '回來了！點我'; tip.style.left = '40px'; tip.classList.add('on');
+      Snd.play('back'); renderNav();
+      if (ui.sheet && ui.sheet.name === 'walk') renderSheet();
+      else if (!ui.sheet && !ui.tut && !ui.event) say('小棉球回來了。點路邊的牠，看帶了什麼。', 'joy');
+    }
+  }
+
+  /* ---------- 開場 ---------- */
+  load();
+  ui.did = {};
+  refreshTickets(S, dateKey(new Date()));
+  buildGrid();
+  $('coinIc').innerHTML = ICON.coin; $('petalIc').innerHTML = ICON.petal; $('sleepIc').innerHTML = ICON.moon;
+  $('muteIc').innerHTML = Snd.isMuted() ? ICON.spk0 : ICON.spk;
+  $('mon').innerHTML = monsterSvg('sleep');
+  $('puff').innerHTML = PUFF_SVG; $('puff').style.left = '14px';
+  $('gate').innerHTML = GATE_SVG;
+  document.querySelectorAll('#sky .cloud').forEach(e => { e.innerHTML = CLOUD_SVG; });
+  $('crew0').innerHTML = monsterSvg('sleep');
+  $('crew1').innerHTML = svg(RIPE_ART[0]());
+  $('crew2').innerHTML = PUFF_SVG;
+  $('startBtns').innerHTML = (!hadSave || !S.tut)
+    ? '<button class="btn big pri" data-act="start-tut" id="btnTut">新手教學</button><button class="btn big" data-act="start-play" id="btnPlay">直接開始玩</button>'
+    : '<button class="btn big pri" data-act="start-play" id="btnPlay">繼續玩</button><button class="btn big" data-act="start-tut" id="btnTut">新手教學</button>';
+  $('startNote').textContent = hadSave ? '上次種到：第 ' + year(S) + ' 年 ' + SEASONS[season(S)] + ' 第 ' + dom(S) + ' 天．累積賺 $' + S.total : '教學三步，三十秒。我講話很快，因為我想睡。';
+  layout(); renderAll();
+  $('bubble').textContent = '……';
+  requestAnimationFrame(frame);
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = {
+  CFG, SEASONS, EVENTS, CROPS, ANIMALS, NEIGHBORS, BOARD, PERKS, N_CROPS, N_ITEMS,
+  hash01, rnd, season, year, dom, seasonOfDay, isEventDay, eventPending, isRain, hotCrop, bits, nbLevel, perk, helpers, dayLen, sellMult,
+  priceOf, seedCost, seedOnSale, canRipenInTime, plotRow, isRipe, stageOf, itemName, itemBase,
+  newState, plant, water, fertilize, harvest, ship, shipAll, unship, boxValue, bagCount,
+  reaction, canGift, gift, defCost, buy, tapAnimal, endDay, isBroke,
+  dateKey, refreshTickets, walkLoot, startWalk, walkLeft, claimWalk,
+  eventInfo, eventTargets, eventResolve, boardNeeds, boardRestore, pack, unpack, botDay
+};
+</script>
+</body>
+</html>

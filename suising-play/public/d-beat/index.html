@@ -7,7 +7,8 @@
 <!--
   slug：d-beat
   類型：落下式節奏遊戲（四軌；點、長按、滑）＋打完歌拿棉絮蓋小樂園。直式。
-  存檔鍵：suising-d-beat-save-v1（靜音：suising-d-beat-mute）
+  存檔鍵：suising-d-beat-save-v1
+  首頁、喇叭、防放大都交給共用的導覽列（/nav.js、/sound.js）；舊的靜音鍵 suising-d-beat-mute 由 sound.js 接手，這裡不再讀寫。
   數值表：<script> 最上面的 CFG 常數物件（判定窗、計分、難度參數、獎勵、解鎖）；
           曲子資料在 PATS／SONGS，樂園設施在 PARK。
   結構：1) CFG 與資料 2) 純邏輯（編曲展開、譜面產生、判定計分、存檔）3) 合成器 4) 畫面與操作。
@@ -25,7 +26,7 @@
 /* 一塊奶油色的布。按鈕是實線＋扁平陰影；卡片是補丁；針腳虛線只給縫上去的東西（畫在 canvas 裡）。 */
 :root{
   --cloth:#F8EFDF; --patch:#FFF9EE; --ink:#5A3A2E; --soft:#A08876;
-  --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B; --mint:#A8DCC4; --sky:#A9C4F5;
+  --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B;
   --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
   color-scheme:light;
@@ -39,14 +40,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
 .num{font-family:var(--font-num)}
 
-/* 頂列：獨立元素，拿掉也不影響下面 */
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px;background:var(--cloth)}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:14px;padding:8px 8px 8px 0}
-#topbar b{font-size:15px;letter-spacing:.08em}
-#mute{width:40px;height:36px;border:0;background:none;padding:6px}
-#mute svg{width:24px;height:24px;display:block;margin:auto}
-#mute .off{display:none} #mute.muted .off{display:inline} #mute.muted .on{display:none}
-
 #app{flex:1 1 auto;min-height:0;position:relative}
 .scr{position:absolute;inset:0;display:none;flex-direction:column;padding:0 16px}
 .scr.on{display:flex}
@@ -55,8 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-weight:700;font-size:17px;box-shadow:0 3px 0 rgba(90,58,46,.25);transition:transform .06s}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .btn.main{background:var(--yellow)}
-.btn.sm{width:auto;min-height:38px;padding:4px 14px;font-size:14px;border-radius:12px}
-.btn:disabled{opacity:.45}
+.btn.sm{width:auto;min-height:44px;padding:4px 14px;font-size:14px;border-radius:12px}
 .card{background:var(--patch);border-radius:14px;box-shadow:0 2px 0 rgba(90,58,46,.08);padding:10px 12px}
 .chip{display:inline-flex;align-items:center;gap:5px;background:#F3E4C8;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
 
@@ -72,7 +64,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* 選歌／樂園 */
 .hubtop{display:flex;align-items:center;gap:8px;padding:4px 0 10px}
 .tabs{display:flex;gap:6px;flex:1}
-.tab{border:2px solid var(--ink);background:var(--patch);border-radius:12px;padding:5px 16px;font-weight:700;font-size:15px;min-height:38px;box-shadow:0 3px 0 rgba(90,58,46,.25)}
+.tab{border:2px solid var(--ink);background:var(--patch);border-radius:12px;padding:5px 16px;font-weight:700;font-size:15px;min-height:44px;box-shadow:0 3px 0 rgba(90,58,46,.25)}
 .tab.on{background:var(--pink)}
 .fl{display:inline-block;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -100,7 +92,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #parkCv{width:100%;height:210px;flex:0 0 auto;display:block}
 #parkSay{font-size:13px;color:var(--soft);padding:4px 2px 8px;min-height:30px}
 .prow .ic{flex:0 0 44px;width:44px;height:44px}
-.prow .buy{flex:0 0 auto;border:2px solid var(--ink);background:var(--patch);border-radius:12px;min-width:76px;min-height:40px;font-weight:700;font-size:13px;box-shadow:0 3px 0 rgba(90,58,46,.25);padding:2px 8px;line-height:1.15}
+.prow .buy{flex:0 0 auto;border:2px solid var(--ink);background:var(--patch);border-radius:12px;min-width:76px;min-height:44px;font-weight:700;font-size:13px;box-shadow:0 3px 0 rgba(90,58,46,.25);padding:2px 8px;line-height:1.15}
 .prow .buy em{display:block;font:800 14px var(--font-num);font-style:normal}
 .prow .buy:disabled{opacity:.45}
 .prow .own{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--pink-deep);background:#FFE3E8;border-radius:999px;padding:3px 10px}
@@ -108,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* 遊玩 */
 #s-play{padding:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#pauseBtn{position:absolute;right:12px;top:8px;width:44px;height:38px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:0 3px 0 rgba(90,58,46,.25);padding:0}
+#pauseBtn{position:absolute;right:12px;top:8px;width:44px;height:44px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:0 3px 0 rgba(90,58,46,.25);padding:0}
 #pauseBtn svg{width:16px;height:16px;display:block;margin:auto}
 #tutCard{position:absolute;left:16px;right:16px;top:118px;background:var(--patch);border-radius:14px;box-shadow:0 2px 0 rgba(90,58,46,.12);padding:10px 12px;display:flex;gap:10px;align-items:center;pointer-events:none}
 #tutCard b{font:800 22px var(--font-num);flex:0 0 34px;height:34px;border-radius:50%;background:var(--pink);display:grid;place-items:center}
@@ -123,7 +115,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* 校準 */
 #calPad{width:170px;height:170px;border-radius:50%;border:2px solid var(--ink);background:var(--pink);box-shadow:0 5px 0 rgba(90,58,46,.25);font-weight:900;font-size:20px;touch-action:none;transition:transform .05s}
-#calPad:active,#calPad.hit{transform:translateY(3px) scale(.97);box-shadow:0 2px 0 rgba(90,58,46,.25)}
+#calPad:active{transform:translateY(3px) scale(.97);box-shadow:0 2px 0 rgba(90,58,46,.25)}
 #calDots{display:flex;gap:10px}
 #calDots i{width:16px;height:16px;border-radius:50%;background:#EADBC2}
 #calDots i.on{background:var(--pink-deep)}
@@ -133,6 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .setrow{width:100%;max-width:320px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--patch);border-radius:14px;padding:10px 12px;box-shadow:0 2px 0 rgba(90,58,46,.08);text-align:left;font-weight:700;font-size:14px}
 .setrow small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .setrow .ctl{display:flex;gap:6px;align-items:center;flex:0 0 auto}
+.setrow .ctl .btn{min-width:44px}
 .setrow .ctl b{font:800 16px var(--font-num);min-width:58px;text-align:center}
 
 /* 結算 */
@@ -161,13 +154,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>節奏打拍</b>
-  <button id="mute" aria-label="靜音">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#5A3A2E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#F6A6B5"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
-  </button>
-</header>
 <main id="app">
   <section id="s-start" class="scr on">
     <canvas id="startCv"></canvas>
@@ -262,7 +248,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 const CFG = {
   SLUG: 'd-beat',
   SAVE_KEY: 'suising-d-beat-save-v1',
-  MUTE_KEY: 'suising-d-beat-mute',
   LANES: 4,
   // 判定窗（秒，正負都算）
   WIN: { perfect: 0.045, great: 0.090, good: 0.140 },
@@ -925,13 +910,20 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- 聲音與時鐘 ---------- */
   const AC = window.AudioContext || window.webkitAudioContext;
-  const A = { ctx: null, master: null, bus: null, base: null, snapUntil: 0, nSync: 0, muted: false, autoOff: 0, fakeShift: 0, fakePause: 0, wantRun: true };
-  try { A.muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) {}
+  const A = { ctx: null, master: null, bus: null, base: null, snapUntil: 0, nSync: 0, autoOff: 0, fakeShift: 0, fakePause: 0, wantRun: true };
+  /* 聲音的開關和音量在導覽列的喇叭（共用設定，這裡只讀）。校準要聽得到聲音，所以要知道現在是不是關著。 */
+  function soundOff() {
+    try {
+      if (window.SuisingSound) return !(window.SuisingSound.settings().sfxGain > 0);
+      const s = JSON.parse(localStorage.getItem('suising-sound-v1') || '{}'); return !!s.mute || s.sfx === false;
+    } catch (e) { return false; }
+  }
+  const MUTED_MSG = '聲音關著，這樣沒辦法校準。先按右上角的喇叭把聲音打開。';
   function ensureAudio() {
     if (A.ctx || !AC) return;
     try {
       A.ctx = new AC({ latencyHint: 'interactive' });
-      A.master = makeMaster(A.ctx); A.master.gain.value = A.muted ? 0 : CFG.VOL;
+      A.master = makeMaster(A.ctx);
       const lat = (A.ctx.outputLatency || 0) + (A.ctx.baseLatency || 0);
       A.autoOff = clamp(Math.round(lat * 1000), 0, 250);
     } catch (e) { A.ctx = null; }
@@ -955,11 +947,6 @@ if (typeof document !== 'undefined') (function () {
     return A.base + perfMs / 1000;
   }
   function effOff() { return S.cal ? S.off : A.autoOff; }
-  function setMute(m) {
-    A.muted = m; try { localStorage.setItem(CFG.MUTE_KEY, m ? '1' : '0'); } catch (e) {}
-    $('mute').classList.toggle('muted', m);
-    if (A.master) A.master.gain.value = m ? 0 : CFG.VOL;
-  }
   function newBus() {
     stopBus();
     if (!A.ctx) return;
@@ -973,7 +960,7 @@ if (typeof document !== 'undefined') (function () {
   }
   /* 介面音效 */
   function sfx(name) {
-    if (!A.ctx || A.muted || A.ctx.state !== 'running') return;
+    if (!A.ctx || A.ctx.state !== 'running') return;
     const c = A.ctx, o = A.master, t = c.currentTime + 0.01;
     const blip = (f, at, dur, vol, type) => tone(c, decay(c, o, t + at, vol, dur), type || 'triangle', f, t + at, t + at + dur);
     try {
@@ -1000,9 +987,9 @@ if (typeof document !== 'undefined') (function () {
   /* 有些瀏覽器只認 touchend／click 當作「使用者手勢」來解鎖聲音，所以這裡再接一次 */
   ['touchend', 'pointerup', 'click', 'keydown'].forEach(n => document.addEventListener(n, () => { if (A.wantRun && A.ctx && A.ctx.state !== 'running') resumeAudio(); else if (!A.ctx) ensureAudio(); }, true));
   document.addEventListener('click', e => { if (performance.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
-  function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
-  function mix(a, b, k) { const x = hexRgb(a), y = hexRgb(b); return 'rgb(' + x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',') + ')'; }
+  const RGB = {};      // 色碼只解析一次（每格會用到幾十次）
+  function hexRgb(h) { return RGB[h] || (RGB[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]); }
+  function mix(a, b, k) { if (k <= 0) return a; if (k >= 1) return b; const x = hexRgb(a), y = hexRgb(b); return 'rgb(' + x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',') + ')'; }
   function rgba(h, a) { return 'rgba(' + hexRgb(h).join(',') + ',' + a + ')'; }
   function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -1124,16 +1111,17 @@ if (typeof document !== 'undefined') (function () {
       line(g, [0, -50, 0, -62], 2); g.beginPath(); PL(g, [0, -62, 10 + Math.sin(t * 5) * 1.5, -59, 0, -55]); g.fillStyle = PINKD; g.fill(); },
   ];
   const FAC_POS = [[0.35, 2], [0.65, 2], [0.12, 1], [0.88, 1], [0.14, 2], [0.86, 2], [0.13, 0], [0.31, 1], [0.69, 1], [0.87, 0], [0.63, 0], [0.38, 0]];
+  const FAC_ORDER = FAC_POS.map((p, i) => ({ i, fx: p[0], row: p[1] })).sort((a, b) => a.row - b.row);   // 後排先畫；順序固定，只排一次
+  const parkCv = $('parkCv'), startCv = $('startCv'), resCv = $('resCv');
   function drawPark(now) {
-    const { g, W, H } = fitCanvas($('parkCv')), t = now / 1000;
+    const { g, W, H } = fitCanvas(parkCv), t = now / 1000;
     g.clearRect(0, 0, W, H);
     patch(g, '#F1E4C6', q => R(q, 2, 30, W - 4, H - 32, 26), 2);
     const rows = [0.44 * H, 0.72 * H, 0.97 * H], sc = [0.92, 1, 1.08].map(v => v * Math.min(1, W / 358));
-    const items = FAC_POS.map((p, i) => ({ i, x: p[0] * W, row: p[1] })).sort((a, b) => a.row - b.row);
     let monDone = false;
-    for (const it of items) {
+    for (const it of FAC_ORDER) {
       if (it.row === 2 && !monDone) { monDone = true; drawMon(g, W / 2, rows[1] + 4, 0.36, G.parkFace && now < G.parkFaceUntil ? G.parkFace : 'sleep', { t, sq: Math.sin(t * 1.8) * 0.02 }); }
-      g.save(); g.translate(it.x, rows[it.row]); g.scale(sc[it.row], sc[it.row]);
+      g.save(); g.translate(it.fx * W, rows[it.row]); g.scale(sc[it.row], sc[it.row]);
       if (S.park[it.i]) {
         const age = (now - (G.builtAt[it.i] || 0)) / 400; if (age < 1) { const k = 1 + Math.sin(age * Math.PI) * 0.25; g.scale(k, k); }
         FAC[it.i](g, t + it.i);
@@ -1161,8 +1149,6 @@ if (typeof document !== 'undefined') (function () {
   function startAct(act) { sfx('click'); if (act === 'tut') startTut(1); else { if (!S.tut) { S.tut = 1; save(); } show('hub'); } }
   tap($('btnA'), () => startAct($('btnA').dataset.act));
   tap($('btnB'), () => startAct($('btnB').dataset.act));
-  tap($('mute'), () => { setMute(!A.muted); sfx('click'); });
-  $('mute').classList.toggle('muted', A.muted);
 
   /* ---------- 選歌 ---------- */
   function chartFor(si, di) {
@@ -1249,8 +1235,8 @@ if (typeof document !== 'undefined') (function () {
     CAL.on = true; CAL.from = from; CAL.ds = []; CAL.k = 0; CAL.done = false;
     CAL.t0 = (A.ctx ? A.ctx.currentTime : audioAt(performance.now())) + 0.6;
     $('calTitle').textContent = from === 'tut' ? '第 3 步：延遲校準' : from === 'go' ? '開打前，先校準延遲' : '延遲校準';
-    $('calDone').hidden = true; $('calSkip').hidden = false; $('calPad').disabled = false;
-    $('calMsg').textContent = !A.ctx ? '這台裝置沒有聲音可以校準，直接跳過吧。' : A.muted ? '你把我靜音了，這樣沒辦法校準。先把右上角的聲音打開。' : '';
+    $('calDone').hidden = true; $('calSkip').hidden = false;
+    $('calMsg').textContent = !A.ctx ? '這台裝置沒有聲音可以校準，直接跳過吧。' : soundOff() ? MUTED_MSG : '';
     calDots(); $('calOv').classList.add('on');
     clearInterval(CAL.timer); CAL.timer = setInterval(calPump, 60); calPump();
   }
@@ -1264,7 +1250,7 @@ if (typeof document !== 'undefined') (function () {
   $('calPad').addEventListener('pointerdown', e => {
     e.preventDefault(); ensureAudio(); resumeAudio();
     if (!CAL.on || CAL.done || !A.ctx) return;
-    if (A.muted) { $('calMsg').textContent = '你把我靜音了，這樣沒辦法校準。先把右上角的聲音打開。'; return; }
+    if (soundOff()) { $('calMsg').textContent = MUTED_MSG; return; }
     if (CAL.ds.length === 0) $('calMsg').textContent = '';
     syncClock();
     const rel = audioAt(evTs(e)) - CAL.t0;
@@ -1422,7 +1408,7 @@ if (typeof document !== 'undefined') (function () {
   }
 
   /* ---------- 畫遊玩畫面 ---------- */
-  function drawNote(g, x, y, w, type, dir, fgk) {
+  function drawNote(g, x, y, w, type, dir) {
     const h = 22, fill = type === 'hold' ? YEL : type === 'flick' ? MINT : PINK;
     g.beginPath(); R(g, x, y - h / 2, w, h, h / 2); g.fillStyle = fill; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.setLineDash([]); g.stroke();
     g.beginPath(); R(g, x + 4, y - h / 2 + 4, w - 8, h - 8, (h - 8) / 2); g.setLineDash([3, 3.5]); g.lineWidth = 1.3; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(); g.setLineDash([]);
@@ -1492,7 +1478,7 @@ if (typeof document !== 'undefined') (function () {
     }
     g.restore();
     // 打擊特效
-    P.fx = P.fx.filter(f => now - f.ts < 380);
+    if (P.fx.length && now - P.fx[0].ts >= 380) P.fx = P.fx.filter(f => now - f.ts < 380);   // 照時間順序放的，最舊的沒過期就不用篩
     for (const f of P.fx) {
       const a = (now - f.ts) / 380, cx = x0 + (f.lane + 0.5) * L.lw, col = f.k === 'perfect' ? YEL : f.k === 'great' ? PINKD : f.k === 'good' ? sub : fg;
       if (f.k === 'miss') { g.globalAlpha = 1 - a; line(g, [cx - 8, L.jy - 8, cx + 8, L.jy + 8], 3, fg); line(g, [cx + 8, L.jy - 8, cx - 8, L.jy + 8], 3, fg); g.globalAlpha = 1; continue; }
@@ -1598,7 +1584,7 @@ if (typeof document !== 'undefined') (function () {
       }
       if (G.screen === 'play') drawPlay(now);
     } else if (G.screen === 'start') {
-      const { g, W, H } = fitCanvas($('startCv')), t = now / 1000;
+      const { g, W, H } = fitCanvas(startCv), t = now / 1000;
       g.clearRect(0, 0, W, H);
       const s = Math.min(W / 215, H / 165);
       drawMon(g, W / 2, H - 6, s, 'sleep', { t, sq: Math.sin(t * 1.85) * 0.022 });
@@ -1606,11 +1592,11 @@ if (typeof document !== 'undefined') (function () {
       for (let i = 0; i < 3; i++) { const p = (t * 0.35 + i / 3) % 1; g.globalAlpha = Math.sin(p * Math.PI); g.fillText(i % 2 ? 'z' : 'Z', W / 2 + (70 + p * 26) * s, H - (120 + p * 44) * s); } g.globalAlpha = 1;
     } else if (G.screen === 'hub' && G.tab === 'park') drawPark(now);
     else if (G.screen === 'result' && G.res) {
-      const { g, W, H } = fitCanvas($('resCv')), t = now / 1000, gi = G.res.res.gi, age = now - G.res.ts;
+      const { g, W, H } = fitCanvas(resCv), t = now / 1000, gi = G.res.res.gi, age = now - G.res.ts;
       g.clearRect(0, 0, W, H);
       const s = Math.min(W / 215, H / 165) * 0.86;
       drawMon(g, W / 2, H - 4, s, ['hype', 'joy', 'awake', 'sleep', 'frown'][gi], { t, sq: Math.sin(t * (gi <= 1 ? 7 : 2)) * (gi <= 1 ? 0.05 : 0.02) });
-      const k = clamp(age / 900, 0, 1); $('rScore').textContent = fmt(G.res.res.score * (1 - Math.pow(1 - k, 3)));
+      if (!G.res.shown) { const k = clamp(age / 900, 0, 1); $('rScore').textContent = fmt(G.res.res.score * (1 - Math.pow(1 - k, 3))); if (k >= 1) G.res.shown = true; }   // 數字跑完就不再每格寫 DOM
     }
   }
   renderStart();

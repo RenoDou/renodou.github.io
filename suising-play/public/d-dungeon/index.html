@@ -5,12 +5,13 @@
 <!--
   slug：d-dungeon
   類型：俯視、一間一間房的動作探索（直式、單屏；輕攻擊／格擋反擊／翻滾＋撿裝備＋岔路＋回營升級）
-  存檔鍵：suising-d-dungeon-save-v1（靜音：suising-d-dungeon-mute）
+  存檔鍵：suising-d-dungeon-save-v1
+  首頁、喇叭、防放大都交給共用的導覽列（/nav.js、/sound.js）；舊的靜音鍵 suising-d-dungeon-mute 由 sound.js 接手，這裡不再讀寫。
   數值表：<script> 開頭的 CFG 常數物件（主角、3 區、12 種敵人、3 隻王、20 種裝備效果、掉落、商人、地圖、營地升級都在那裡）
   結構：CFG → 純邏輯（存檔、裝備、地圖、房間、主角、敵人、一格模擬 step；可在 node 跑，檔尾 module.exports）
         → 只在瀏覽器跑的部分（聲音、操作、特效、畫圖、卡片、流程、主迴圈）
   操作：左邊任何地方按下去就是浮動搖桿；右下三顆鈕 打／擋／滾；鍵盤 WASD＋J/K/L 也能玩（測試用，畫面上沒寫）
-  未做事項：沒有背景音樂；沒有獨立的暫停鈕（點上面的裝備列會暫停並可回營地，切走分頁也會停）；
+  未做事項：沒有背景音樂；沒有獨立的暫停鈕（點上面的血條或裝備列會暫停並可回營地，切走分頁也會停）；
             中途離開只記到「上一間清完的房間」，回來從那間開著的門繼續，寶箱房／商人房的東西不會留著；
             房間高度在出發時依螢幕決定，玩到一半轉向或改視窗大小只會等比縮放
 -->
@@ -21,18 +22,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@500;800&family=Noto+Sans+TC:wght@500;800&display=swap" rel="stylesheet">
 <script src="/account.js" data-game="d-dungeon" data-keys="suising-d-dungeon-save-v1" data-score="total"></script>
 <style>
-:root{--cloth:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;--red:#E5564B;--mint:#A8DCC4}
+:root{--cloth:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;--red:#E5564B}
 *{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",sans-serif;font-weight:500;
   display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .num{font-family:"Baloo 2","Chiron GoRound TC",sans-serif;font-weight:800}
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:800;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-size:16px}
-#muteBtn{width:40px;height:34px;margin-left:24px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);
-  box-shadow:0 3px 0 rgba(90,58,46,.25);display:grid;place-items:center;padding:0;color:var(--ink)}
-#muteBtn svg{width:20px;height:20px}
 #game{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:0 16px calc(8px + env(safe-area-inset-bottom));
   width:100%;max-width:520px;margin:0 auto}
 
@@ -65,7 +60,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 #hintText b{color:var(--pinkd)}
 #hintText i{font-style:normal;color:var(--red);font-weight:800}
 #skipBtn{flex:0 0 auto;font:inherit;font-size:13px;font-weight:800;color:var(--ink);background:var(--patch);border:2px solid var(--ink);
-  border-radius:10px;padding:6px 8px;box-shadow:0 3px 0 rgba(90,58,46,.25)}
+  border-radius:10px;padding:6px 8px;min-height:44px;margin:-4px 0;box-shadow:0 3px 0 rgba(90,58,46,.25)}
 
 /* 右下三顆鈕：攻擊最大 */
 #pad{position:absolute;right:0;bottom:0;width:176px;height:146px;touch-action:none;z-index:2}
@@ -114,7 +109,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 .up .pips{display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle}
 .up .pips i{width:7px;height:7px;border-radius:50%;background:#E6D9C4}
 .up .pips i.on{background:var(--pinkd)}
-.up .btn{width:74px;min-height:38px;font-size:14px;border-radius:11px;padding:0;flex:0 0 auto}
+.up .btn{width:74px;min-height:44px;font-size:14px;border-radius:11px;padding:0;flex:0 0 auto}
 
 #modal{background:rgba(248,239,223,.9);justify-content:center;z-index:6}
 #card{width:100%;max-width:340px;background:var(--patch);border-radius:20px;padding:14px 14px 14px;box-shadow:0 3px 0 rgba(90,58,46,.1);
@@ -137,21 +132,15 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 .item .tx .st u.gd{color:#3F9B6C}
 .item .tx .st u.bd{color:var(--red)}
 .item .tx .fx{font-size:12.5px;color:#8A5A3C}
-.item .btn{width:76px;min-height:40px;font-size:14px;border-radius:11px;padding:0;flex:0 0 auto}
+.item .btn{width:76px;min-height:44px;font-size:14px;border-radius:11px;padding:0;flex:0 0 auto}
 .tagrow{font-size:11.5px;color:var(--soft);text-align:left;margin:2px 2px -4px}
 .rows{font-size:14px;color:var(--soft)}
 .rows div{display:flex;justify-content:space-between;padding:2px 4px}
 .rows div b{color:var(--ink)}
 .rows .sum{border-top:2px dotted #E0D2BC;margin-top:4px;padding-top:6px;font-size:16px;color:var(--ink)}
-.pair{display:flex;gap:8px}
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>地城探險</b>
-  <button id="muteBtn" aria-label="靜音"></button>
-</header>
 <main id="game">
   <div id="hud">
     <div id="hpBox"><i id="hpFill"></i><span id="hpNum" class="num">100</span></div>
@@ -315,7 +304,7 @@ const CFG = {
   },
   campCost: [50, 100, 170, 260, 380]
 };
-const SLUG = 'd-dungeon', SAVE_KEY = 'suising-d-dungeon-save-v1', MUTE_KEY = 'suising-d-dungeon-mute';
+const SAVE_KEY = 'suising-d-dungeon-save-v1';
 const TAU = Math.PI * 2;
 const FX_IDS = Object.keys(CFG.fx), UP_IDS = Object.keys(CFG.camp);
 
@@ -1153,7 +1142,7 @@ function bankCotton(g, save) {
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
   const $ = function (id) { return document.getElementById(id); };
-  const INK = '#5A3A2E', PATCH = '#FFF9EE', CLOTH = '#F8EFDF', PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B', RED = '#E5564B', SOFT = '#A08876', MINT = '#A8DCC4';
+  const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B', RED = '#E5564B', SOFT = '#A08876', MINT = '#A8DCC4';
   const NUMF = '"Baloo 2","Chiron GoRound TC","Noto Sans TC",sans-serif', TXTF = '"Chiron GoRound TC","Noto Sans TC",sans-serif';
   const RAR_COL = ['#D8C9B4', PINK, YEL];
   const TEXT = {
@@ -1194,10 +1183,8 @@ if (typeof document !== 'undefined') (function () {
   let save = defaultSave();
   try { save = parseSave(localStorage.getItem(SAVE_KEY)); } catch (err) { /* 沒有 localStorage 也照玩 */ }
   function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (err) { /* 存不了就算了 */ } }
-  let muted = false;
-  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (err) { /* 同上 */ }
 
-  /* ---------- 聲音：全部即時合成 ---------- */
+  /* ---------- 聲音：全部即時合成（開關與音量由導覽列的喇叭管） ---------- */
   const AC = window.AudioContext || window.webkitAudioContext;
   let ac = null, master = null, noiseBuf = null;
   function audioOn() {
@@ -1205,7 +1192,7 @@ if (typeof document !== 'undefined') (function () {
     try {
       if (!ac) {
         ac = new AC();
-        master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
+        master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
         noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.5), ac.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1214,7 +1201,7 @@ if (typeof document !== 'undefined') (function () {
     } catch (err) { ac = null; }
   }
   function tone(f0, f1, dur, type, vol, delay) {
-    if (!ac || muted) return;
+    if (!ac) return;
     try {
       const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), gn = ac.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
@@ -1223,7 +1210,7 @@ if (typeof document !== 'undefined') (function () {
     } catch (err) { /* 沒聲音不影響玩 */ }
   }
   function noise(dur, vol, freq, delay, q) {
-    if (!ac || muted) return;
+    if (!ac) return;
     try {
       const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), gn = ac.createGain();
       s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8;
@@ -1263,11 +1250,6 @@ if (typeof document !== 'undefined') (function () {
     boom: function () { tone(140, 40, 0.3, 'sine', 0.5); noise(0.25, 0.4, 350, 0, 0.4); },
     pop: function () { noise(0.04, 0.1, 2200); }
   };
-  function drawMute() {
-    $('muteBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>' +
-      (muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>') + '</svg>';
-  }
 
   /* ---------- 畫面狀態 ---------- */
   const stage = $('stage'), cv = $('cv');
@@ -1356,12 +1338,17 @@ if (typeof document !== 'undefined') (function () {
   function floater(x, y, txt, col, size) { floats.push({ x: x + (Math.random() - 0.5) * 10, y: y, txt: String(txt), col: col || INK, size: size || 15, life: 0.75, max: 0.75 }); }
   function say(txt, dur) { bubble = { txt: txt, t: dur || 2.2 }; }
   function showBanner(txt, sub, dur) { banner = { txt: txt, sub: sub || '', t: dur || 1.5, max: dur || 1.5 }; }
+  /* 壽命扣 dt，到期的就地拿掉（順序不變、不配新陣列） */
+  function age(arr, dt) {
+    let n = 0;
+    for (let i = 0; i < arr.length; i++) { const q = arr[i]; q.life -= dt; if (q.life > 0) arr[n++] = q; }
+    arr.length = n;
+  }
   function stepFx(dt) {
-    parts.forEach(function (q) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.pow(0.02, dt); q.vy *= Math.pow(0.02, dt); q.life -= dt; });
-    parts = parts.filter(function (q) { return q.life > 0; });
-    rings.forEach(function (q) { q.life -= dt; }); rings = rings.filter(function (q) { return q.life > 0; });
-    floats.forEach(function (q) { q.life -= dt; q.y -= 34 * dt; }); floats = floats.filter(function (q) { return q.life > 0; });
-    bolts.forEach(function (q) { q.life -= dt; }); bolts = bolts.filter(function (q) { return q.life > 0; });
+    const drag = Math.pow(0.02, dt);
+    for (let i = 0; i < parts.length; i++) { const q = parts[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= drag; q.vy *= drag; }
+    for (let i = 0; i < floats.length; i++) floats[i].y -= 34 * dt;
+    age(parts, dt); age(rings, dt); age(floats, dt); age(bolts, dt);
     if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
     if (bubble) { bubble.t -= dt; if (bubble.t <= 0) bubble = null; }
     shake = Math.max(0, shake - dt * 40); redT = Math.max(0, redT - dt); whiteT = Math.max(0, whiteT - dt);
@@ -1398,7 +1385,6 @@ if (typeof document !== 'undefined') (function () {
       else if (!ev.red && !save.tut && !tut && tipFlash < 2 && parryTarget(g)) { tipFlash++; say('閃白光了，按「擋」！', 1.6); }
     },
     shoot: function () { sfx.shoot(); },
-    strike: function () { },
     slam: function (ev) { sfx.slam(ev.big); addShake(ev.big ? 9 : 3); ringFx(ev.x, ev.y, ev.r * 0.4, ev.r, 'rgba(90,58,46,.5)', 0.28, 4); burst(ev.x, ev.y, ev.big ? 12 : 5, '#E6D9C4', 170, 5); },
     ring: function (ev) { sfx.ring(); ringFx(ev.x, ev.y, 10, ev.r, ev.red ? RED : '#FFFFFF', 0.25, 6, ev.red ? null : 'rgba(229,86,75,.2)'); },
     summon: function (ev) { sfx.ring(); floater(ev.x, ev.y - 40, '小弟出來！', RED, 15); },
@@ -1889,20 +1875,24 @@ if (typeof document !== 'undefined') (function () {
     if (tut) return '練習場';
     return g.li === 'boss' ? z + '・王' : z + ' ' + (g.li + 1) + '/' + pathLen(g);
   }
+  const elParry = $('bParry'), elRoll = $('bRoll'), elHpFill = $('hpFill'), elHpNum = $('hpNum'), elRoom = $('roomText'), elCoin = $('coinNum'), elGear = $('gearRow');
+  let parryOn = false, rollCool = false;
   function updHud() {
     if (!g) return;
-    const p = g.p, key = Math.ceil(p.hp) + '|' + g.stats.maxHp + '|' + g.coins + '|' + g.li + '|' + g.zone + '|' + (tut ? 1 : 0) + '|' + g.gear.map(function (it) { return it ? it.fx + it.lv + it.rar : '-'; }).join(',');
-    $('bParry').classList.toggle('ready', !!parryTarget(g) && p.parryCd <= 0);
-    $('bRoll').classList.toggle('cool', p.rollCd > 0);
+    const p = g.p, pr = !!parryTarget(g) && p.parryCd <= 0, rc = p.rollCd > 0;
+    if (pr !== parryOn) { parryOn = pr; elParry.classList.toggle('ready', pr); }
+    if (rc !== rollCool) { rollCool = rc; elRoll.classList.toggle('cool', rc); }
+    let key = Math.ceil(p.hp) + '|' + g.stats.maxHp + '|' + g.coins + '|' + g.li + '|' + g.zone + '|' + (tut ? 1 : 0) + '|';
+    for (let i = 0; i < g.gear.length; i++) { const it = g.gear[i]; key += (it ? it.fx + it.lv + it.rar : '-') + ','; }
     if (key === hudKey) return;
     hudKey = key;
-    $('hpFill').style.width = (p.hp / g.stats.maxHp * 100) + '%';
-    $('hpFill').classList.toggle('low', p.hp / g.stats.maxHp < 0.3);
-    $('hpNum').textContent = Math.ceil(p.hp) + ' / ' + g.stats.maxHp;
-    $('roomText').textContent = roomLabel();
-    $('coinNum').textContent = g.coins;
+    elHpFill.style.width = (p.hp / g.stats.maxHp * 100) + '%';
+    elHpFill.classList.toggle('low', p.hp / g.stats.maxHp < 0.3);
+    elHpNum.textContent = Math.ceil(p.hp) + ' / ' + g.stats.maxHp;
+    elRoom.textContent = roomLabel();
+    elCoin.textContent = g.coins;
     {
-      const row = $('gearRow');
+      const row = elGear;
       if (row.children.length !== 3) { row.innerHTML = '<button class="chip"></button><button class="chip"></button><button class="chip"></button>'; }
       g.gear.forEach(function (it, i) {
         const c = row.children[i], cls = 'chip' + (it ? ' r' + it.rar : ' empty') + (c.classList.contains('pop') ? ' pop' : '');
@@ -1960,7 +1950,8 @@ if (typeof document !== 'undefined') (function () {
     tap('mClose', closeCard);
     tap('mQuit', function () { closeCard(); bankCotton(g, save); writeSave(); tut = null; $('hint').hidden = true; showCamp(); });
   }
-  $('gearRow').addEventListener('pointerdown', function (ev) { if (mode === 'play') { ev.preventDefault(); sfx.click(); openGear(); } });
+  // 血條那一列和裝備列一起當暫停鍵（裝備列只有 26px 高，兩列合起來才夠手指按）
+  ['hud', 'gearRow'].forEach(function (id) { $(id).addEventListener('pointerdown', function (ev) { if (mode === 'play') { ev.preventDefault(); sfx.click(); openGear(); } }); });
   function rowsHtml(rows) { return '<div class="rows">' + rows.map(function (r, i) { return '<div' + (i === rows.length - 1 ? ' class="sum"' : '') + '><span>' + r[0] + '</span><b class="num">' + r[1] + '</b></div>'; }).join('') + '</div>'; }
   function showDead() {
     const got = g.cot;
@@ -2106,6 +2097,9 @@ if (typeof document !== 'undefined') (function () {
     mW = Math.max(100, r.width); mH = Math.max(80, r.height); mcv.width = Math.round(mW * d); mcv.height = Math.round(mH * d);
     mctx.setTransform(d, 0, 0, d, 0, 0);
   }
+  const MENU_EYES = [[62, -150, 1], [104, -165, 0.8], [88, -110, 1.1], [116, -122, 0.7]];
+  const MENU_CLOCK = { r: 14, st: 'idle', t: 0, ph: 0 }, MENU_BUNNY = { r: 10, st: 'move', t: 0, ph: 1 }, MENU_MOSQ = { r: 9, ph: 0 };
+  function sameCol(c) { return c; }
   function drawMenuArt() {
     const d = Math.min(3, window.devicePixelRatio || 1);
     mctx.setTransform(d, 0, 0, d, 0, 0); mctx.clearRect(0, 0, mW, mH);
@@ -2117,14 +2111,14 @@ if (typeof document !== 'undefined') (function () {
       ink(2.4); rr(22, -212, 128, 214, 14, '#E9B4A2'); rr(36, -198, 100, 200, 8, '#6B4A3C');
       ctx.setLineDash([5, 5]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(90,58,46,.5)'; rr(28, -206, 116, 206, 11, null); ctx.setLineDash([]);
       // 門裡的眼睛
-      [[62, -150, 1], [104, -165, 0.8], [88, -110, 1.1], [116, -122, 0.7]].forEach(function (q, i) {
-        const bl = Math.sin(now * 1.3 + i * 2) > 0.94 ? 0.15 : 1;
+      for (let i = 0; i < MENU_EYES.length; i++) {
+        const q = MENU_EYES[i], bl = Math.sin(now * 1.3 + i * 2) > 0.94 ? 0.15 : 1;
         ell(q[0] - 6 * q[2], q[1], 3.2 * q[2], 4 * q[2] * bl, '#FFF3B0', false); ell(q[0] + 6 * q[2], q[1], 3.2 * q[2], 4 * q[2] * bl, '#FFF3B0', false);
-      });
+      }
       // 探頭的鬧鐘和灰塵兔
-      ctx.save(); ctx.translate(60, -30 + Math.sin(now * 3) * 2); ctx.scale(1.9, 1.9); inkK = 0.62; ink(2); DRAW.clock({ r: 14, st: 'idle', t: 0, ph: 0 }, function (c) { return c; }, now); ctx.restore();
-      ctx.save(); ctx.translate(120, -14); ctx.scale(1.8, 1.8); ink(2); DRAW.bunny({ r: 10, st: 'move', t: now, ph: 1 }, function (c) { return c; }, now); ctx.restore();
-      ctx.save(); ctx.translate(126, -92 + Math.sin(now * 2) * 4); ctx.scale(1.6, 1.6); ink(2); DRAW.mosquito({ r: 9, ph: 0 }, function (c) { return c; }, now); ctx.restore(); inkK = 1;
+      ctx.save(); ctx.translate(60, -30 + Math.sin(now * 3) * 2); ctx.scale(1.9, 1.9); inkK = 0.62; ink(2); DRAW.clock(MENU_CLOCK, sameCol, now); ctx.restore();
+      ctx.save(); ctx.translate(120, -14); ctx.scale(1.8, 1.8); ink(2); MENU_BUNNY.t = now; DRAW.bunny(MENU_BUNNY, sameCol, now); ctx.restore();
+      ctx.save(); ctx.translate(126, -92 + Math.sin(now * 2) * 4); ctx.scale(1.6, 1.6); ink(2); DRAW.mosquito(MENU_MOSQ, sameCol, now); ctx.restore(); inkK = 1;
       // 棉被怪
       ctx.save(); ctx.translate(-78, -34 + Math.sin(now * 2.2) * 2); ell(0, 38, 62, 12, 'rgba(90,58,46,.12)', false);
       ctx.save(); ctx.scale(3.4, 3.4 * (1 + Math.sin(now * 2.2) * 0.015)); inkK = 0.42; drawMochi(1, 'sleep', now, { bubble: true }); ctx.restore();
@@ -2165,15 +2159,7 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- 啟動 ---------- */
   $('coinIc').innerHTML = COIN_SVG; $('coinIc').style.display = 'flex';
-  drawMute();
-  $('muteBtn').addEventListener('pointerdown', function (ev) {
-    ev.preventDefault(); muted = !muted; audioOn();
-    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (err) { /* 記不住就算了 */ }
-    if (master) master.gain.value = muted ? 0 : 0.5;
-    drawMute(); if (!muted) sfx.click();
-  });
   stage.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (ev) { ev.preventDefault(); }, { passive: false }); });
   document.addEventListener('visibilitychange', function () {
     last = null; joy.id = null; held.atk = false;
     if (!ac) return;
@@ -2196,7 +2182,7 @@ if (typeof document !== 'undefined') (function () {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    CFG: CFG, SAVE_KEY: SAVE_KEY, MUTE_KEY: MUTE_KEY, FX_IDS: FX_IDS, UP_IDS: UP_IDS,
+    CFG: CFG, SAVE_KEY: SAVE_KEY, FX_IDS: FX_IDS, UP_IDS: UP_IDS,
     mulberry: mulberry, clamp: clamp, angDiff: angDiff, defaultSave: defaultSave, parseSave: parseSave, upCost: upCost, buyUp: buyUp,
     makeItem: makeItem, genItem: genItem, itemName: itemName, itemDesc: itemDesc, itemScore: itemScore, itemLevel: itemLevel,
     scrapValue: scrapValue, shopPrice: shopPrice, fxVal: fxVal, calcStats: calcStats, genMap: genMap, mapReach: mapReach, genRoom: genRoom,

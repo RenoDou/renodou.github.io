@@ -4,7 +4,9 @@
 <!--
   slug：d-guess
   類型：派對猜詞（手機舉在額頭、朋友比手畫腳），橫式；直拿時遊戲流程畫面自動轉 90 度
-  存檔鍵：suising-d-guess-save-v1（靜音：suising-d-guess-mute）
+  存檔鍵：suising-d-guess-save-v1
+  首頁、喇叭、防放大都交給共用的導覽列（/nav.js、/sound.js；games.json 要寫 "nav": { "mode": "top" }）；
+  舊的靜音鍵 suising-d-guess-mute 由 sound.js 接手，這裡不再讀寫。版面用 SuisingNav.insets() 排在導覽列底下。
   數值表：<script> 開頭的 CFG 常數物件（計分、秒數、倒數、傾斜門檻、字級）；題庫在 PACKS（10 包 × 60 詞，每包最後 5 個是魔王題）
   結構：前半段是純邏輯（node 可跑，檔尾 module.exports 匯出），後半段是畫面、感應器與聲音（只在瀏覽器執行）
   未做事項：背景音樂、自訂題庫、線上對戰、排行榜；震動只在支援 vibrate 的裝置上有；螢幕恆亮只在支援 wakeLock 的瀏覽器上有
@@ -43,16 +45,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 [hidden]{display:none!important}
 svg{display:block}
 
-/* 頂列：獨立元素，站方之後會換成共用導覽列 */
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));width:100%;margin:0 auto}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-weight:900;font-size:16px;letter-spacing:.06em}
-.mute{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
-.mute svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.mute .off{display:none}
-body.muted .mute .on{display:none}
-body.muted .mute .off{display:inline}
-
 #app{flex:1 1 auto;min-height:0;position:relative;width:100%}
 
 /* ===== 選單畫面（照螢幕原本的方向排） ===== */
@@ -67,7 +59,7 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 .btn.sm{height:44px;font-size:15px}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .btns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:300px}
-.chip{font-size:14px;font-weight:700;border-radius:999px;padding:0 14px;background:rgba(90,58,46,.08);color:var(--ink);min-height:38px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.chip{font-size:14px;font-weight:700;border-radius:999px;padding:0 14px;background:rgba(90,58,46,.08);color:var(--ink);min-height:44px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 .chip.on{background:var(--pink)}
 .tag{display:inline-block;font-size:12px;font-weight:700;background:rgba(246,166,181,.4);border-radius:999px;padding:3px 10px;white-space:nowrap}
 
@@ -78,7 +70,7 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 
 #scSetup{gap:10px;padding-top:2px}
 #setupHead{flex:0 0 auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;height:44px}
-#setupHead .btn{height:38px;font-size:14px;border-radius:12px;padding:0 12px}
+#setupHead .btn{height:44px;font-size:14px;border-radius:12px;padding:0 12px}
 #packGrid{flex:1 1 auto;min-height:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:8px}
 .pack{background:var(--patch);border-radius:16px;box-shadow:0 2px 0 rgba(90,58,46,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;min-width:0;min-height:0;position:relative}
 .pack svg{width:44px;height:44px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;flex:0 1 auto;min-height:20px}
@@ -99,12 +91,12 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 .grp{display:flex;flex-direction:column;gap:6px}
 .grp>label{font-size:13px;font-weight:700;color:var(--soft)}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.step{width:44px;height:40px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-family:var(--font-num);font-weight:800;font-size:22px;line-height:1;box-shadow:0 3px 0 rgba(90,58,46,.25)}
+.step{width:44px;height:44px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-family:var(--font-num);font-weight:800;font-size:22px;line-height:1;box-shadow:0 3px 0 rgba(90,58,46,.25)}
 .step:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 #nPlayers{font-family:var(--font-num);font-weight:800;font-size:26px;min-width:64px;text-align:center;line-height:1}
 #nPlayers small{font-family:var(--font-body);font-size:14px;font-weight:700;margin-left:2px}
 #names{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
-#names input{width:100%;min-width:0;height:38px;border:0;border-radius:12px;background:rgba(90,58,46,.07);font:inherit;font-weight:700;font-size:14px;color:var(--ink);text-align:center;padding:0 6px;-webkit-user-select:text;user-select:text;outline:none}
+#names input{width:100%;min-width:0;height:44px;border:0;border-radius:12px;background:rgba(90,58,46,.07);font:inherit;font-weight:700;font-size:14px;color:var(--ink);text-align:center;padding:0 6px;-webkit-user-select:text;user-select:text;outline:none}
 #names input::placeholder{color:var(--ink);opacity:.85}
 #names input:focus{background:rgba(246,166,181,.45)}
 #names input:focus::placeholder{opacity:.3}
@@ -120,7 +112,6 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
   #scStart .btns{flex-direction:row;max-width:none}
   #scStart .btn{flex:1}
   #scSetup{gap:8px}
-  #setupHead{height:38px}
   #packGrid{grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(2,1fr)}
   .pack svg{width:36px;height:36px}
   #setupFoot{flex-direction:row}
@@ -128,8 +119,6 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
   #sheet .card{max-width:760px;padding:10px 16px;gap:6px}
   #sheetCols{flex-direction:row;gap:20px}
   #sheetCols>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-  .chip{min-height:36px}
-  #names input{height:36px}
   #sheet .btn{height:44px}
 }
 @media (orientation:portrait){ #sheetCols>div{display:flex;flex-direction:column;gap:10px} }
@@ -138,9 +127,9 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 /* ===== 遊戲流程畫面：永遠是橫的；直拿時由 JS 把 #flow 轉 90 度。尺寸單位 --u＝畫面高的 1% ===== */
 #flow{position:fixed;left:0;top:0;transform-origin:0 0;z-index:20;overflow:hidden;--u:3.9px;--sl:0px;--sr:0px;--sb:0px;font-size:calc(var(--u)*4.4)}
 .fs{position:absolute;left:0;top:0;right:0;bottom:var(--sb);display:flex}
-#flow .btn{height:calc(var(--u)*14);font-size:calc(var(--u)*5.6);border-radius:calc(var(--u)*4.4);padding:0 calc(var(--u)*4)}
-#flow .btn.sm{height:calc(var(--u)*11.5);font-size:calc(var(--u)*4.5);border-radius:calc(var(--u)*3.6)}
-#flow .chip{font-size:calc(var(--u)*4.2);min-height:calc(var(--u)*10.5);padding:0 calc(var(--u)*4)}
+#flow .btn{height:max(44px,calc(var(--u)*14));font-size:calc(var(--u)*5.6);border-radius:calc(var(--u)*4.4);padding:0 calc(var(--u)*4)}
+#flow .btn.sm{height:max(44px,calc(var(--u)*11.5));font-size:calc(var(--u)*4.5);border-radius:calc(var(--u)*3.6)}
+#flow .chip{font-size:calc(var(--u)*4.2);min-height:max(44px,calc(var(--u)*10.5));padding:0 calc(var(--u)*4)}
 #flow .tag{font-size:calc(var(--u)*3.8);padding:calc(var(--u)*.8) calc(var(--u)*3)}
 .mon{flex:0 0 auto}
 
@@ -167,7 +156,7 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 #bar{position:relative;flex:0 0 calc(var(--u)*2.4);background:rgba(90,58,46,.12)}
 #barFill{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--pink-deep);transform-origin:0 50%}
 #strip{position:relative;flex:0 0 calc(var(--u)*17);display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--u)*4 + var(--sr)) 0 calc(var(--u)*4 + var(--sl));gap:calc(var(--u)*3)}
-.ib{width:calc(var(--u)*13);height:calc(var(--u)*12);border:2px solid var(--ink);border-radius:calc(var(--u)*3.6);background:var(--patch);box-shadow:0 3px 0 rgba(90,58,46,.25);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.ib{width:max(44px,calc(var(--u)*13));height:max(44px,calc(var(--u)*12));border:2px solid var(--ink);border-radius:calc(var(--u)*3.6);background:var(--patch);box-shadow:0 3px 0 rgba(90,58,46,.25);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .ib svg{width:calc(var(--u)*6);height:calc(var(--u)*6);fill:var(--ink)}
 .ib:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .hint{font-size:calc(var(--u)*4.6);font-weight:900;white-space:nowrap;display:flex;align-items:center;gap:calc(var(--u)*1.6)}
@@ -246,7 +235,7 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 .st.me{background:var(--pink)}
 .footRow{flex:0 0 auto;display:flex;gap:calc(var(--u)*3)}
 .footRow .btn.main{flex:1 1 auto;min-width:0;overflow:hidden}
-#flow .footRow .btn.sm{height:calc(var(--u)*14);flex:0 0 auto}
+#flow .footRow .btn.sm{height:max(44px,calc(var(--u)*14));flex:0 0 auto}
 #champ{text-align:center;font-size:calc(var(--u)*4.6);font-weight:700;color:var(--soft);line-height:1.2}
 #champ b{display:block;color:var(--ink);font-size:calc(var(--u)*10);font-weight:900;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rankList{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;display:grid;grid-template-columns:1fr;gap:calc(var(--u)*1.8);align-content:start;list-style:none;padding-bottom:3px}
@@ -275,14 +264,6 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>派對猜詞</b>
-  <button class="mute" id="muteBtn" aria-label="靜音切換">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
-  </button>
-</header>
-
 <main id="app">
   <!-- 開始畫面 -->
   <section id="scStart" class="layer">
@@ -382,7 +363,7 @@ h2{font-size:21px;font-weight:900;line-height:1.2}
       <div class="pcard">
         <h2 style="text-align:center">暫停中，我先睡一下</h2>
         <button class="btn main" id="btnResume">繼續猜</button>
-        <div class="row"><button class="btn sm" id="btnEndRound">結束這回合</button><button class="btn sm" id="btnPauseMute">聲音：開</button><button class="btn sm" id="btnPauseQuit">回選單</button></div>
+        <div class="row"><button class="btn sm" id="btnEndRound">結束這回合</button><button class="btn sm" id="btnPauseQuit">回選單</button></div>
       </div>
     </div>
   </section>
@@ -784,7 +765,7 @@ function fitText(text, boxW, boxH) {
 }
 
 /* ---- 存檔 ---- */
-const SAVE_KEY = 'suising-d-guess-save-v1', MUTE_KEY = 'suising-d-guess-mute';
+const SAVE_KEY = 'suising-d-guess-save-v1';
 function normSave(raw) {
   const s = { v: 1, total: 0, wins: 0, games: 0, rounds_played: 0, best: 0, tut: 0, players: CFG.playersDefault, names: [],
               secs: CFG.secsDefault, rounds: CFG.roundsDefault, ctrl: 'auto', pack: PACKS[0].id, flip: 0, decks: {} };
@@ -822,7 +803,7 @@ function deckStart(sv, pack, freshSeed) {
   return { seed: (freshSeed >>> 0) || 1, pos: 0 };
 }
 
-const LOGIC = { CFG, PACKS, MIX_ID, RAND_ID, QUIPS, SAVE_KEY, MUTE_KEY, wordById, idsOfPack, packName, packIndex, rng, shuffle, buildDeck,
+const LOGIC = { CFG, PACKS, MIX_ID, RAND_ID, QUIPS, SAVE_KEY, wordById, idsOfPack, packName, packIndex, rng, shuffle, buildDeck,
   defaultName, cleanName, newSession, reseed, drawWord, currentPlayer, roundNumber, isOver, startRound, pointsFor, markWord, tickRound, isUrgent,
   endRound, standings, winners, quipKind, pickQuip, finalKind, upVector, pitchOf, sideOf, anglesFromUp, median, tiltNew, tiltCalibrate, tiltFeed,
   gestureToKind, flowBox, mapPoint, unmapPoint, safeInsets, unitFor, zoneKind, charUnits, splitLines, fitText, normSave, applyRoundToSave, applyGameToSave, deckStart };
@@ -838,10 +819,8 @@ if (typeof document !== 'undefined') (function () {
   let save = normSave(null);
   try { save = normSave(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')); } catch (e) {}
   function saveNow() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-  let muted = false;
-  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
 
-  /* ---- 聲音：全部即時合成 ---- */
+  /* ---- 聲音：全部即時合成（開關與音量由導覽列的喇叭管） ---- */
   const Snd = {
     ctx: null, out: null,
     init() {
@@ -865,7 +844,7 @@ if (typeof document !== 'undefined') (function () {
       s.connect(g); g.connect(this.out); s.start(c.currentTime + at);
     },
     play(name) {
-      if (muted || !this.ctx) return;
+      if (!this.ctx) return;
       try {
         const T = (f, a, d, ty, v, f2) => this.tone(f, a, d, ty, v, f2);
         switch (name) {
@@ -887,12 +866,8 @@ if (typeof document !== 'undefined') (function () {
     },
     hush(h) { const c = this.ctx; if (!c) return; try { if (h) c.suspend(); else c.resume(); } catch (e) {} }
   };
-  function buzz(p) { try { if (!muted && navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
-  function setMuted(m) {
-    muted = !!m; document.body.classList.toggle('muted', muted);
-    $('btnPauseMute').textContent = '聲音：' + (muted ? '關' : '開');
-    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {}
-  }
+  function soundOn() { try { const s = JSON.parse(localStorage.getItem('suising-sound-v1') || '{}'); return s.sfx !== false && !s.mute; } catch (e) { return true; } }   // 共用的聲音設定（只讀）
+  function buzz(p) { try { if (navigator.vibrate && soundOn()) navigator.vibrate(p); } catch (e) {} }
 
   /* ---- 棉被怪 ---- */
   const BODY = 'M22,152C8,152 6,128 20,100C36,50 70,30 100,30C130,30 164,50 180,100C194,128 192,152 178,152Z';
@@ -1028,7 +1003,7 @@ if (typeof document !== 'undefined') (function () {
     if (G.tut && G.tut.step === 1) tutPose(t);
     if (G.mode === 'tilt' && (G.phase === 'round' || (G.tut && G.tut.step > 1 && G.tut.step < 4)) && !G.paused) {
       const g = tiltFeed(G.tilt, p, t);
-      if (g) onGesture(gestureToKind(g), 'tilt');
+      if (g) onGesture(gestureToKind(g));
     }
   }
   window.addEventListener('deviceorientation', onOrient);
@@ -1112,7 +1087,7 @@ if (typeof document !== 'undefined') (function () {
     $('scPlay').classList.remove('urgent', 'boss'); $('timer').classList.remove('urgent');
     $('word').textContent = ''; $('bossTag').hidden = true;
     G.mode = wantTilt() && sensorFresh() ? 'tilt' : 'tap'; applyModeUI();
-    drawTimer(); $('scoreNum').textContent = '0';
+    shownSec = -1; drawTimer(); $('scoreNum').textContent = '0';
     show('play'); wakeOn(); startLoop();
   }
   function stepCount(dt) {
@@ -1135,10 +1110,13 @@ if (typeof document !== 'undefined') (function () {
   }
 
   /* ---- 一回合 ---- */
+  const elTimer = $('timer'), elBar = $('barFill');
+  let shownSec = -1;      // 秒數有變才寫（每格都在跑）
   function drawTimer() {
     const r = G.round; if (!r) return;
-    $('timer').textContent = String(Math.ceil(r.leftMs / 1000));
-    $('barFill').style.transform = 'scaleX(' + (r.leftMs / r.totalMs).toFixed(4) + ')';
+    const sec = Math.ceil(r.leftMs / 1000);
+    if (sec !== shownSec) { shownSec = sec; elTimer.textContent = String(sec); }
+    elBar.style.transform = 'scaleX(' + (r.leftMs / r.totalMs).toFixed(4) + ')';
   }
   let fitted = { text: '', W: 0, H: 0 };
   function setWord(text) {
@@ -1172,7 +1150,7 @@ if (typeof document !== 'undefined') (function () {
     G.flashTimer = setTimeout(() => { f.hidden = true; then && then(); }, ms);
   }
   /* 猜對／跳過（感應器與螢幕點擊都走這裡） */
-  function onGesture(kind, via) {
+  function onGesture(kind) {
     if (!kind) return;
     if (G.tut) { tutGesture(kind); return; }
     if (G.phase !== 'round' || G.paused || G.lock) return;
@@ -1372,12 +1350,11 @@ if (typeof document !== 'undefined') (function () {
     Snd.init();
     if (G.mode !== 'tap') return;
     const p = mapPoint(e.clientX, e.clientY, ui.box.rect, ui.box.dir);
-    onGesture(zoneKind(p.y, ui.box.H), 'tap');
+    onGesture(zoneKind(p.y, ui.box.H));
   });
   tap($('btnPause'), () => setPaused(true));
   click($('btnResume'), () => setPaused(false));
   click($('btnEndRound'), () => { $('pause').hidden = true; G.paused = false; if (G.phase === 'count') { G.phase = 'round'; $('count').hidden = true; } timeUp(); });
-  tap($('btnPauseMute'), () => setMuted(!muted));
   click($('btnPauseQuit'), gotoSetup);
   click($('tutSkip'), tutEnd); click($('tutSkip2'), tutEnd);
   click($('tutMain'), () => { if (!G.tut) return; if (G.tut.step === 1) tutPoseDone(); else if (G.tut.step === 4) tutEnd(); });
@@ -1385,17 +1362,13 @@ if (typeof document !== 'undefined') (function () {
   click($('btnEndGame'), gotoFinal);
   click($('btnAgain'), () => { askSensor(); startGame(); });
   click($('btnFinQuit'), gotoSetup);
-  tap($('muteBtn'), () => setMuted(!muted));
-
-  /* 防放大（只做兩層：CSS touch-action ＋ 這裡攔手勢與雙擊） */
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (G.phase === 'round' || G.phase === 'count') setPaused(true); Snd.hush(true); }
     else { Snd.hush(false); if (G.phase === 'round' || G.phase === 'count' || G.tut) wakeOn(); }
   });
 
   /* ---- 開機 ---- */
-  setMuted(muted); drawHero(); drawPacks(); drawOpts(); gotoStart();
+  drawHero(); drawPacks(); drawOpts(); gotoStart();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitWord(); }).catch(() => {});
 
   /* 自測用的把手（遊戲本身不用） */

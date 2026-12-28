@@ -4,7 +4,8 @@
 <!--
   slug：d-smash（棉被砲轟拆塔）
   類型：瞄準發射／結構倒塌（直式，單指拖曳瞄準、放開發射）
-  存檔鍵：suising-d-smash-save-v1（靜音鍵 suising-d-smash-mute）
+  存檔鍵：suising-d-smash-save-v1
+  首頁、喇叭、防放大都交給共用的導覽列（/nav.js、/sound.js）；舊的靜音鍵 suising-d-smash-mute 由 sound.js 接手，這裡不再讀寫。
   數值表：主程式「一、數值表」的 CFG 常數物件；40 關的資料在 LEVELS（關卡表）
   物理做法：軸對齊剛體塊＋縫線接點＋重心平衡。接點受力過大就斷、失去支撐的整組落下並撞擊下方；
             每一次移動都先掃過確定不會重疊才走，所以不抖、不爆。固定步長，結果可重現。
@@ -21,7 +22,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@500;800&family=Noto+Sans+TC:wght@500;800&display=swap" rel="stylesheet">
 <script src="/account.js" data-game="d-smash" data-keys="suising-d-smash-save-v1" data-score="total"></script>
 <style>
-:root{--bg:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--mute:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;--red:#E0584C;--blue:#A9C4F5}
+:root{--bg:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--mute:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;--red:#E0584C}
 *{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;font-weight:500;
@@ -29,12 +30,6 @@ body{background:var(--bg);color:var(--ink);font-family:"Chiron GoRound TC","Noto
 .num{font-family:"Baloo 2","Chiron GoRound TC",sans-serif;font-weight:800}
 button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
-
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px}
-#topbar a{color:var(--ink);text-decoration:none;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-size:16px;font-weight:800}
-#mute{width:44px;height:36px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:flex-end;margin-left:20px}
-#mute svg{width:24px;height:24px}
 
 #app{flex:1 1 0;min-height:0;position:relative;padding:0 16px calc(10px + env(safe-area-inset-bottom))}
 .scr{position:absolute;inset:0 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:0}
@@ -44,7 +39,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-weight:800;font-size:17px;min-height:50px;padding:0 18px;display:flex;align-items:center;justify-content:center;gap:8px}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .btn.main{background:var(--yellow)}
-.btn.sm{min-height:38px;font-size:14px;padding:0 10px;border-radius:11px}
+.btn.sm{min-height:44px;font-size:14px;padding:0 10px;border-radius:11px}
 .btn:disabled{opacity:.4;box-shadow:none}
 .tag{background:rgba(246,166,181,.3);border-radius:9px;padding:2px 8px;font-size:13px;white-space:nowrap}
 .card{background:var(--patch);border-radius:14px;box-shadow:0 2px 0 rgba(90,58,46,.08)}
@@ -79,13 +74,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pips i.on{background:var(--pinkd)}
 
 /* 遊戲 */
-#hud{flex:0 0 42px;display:flex;align-items:center;gap:8px}
+#hud{flex:0 0 48px;display:flex;align-items:center;gap:8px}
 #hud .mid{flex:1;min-width:0;text-align:center;line-height:1.15}
 #hudName{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #hudGoal{font-size:12px;color:var(--mute)}
-#bossWrap{display:inline-block;width:84px;height:9px;border:1.5px solid var(--ink);border-radius:5px;background:var(--patch);vertical-align:middle;overflow:hidden;margin:0 3px}
-#bossBar{display:block;height:100%;width:100%;background:var(--red)}
-.ic{width:42px;height:38px;padding:0;min-height:0;border-radius:11px}
+#bossWrap{display:inline-block;width:84px;height:9px;border-radius:5px;background:rgba(90,58,46,.16);vertical-align:middle;overflow:hidden;margin:0 3px}
+#bossBar{display:block;height:100%;width:100%;border-radius:5px;background:var(--red)}
+.ic{width:44px;height:44px;padding:0;min-height:0;border-radius:11px}
 .ic svg{width:22px;height:22px}
 #stage{flex:1 1 0;min-height:0;position:relative;border-radius:16px;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -102,7 +97,6 @@ button{font:inherit;color:inherit;cursor:pointer}
   padding:0;display:flex;align-items:center;justify-content:center;gap:3px;position:relative}
 .am svg{width:30px;height:30px}
 .am .num{font-size:20px;min-width:14px;text-align:left}
-.am small{position:absolute;left:0;right:0;bottom:-1px;font-size:10px;color:var(--mute);display:none}
 .am.sel{background:var(--pink)}
 .am:disabled{opacity:.35;box-shadow:none}
 
@@ -122,8 +116,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<header id="topbar"><a href="/">‹ 首頁</a><b>棉被砲轟</b>
-  <button id="mute" aria-label="靜音"></button></header>
 <main id="app">
   <section id="scrStart" class="scr">
     <h1>棉被<i>砲轟</i>拆塔</h1>
@@ -215,8 +207,7 @@ const CFG = {
   },
   REWARD: { base: 20, star: 10, clock: 2, replay: 0.3 },   // 棉絮
   SCORE: { block: 10, clock: 50, king: 500, shotLeft: 150, win: 200 },
-  SAVE_KEY: 'suising-d-smash-save-v1',
-  MUTE_KEY: 'suising-d-smash-mute'
+  SAVE_KEY: 'suising-d-smash-save-v1'
 };
 const EPS = 0.02, REST = 0, DYN = 1;
 const MATKEY = { c: 'cloth', w: 'wood', i: 'iron', k: 'clock', g: 'gen', K: 'king', x: 'shelf' };
@@ -983,7 +974,7 @@ const LEVELS = [
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
   const $ = function (id) { return document.getElementById(id); };
-  const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', PINKD = '#E8869B', YELLOW = '#F6CE6B', RED = '#E0584C', BG = '#F8EFDF';
+  const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', PINKD = '#E8869B', YELLOW = '#F6CE6B', RED = '#E0584C';
   const COL = { cloth: '#A9C4F5', wood: '#DDA76C', iron: '#A3ADB8', gen: '#D2B6F2', king: '#F08A6B', shelf: '#8B5E44' };
   const CLOCK_COL = ['#F6CE6B', '#A8DCC4', '#F5B48A'];
 
@@ -994,16 +985,15 @@ if (typeof document !== 'undefined') (function () {
   loadSave();
 
   /* ---------- 聲音（Web Audio 即時合成） ---------- */
-  const Snd = { ctx: null, out: null, muted: false, last: {} };
-  try { Snd.muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) { /* 忽略 */ }
+  const Snd = { ctx: null, out: null, last: {} };     // 開關與音量由導覽列的喇叭管（sound.js 會接在 destination 前面）
   function sndInit() {
     if (Snd.ctx) { if (Snd.ctx.state === 'suspended' && !document.hidden) Snd.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    try { Snd.ctx = new AC(); Snd.out = Snd.ctx.createGain(); Snd.out.gain.value = Snd.muted ? 0 : 0.5; Snd.out.connect(Snd.ctx.destination); } catch (e) { Snd.ctx = null; }
+    try { Snd.ctx = new AC(); Snd.out = Snd.ctx.createGain(); Snd.out.gain.value = 0.5; Snd.out.connect(Snd.ctx.destination); } catch (e) { Snd.ctx = null; }
   }
   function tone(f, d, o) {
-    if (!Snd.ctx || Snd.muted) return; o = o || {};
+    if (!Snd.ctx) return; o = o || {};
     const c = Snd.ctx, t = c.currentTime + (o.at || 0), os = c.createOscillator(), g = c.createGain();
     os.type = o.type || 'sine'; os.frequency.setValueAtTime(f, t);
     if (o.to) os.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + d);
@@ -1012,7 +1002,7 @@ if (typeof document !== 'undefined') (function () {
   }
   let noiseBuf = null;
   function noise(d, o) {
-    if (!Snd.ctx || Snd.muted) return; o = o || {};
+    if (!Snd.ctx) return; o = o || {};
     const c = Snd.ctx, t = c.currentTime + (o.at || 0);
     if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -1048,30 +1038,17 @@ if (typeof document !== 'undefined') (function () {
     king: function () { noise(0.7, { f: 2000, to: 80, vol: 0.6 }); [1047, 784, 523, 262].forEach(function (f, i) { tone(f, 0.2, { at: i * 0.1, type: 'square', vol: 0.09 }); }); }
   };
   function sfx(name, arg) {
-    if (!Snd.ctx || Snd.muted) return;
+    if (!Snd.ctx) return;
     const now = performance.now();
     if (now - (Snd.last[name] || 0) < 45) return;
     Snd.last[name] = now;
     try { SFX[name](arg); } catch (e) { /* 聲音壞了不影響遊戲 */ }
   }
-  function drawMute() {
-    $('mute').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4,9h4l5,-4v14l-5,-4h-4z" fill="' + PATCH + '"/>' +
-      (Snd.muted ? '<path d="M16,9l5,6M21,9l-5,6"/>' : '<path d="M16,9c1.5,1.5 1.5,4.5 0,6M18.5,6.5c3,3 3,8 0,11"/>') + '</svg>';
-  }
-  $('mute').addEventListener('pointerdown', function () {
-    Snd.muted = !Snd.muted;
-    try { localStorage.setItem(CFG.MUTE_KEY, Snd.muted ? '1' : '0'); } catch (e) { /* 忽略 */ }
-    sndInit(); if (Snd.out) Snd.out.gain.value = Snd.muted ? 0 : 0.5;
-    drawMute(); sfx('click');
-  });
-  drawMute();
   ['pointerdown', 'touchend', 'click'].forEach(function (n) { document.addEventListener(n, sndInit, true); });   // 第一次觸控後才啟動
   document.addEventListener('visibilitychange', function () {
     if (!Snd.ctx) return;
     if (document.hidden) Snd.ctx.suspend(); else Snd.ctx.resume();
   });
-  /* 防放大：只攔手勢與雙擊 */
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
 
   /* ---------- 台詞 ---------- */
   const QUIP = {
@@ -1198,7 +1175,7 @@ if (typeof document !== 'undefined') (function () {
       c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(-w / 2 + 2, -h / 2 + 2, w - 4, Math.min(5, h * 0.25));
       c.strokeStyle = INK; c.lineWidth = 2; stitch(c, false); rr(c, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 2); c.stroke();
       c.fillStyle = INK; const rv = 1.7, ix = w / 2 - 5.5, iy = h / 2 - 5.5;
-      [[-ix, -iy], [ix, -iy], [-ix, iy], [ix, iy]].forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], rv, 0, 7); c.fill(); });
+      for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(i % 2 ? ix : -ix, i < 2 ? -iy : iy, rv, 0, 7); c.fill(); }
     } else if (m === 'cloth') {
       c.fillStyle = COL.cloth; rr(c, -w / 2 + 0.5, -h / 2 + 0.5, w - 1, h - 1, 8); c.fill();
       c.strokeStyle = INK; c.lineWidth = 1.6; stitch(c, true); rr(c, -w / 2 + 3.5, -h / 2 + 3.5, w - 7, h - 7, 6); c.stroke(); stitch(c, false);
@@ -1286,10 +1263,11 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- 遊戲狀態 ---------- */
   let W = null, curLv = 0, selAmmo = 'pillow', mode = 'start';
-  let aim = null, drag = null, cannonAng = 0.5, recoil = 0, shake = 0, tNow = 0, lastFire = -9, bigCount = 0, faceT = 0, faceKind = '';
+  let aim = null, drag = null, cannonAng = 0.5, recoil = 0, shake = 0, tNow = 0, lastFire = -9, faceT = 0, faceKind = '';
   let parts = [], pops = [], rings = [], ghosts = [];
   let tut = null;         // {step}
   let resultShown = false, endTimer = 0;
+  let bossBarEl = null, bossPct = -1;      // 魔王血條：元素只找一次，數字有變才寫
   function mood() {
     if (tNow < faceT) return faceKind;
     if (W && W.status === 'win') return 'happy';
@@ -1307,7 +1285,9 @@ if (typeof document !== 'undefined') (function () {
   const tcv = $('titleCv'), tctx = tcv.getContext('2d');
   let tW = 0, tH = 0;
   function sizeTitle() { tW = tcv.clientWidth; tH = tcv.clientHeight; if (!tW) return; const d = Math.min(2.5, window.devicePixelRatio || 1); tcv.width = tW * d; tcv.height = tH * d; tctx.setTransform(d, 0, 0, d, 0, 0); }
-  const TITLE_TOWER = [['wood', 232, 0, 20, 60], ['wood', 292, 0, 20, 60], ['wood', 222, 60, 100, 20], ['clock', 232, 80, 40, 40], ['clock', 276, 80, 34, 34], ['cloth', 240, 120, 60, 24], ['clock', 252, 144, 36, 36]];
+  const TITLE_TOWER = [['wood', 232, 0, 20, 60], ['wood', 292, 0, 20, 60], ['wood', 222, 60, 100, 20], ['clock', 232, 80, 40, 40], ['clock', 276, 80, 34, 34], ['cloth', 240, 120, 60, 24], ['clock', 252, 144, 36, 36]]
+    .map(function (d, i) { return { mat: d[0], x: d[1], y: d[2], w: d[3], h: d[4], id: i + 1, hp: 1, max: 1, flash: 0 }; });
+  const TITLE_DRAG = { fake: 1 };
   function drawTitle(t) {
     if (!tW) return;
     const c = tctx, keepSc = sc, keepBase = baseY;
@@ -1316,16 +1296,16 @@ if (typeof document !== 'undefined') (function () {
     const off = (tW - 360 * sc) / 2;
     c.save(); c.translate(off, 0);
     c.strokeStyle = INK; c.lineWidth = 2; stitch(c, true); c.beginPath(); c.moveTo(0, baseY + 1); c.lineTo(360 * sc, baseY + 1); c.stroke(); stitch(c, false);
-    TITLE_TOWER.forEach(function (d, i) {
-      const b = { mat: d[0], w: d[3], h: d[4], id: i + 1, hp: 1, max: 1, flash: 0 };
-      c.save(); c.translate(X(d[1] + d[3] / 2), Y(d[2] + d[4] / 2)); drawBlock(c, b, t); c.restore();
-    });
+    for (let i = 0; i < TITLE_TOWER.length; i++) {
+      const b = TITLE_TOWER[i];
+      c.save(); c.translate(X(b.x + b.w / 2), Y(b.y + b.h / 2)); drawBlock(c, b, t); c.restore();
+    }
     // 飛行中的枕頭
     const k = (t * 0.55) % 1, a = aimVel(0.62, 0.42), fx = a.x + a.vx * k * 0.62, fy = a.y + a.vy * k * 0.62 - 0.5 * CFG.G_SHOT * k * k * 0.384;
     c.fillStyle = 'rgba(90,58,46,.35)';
     for (let i = 1; i <= 9; i++) { const q = i / 10, qx = a.x + a.vx * q * 0.62, qy = a.y + a.vy * q * 0.62 - 0.5 * CFG.G_SHOT * q * q * 0.384; c.beginPath(); c.arc(X(qx), Y(qy), 2.2, 0, 7); c.fill(); }
     c.save(); c.translate(X(fx), Y(fy)); drawShot(c, 'pillow', 8 * sc, t * 6); c.restore();
-    const keepW = W, keepDrag = drag; W = null; drag = { fake: 1 };
+    const keepW = W, keepDrag = drag; W = null; drag = TITLE_DRAG;
     drawCannon(c, 0.62, Math.max(0, 1 - k * 5), t);
     W = keepW; drag = keepDrag;
     c.restore();
@@ -1364,7 +1344,7 @@ if (typeof document !== 'undefined') (function () {
     $('ups').innerHTML =
       '<div class="card up"><div class="info"><b>威力' + pips(pw, CFG.UP.pow.max) + '</b><small>每級傷害 +' + Math.round(CFG.UP.pow.step * 100) + '%。枕頭塞得更紮實。</small></div>' +
       '<button class="btn sm" data-up="pow"' + (cp < 0 || save.fluff < cp ? ' disabled' : '') + '>' + (cp < 0 ? '滿了' : '棉絮 <span class="num">' + cp + '</span>') + '</button></div>' +
-      '<div class="card up"><div class="info"><b>連發' + pips(mu, CFG.UP.multi.max) + '</b><small>每發後面多跟 ' + (mu < CFG.UP.multi.max ? mu + 1 : mu) + ' 顆小枕頭。</small></div>' +
+      '<div class="card up"><div class="info"><b>連發' + pips(mu, CFG.UP.multi.max) + '</b><small>' + (mu ? '每發多跟 ' + mu + ' 顆小枕頭' + (cm < 0 ? '。' : '，升級後 ' + (mu + 1) + ' 顆。') : '升級後每發多跟 1 顆小枕頭。') + '</small></div>' +
       '<button class="btn sm" data-up="multi"' + (cm < 0 || save.fluff < cm ? ' disabled' : '') + '>' + (cm < 0 ? '滿了' : '棉絮 <span class="num">' + cm + '</span>') + '</button></div>';
   }
   $('mapGrid').addEventListener('pointerup', function (e) { const b = e.target.closest('.lv'); if (!b || b.disabled) return; sfx('click'); startLevel(+b.dataset.lv, false); });
@@ -1381,10 +1361,11 @@ if (typeof document !== 'undefined') (function () {
   function startLevel(i, withTut) {
     curLv = i; W = makeWorld(i, save.up);
     show('scrGame'); resize();
-    parts = []; pops = []; rings = []; ghosts = []; aim = null; drag = null; resultShown = false; clearTimeout(endTimer); bigCount = 0; shake = 0;
+    parts = []; pops = []; rings = []; ghosts = []; aim = null; drag = null; resultShown = false; clearTimeout(endTimer); shake = 0;
     const L = LEVELS[i];
     $('hudName').innerHTML = '<span class="num">' + (i + 1) + '</span>　' + L.n;
     $('hudGoal').innerHTML = L.boss ? '鬧鐘王 <span id="bossWrap"><i id="bossBar"></i></span> ' + L.par + ' 發內三星' : '垮到紅線以下・' + L.par + ' 發內三星';
+    bossBarEl = $('bossBar'); bossPct = -1;
     $('hudFluff').textContent = save.fluff;
     selAmmo = AMMO_KEYS.find(function (k) { return W.ammo[k] > 0; }) || 'pillow';
     renderAmmo();
@@ -1453,7 +1434,8 @@ if (typeof document !== 'undefined') (function () {
   function puff(x, y, n, col) {
     for (let i = 0; i < n && parts.length < 260; i++) parts.push({ x: x, y: y, vx: (Math.random() - 0.5) * 90, vy: Math.random() * 70, g: -30, life: 0.35 + Math.random() * 0.35, max: 0.7, s: 4 + Math.random() * 5, col: col || 'rgba(255,249,238,.9)', sq: false });
   }
-  function buzz(ms) { try { if (navigator.vibrate && !Snd.muted) navigator.vibrate(ms); } catch (e) { /* 不支援就算了 */ } }
+  function soundOn() { try { const s = JSON.parse(localStorage.getItem('suising-sound-v1') || '{}'); return s.sfx !== false && !s.mute; } catch (e) { return true; } }   // 共用的聲音設定（只讀）
+  function buzz(ms) { try { if (navigator.vibrate && soundOn()) navigator.vibrate(ms); } catch (e) { /* 不支援就算了 */ } }
   function pop(x, y, text, col) { pops.push({ x: x, y: y, text: text, life: 1, col: col || INK }); }
   function handleEvents() {
     const E = W.ev; if (!E.length) return;
@@ -1483,7 +1465,7 @@ if (typeof document !== 'undefined') (function () {
         case 'win': case 'lose': break;
       }
     }
-    if (breaks >= 4) { bigCount++; if (!tut) say(pick(QUIP.big), 2400); setFace('happy', 1.5); }
+    if (breaks >= 4) { if (!tut) say(pick(QUIP.big), 2400); setFace('happy', 1.5); }
     E.length = 0;
   }
 
@@ -1506,7 +1488,7 @@ if (typeof document !== 'undefined') (function () {
       $('resBtns').innerHTML = win
         ? '<button class="btn main" id="rNext">' + (last ? '回選關' : '下一關') + '</button><div class="row"><button class="btn sm" id="rAgain">再拆一次</button><button class="btn sm" id="rMap">選關／升級</button></div>'
         : '<button class="btn main" id="rAgain">再試一次</button><div class="row"><button class="btn sm" id="rMap">選關／升級</button></div>';
-      if (win) { sfx('win'); for (let i = 0; i < res.stars; i++) setTimeout(function () { sfx('star', i); }, 550 + i * 220); } else sfx('lose');
+      if (win) { sfx('win'); const w0 = W; for (let i = 0; i < res.stars; i++) setTimeout(function () { if (W === w0 && resultShown) sfx('star', i); }, 550 + i * 220); } else sfx('lose');   // 已經按了下一關就不補星星聲
       const nx = $('rNext');
       if (nx) nx.addEventListener('pointerup', function () { sfx('click'); if (last) openMap(); else startLevel(curLv + 1, false); });
       $('rAgain').addEventListener('pointerup', function () { sfx('click'); startLevel(curLv, false); });
@@ -1563,7 +1545,7 @@ if (typeof document !== 'undefined') (function () {
       if (shielded(W, b)) { c.strokeStyle = 'rgba(120,160,235,.9)'; c.fillStyle = 'rgba(169,196,245,.22)'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(cx, Y(b.y + b.h / 2), b.w * sc * 0.82, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0; }
       bossHp = b.hp / b.max;
     }
-    if (W.boss) { const hb = $('bossBar'); if (hb) hb.style.width = Math.round(bossHp * 100) + '%'; }
+    if (bossBarEl) { const pct = Math.round(bossHp * 100); if (pct !== bossPct) { bossPct = pct; bossBarEl.style.width = pct + '%'; } }
     // 縫線接點
     for (let i = 0; i < W.joints.length; i++) {
       const j = W.joints[i]; if (j.dead || j.a.dead || j.b.dead) continue;

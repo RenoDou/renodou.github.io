@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被巡邏隊</title>
 <meta name="description" content="接手一間沒人管的安靜巡邏隊：派寢具小怪去處理吵鬧的傢伙、回問話室配對線索結案、蓋房間、收隊員，把五條街變安靜。">
 <!--
   slug：d-patrol
   類型：經營／放置派遣（直式、單屏）
-  存檔鍵：suising-d-patrol-save-v1（靜音鍵 suising-d-patrol-mute）
+  存檔鍵：suising-d-patrol-save-v1
+  回首頁、喇叭、登入都在站上共用的導覽列，這裡不再做自己的頂列和靜音鈕。
+  舊的靜音設定（suising-d-patrol-mute）由站上共用的聲音程式讀走、換成全站共用的聲音設定。
   數值表：<script> 裡第一段「數值表 CFG」，內容表（街道 STREETS、案件 CASES、魔王 BOSSES、房間 ROOMS、隊員 MEMBERS）緊接在後
   結構：1 數值表與內容 → 2 純邏輯（node 可跑，檔尾 module.exports）→ 3 圖（SVG 字串）→ 4 聲音 → 5 介面
   未做事項：隊員沒有個別技能動畫；房間蓋好後不能搬位置；沒有成就系統；全破後的「加班模式」只有數值成長、沒有新魔王。
@@ -21,7 +24,6 @@
 :root{
   --cloth:#F8EFDF; --patch:#FFF9EE; --ink:#5A3A2E; --soft:#A08876;
   --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B;
-  --blue:#A9C4F5; --mint:#A8DCC4; --lav:#D2B6F2; --peach:#F5B48A;
   --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
   --flat:0 3px 0 rgba(90,58,46,.25);
@@ -45,13 +47,6 @@ svg{display:block}
 .ikf{stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .num{font-family:var(--font-num);font-weight:800}
 
-/* ---------- 頂列（獨立元素，拿掉不影響下面） ---------- */
-#topbar{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;width:100%;max-width:462px;margin:0 auto}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;height:44px;display:flex;align-items:center}
-#topbar b{font-weight:900;font-size:16px;letter-spacing:.08em}
-#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
-#muteBtn span{width:36px;height:32px;border:2px solid var(--ink);border-radius:10px;background:var(--patch);box-shadow:var(--flat);display:flex;align-items:center;justify-content:center}
-
 /* ---------- 遊戲本體 ---------- */
 #game{flex:1;min-height:0;position:relative;width:100%;max-width:462px;margin:0 auto;padding:0 16px 10px;display:flex;flex-direction:column;gap:8px}
 
@@ -65,10 +60,10 @@ svg{display:block}
 #streetPill .row1 small{font-size:12px;color:var(--soft);font-weight:700;flex:none}
 .bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--pink-deep);border-radius:6px;transition:width .25s}
-.hbtn{flex:none;width:52px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:12px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:41px}
+.hbtn{flex:none;width:52px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:12px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:44px}
 .hbtn:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 
-/* 基地：唯一有針腳外框的場景 */
+/* 基地：唯一有針腳外框的場景。空地不畫虛線：還蓋不起的是淡底，蓋得起的是 2px 實線 */
 #base{flex:none;border:2.5px dashed var(--ink);border-radius:18px;padding:8px;background:#F3E6D0;display:flex;flex-direction:column;gap:6px}
 #rooms{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(74px,12.2vh,108px);gap:6px}
 .slot{border-radius:12px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
@@ -77,9 +72,9 @@ svg{display:block}
 .slot.room .pips{display:flex;gap:3px;margin-top:1px}
 .slot.room .pips i{width:7px;height:7px;border-radius:50%;background:#E9DCC6}
 .slot.room .pips i.on{background:var(--pink-deep)}
-.slot.empty{border:2.5px dashed var(--soft);color:var(--soft);font-size:12px;font-weight:700}
+.slot.empty{background:rgba(90,58,46,.06);color:var(--soft);font-size:12px;font-weight:700}
 .slot.empty .plus{font-family:var(--font-num);font-size:26px;line-height:.9;font-weight:800}
-.slot.empty.can{border-color:var(--ink);color:var(--ink)}
+.slot.empty.can{border:2px solid var(--ink);background:var(--patch);box-shadow:var(--flat-soft);color:var(--ink)}
 .slot .roomart{width:clamp(38px,6.4vh,54px);height:clamp(38px,6.4vh,54px)}
 .slot .badge{position:absolute;top:-5px;right:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--pink-deep);color:#fff;border:2px solid var(--ink);font-size:14px;display:flex;align-items:center;justify-content:center;padding:0 5px;animation:pop .6s ease-in-out infinite alternate}
 .slot .up{position:absolute;top:4px;left:5px;width:16px;height:16px;border-radius:50%;background:var(--yellow);border:2px solid var(--ink);font-size:11px;line-height:12px;text-align:center;font-weight:900}
@@ -111,12 +106,12 @@ svg{display:block}
 .case[data-st="0"] .cic{animation:shake .5s linear infinite}
 .case .mid{flex:1;min-width:0}
 .case .t{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.case .d{font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.case .d{font-size:12px;color:var(--soft);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:2px}
 .case .prog{display:flex;align-items:center;gap:6px;margin-top:5px}
 .case .prog .bar{flex:1}
 .case .prog .bar i{background:var(--yellow);transition:none}
 .case .prog .mm{width:22px;height:22px;flex:none;margin-right:-4px}
-.case .prog .sec{font-size:13px;width:30px;text-align:right}
+.case .prog .sec{font-size:13px;min-width:30px;text-align:right;white-space:nowrap}
 .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:7px;padding:1px 6px;background:#EFE2CC;white-space:nowrap}
 .tag.ring{background:#FBE7AE}.tag.animal{background:#CFEBDD}.tag.machine{background:#D6E2F8}.tag.voice{background:#EADBF7}.tag.all{background:#FCD7DE}
 .btn{border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-weight:900;font-size:14px;padding:7px 12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
@@ -127,7 +122,7 @@ svg{display:block}
 .case .btn{flex:none;min-width:64px}
 
 /* ---------- 底部面板與彈窗 ---------- */
-#sheet{position:absolute;inset:0;z-index:30;display:none;background:rgba(90,58,46,.38);align-items:flex-end;justify-content:center}
+#sheet{position:absolute;inset:0;z-index:30;overflow:hidden;display:none;background:rgba(90,58,46,.38);align-items:flex-end;justify-content:center}
 #sheet.on{display:flex}
 #sheet.center{align-items:center;padding:0 22px}
 #panel{width:100%;max-height:90%;background:var(--cloth);border-radius:20px 20px 0 0;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;animation:rise .25s ease-out;position:relative}
@@ -135,9 +130,9 @@ svg{display:block}
 #sheet.tall #panel{max-height:97%}
 #panel h2{font-size:18px;font-weight:900;display:flex;align-items:center;gap:8px;padding-right:40px}
 #panel p{font-size:13px;color:var(--soft);font-weight:700}
-#panel .x{position:absolute;top:8px;right:8px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;opacity:.6}
+#panel .x{position:absolute;top:6px;right:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;opacity:.6}
 #panel .x span{width:24px;height:24px}
-.tskip{align-self:center;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;padding:2px 10px;margin:-4px 0 -8px;flex:none}
+.tskip{align-self:center;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;padding:10px 16px 18px;margin:-10px 0 -16px;min-height:44px;flex:none}
 .scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;scrollbar-width:none;padding-bottom:3px}
 .scroll::-webkit-scrollbar{display:none}
 .rowc{background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:10px;padding:8px 10px;flex:none}
@@ -180,7 +175,7 @@ svg{display:block}
 .mc-f,.mc-b{position:absolute;inset:0;border-radius:14px;-webkit-backface-visibility:hidden;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
 .mc-f{background:var(--patch);box-shadow:var(--flat-soft)}
 .mc-f svg{width:74%;height:74%}
-.mc-b{background:var(--pink);border:2.5px dashed var(--ink);transform:rotateY(180deg);font-family:var(--font-num);font-size:30px;font-weight:800;color:var(--patch)}
+.mc-b{background:var(--pink);border:2px solid var(--ink);transform:rotateY(180deg);font-family:var(--font-num);font-size:30px;font-weight:800;color:var(--patch)}
 .mcard.done .mc-f{background:#FDEBC2;animation:thump .4s}
 .mcard.bad .mc-f{animation:nope .3s}
 .mstat{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--soft);min-height:22px}
@@ -242,12 +237,6 @@ svg{display:block}
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>巡邏隊</b>
-  <button id="muteBtn" aria-label="靜音"><span id="muteIc"></span></button>
-</header>
-
 <main id="game">
   <div id="hud">
     <div class="pill" id="moneyPill"><span id="coinIc"></span><b class="num" id="money">0</b></div>
@@ -289,7 +278,6 @@ svg{display:block}
    ===================================================================== */
 const CFG = {
   SAVE_KEY: 'suising-d-patrol-save-v1',
-  MUTE_KEY: 'suising-d-patrol-mute',
   OFFLINE_CAP: 7200,        // 離線收益上限（秒）＝2 小時
   START_MONEY: 25,
   CASE_CAP: 3,              // 同時待辦的一般案件上限（耳語電台可加）
@@ -771,7 +759,6 @@ const ROOM_ART = {
 };
 function roomSvg(id, cls) { return svg(ROOM_ART[id](), cls); }
 function coinSvg() { return svg('<circle cx="32" cy="32" r="26" fill="' + YEL + '"/><circle class="st" cx="32" cy="32" r="26" style="stroke-width:3.4;stroke-dasharray:6 6"/>' + dot(24, 32, 4) + dot(40, 32, 4)); }
-function muteSvg(m) { return svg(F('M10 25h10l14 -11v36l-14 -11h-10Z', PATCH) + (m ? L('M42 24l14 16M56 24l-14 16', 3.4) : L('M42 24q6 8 0 16M49 18q10 14 0 28', 3.2))); }
 function ptrSvg() { return svg('<path d="M32 58L12 30h12V6h16v24h12Z" fill="' + YEL + '" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>'); }
 
 /* =====================================================================
@@ -779,20 +766,19 @@ function ptrSvg() { return svg('<path d="M32 58L12 30h12V6h16v24h12Z" fill="' + 
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
 
-  /* ---------- 聲音：Web Audio 即時合成 ---------- */
+  /* ---------- 聲音：Web Audio 即時合成。開關和音量由導覽列的喇叭管，這裡不存靜音 ---------- */
   const Snd = (function () {
     const AC = window.AudioContext || window.webkitAudioContext;
-    let ctx = null, master = null, muted = false;
-    try { muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) {}
+    let ctx = null, master = null;
     function unlock() {
       if (!AC) return;
       try {
-        if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ctx.destination); }
+        if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); }
         if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
       } catch (e) { ctx = null; }
     }
     function tone(f, dur, type, vol, delay, slide) {
-      if (!ctx || muted) return;
+      if (!ctx) return;
       try {
         const t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
         o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -803,7 +789,7 @@ if (typeof document !== 'undefined') (function () {
       } catch (e) {}
     }
     function noise(dur, vol, delay, freq) {
-      if (!ctx || muted) return;
+      if (!ctx) return;
       try {
         const t = ctx.currentTime + (delay || 0), n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
@@ -829,12 +815,11 @@ if (typeof document !== 'undefined') (function () {
       win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.25, i * 0.11)); tone(1319, 0.5, 'triangle', 0.25, 0.68); }
     };
     function play(k) { if (fx[k]) fx[k](); }
-    function setMuted(m) { muted = m; try { localStorage.setItem(CFG.MUTE_KEY, m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.5; }
     document.addEventListener('visibilitychange', function () {
       if (!ctx) return;
       try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) {}
     });
-    return { unlock: unlock, play: play, setMuted: setMuted, isMuted: () => muted };
+    return { unlock: unlock, play: play };
   })();
 
   /* ---------- 狀態 ---------- */
@@ -888,7 +873,7 @@ if (typeof document !== 'undefined') (function () {
   function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
   function fly(text, el) {
     const g = $('game').getBoundingClientRect(), r = el.getBoundingClientRect(), d = document.createElement('div');
-    d.className = 'fly'; d.textContent = text; d.style.left = (r.left - g.left + r.width / 2 - 14) + 'px'; d.style.top = (r.top - g.top + 4) + 'px';
+    d.className = 'fly'; d.textContent = text; d.style.left = (r.left - g.left + r.width / 2 - 14) + 'px'; d.style.top = (r.top - g.top + r.height - 2) + 'px';   // 從錢包下緣往上飄，飄到頂剛好在錢包上，不會飄進導覽列
     $('game').appendChild(d); setTimeout(() => d.remove(), 1000);
   }
 
@@ -898,7 +883,7 @@ if (typeof document !== 'undefined') (function () {
   function cheapestBuild() { const b = builtIds(S); let m = Infinity; ROOM_IDS.forEach(id => { if (b.indexOf(id) < 0) m = Math.min(m, roomCost(id, 1)); }); return m; }
   function renderHud() {
     const goal = goalOf(S), boss = S.cases.some(c => isBossK(c.k));
-    $('streetName').textContent = S.done ? '加班第 ' + S.ot + ' 輪' : STREETS[S.street].n;
+    $('streetName').textContent = S.done ? '加班' + S.ot + '輪' : STREETS[S.street].n;
     $('streetProg').textContent = boss ? '大案件' : '安靜 ' + S.prog + '/' + goal;
     $('streetBar').style.width = (boss ? 100 : Math.round(100 * S.prog / goal)) + '%';
     $('memCount').textContent = S.mem.filter(x => x).length + '/10';
@@ -1211,7 +1196,6 @@ if (typeof document !== 'undefined') (function () {
       if (ui.offline) { const r = ui.offline; ui.offline = null; queuePopup({ art: roomSvg('mail'), title: '你不在的 ' + Math.max(1, Math.round(r.sec / 60)) + ' 分鐘', text: (r.gain >= 1 ? '感謝信箱收了 <b class="num">' + fmt(r.gain) + '</b> 經費' + (r.sec >= CFG.OFFLINE_CAP ? '（信箱最多存 2 小時）' : '') + '。' : '') + (r.back ? '<br>有 ' + r.back + ' 隻隊員帶線索回來，在問話室等你。' : '') + '<br>我？我一直在睡。', btn: '收下', snd: 'coin' }); }
       save(); ui.dirty = true; return;
     }
-    if (name === 'mute') { const m = !Snd.isMuted(); Snd.setMuted(m); $('muteIc').innerHTML = muteSvg(m); Snd.play('click'); return; }
     if (name === 'close') { Snd.play('click'); closeSheet(); ui.dirty = true; return; }
     if (name === 'poke') { Snd.play('click'); say(pickLine('poke'), 'frown'); return; }
     if (name === 'skip-tut') { Snd.play('click'); endTut(true); document.querySelectorAll('.tskip').forEach(e => e.remove()); return; }
@@ -1327,8 +1311,6 @@ if (typeof document !== 'undefined') (function () {
   function boot() {
     load();
     $('coinIc').innerHTML = '<div style="width:22px;height:22px">' + coinSvg() + '</div>';
-    $('muteIc').innerHTML = muteSvg(Snd.isMuted()); $('muteIc').style.padding = '4px';
-    $('muteBtn').dataset.act = 'mute';
     $('talkMon').innerHTML = monsterSvg('sleep'); $('ptr').innerHTML = ptrSvg();
     $('crew0').innerHTML = monsterSvg('sleep'); $('crew1').innerHTML = memberSvg(0); $('crew2').innerHTML = memberSvg(1);
     const first = !hadSave || (!S.tut && S.wins === 0);

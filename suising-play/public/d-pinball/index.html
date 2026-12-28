@@ -3,7 +3,9 @@
 <!--
   棉被彈珠台  slug: d-pinball
   類型：擋板彈珠台（純技巧；每局固定 3 顆球，只算分數）
-  存檔鍵：suising-d-pinball-save-v1（靜音：suising-d-pinball-mute）
+  存檔鍵：suising-d-pinball-save-v1
+  回首頁、喇叭、登入都在站上共用的導覽列，這裡不再做自己的頂列和靜音鈕。
+  舊的靜音設定（suising-d-pinball-mute）由站上共用的聲音程式讀走、換成全站共用的聲音設定。
   數值表：<script> 第一段「一、數值表」的 CFG 物件（球台幾何在 buildTable）
   結構：一、數值表 → 二、純邏輯（物理／規則／任務／存檔，node 可跑）→ 三、畫面與聲音 → 檔尾 module.exports
   未做事項：沒有立體坡道（用滑道代替）、沒有推台（tilt）、沒有暫停鈕（分頁隱藏時自動暫停）、
@@ -12,6 +14,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被彈珠台｜棉被怪遊樂場</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,12 +27,6 @@ html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",sans-serif;font-weight:700;
   display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 .num{font-family:"Baloo 2","Chiron GoRound TC",sans-serif}
-#topbar{flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
-#topbar a{color:var(--ink);text-decoration:none;font-size:15px;min-width:64px;line-height:44px}
-#topbar .name{font-size:15px;font-weight:900}
-#mute{min-width:64px;height:44px;background:none;border:0;padding:0;display:flex;align-items:center;justify-content:flex-end;color:var(--ink)}
-#mute svg{width:26px;height:26px}
-#mute .off{display:none}#mute.muted .off{display:inline}#mute.muted .on{display:none}
 #app{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:0 16px 8px}
 #hud{flex:0 0 auto;padding:0 0 6px}
 .row1{display:flex;align-items:center;justify-content:space-between;height:32px}
@@ -40,14 +37,15 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 .ballsbox{display:flex;align-items:center;gap:5px;min-width:96px;justify-content:flex-end;font-size:12px;color:var(--soft)}
 .ballsbox i{width:13px;height:13px;border-radius:50%;background:#EADBC6;display:block}
 .ballsbox i.on{background:var(--pink);box-shadow:inset 0 0 0 2px var(--ink)}
-#mission{position:relative;margin-top:4px;height:30px;border-radius:10px;background:var(--patch);box-shadow:0 2px 0 rgba(90,58,46,.08);
-  display:flex;align-items:center;gap:8px;padding:0 6px 0 6px;overflow:hidden;font-size:13px;white-space:nowrap}
-#mfill{position:absolute;left:0;top:0;bottom:0;width:0;background:#FBE7AE;transition:width .25s}
+#mission{position:relative;z-index:1;margin-top:4px;height:30px;border-radius:10px;background:var(--patch);box-shadow:0 2px 0 rgba(90,58,46,.08);
+  display:flex;align-items:center;gap:8px;padding:0 6px 0 6px;font-size:13px;white-space:nowrap}
+#mfill{position:absolute;left:0;top:0;bottom:0;width:0;max-width:100%;background:#FBE7AE;border-radius:10px 0 0 10px;transition:width .25s}
 #mission>*:not(#mfill){position:relative}
 #mname{font-weight:900;flex:0 0 auto}
 #mhint{color:var(--soft);font-size:12px;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}
 #mprog{font-size:15px;font-weight:800;flex:0 0 auto;padding-right:4px}
-#skip{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:var(--patch);border:2px solid var(--ink);border-radius:9px;height:24px;padding:0 8px}
+#skip{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:var(--patch);border:2px solid var(--ink);border-radius:9px;height:24px;min-width:44px;padding:0 8px}
+#mission>#skip::after{content:"";position:absolute;left:-4px;right:-6px;top:-12px;bottom:-12px}   /* 看起來 24px 高，按得到的範圍 44px */
 .pips{display:inline-flex;gap:3px;vertical-align:middle}
 .pips i{width:9px;height:9px;border-radius:50%;background:#EADBC6;display:block}
 .pips i.on{background:#E97B62}
@@ -84,17 +82,6 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <span class="name">彈珠台</span>
-  <button id="mute" type="button" aria-label="靜音">
-    <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 11h4l6-5v16l-6-5H4z" fill="#F6A6B5"/>
-      <path class="on" d="M18 10c1.6 1.2 1.6 6.8 0 8M21 7c3.5 3 3.5 11 0 14"/>
-      <path class="off" d="M18.5 10.5l6 7M24.5 10.5l-6 7"/>
-    </svg>
-  </button>
-</header>
 <main id="app">
   <div id="hud">
     <div class="row1">
@@ -105,7 +92,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
     <div id="mission">
       <div id="mfill"></div>
       <span class="tag p" id="mlabel">任務 1/5</span><span id="mname"></span><span id="mhint"></span><span id="mprog" class="num"></span>
-      <button id="skip" type="button" hidden>跳過教學</button>
+      <button id="skip" type="button" aria-label="跳過教學" hidden>跳過</button>
     </div>
   </div>
   <div id="stage">
@@ -196,7 +183,6 @@ var CFG = {
   ]
 };
 var SAVE_KEY = 'suising-d-pinball-save-v1';
-var MUTE_KEY = 'suising-d-pinball-mute';
 
 /* ============================================================
  * 二、純邏輯：球台幾何、物理、規則、任務、存檔（node 可跑）
@@ -840,21 +826,20 @@ if (typeof document !== 'undefined') (function () {
   function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
   function bank(finished) { if (!G) return; bankToSave(save, G, finished); save.table = G.t; writeSave(); }
 
-  /* ---- 聲音：全部用 Web Audio 現場合成 ---- */
-  var AC = null, master = null, muted = false, lastWall = 0, noiseBuf = null;
-  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+  /* ---- 聲音：全部用 Web Audio 現場合成。開關和音量由導覽列的喇叭管，這裡不存靜音 ---- */
+  var AC = null, master = null, lastWall = 0, noiseBuf = null;
   function audioInit() {
     if (AC) { if (AC.state === 'suspended' && !document.hidden) { try { AC.resume(); } catch (e) {} } return; }
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
     try {
-      AC = new C(); master = AC.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(AC.destination);
+      AC = new C(); master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.5, AC.sampleRate);
       var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
   }
   function tone(f, dur, type, vol, to, delay) {
-    if (!AC || muted) return;
+    if (!AC) return;
     try {
       var t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -865,7 +850,7 @@ if (typeof document !== 'undefined') (function () {
     } catch (e) {}
   }
   function noise(dur, vol, freq, delay, q) {
-    if (!AC || muted || !noiseBuf) return;
+    if (!AC || !noiseBuf) return;
     try {
       var t = AC.currentTime + (delay || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
       s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8;
@@ -907,12 +892,6 @@ if (typeof document !== 'undefined') (function () {
     newBall: function () { tone(520, 0.08, 'triangle', 0.14); tone(780, 0.1, 'triangle', 0.14, 0, 0.09); },
     step: function () { arp([784, 1047, 1319], 0.08, 'triangle', 0.2, 0.2); }
   };
-  function setMute(m) {
-    muted = m; $('mute').classList.toggle('muted', m);
-    $('mute').setAttribute('aria-label', m ? '開聲音' : '靜音');
-    if (master) master.gain.value = m ? 0 : 0.55;
-    try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch (e) {}
-  }
 
   /* ---- 版面 ---- */
   function resize() {
@@ -1429,9 +1408,7 @@ if (typeof document !== 'undefined') (function () {
     if (!tableUnlocked(save, t)) { $('startSay').textContent = '書桌台還沒開。先打完一局臥室台啦。'; return; }
     SFX.click(); selTable = t; save.table = t; writeSave(); renderStart();
   });
-  tap('mute', function () { setMute(!muted); });
   (function () { var h = document.querySelector('#start .hero').cloneNode(true); $('over').insertBefore(h, $('over').firstChild); })(); // 結算畫面也放一隻
-  setMute(muted);
 
   /* ---- 主迴圈：固定時間步長 ---- */
   var last = 0, acc = 0;
@@ -1471,12 +1448,15 @@ if (typeof document !== 'undefined') (function () {
   });
   window.addEventListener('pagehide', function () { if (G && mode === 'play') bank(false); });
   window.addEventListener('resize', resize);
+  // 共用導覽列排好、或厚度／方向變了：重新量一次球台
+  document.addEventListener('suising:nav-ready', resize);
+  document.addEventListener('suising:nav-change', resize);
   window.__pinball = { get g() { return G; }, get save() { return save; }, get mode() { return mode; }, CFG: CFG };
   resize(); showStart(); requestAnimationFrame(frame);
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { CFG: CFG, SAVE_KEY: SAVE_KEY, MUTE_KEY: MUTE_KEY, makeRng: makeRng, buildTable: buildTable, missionsFor: missionsFor,
+  module.exports = { CFG: CFG, SAVE_KEY: SAVE_KEY, makeRng: makeRng, buildTable: buildTable, missionsFor: missionsFor,
     newGame: newGame, tick: tick, substep: substep, newBall: newBall, launch: launch, botInput: botInput, runBot: runBot,
     defaultSave: defaultSave, normalizeSave: normalizeSave, bankToSave: bankToSave, tableUnlocked: tableUnlocked,
     missionNeed: missionNeed, prog: prog, hitLight: hitLight, hitDrop: hitDrop, enterHole: enterHole, hitBoss: hitBoss,

@@ -6,13 +6,16 @@
   棉被蓋城練兵
   slug：d-city
   類型：單機蓋城練兵＋戰役地圖（直式）
-  存檔鍵：suising-d-city-save-v1（靜音鍵 suising-d-city-mute）
+  存檔鍵：suising-d-city-save-v1
+  回首頁、喇叭、登入都在站上共用的導覽列，這裡不再做自己的頂列和靜音鈕。
+  舊的靜音設定（suising-d-city-mute）由站上共用的聲音程式讀走、換成全站共用的聲音設定。
   數值表：script 開頭「一、數值表」的 CFG 物件（建築、兵種、據點、魔王、任務全部在那）
   程式分段：一、數值表　二、純邏輯（node 可跑）　三、畫圖　四、聲音　五、畫面與操作
   未做事項：沒有敵人反攻我方城池；沒有科技樹（用打呼學院等級代替）；魔王圖像六選六但小兵只有三種外型；
             出征路上不能撤回；沒有成就頁。
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被蓋城練兵｜棉被怪遊樂場</title>
 <meta name="theme-color" content="#F8EFDF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +24,7 @@
 <script src="/account.js" data-game="d-city" data-keys="suising-d-city-save-v1" data-score="total"></script>
 <style>
 :root{--bg:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;
-  --mint:#A8D5BA;--sky:#A9C9E8;--coral:#EE9C85;--line:rgba(90,58,46,.12)}
+  --coral:#EE9C85;--line:rgba(90,58,46,.12)}
 *{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;font-size:15px;line-height:1.4;
@@ -30,24 +33,18 @@ body{background:var(--bg);color:var(--ink);font-family:"Chiron GoRound TC","Noto
 button{font:inherit;color:inherit;margin:0}
 svg{display:block}
 
-/* 頂列（之後會被站方共用列取代，獨立一個元素） */
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--patch);box-shadow:0 1px 0 var(--line)}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 6px;min-width:64px}
-#topbar b{font-weight:900;letter-spacing:.05em}
-#mute{min-width:64px;height:32px;display:flex;align-items:center;justify-content:flex-end;background:none;border:0;padding:0 6px}
-
 #game{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));gap:6px;max-width:462px;width:100%;margin:0 auto}
 
 /* 資源列 */
 #resbar{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.res{display:flex;align-items:center;gap:4px;background:var(--patch);border-radius:12px;padding:4px 8px 4px 5px;box-shadow:0 2px 0 var(--line);min-width:0;border:0;height:34px}
+.res{display:flex;align-items:center;gap:4px;background:var(--patch);border-radius:12px;padding:4px 8px 4px 5px;box-shadow:0 2px 0 var(--line);min-width:0;border:0;height:34px;position:relative}
 .res svg{flex:0 0 22px}
 .res .num{font-size:16px;white-space:nowrap}
 .res.full{background:#FBE3D9}
 .res.bump{animation:bump .3s}
 @keyframes bump{40%{transform:scale(1.12)}}
 
-#goal{flex:0 0 auto;display:flex;align-items:center;gap:8px;text-align:left;background:var(--patch);border:0;border-radius:12px;padding:5px 10px;box-shadow:0 2px 0 var(--line);height:34px;overflow:hidden}
+#goal{flex:0 0 auto;display:flex;align-items:center;gap:8px;text-align:left;background:var(--patch);border:0;border-radius:12px;padding:5px 10px;box-shadow:0 2px 0 var(--line);height:34px;position:relative}
 #goal .tag{flex:0 0 auto}
 #goal span.t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:14px}
 #goal i{font-style:normal;color:var(--soft);font-weight:900}
@@ -72,7 +69,10 @@ small,.sm{font-size:12px;color:var(--soft)}
   font-weight:900;font-size:16px;box-shadow:0 3px 0 rgba(90,58,46,.25);cursor:pointer;white-space:nowrap}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .btn.main{background:var(--yellow)}
-.btn.sm{min-height:34px;padding:2px 10px;font-size:13px;border-radius:11px;color:var(--ink)}
+.btn.sm{min-height:34px;padding:2px 10px;font-size:13px;border-radius:11px;color:var(--ink);position:relative}
+/* 小按鈕、資源格、目標列看起來 34px 高，按得到的範圍上下各多 5px（共 44px） */
+.res::after,#goal::after{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
+.btn.sm::after{content:"";position:absolute;left:-2px;right:-2px;top:-7px;bottom:-7px}
 .btn.sq{min-width:44px;padding:0}
 .btn[disabled],.btn.off{opacity:.45;box-shadow:0 3px 0 rgba(90,58,46,.12)}
 .btn.wide{width:100%}
@@ -196,7 +196,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 </style>
 </head>
 <body>
-<header id="topbar"><a href="/">‹ 首頁</a><b>蓋城練兵</b><button id="mute" aria-label="靜音"></button></header>
 <main id="game">
   <div id="resbar"></div>
   <button id="goal" data-act="goal"></button>
@@ -217,7 +216,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
  * ===================================================================== */
 const CFG = {
   saveKey: 'suising-d-city-save-v1',
-  muteKey: 'suising-d-city-mute',
   maxWait: 120,        // 任何蓋／練的等待上限（秒）
   cocoaCut: 60,        // 一杯熱可可砍掉幾秒
   offlineCap: 7200,    // 離線最多算幾秒的產量
@@ -870,18 +868,16 @@ function ico(k, s) {
     map: pth('M-8,14v-28') + pth('M-8,-14l18,6l-18,7z', CORAL),
     army: rect(-12, -9, 24, 19, 6, '#FFF1C4') + dot(-4, 0, 1.6) + dot(4, 0, 1.6),
     quest: rect(-11, -14, 22, 28, 4, PATCH) + pth('M-6,-5l2.5,3l5,-6M-6,6l2.5,3l5,-6'),
-    snd: pth('M-13,-5h6l8,-7v24l-8,-7h-6z', PATCH) + pth('M6,-6q5,6 0,12M10,-10q9,10 0,20'),
-    mute: pth('M-13,-5h6l8,-7v24l-8,-7h-6z', PATCH) + pth('M6,-6l9,12M15,-6l-9,12'),
     lock: rect(-9, -2, 18, 14, 4, GREY) + pth('M-5,-2v-5q0,-6 5,-6q5,0 5,6v5')
   }[k];
   return svg(s, b, '-18 -18 36 36');
 }
 
 /* =====================================================================
- * 四、聲音（Web Audio 即時合成，不載音檔）
+ * 四、聲音（Web Audio 即時合成，不載音檔）。開關和音量由導覽列的喇叭管，這裡不存靜音
  * ===================================================================== */
 const Snd = {
-  ctx: null, mute: false,
+  ctx: null,
   init() {
     if (this.ctx || typeof window === 'undefined') return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -889,7 +885,7 @@ const Snd = {
     try { this.ctx = new AC(); } catch (e) { this.ctx = null; }
   },
   tone(f, d, type, v, to, delay) {
-    const c = this.ctx; if (!c || this.mute) return;
+    const c = this.ctx; if (!c) return;
     try {
       const t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
       o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t);
@@ -899,7 +895,7 @@ const Snd = {
     } catch (e) { /* 沒聲音也不能壞 */ }
   },
   noise(d, v, delay, cut) {
-    const c = this.ctx; if (!c || this.mute) return;
+    const c = this.ctx; if (!c) return;
     try {
       const t = c.currentTime + (delay || 0), n = Math.floor(c.sampleRate * d), buf = c.createBuffer(1, n, c.sampleRate), a = buf.getChannelData(0);
       for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n);
@@ -1360,7 +1356,6 @@ function boot() {
     if (el.classList.contains('off') && a !== 'up' && a !== 'train' && a !== 'march' && a !== 'cocoa' && a !== 'claim') { Snd.play('bad'); return; }
     switch (a) {
       case 'start': startGame(d.m); return;
-      case 'mute': Snd.mute = !Snd.mute; try { localStorage.setItem(CFG.muteKey, Snd.mute ? '1' : '0'); } catch (er) { /* 忽略 */ } renderMute(); Snd.init(); Snd.play('click'); return;
       case 'tab': tab = d.t; if (tab === 'map' && !sheet) region = Math.min(5, Math.floor(Math.min(L.nextNode(S), CFG.nodes - 1) / 5)); Snd.play('click'); renderAll(); return;
       case 'reg': region = Math.max(0, Math.min(5, region + +d.d)); Snd.play('click'); renderView(); return;
       case 'goal': { const g = L.goalOf(S); Snd.play('click'); if (g.go === 'map') { tab = 'map'; region = Math.floor(g.id / 5); renderAll(); openSheet({ k: 'node', i: g.id }); } else { tab = 'city'; renderAll(); openSheet({ k: 'bld', id: g.id }); } return; }
@@ -1405,7 +1400,6 @@ function boot() {
         return;
     }
   }
-  function renderMute() { $('mute').innerHTML = ico(Snd.mute ? 'mute' : 'snd', 26); $('mute').dataset.act = 'mute'; }
 
   document.addEventListener('pointerdown', e => {
     Snd.init(); if (Snd.ctx && Snd.ctx.state === 'suspended' && !document.hidden) Snd.ctx.resume().catch(() => {});
@@ -1437,12 +1431,15 @@ function boot() {
     else { if (Snd.ctx && started) Snd.ctx.resume().catch(() => {}); tick(); }
   });
   window.addEventListener('pagehide', save);
-  window.addEventListener('resize', () => { if (started) renderView(); });
+  const relayout = () => { if (started) renderView(); };
+  window.addEventListener('resize', relayout);
+  // 共用導覽列排好、或厚度／方向變了：場景要照新的高度重畫
+  document.addEventListener('suising:nav-ready', relayout);
+  document.addEventListener('suising:nav-change', relayout);
 
-  try { Snd.mute = localStorage.getItem(CFG.muteKey) === '1'; } catch (e) { /* 忽略 */ }
   S = load();
-  renderMute(); renderStart();
-  setInterval(tick, 250);
+  renderStart();
+  setInterval(() => { if (!document.hidden) tick(); }, 250);   // 分頁藏起來時不空轉；回來時 visibilitychange 會補一次 tick
   window.__dcity = { get S() { return S; }, L, save, tick };
 }
 

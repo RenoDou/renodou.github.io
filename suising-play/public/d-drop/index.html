@@ -4,13 +4,16 @@
 <!--
   slug：d-drop
   類型：掉落合成（圓形物理益智），直式
-  存檔鍵：suising-d-drop-save-v1（靜音：suising-d-drop-mute）
+  存檔鍵：suising-d-drop-save-v1
+  回首頁、喇叭、登入都在站上共用的導覽列，這裡不再做自己的頂列和靜音鈕。
+  舊的靜音設定（suising-d-drop-mute）由站上共用的聲音程式讀走、換成全站共用的聲音設定。
   數值表：<script> 開頭的 CFG 常數物件（物理、計分、判輸、箱形）與 TIERS（11 階寢具）
   結構：前半段是純邏輯（node 可跑，檔尾 module.exports 匯出），後半段是畫面與聲音（只在瀏覽器執行）
   未做事項：背景音樂、排行榜、每日題分享圖；觸覺回饋只在支援 vibrate 的裝置上有
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被掉落合成</title>
 <meta name="description" content="把圓滾滾的寢具丟進箱子，兩個一樣的碰到就合成更大的，堆過線就輸。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,16 +44,6 @@ body{
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 [hidden]{display:none!important}
 
-/* 頂列：獨立元素，站方之後會換成共用導覽列 */
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;max-width:480px;width:100%;margin:0 auto}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-weight:900;font-size:16px;letter-spacing:.06em}
-#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
-#muteBtn svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#muteBtn .off{display:none}
-#muteBtn.muted .on{display:none}
-#muteBtn.muted .off{display:inline}
-
 #app{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:0 16px 10px;max-width:480px;width:100%;margin:0 auto}
 
 /* 遊玩中的抬頭列 */
@@ -64,7 +57,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .next-box{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--patch);border-radius:14px;padding:3px 8px 2px;box-shadow:0 2px 0 rgba(90,58,46,.08);height:52px;min-width:56px}
 .next-box small{font-size:12px;color:var(--soft);font-weight:700;line-height:1.1;white-space:nowrap}
 #nextCv{width:34px;height:34px;display:block}
-.btn-s{height:40px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-weight:700;font-size:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);white-space:nowrap}
+.btn-s{height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-weight:700;font-size:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);white-space:nowrap}
 .btn-s:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 
 #stage{flex:1 1 auto;min-height:0;position:relative;display:flex;align-items:flex-end;justify-content:center;touch-action:none}
@@ -81,8 +74,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #tutCard{display:flex;align-items:center;gap:8px;width:100%}
 #tutText{flex:1;font-size:14px;font-weight:700;line-height:1.35}
 #tutText em{font-style:normal;font-family:var(--font-num);color:var(--pink-deep);margin-right:4px}
-#tutSkip{flex:0 0 auto;font-size:13px;color:var(--soft);font-weight:700;height:40px;padding:0 6px;text-decoration:underline}
-#tutGo{flex:0 0 auto}
+#tutSkip{flex:0 0 auto;font-size:13px;color:var(--soft);font-weight:700;height:44px;min-width:44px;margin:-3px 0;padding:0 6px;text-decoration:underline}
+#tutGo{flex:0 0 auto;margin:-3px 0}
 
 /* 全螢幕層：開始、暫停、結束 */
 .layer{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 16px 16px;text-align:center}
@@ -104,7 +97,7 @@ h2{font-size:22px;font-weight:900;line-height:1.2}
 .btn.sm{height:44px;font-size:15px}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;max-width:330px}
-.chip{font-size:13px;font-weight:700;border-radius:999px;padding:7px 12px;background:rgba(90,58,46,.07);color:var(--ink);min-height:34px}
+.chip{font-size:13px;font-weight:700;border-radius:999px;padding:7px 12px;background:rgba(90,58,46,.07);color:var(--ink);min-height:44px}
 .chip.on{background:var(--pink)}
 .chip.lock{color:var(--soft);opacity:.75}
 #dexRow{display:flex;gap:3px;justify-content:center}
@@ -115,19 +108,10 @@ h2{font-size:22px;font-weight:900;line-height:1.2}
 .stat{flex:1;background:rgba(90,58,46,.06);border-radius:12px;padding:6px 4px;font-size:12px;color:var(--soft);font-weight:700;line-height:1.3}
 .stat b{display:block;font-family:var(--font-num);font-size:20px;color:var(--ink);line-height:1.15;font-weight:800}
 .stat b.txt{font-family:var(--font-body);font-size:15px;line-height:1.55;font-weight:900}
-#overCv{width:74px;height:74px;display:block}
 @media (max-height:600px){ h1{font-size:25px} #heroCv{width:240px;height:160px} .btn{height:46px} }
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>掉落合成</b>
-  <button id="muteBtn" aria-label="靜音切換">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
-  </button>
-</header>
-
 <main id="app">
   <div id="hud">
     <div class="score-box"><small id="bestLine">最高 0</small><span id="score">0</span></div>
@@ -262,8 +246,7 @@ const CFG = {
   ],
   BOWL_R: 110,                                  // 洗衣籃底角的圓弧半徑
   BUMP: { x: 180, y: 576, r: 72 },              // 床墊中間凸起的圓
-  SAVE_KEY: 'suising-d-drop-save-v1',
-  MUTE_KEY: 'suising-d-drop-mute'
+  SAVE_KEY: 'suising-d-drop-save-v1'
 };
 
 /* 11 階：全部是寢具與臥室的東西。r 是半徑，c 主色，s 陰影色。 */
@@ -768,7 +751,6 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- 存檔 ---------- */
   let S = defaultSave();
   try { S = parseSave(localStorage.getItem(CFG.SAVE_KEY)); } catch (e) {}
-  const firstVisit = !S.tut && S.games === 0 && S.total === 0;
   function saveNow() {
     try {
       let str = JSON.stringify(S);
@@ -779,23 +761,22 @@ if (typeof document !== 'undefined') (function () {
   let saveTimer = 0;
   function saveSoon() { if (!saveTimer) saveTimer = setTimeout(() => { saveTimer = 0; saveNow(); }, 800); }
 
-  /* ---------- 聲音：全部用 Web Audio 即時合成 ---------- */
-  let AC = null, master = null, muted = false, noiseBuf = null;
-  try { muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) {}
+  /* ---------- 聲音：全部用 Web Audio 即時合成。開關和音量由導覽列的喇叭管，這裡不存靜音 ---------- */
+  let AC = null, master = null, noiseBuf = null;
   function audioInit() {
     if (AC) { if (AC.state === 'suspended' && !document.hidden) AC.resume().catch(() => {}); return; }
     const Ctor = window.AudioContext || window.webkitAudioContext;
     if (!Ctor) return;
     try {
       AC = new Ctor();
-      master = AC.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
   }
   function tone(f, dur, type, vol, slide, delay) {
-    if (!AC || muted) return;
+    if (!AC) return;
     try {
       const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -805,7 +786,7 @@ if (typeof document !== 'undefined') (function () {
     } catch (e) {}
   }
   function noise(dur, vol, freq, delay) {
-    if (!AC || muted) return;
+    if (!AC) return;
     try {
       const t = AC.currentTime + (delay || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
       s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
@@ -832,13 +813,11 @@ if (typeof document !== 'undefined') (function () {
     warn() { tone(880, 0.07, 'square', 0.12); },
     puff() { noise(0.09, 0.13, 1500); }
   };
-  function setMuted(m) {
-    muted = m;
-    $('muteBtn').classList.toggle('muted', m);
-    if (master) master.gain.value = m ? 0 : 0.5;
-    try { localStorage.setItem(CFG.MUTE_KEY, m ? '1' : '0'); } catch (e) {}
+  // 震動跟著共用的聲音設定：音效關掉或全部靜音時不震（只讀不寫；讀不到時當作開著）
+  function soundOn() {
+    try { const s = JSON.parse(localStorage.getItem('suising-sound-v1') || '{}'); return s.sfx !== false && !s.mute; } catch (e) { return true; }
   }
-  function buzz(ms) { try { if (!muted && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  function buzz(ms) { try { if (navigator.vibrate && soundOn()) navigator.vibrate(ms); } catch (e) {} }
 
   /* ---------- 畫角色：以半徑 1 為單位，px 是實際像素半徑（決定最細線寬） ---------- */
   function drawTier(c, tier, R, px) {
@@ -1367,6 +1346,7 @@ if (typeof document !== 'undefined') (function () {
     c.lineTo(W + o, top);
   }
 
+  const held = { id: -1, tier: 0, x: 0, y: 0, a: 0, r: 0, rT: 0 };   // 手上那顆：每幀重用同一個物件
   function drawBody(b, extra) {
     const sp = sprites[b.tier], s = squash.get(b.id), k = (b.r / b.rT) * (extra || 1);
     let sx = k, sy = k;
@@ -1424,7 +1404,8 @@ if (typeof document !== 'undefined') (function () {
     if (canAim) {
       const tier = G.cur, x = clampX(holdX, tier), bob = Math.sin(clock * 3.2) * 2;
       const pop = 1 - holdPop * holdPop * 0.5;
-      drawBody({ id: -1, tier, x, y: holdY(tier) + bob, a: Math.sin(clock * 1.6) * 0.06, r: TIERS[tier].r, rT: TIERS[tier].r }, pop);
+      held.tier = tier; held.x = x; held.y = holdY(tier) + bob; held.a = Math.sin(clock * 1.6) * 0.06; held.r = held.rT = TIERS[tier].r;
+      drawBody(held, pop);
       if (tut && tut.step === 1 && !dragging) {     // 教學第一步：左右箭頭提示
         const off = TIERS[tier].r + 16 + Math.sin(clock * 5) * 5;
         ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1498,7 +1479,6 @@ if (typeof document !== 'undefined') (function () {
     el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); SFX.click(); fn(e); });
     el.addEventListener('click', e => { if (e.detail === 0) fn(e); });
   }
-  tap($('muteBtn'), () => setMuted(!muted));
   tap($('btnMain'), () => { if (S.tut || S.games > 0 || S.total > 0) resumeOrStart(); else startTutorial(); });
   tap($('btnB'), () => { if (S.tut || S.games > 0 || S.total > 0) startTutorial(); else { S.tut = S.tut || 0; startEndless(); } });
   tap($('btnC'), startDaily);
@@ -1543,9 +1523,11 @@ if (typeof document !== 'undefined') (function () {
   });
   window.addEventListener('pagehide', () => { if (ui === 'play' && G && G.mode !== 'tutorial') S.snap = snapshotGame(G); saveNow(); });
   window.addEventListener('resize', layout);
+  // 共用導覽列排好、或厚度／方向變了：重新量一次舞台
+  document.addEventListener('suising:nav-ready', layout);
+  document.addEventListener('suising:nav-change', layout);
 
   /* ---------- 開機 ---------- */
-  setMuted(muted);
   buildLadder($('ladder'), 22);
   buildLadder($('dexRow'), 24);
   paintHero();
@@ -1560,7 +1542,6 @@ if (typeof document !== 'undefined') (function () {
     get game() { return G; }, get ui() { return ui; }, get save() { return S; }, get tut() { return tut; },
     get scale() { return scale; }, PADX
   };
-  void firstVisit;
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {

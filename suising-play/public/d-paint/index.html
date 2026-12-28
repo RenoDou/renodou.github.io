@@ -5,12 +5,15 @@
 <!--
   slug：d-paint
   類型：360 度環景漆彈射擊（直式、單屏、圓柱投影畫在 2D canvas）
-  存檔鍵：suising-d-paint-save-v1（靜音：suising-d-paint-mute）
+  存檔鍵：suising-d-paint-save-v1
+  回首頁、喇叭、登入都在站上共用的導覽列，這裡不再做自己的頂列和靜音鈕。
+  舊的靜音設定（suising-d-paint-mute）由站上共用的聲音程式讀走、換成全站共用的聲音設定。
   數值表：<script> 開頭的 CFG 常數物件（槍、對手、魔王、15 關、場地、計分都在那裡）
   結構：CFG → 純邏輯（可在 node 跑，檔尾 module.exports）→ 音效 → 畫圖 → 介面
   未做事項：沒有背景音樂；沒有暫停鈕（切走分頁會自動暫停）；準星只管左右，上下自動對準
 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被漆彈射擊｜棉被怪遊樂場</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,12 +26,6 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",sans-serif;font-weight:500;
   display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
 .num{font-family:"Baloo 2","Chiron GoRound TC",sans-serif;font-weight:800}
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:800;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-size:16px}
-#muteBtn{width:40px;height:34px;margin-left:24px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);
-  box-shadow:0 3px 0 rgba(90,58,46,.25);display:grid;place-items:center;padding:0;color:var(--ink)}
-#muteBtn svg{width:20px;height:20px}
 #game{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:0 16px calc(10px + env(safe-area-inset-bottom));
   width:100%;max-width:520px;margin:0 auto}
 #hud{flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
@@ -46,7 +43,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 #hintText b{color:var(--pinkd)}
 #hintText i{font-style:normal;color:var(--red);font-weight:800}
 #skipBtn{flex:0 0 auto;font:inherit;font-size:13px;font-weight:800;color:var(--ink);background:var(--patch);border:2px solid var(--ink);
-  border-radius:10px;padding:6px 8px;box-shadow:0 3px 0 rgba(90,58,46,.25)}
+  border-radius:10px;padding:6px 8px;min-height:44px;box-shadow:0 3px 0 rgba(90,58,46,.25)}
 #ctrl{flex:0 0 auto;display:flex;gap:10px;align-items:stretch;padding-top:10px;height:88px}
 .btn{font:inherit;font-weight:800;color:var(--ink);background:var(--patch);border:2px solid var(--ink);border-radius:16px;
   box-shadow:0 3px 0 rgba(90,58,46,.25);padding:0 14px;min-height:46px;font-size:17px;cursor:pointer}
@@ -80,7 +77,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 #guns .btn.sel{background:var(--pink)}
 #guns .btn.sel small{color:var(--ink)}
 #levels{width:100%;max-width:360px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-#levels .btn{min-height:40px;padding:0;border-radius:12px;font-size:17px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#levels .btn{min-height:44px;padding:0;border-radius:12px;font-size:17px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #levels .btn.boss{background:#FBE3E6}
 #levels .st{display:flex;gap:2px;height:6px}
 #levels .st i{width:6px;height:6px;border-radius:50%;background:#E6D9C4}
@@ -101,11 +98,6 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>漆彈射擊</b>
-  <button id="muteBtn" aria-label="靜音"></button>
-</header>
 <main id="game">
   <div id="hud">
     <div id="hearts"></div>
@@ -215,7 +207,7 @@ const CFG = {
   },
   paints: ['#F6A6B5', '#A8DCC4', '#D2B6F2', '#F6CE6B', '#A9C4F5']
 };
-const SLUG = 'd-paint', SAVE_KEY = 'suising-d-paint-save-v1', MUTE_KEY = 'suising-d-paint-mute';
+const SAVE_KEY = 'suising-d-paint-save-v1';
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const TYPE_OF = { c: 'clock', r: 'rooster', p: 'phone', k: 'captain' };
 
@@ -579,17 +571,15 @@ function simulate(n, gunId, bot, seed) {
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
   const $ = function (id) { return document.getElementById(id); };
-  const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B', RED = '#E5564B', CLOTH = '#F8EFDF';
+  const INK = '#5A3A2E', PATCH = '#FFF9EE', PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B', RED = '#E5564B';
   const NUMF = '"Baloo 2","Chiron GoRound TC","Noto Sans TC",sans-serif', TXTF = '"Chiron GoRound TC","Noto Sans TC",sans-serif';
 
   /* ---------- 存檔 ---------- */
   let save = defaultSave();
   try { save = parseSave(localStorage.getItem(SAVE_KEY)); } catch (err) { /* 沒有 localStorage 也照玩 */ }
   function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (err) { /* 存不了就算了 */ } }
-  let muted = false;
-  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (err) { /* 同上 */ }
 
-  /* ---------- 聲音：全部即時合成 ---------- */
+  /* ---------- 聲音：全部即時合成。開關和音量由導覽列的喇叭管，這裡不存靜音 ---------- */
   const AC = window.AudioContext || window.webkitAudioContext;
   let ac = null, master = null, noiseBuf = null;
   function audioOn() {
@@ -597,7 +587,7 @@ if (typeof document !== 'undefined') (function () {
     try {
       if (!ac) {
         ac = new AC();
-        master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
+        master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
         noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -606,7 +596,7 @@ if (typeof document !== 'undefined') (function () {
     } catch (err) { ac = null; }
   }
   function tone(f0, f1, dur, type, vol, delay) {
-    if (!ac || muted) return;
+    if (!ac) return;
     try {
       const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
@@ -615,7 +605,7 @@ if (typeof document !== 'undefined') (function () {
     } catch (err) { /* 沒聲音不影響玩 */ }
   }
   function noise(dur, vol, freq, delay, q) {
-    if (!ac || muted) return;
+    if (!ac) return;
     try {
       const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
       s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8;
@@ -646,11 +636,6 @@ if (typeof document !== 'undefined') (function () {
     unlock: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.1, 'square', 0.12, 0.5 + i * 0.08); }); },
     armor: function () { tone(1200, 800, 0.05, 'square', 0.1); }
   };
-  function muteIcon() {
-    $('muteBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>' +
-      (muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>') + '</svg>';
-  }
 
   /* ---------- 畫布工具 ---------- */
   const cv = $('cv'), gameCtx = cv.getContext('2d');
@@ -1147,7 +1132,7 @@ if (typeof document !== 'undefined') (function () {
   function drawMenuArt(t) {
     const r = mcv.getBoundingClientRect(); if (r.width < 10) return;
     const d = Math.min(window.devicePixelRatio || 1, 2), W = r.width, H = r.height;
-    if (mcv.width !== Math.round(W * d)) { mcv.width = Math.round(W * d); mcv.height = Math.round(H * d); }
+    if (mcv.width !== Math.round(W * d) || mcv.height !== Math.round(H * d)) { mcv.width = Math.round(W * d); mcv.height = Math.round(H * d); }   // 高度變了也要重設，不然插圖會被拉長、切掉
     const keep = c; c = mc; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
     const s = Math.min(H * 0.4, W * 0.24, 92), y = H * 0.56;
     // 左邊棉被怪，右邊兩隻探頭的對手
@@ -1445,12 +1430,6 @@ if (typeof document !== 'undefined') (function () {
     else showMenu();
   });
   $('skipBtn').addEventListener('pointerdown', function (ev) { ev.preventDefault(); audioOn(); sfx.click(); endTutorial(true); });
-  $('muteBtn').addEventListener('pointerdown', function (ev) {
-    ev.preventDefault(); muted = !muted; audioOn();
-    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (err) { /* 略 */ }
-    if (master) master.gain.value = muted ? 0 : 0.5;
-    muteIcon(); sfx.click();
-  });
   window.addEventListener('keydown', function (ev) { keys[ev.key] = true; if (ev.key === ' ' || ev.key.indexOf('Arrow') === 0) ev.preventDefault(); audioOn(); });
   window.addEventListener('keyup', function (ev) { keys[ev.key] = false; });
   ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (ev) { ev.preventDefault(); }, { passive: false }); });
@@ -1464,7 +1443,7 @@ if (typeof document !== 'undefined') (function () {
   /* 自測腳本用的小窗口（不影響遊戲） */
   window.__paint = { game: function () { return G; }, view: V, save: function () { return save; }, pose: enemyPose, mode: function () { return mode; }, tut: function () { return tut; } };
 
-  muteIcon(); showMenu(); resize();
+  showMenu(); resize();
   requestAnimationFrame(frame);
 })();
 

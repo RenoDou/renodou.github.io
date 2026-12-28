@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>棉被推幣機</title>
-<meta name="claude:search" content="棉被推幣機是一款手機直式的 3D 物理推幣機遊戲，畫面是奶油色布料加針腳縫線的手作風。玩家點檯面投下賴床幣，由一隻趴在後面睡覺的粉紅棉被怪把硬幣和獎品推下檯面；檯面上還躺著一個打呼的人，把他推下床有獎勵，接著會再掉一個新的人下來，檯面不會重來，可以一直玩。有 34 種硬幣（炸彈幣、磁鐵幣、彈簧床幣、撲滿幣、媽媽幣等，還有漏水幣、電毯幣、地震幣、電扇幣、打雷幣五種元素幣，兩種元素碰在一起會變成元素連鎖）、可以搖床把硬幣震下去（搖太兇床腳會斷）、會自己亂跳的貓和會汪汪趕硬幣的狗、10 個睡死的人（每 5 個是大魔王）、連掉獎金、賴床狂熱、任務、幸運洞拉霸、升級，以及獎品、硬幣和人的圖鑑；收藏冊最下面藏著一個要登入才能開的無限模式。">
+<meta name="claude:search" content="棉被推幣機是一款手機直式的 3D 物理推幣機遊戲，畫面是奶油色布料加針腳縫線的手作風。玩家點檯面投下賴床幣（右上角看得到接下來三枚是什麼），由一隻趴在後面睡覺的粉紅棉被怪把硬幣和獎品推下檯面；檯面上還躺著一個打呼的人，把他推下床有獎勵，接著會再掉一個新的人下來，檯面不會重來，可以一直玩。有 34 種硬幣（炸彈幣、磁鐵幣、彈簧床幣、撲滿幣、媽媽幣等，還有漏水幣、電毯幣、地震幣、電扇幣、打雷幣五種元素幣，兩種元素碰在一起會變成元素連鎖）、可以搖床把硬幣震下去（搖太兇床腳會斷）、會自己亂跳的貓和會汪汪趕硬幣的狗、10 個睡死的人（每 5 個是大魔王）、連掉獎金、賴床狂熱、任務、幸運洞拉霸、升級，以及獎品、硬幣和人的圖鑑；收藏冊最下面藏著一個要登入才能開的無限模式。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F6CE6B'/%3E%3Cg fill='%23FFF9EE' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M15 34v8c0 4.400 7.600 8 17 8s17-3.600 17-8v-8'/%3E%3Cellipse cx='32' cy='30' rx='17' ry='8'/%3E%3C/g%3E%3Cpath d='M27 27h10l-10 6h10' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* 版面：直式單屏。上方是幣數和拉霸，中間整塊是 3D 檯面（點哪裡投哪裡），底部兩顆按鈕開啟升級與收藏冊。
-   一塊奶油色的布：所有線都是針腳，卡片是補丁。和棉被怪養成同一組顏色，單一主題。 */
+/* 版面：直式單屏，從上到下五層。
+   1. 狀態列：左邊口袋（幣數、回復），右邊接下來三枚硬幣。
+   2. 話框帶：所有會跳出來的字都只出現在這裡，一次一則；沒事的時候顯示現在躺在床上的是誰和賴床狂熱的量表。
+   3. 檯面：整塊都是 3D（點哪裡投哪裡），上面不疊任何介面；只有睡著的人自己的夢話跟著他走。
+   4. 結果列：硬幣掉下去的地方正下方。左邊進行中的效果、右邊連掉和這一波收了多少；幸運洞的五格騎在檯面外框的下緣。
+   5. 操作列：搖床（床架量表、斷了就是修床），升級／任務／收藏冊。
+   一塊奶油色的布：針腳只留給場景外框和場景裡縫出來的東西；按鈕是實線加平的底影，卡片不畫框。 */
 :root{
   --cloth:#F8EFDF;
   --patch:#FFF9EE;
@@ -20,8 +25,13 @@
   --pink:#F6A6B5;
   --pink-deep:#E8869B;
   --yellow:#F6CE6B;
+  --line:rgba(90,58,46,.14);
   --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
+  /* 各層的高度，矮螢幕和高螢幕在最下面的 @media 裡調 */
+  --band-h:48px;
+  --tray-h:26px;
+  --btn-h:46px;
   color-scheme:light;
 }
 *{box-sizing:border-box;margin:0}
@@ -37,7 +47,8 @@ body{
 }
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 
 /* 針腳畫法（SVG 共用） */
 .stitch{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:7 6.5}
@@ -46,95 +57,162 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
 .ink{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .icon{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
-/* 上方：幣數、下一枚、拉霸 */
-.top{padding:10px 16px 8px;display:flex;flex-direction:column;gap:6px}
-.top-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.purse{min-width:0}
-.label-row{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.label{font-size:12px;color:var(--soft);font-weight:700;letter-spacing:.08em}
-.chip{background:var(--yellow);border:1.5px solid var(--ink);border-radius:999px;font-size:11px;font-weight:900;padding:0 8px;line-height:1.5}
+/* 單獨開這一頁（沒有共用導覽列）時自己的一條：名稱、登入位置、喇叭。有導覽列時喇叭和登入都在導覽列上，這條整個收掉。 */
+.ownbar{flex:0 0 44px;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px}
+.ownbar b{flex:1;min-width:0;font-size:14px;font-weight:900;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.sn-on .ownbar{display:none}
+.mute{flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.mute svg{width:32px;height:32px;padding:5px;display:block;border-radius:50%;background:var(--patch);border:2px solid var(--ink);box-shadow:0 2px 0 rgba(90,58,46,.22)}
+
+/* 1. 狀態列：口袋＋接下來三枚 */
+.top{flex:0 0 auto;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:3px 16px 0}
+.purse{min-width:0;flex:1 1 0}
+.label-row{display:flex;align-items:center;gap:6px;white-space:nowrap;height:16px}
+.label,.q-label{font-size:11px;line-height:16px;color:var(--soft);font-weight:700;letter-spacing:.08em;white-space:nowrap}
+.chip{background:var(--yellow);border-radius:999px;font-size:10.5px;font-weight:900;padding:0 7px;line-height:1.5}
 .chip[hidden]{display:none}
-.regen{font-size:12px;color:var(--soft);font-family:var(--font-num);font-weight:600;overflow:hidden;text-overflow:ellipsis}
-.coins{font-family:var(--font-num);font-weight:800;font-size:34px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px}
-.coins i{font-style:normal;font-size:15px}
-.coins i+i{font-size:21px}
-.next{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto}
-.next-label{font-size:10px;color:var(--soft);font-weight:700;letter-spacing:.08em}
-.next-chip{display:flex;align-items:center;gap:6px;background:var(--patch);border:1.5px solid var(--ink);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;font-weight:700;white-space:nowrap}
-.next-chip img,.next-chip svg{width:28px;height:28px;display:block}
-.next-chip{transition:background .2s;transform-origin:100% 50%}
-.next-chip.t-rare,.next-chip.t-epic{background:var(--yellow);border-style:solid}
-.next-chip.t-curse{background:var(--pink-deep);border-style:solid;color:var(--patch)}
-.next-chip.reveal{animation:reveal .7s cubic-bezier(.3,1.6,.5,1)}
-@keyframes reveal{0%{transform:scale(.6) rotate(-8deg)}35%{transform:scale(1.28) rotate(5deg);box-shadow:0 0 0 6px rgba(246,206,107,.7)}70%{transform:scale(.96)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(246,206,107,0)}}
-.next-label b{background:var(--ink);color:var(--patch);border-radius:999px;padding:0 6px;margin-left:4px;font-weight:900;letter-spacing:0}
+.regen{font-size:11px;line-height:16px;color:var(--soft);font-family:var(--font-num);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.coins{font-family:var(--font-num);font-weight:800;font-size:28px;line-height:32px;height:32px;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.coins i{font-style:normal;font-size:14px}
+.coins i+i{font-size:19px}
+/* 接下來三枚：最左邊是下一枚（大、有名字），後面兩枚小的照順序排。稀有、詛咒、元素的底色不一樣，小的還多一個角標。 */
+.queue{flex:0 0 auto;display:flex;align-items:flex-end;gap:8px;border-radius:14px}
+.q-col{display:flex;flex-direction:column}
+.q-label{display:flex;align-items:center;gap:5px;height:16px;padding-left:2px}
+.q-label b{background:var(--ink);color:var(--patch);border-radius:999px;padding:0 6px;font-size:10px;line-height:14px;font-weight:900;letter-spacing:0}
+.q1{display:flex;align-items:center;gap:5px;height:32px;background:var(--patch);border-radius:999px;padding:0 12px 0 2px;font-size:13px;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 var(--line)}
+.q1 img,.q1 svg{width:28px;height:28px;display:block}
+.q-more{display:flex;align-items:center;gap:7px;height:32px}
+.q2{position:relative;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(90,58,46,.08)}
+.q2 img,.q2 svg{width:24px;height:24px;display:block}
+.q2 i{position:absolute;right:-5px;bottom:-3px;min-width:15px;height:15px;border-radius:999px;background:var(--ink);color:var(--patch);font-style:normal;font-size:9.5px;line-height:15px;font-weight:900;text-align:center}
+.q1.t-rare,.q1.t-epic,.q2.t-rare,.q2.t-epic{background:var(--yellow)}
+.q1.t-curse,.q2.t-curse{background:var(--pink-deep)}
+.q1.t-curse{color:var(--patch)}
+.q1.t-elem,.q2.t-elem{background:var(--el,var(--yellow))}
+.q1.loud,.q2.loud{box-shadow:0 0 0 2px var(--ink)}
+/* 投一枚：第一枚換人，後面的往左遞補，新的從右邊滑進來 */
+.queue.shift .q1{animation:qfirst .26s cubic-bezier(.3,1.5,.5,1)}
+.queue.shift .q2{animation:qshift .22s ease-out}
+.queue.shift .q2:last-child{animation:qin .3s ease-out}
+.q1.reveal,.q2.reveal{animation:reveal .7s cubic-bezier(.3,1.6,.5,1) !important}
+@keyframes qfirst{from{transform:translateX(26px) scale(.72);opacity:.4}}
+@keyframes qshift{from{transform:translateX(30px)}}
+@keyframes qin{from{transform:translateX(26px) scale(.5);opacity:0}}
+@keyframes reveal{0%{transform:scale(.6) rotate(-8deg)}35%{transform:scale(1.3) rotate(5deg)}70%{transform:scale(.96)}100%{transform:scale(1)}}
+
+/* 2. 話框帶：高度固定，裡面三層疊在同一格（平常的資訊／教學／訊息），訊息出現時蓋住另外兩層 */
+.band{position:relative;flex:0 0 var(--band-h);margin:4px 10px 3px;display:grid;align-items:center;justify-items:center;pointer-events:none;min-width:0}
+.band>*{grid-area:1/1;min-width:0;max-width:100%}
+.band.tut{flex-basis:calc(var(--band-h) + 16px)}
+.band.lift{z-index:11}
+.band.has .band-idle,.band.has .coach,.band.tut .band-idle{visibility:hidden}
+.band-idle{width:100%;padding:0 6px;display:flex;flex-direction:column;gap:5px}
+.who{font-size:12px;line-height:1.3;font-weight:700;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who b{color:var(--ink);font-weight:900;margin-right:8px}
 /* 賴床狂熱的量表：一條細細的布條 */
-.fz{display:flex;align-items:center;gap:8px;height:14px;font-size:11px;font-weight:900;white-space:nowrap}
-.fz-bar{flex:1;height:8px;border-radius:999px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink);overflow:hidden}
-.fz-bar i{display:block;height:100%;width:0;background:var(--pink);border-radius:999px;transition:width .25s}
+.fz{display:flex;align-items:center;gap:8px;height:12px;font-size:11px;line-height:12px;font-weight:900;white-space:nowrap}
+.fz-bar{flex:1;height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.fz-bar i{display:block;height:100%;width:0;background:var(--pink-deep);border-radius:999px;transition:width .25s}
 .fz.on .fz-bar i{background:var(--yellow)}
 .fz.on{animation:fzpulse .5s ease-in-out infinite alternate}
 @keyframes fzpulse{to{transform:scale(1.015)}}
-.fz span:last-child{font-family:var(--font-num);font-weight:800;color:var(--soft);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
-
-.slot{display:flex;align-items:center;gap:10px;background:var(--patch);border:2px solid var(--ink);border-radius:14px;padding:6px 8px;height:50px}
-.slot.shower{box-shadow:0 0 0 4px var(--yellow)}
+.fz span:last-child{font-family:var(--font-num);font-weight:800;color:var(--soft);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+/* 一則訊息：圖示＋（標題）＋一到兩行字。超過兩行的字不會有，真的有也只會被裁掉，不會長到檯面上。 */
+.band-msg{display:flex;align-items:center;gap:9px;max-height:100%;overflow:hidden;background:var(--patch);border-radius:16px;padding:5px 14px;box-shadow:0 2px 0 var(--line);animation:bandin .2s ease-out}
+.band-msg[hidden],.coach[hidden],.band-idle[hidden]{display:none}
+.b-ico{flex:0 0 auto;display:flex;align-items:center}
+.b-ico img,.b-ico svg{width:32px;height:32px;display:block}
+.b-ico img+img{margin-left:-9px}
+.b-txt{min-width:0;display:block}
+.b-txt b{display:block;font-size:13.5px;font-weight:900;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-txt b i{font-style:normal;font-size:10px;line-height:15px;background:var(--ink);color:var(--patch);border-radius:999px;padding:0 7px;margin-left:7px;vertical-align:2px;letter-spacing:0}
+.b-txt>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;font-weight:700;line-height:1.35}
+.b-txt b+span{-webkit-line-clamp:1}
+.b-txt em{font-style:normal;font-family:var(--font-num);font-weight:800}
+.b-txt u{text-decoration:none;font-weight:900}
+.band-msg.good{background:var(--yellow)}
+.band-msg.warn{background:var(--ink);color:var(--patch)}
+.band-msg.big{background:var(--bg,var(--yellow));padding:5px 18px 5px 8px;animation:bandpop .5s cubic-bezier(.3,1.7,.5,1)}
+.band-msg.big.noico{padding-left:18px}
+.band-msg.big b{font-size:17px;letter-spacing:.05em;line-height:1.25}
+.band-msg.bad{background:var(--pink)}
+@keyframes bandin{from{transform:translateY(6px);opacity:0}}
+@keyframes bandpop{0%{transform:scale(.5) rotate(-4deg);opacity:0}60%{transform:scale(1.07) rotate(1.5deg);opacity:1}100%{transform:scale(1)}}
+/* 拉霸：三格轉輪只在轉的時候出現，就排在訊息裡 */
 .reels{display:flex;gap:4px;flex:0 0 auto}
-.reel{width:34px;height:34px;border-radius:9px;background:var(--cloth);display:block}
-.reel svg{width:34px;height:34px;display:block}
+.reel{width:30px;height:30px;border-radius:8px;background:var(--cloth);display:block}
+.reel svg{width:30px;height:30px;display:block}
 .reel.hit{background:var(--yellow);animation:jelly .55s cubic-bezier(.3,1.6,.5,1)}
 .reel.rattle{transform:translateY(-2px)}
 .reel.rattle.b{transform:translateY(2px)}
 @keyframes jelly{0%{transform:scale(1)}20%{transform:scale(1.14,.8)}45%{transform:scale(.93,1.09)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
-.slot-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.slot-msg{font-size:12px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pips{display:flex;gap:3px;align-items:center}
-.pips i{width:14px;height:8px;border-radius:4px;border:1.5px solid var(--ink);background:transparent}
-.pips i.on{background:var(--yellow)}
-.pips span{font-size:11px;color:var(--soft);margin-left:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 教學：佔住話框帶，等玩家真的做到才換下一句 */
+.coach{width:100%;height:100%;display:flex;align-items:center;gap:6px;background:var(--patch);border-radius:16px;padding:0 4px 0 12px;box-shadow:0 2px 0 var(--line);pointer-events:auto;animation:bandin .2s ease-out}
+.coach p{flex:1;min-width:0;font-size:12px;font-weight:700;line-height:1.35}
+.coach p b{font-family:var(--font-num);font-weight:800;font-size:11px;background:var(--yellow);border-radius:999px;padding:1px 7px;margin-right:6px;white-space:nowrap}
+.coach button{flex:0 0 44px;height:44px;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline}
+.tut-hi{animation:tuthi .7s ease-in-out infinite alternate}
+@keyframes tuthi{from{box-shadow:0 0 0 2px var(--yellow)}to{box-shadow:0 0 0 6px var(--yellow)}}
 
-/* 檯面 */
-.stage-wrap{position:relative;flex:1;min-height:0;margin:0 16px}
+/* 3. 檯面 */
+.stage-wrap{position:relative;flex:1;min-height:0;margin:0 8px}
 .stage{position:absolute;inset:0;border-radius:22px;overflow:hidden;background:var(--cloth);border:2.5px dashed var(--ink);
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
-.stage.lab{box-shadow:0 0 0 4px var(--yellow)}
-.stage.frenzy{box-shadow:0 0 0 5px var(--pink),0 0 0 9px var(--yellow)}
-.buffs{position:absolute;left:86px;bottom:10px;display:flex;flex-wrap:wrap-reverse;gap:4px;max-width:calc(100% - 180px);pointer-events:none}
-.buffs span{background:var(--ink);color:var(--patch);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
-.combo{position:absolute;right:12px;bottom:48px;pointer-events:none;font-weight:900;font-size:13px;text-align:right;line-height:1.05;color:var(--ink);
-  text-shadow:0 2px 0 var(--patch),0 -2px 0 var(--patch),2px 0 0 var(--patch),-2px 0 0 var(--patch)}
-.combo b{display:block;font-family:var(--font-num);font-weight:800;font-size:38px}
-.combo.hot b{color:var(--pink-deep)}
-.combo.bump{animation:jelly .3s cubic-bezier(.3,1.6,.5,1)}
-.combo[hidden],.banner[hidden]{display:none}
-.banner{position:absolute;top:50px;left:14px;right:14px;margin:0 auto;width:fit-content;max-width:calc(100% - 28px);background:var(--yellow);border:2.5px solid var(--ink);border-radius:18px;
-  padding:8px 16px;text-align:center;pointer-events:none;animation:sewin .45s cubic-bezier(.3,1.6,.5,1);z-index:1}
-.banner b{display:block;font-size:16px;font-weight:900;line-height:1.3}
-.banner span{display:block;font-size:12px;font-weight:700;line-height:1.4}
-.banner em{font-style:normal;font-family:var(--font-num);font-weight:800}
-@keyframes sewin{from{transform:scale(.8);opacity:0}}
+.stage.lab{box-shadow:0 0 0 3px var(--yellow)}
+.stage.frenzy{box-shadow:0 0 0 3px var(--pink),0 0 0 6px var(--yellow)}
 .stage canvas{display:block;width:100%;height:100%}
-.bubble{position:absolute;top:10px;left:12px;right:52px;width:fit-content;margin:0 auto;background:var(--cloth);padding:6px 14px;border-radius:16px;
-  font-weight:700;font-size:13px;text-align:center;border:2px solid var(--ink);pointer-events:none;animation:slide .2s ease-out}
-.talk{position:absolute;transform:translate(-50%,-100%);background:var(--patch);padding:3px 10px;border-radius:12px;font-weight:700;font-size:12px;
-  max-width:150px;text-align:center;border:1.5px solid var(--ink);pointer-events:none;white-space:nowrap}
-.bubble[hidden],.talk[hidden]{display:none}
-@keyframes slide{from{transform:translateY(8px);opacity:0}}
-.pop{position:absolute;bottom:22px;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);
+.wash,.flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+/* 睡著的人講的夢話：小小一顆，跟著他的頭走 */
+.talk{position:absolute;transform:translate(-50%,-100%);background:var(--patch);padding:2px 9px;border-radius:11px;font-weight:700;font-size:11.5px;
+  max-width:150px;text-align:center;box-shadow:0 2px 0 var(--line);pointer-events:none;white-space:nowrap}
+.talk[hidden]{display:none}
+/* 掉下去的那一下跳出來的數字：貼著床腳（檯面前緣的下面），不會蓋到檯面上的硬幣 */
+.pop{position:absolute;bottom:1px;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:16px;line-height:1.2;color:var(--ink);
+  text-shadow:0 1.5px 0 var(--patch),0 -1.5px 0 var(--patch),1.5px 0 0 var(--patch),-1.5px 0 0 var(--patch);
   transform:translateX(-50%);animation:rise .9s ease-out forwards;white-space:nowrap}
-.pop.big{font-family:var(--font-body);font-weight:900;font-size:14px;background:var(--yellow);border:1.5px solid var(--ink);padding:2px 12px;border-radius:999px}
-@keyframes rise{to{transform:translate(-30%,-70px) rotate(8deg);opacity:0}}
+.pop.big{font-family:var(--font-body);font-weight:900;font-size:12px;background:var(--yellow);padding:1px 10px;border-radius:999px;text-shadow:none}
+@keyframes rise{to{transform:translate(-42%,-9px) rotate(5deg);opacity:0}}
 .fail{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-weight:700}
 
-.patch{background:var(--patch);border-radius:20px;padding:18px;position:relative}
-.patch::after{content:"";position:absolute;inset:7px;border:2.5px dashed var(--ink);border-radius:14px;pointer-events:none;opacity:.85}
-.patch>*{position:relative;z-index:1}
+/* 幸運洞的五格：一張小籤，騎在場景外框的下緣正中間，就在檯面那個黃色洞的正下方 */
+.pips{position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);z-index:2;display:flex;gap:3px;align-items:center;background:var(--cloth);border-radius:999px;padding:3px 9px;pointer-events:none}
 
-/* 底部按鈕 */
-.bottom{display:flex;gap:8px;padding:10px 16px max(14px,env(safe-area-inset-bottom))}
-.bottom button{position:relative;flex:1;min-width:0;height:44px;border-radius:999px;font-weight:900;font-size:14px;background:var(--patch);border:2px solid var(--ink)}
-.bottom button:active{transform:scale(.96)}
+/* 4. 結果列：左邊進行中的效果，右邊連掉和這一波收了多少 */
+.tray{flex:0 0 var(--tray-h);display:flex;align-items:center;gap:8px;margin:5px 0 0;padding:0 16px;min-width:0}
+.buffs{flex:1 1 0;min-width:0;display:flex;gap:4px;overflow:hidden;white-space:nowrap}
+.buffs span{flex:0 0 auto;background:var(--ink);color:var(--patch);border-radius:999px;padding:0 8px;font-size:10.5px;line-height:18px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+.buffs span.more{background:var(--line);color:var(--ink);padding:0 6px}
+.pips b{width:16px;height:13px;margin-right:3px;border-radius:4px;background:var(--yellow);box-shadow:inset 0 0 0 1.5px var(--ink);font-family:var(--font-num);font-weight:800;font-size:10px;line-height:13px;text-align:center}
+.pips i{width:13px;height:9px;border-radius:5px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--soft)}
+.pips i.on{background:var(--yellow);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.gain{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:7px;white-space:nowrap}
+.combo{font-weight:900;font-size:10.5px;color:var(--ink);white-space:nowrap;display:flex;align-items:baseline;gap:2px}
+.combo b{font-family:var(--font-num);font-weight:800;font-size:21px;line-height:1}
+.combo.hot b{color:var(--pink-deep)}
+.combo.bump{animation:jelly .3s cubic-bezier(.3,1.6,.5,1)}
+.pay{background:var(--yellow);border-radius:999px;padding:0 11px;font-family:var(--font-num);font-weight:800;font-size:16px;line-height:22px;font-variant-numeric:tabular-nums}
+.combo[hidden],.pay[hidden]{display:none}
+.pay.bump{animation:jelly .35s cubic-bezier(.3,1.6,.5,1)}
+
+/* 5. 操作列 */
+.bottom{flex:0 0 auto;display:flex;gap:8px;padding:4px 10px max(6px,env(safe-area-inset-bottom))}
+.bottom button{position:relative;flex:1;min-width:0;height:var(--btn-h);margin-bottom:3px;border-radius:999px;font-weight:900;font-size:14px;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22)}
+.bottom button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.22)}
 .bottom button.dot::after{content:"";position:absolute;top:-4px;right:10px;width:10px;height:10px;border-radius:50%;background:var(--yellow);border:1.5px solid var(--ink)}
+/* 搖床：這一排唯一會動到檯面的按鈕，方一點、深色底影，跟右邊三顆選單分開。按鈕上那條是床架；床腳斷了整顆變成「修床」。 */
+.bottom .shake{flex:0 0 78px;border-radius:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px;line-height:1;padding:3px 8px;box-shadow:0 3px 0 var(--ink);white-space:nowrap;margin-right:4px}
+.bottom .shake:active{box-shadow:0 1px 0 var(--ink)}
+.shake .bar{width:100%;height:7px;border-radius:999px;background:var(--line);overflow:hidden}
+.shake .bar i{display:block;height:100%;width:100%;background:#9FD9BC;border-radius:999px;transition:width .2s}
+.shake small{font-size:9.5px;font-weight:900;letter-spacing:.04em}
+.shake.warn .bar i{background:var(--yellow)}
+.shake.danger{background:var(--yellow);animation:wob .32s ease-in-out infinite alternate}
+.shake.danger .bar i{background:var(--pink-deep)}
+.shake.broke{background:var(--pink-deep);color:var(--patch);font-size:13px}
+.shake.broke .bar{background:rgba(255,249,238,.35)}
+.shake.broke .bar i{background:var(--patch)}
+@keyframes wob{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
 
 /* 面板 */
 .sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(90,58,46,.35)}
@@ -143,29 +221,29 @@ button:focus-visible,.stage:focus-visible{outline:3px solid var(--ink);outline-o
   background-image:
     repeating-linear-gradient(45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px),
     repeating-linear-gradient(-45deg,rgba(90,58,46,.055) 0 1.5px,transparent 1.5px 34px);
-  border-radius:24px 24px 0 0;max-height:78%;display:flex;flex-direction:column;width:100%;max-width:520px;margin:0 auto;animation:up .22s ease-out}
-.sheet-body::after{content:"";position:absolute;inset:7px 7px -4px 7px;border:2px dashed var(--ink);border-bottom:0;border-radius:18px 18px 0 0;pointer-events:none;opacity:.8}
+  border-radius:24px 24px 0 0;max-height:78%;display:flex;flex-direction:column;width:100%;max-width:520px;margin:0 auto;box-shadow:0 -4px 0 rgba(60,36,26,.12);animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
-.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 8px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px 20px}
 .sheet-head h2{font-size:18px;font-weight:900}
-.sheet-head button{padding:5px 14px;border-radius:999px;background:var(--ink);color:var(--patch);font-weight:700;font-size:13px}
-.sheet-scroll{overflow-y:auto;padding:4px 22px 28px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+.sheet-head button{min-width:64px;height:44px;padding:0 16px;border-radius:999px;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22);font-weight:900;font-size:13px;margin-bottom:3px}
+.sheet-head button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.22)}
+.sheet-scroll{overflow-y:auto;padding:4px 16px calc(28px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
 .list{display:flex;flex-direction:column;gap:8px}
-.row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;border:1.5px solid var(--ink)}
+.row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 var(--line)}
 .badge{flex:0 0 36px;height:36px}
 .badge svg{width:36px;height:36px;display:block}
 .info{flex:1;min-width:0}
 .info b{display:block;font-weight:900;font-size:14px}
 .info b span{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);margin-left:6px}
 .info small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
-.buy{flex:0 0 auto;min-width:76px;padding:6px 10px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:1.5px solid var(--ink)}
+.buy{flex:0 0 auto;min-width:76px;min-height:44px;padding:4px 10px;margin-bottom:2px;border-radius:14px;background:var(--pink);color:var(--ink);font-weight:900;font-size:12px;line-height:1.25;text-align:center;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
 .buy em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
-.buy:disabled{background:transparent;color:var(--soft);border-color:var(--soft);cursor:default}
-.buy:not(:disabled):active{transform:scale(.94)}
+.buy:disabled{background:rgba(90,58,46,.07);color:var(--soft);border-color:transparent;box-shadow:none;cursor:default}
+.buy:not(:disabled):active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
 h3.sec{font-size:12px;font-weight:900;color:var(--soft);letter-spacing:.1em;margin:16px 0 8px}
 h3.sec:first-child{margin-top:2px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.card{background:var(--patch);border:1.5px solid var(--ink);border-radius:16px;padding:10px 12px}
+.card{background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 var(--line)}
 .card b{display:block;font-size:14px;font-weight:900}
 .card b span{font-family:var(--font-num);font-weight:800;font-size:13px;color:var(--soft);margin-left:6px}
 .card small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
@@ -174,22 +252,23 @@ h3.sec:first-child{margin-top:2px}
 .card.on{box-shadow:inset 0 0 0 3px var(--pink)}
 .card.stat b{font-family:var(--font-num);font-weight:800;font-size:20px;line-height:1.2}
 /* 圖鑑：硬幣一排一枚，人一格一個 */
-.tabs{display:flex;gap:6px;margin:0 0 12px;position:sticky;top:-4px;z-index:2;background:var(--cloth);padding:4px 0 6px}
-.tabs button{flex:1;height:32px;border-radius:999px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink);font-size:12px;font-weight:900}
+.tabs{display:flex;gap:4px;margin:0 0 12px;position:sticky;top:-4px;z-index:2;background:var(--cloth);padding:4px 0 6px}
+.tabs button{flex:1;height:36px;border-radius:999px;background:var(--line);font-size:12px;font-weight:900}
 .badge img{width:36px;height:36px;display:block}
 .row.off{opacity:.6}
-.tag{display:inline-block;font-size:10px;font-weight:900;border-radius:999px;padding:0 7px;margin-left:6px;background:var(--cloth);box-shadow:inset 0 0 0 1.5px var(--ink);vertical-align:1px;letter-spacing:.04em}
+.tag{display:inline-block;font-size:10px;font-weight:900;border-radius:999px;padding:0 7px;margin-left:6px;background:var(--line);vertical-align:1px;letter-spacing:.04em}
 .tag.rare,.tag.epic{background:var(--yellow)}
 .tag.curse{background:var(--pink-deep);color:var(--patch)}
+.tag.elem{background:var(--el,var(--yellow))}
 .mile{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;padding:6px 2px}
-.mile i{flex:0 0 46px;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:15px;text-align:center;border-radius:999px;background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mile i{flex:0 0 46px;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:15px;text-align:center;border-radius:999px;background:var(--line)}
 .mile.on i{background:var(--yellow)}
 .mile.off{color:var(--soft)}
-.prog{height:6px;border-radius:999px;background:var(--cloth);box-shadow:inset 0 0 0 1.2px var(--ink);overflow:hidden;margin-top:5px}
-.prog i{display:block;height:100%;background:var(--pink)}
+.prog{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:5px}
+.prog i{display:block;height:100%;background:var(--pink-deep)}
 .buy.go{background:var(--yellow)}
 .foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
-.foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:6px 0;white-space:nowrap}
+.foot button{font-size:12px;color:var(--soft);text-decoration:underline;min-height:44px;padding:6px 0;white-space:nowrap}
 .lab-row{margin-top:18px}
 /* 無限模式開關（藏在收藏冊最下面，要登入才能開）：開的時候旋鈕會醒來 */
 .switch{position:relative;flex:0 0 auto;width:54px;height:44px;padding:0}
@@ -202,62 +281,63 @@ h3.sec:first-child{margin-top:2px}
 .switch[aria-checked="true"] .eye-on{display:inline}
 .switch[aria-checked="true"] .eye-off{display:none}
 
-.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:8px 16px;border-radius:999px;
-  font-size:13px;font-weight:700;max-width:calc(100% - 32px);width:max-content;text-align:center;z-index:10;pointer-events:none}
-.toast[hidden]{display:none}
-/* [feel][tutorial][start-screen] 聲音鈕、收錢計數、教學提示、開始畫面 */
-.mute{position:absolute;right:8px;top:8px;z-index:1;width:36px;height:36px;border-radius:50%;background:var(--patch);border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center}
-.mute svg{width:20px;height:20px;display:block}
-.pay{position:absolute;right:10px;bottom:10px;z-index:1;background:var(--yellow);border:1.5px solid var(--ink);border-radius:999px;padding:1px 12px;font-family:var(--font-num);font-weight:800;font-size:18px;pointer-events:none;font-variant-numeric:tabular-nums}
-.pay[hidden],.coach[hidden],.title[hidden]{display:none}
-.pay.bump{animation:jelly .35s cubic-bezier(.3,1.6,.5,1)}
-.coach{position:absolute;left:10px;right:52px;top:8px;z-index:2;background:var(--patch);border:2px solid var(--ink);border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:center;animation:slide .2s ease-out}
-.coach p{flex:1;font-size:13px;font-weight:700;line-height:1.45}
-.coach p b{display:block;font-size:11px;color:var(--soft);letter-spacing:.08em}
-.coach button{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--soft);text-decoration:underline;padding:8px 2px}
-/* 開始畫面 */
-.title{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(248,239,223,.86)}
-.title-card{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 22px 22px;animation:sewin .45s cubic-bezier(.3,1.6,.5,1)}
+/* 開始畫面：一張不畫框的補丁卡片；兩顆大按鈕只有一顆是主要的（沒玩過教學的人是「新手教學」，玩過的是「直接開始玩」） */
+.title{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(248,239,223,.9)}
+.title[hidden]{display:none}
+/* 單獨開的時候，開始畫面不蓋住自己那一條（回首頁和喇叭隨時按得到）；有導覽列時 /nav.js 會自己把它排在導覽列下面 */
+html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
+.title-card{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:24px 22px 22px;
+  background:var(--patch);border-radius:22px;box-shadow:0 3px 0 var(--line);animation:sewin .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes sewin{from{transform:scale(.8);opacity:0}}
 .title-card h1{font-size:30px;font-weight:900;line-height:1.15;letter-spacing:.04em}
 .title-card svg.hero{width:170px;height:118px;display:block}
 .title-card .sub{font-size:13px;color:var(--soft);font-weight:700}
-.big-btn{position:relative;width:100%;height:58px;border-radius:999px;font-weight:900;font-size:18px;background:var(--yellow);border:2.5px dashed var(--ink)}
-.big-btn.alt{background:var(--pink)}
-.big-btn:active{transform:scale(.96)}
-.big-btn .chip{position:absolute;top:-9px;right:18px}
-.title-row{display:flex;gap:8px;width:100%;margin-top:4px}
-.title-row button{flex:1;height:40px;border-radius:999px;background:var(--patch);border:1.5px solid var(--ink);font-weight:900;font-size:13px}
-/* 元素幣：整個檯面的染色和閃光、橫幅；搖床按鈕 */
-.wash,.flash{position:absolute;inset:0;pointer-events:none;opacity:0}
-.next-chip.t-elem{background:var(--el,var(--yellow));border-style:solid;box-shadow:0 0 0 2px var(--patch),0 0 0 4px var(--ink)}
-.tag.elem{background:var(--el,var(--yellow))}
-.ebanner{position:absolute;left:50%;top:29%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;background:var(--el,var(--yellow));border:3px solid var(--ink);border-radius:999px;
-  padding:5px 20px 5px 6px;pointer-events:none;z-index:1;white-space:nowrap;box-shadow:0 4px 0 var(--ink);animation:epop .5s cubic-bezier(.3,1.7,.5,1)}
-.ebanner[hidden]{display:none}
-.ebanner img{width:42px;height:42px;display:block}
-.ebanner b{display:block;font-size:22px;font-weight:900;letter-spacing:.06em;line-height:1.15}
-.ebanner small{display:block;font-size:11px;font-weight:900;line-height:1.3}
-.ebanner.cb{border-radius:22px;padding:8px 16px 10px;flex-direction:column;gap:1px;background:var(--yellow);text-align:center}
-.ebanner.cb.bad{background:var(--pink)}
-.ebanner.cb .pair{display:flex;align-items:center;gap:6px;font-weight:900;font-size:14px}
-.ebanner.cb .pair img{width:30px;height:30px}
-.ebanner.cb .pair i{font-style:normal;font-size:11px;background:var(--ink);color:var(--patch);border-radius:999px;padding:0 8px;margin-left:4px}
-.ebanner.cb b{font-size:30px}
-.ebanner.cb>span:last-child{font-size:12px;font-weight:700;white-space:normal;width:232px;line-height:1.4}
-@keyframes epop{0%{transform:translate(-50%,-50%) scale(.3) rotate(-10deg);opacity:0}60%{transform:translate(-50%,-50%) scale(1.14) rotate(3deg);opacity:1}100%{transform:translate(-50%,-50%) scale(1)}}
-.shake{position:absolute;left:8px;bottom:8px;z-index:1;width:70px;height:56px;border-radius:16px;background:var(--patch);border:2px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  font-weight:900;font-size:14px;line-height:1;padding:4px 7px;box-shadow:0 3px 0 var(--ink);white-space:nowrap}
-.shake:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-.shake .bar{width:100%;height:8px;border-radius:999px;background:var(--cloth);box-shadow:inset 0 0 0 1.5px var(--ink);overflow:hidden}
-.shake .bar i{display:block;height:100%;width:100%;background:#9FD9BC;border-radius:999px;transition:width .2s}
-.shake small{font-size:9.5px;font-weight:900;letter-spacing:.04em}
-.shake.warn .bar i{background:var(--yellow)}
-.shake.danger{background:var(--yellow);animation:wob .32s ease-in-out infinite alternate}
-.shake.danger .bar i{background:var(--pink-deep)}
-.shake.broke{background:var(--pink-deep);color:var(--patch);font-size:12px}
-.shake.broke .bar i{background:var(--patch)}
-@keyframes wob{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
-@media (max-height:600px){.slot{height:44px;padding:4px 8px}.coins{font-size:28px}.title-card{gap:7px;padding:18px}.title-card svg.hero{height:84px}.big-btn{height:50px}}
+.big-btn{position:relative;width:100%;height:54px;margin-bottom:4px;border-radius:999px;font-weight:900;font-size:17px;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22)}
+.big-btn.main{background:var(--yellow);box-shadow:0 4px 0 var(--ink)}
+.big-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.big-btn .chip{position:absolute;top:-9px;right:18px;border:1.5px solid var(--ink)}
+.title-row{display:flex;gap:8px;width:100%;margin-top:2px}
+.title-row button{flex:1;height:44px;margin-bottom:3px;border-radius:999px;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22);font-weight:900;font-size:13px}
+.title-row button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.22)}
+
+/* 矮螢幕（瀏覽器的工具列都在的時候）：每一層都薄一點，檯面才放得下 */
+@media (max-height:600px){
+  :root{--band-h:46px;--tray-h:22px;--btn-h:44px}
+  .top{padding-top:3px}
+  .coins{font-size:25px;line-height:30px;height:30px}
+  .q1,.q-more{height:30px}
+  .q1 img,.q1 svg{width:26px;height:26px}
+  .q2{width:26px;height:26px}
+  .q2 img,.q2 svg{width:21px;height:21px}
+  .band{margin:3px 10px 2px}
+  .bottom{padding-top:3px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  .title-card{gap:7px;padding:16px 18px}
+  .title-card svg.hero{height:78px}
+  .title-card h1{font-size:25px}
+  .big-btn{height:48px}
+}
+/* 高螢幕：多出來的高度分一點給各層，字也大一級 */
+@media (min-height:760px){
+  :root{--band-h:58px;--tray-h:30px;--btn-h:50px}
+  .top{padding-top:10px}
+  .coins{font-size:32px;line-height:36px;height:36px}
+  .q1,.q-more{height:36px}
+  .q1{font-size:14px}
+  .q1 img,.q1 svg{width:32px;height:32px}
+  .q2{width:32px;height:32px}
+  .q2 img,.q2 svg{width:26px;height:26px}
+  .band{margin:8px 10px}
+  .who{font-size:13px}
+  .b-txt b{font-size:14.5px}
+  .b-txt>span{font-size:12.5px}
+  .band-msg.big b{font-size:19px}
+  .b-ico img,.b-ico svg{width:38px;height:38px}
+  .coach p{font-size:13px}
+  .tray{margin-top:6px}
+  .bottom{padding-top:7px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  .combo b{font-size:24px}
+  .pay{font-size:18px;line-height:24px}
+}
 </style>
 <script type="importmap">
 {"imports":{
@@ -267,48 +347,48 @@ h3.sec:first-child{margin-top:2px}
 </script>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
+  <!-- 單獨開這一頁時自己的一條（回首頁、名稱、登入、喇叭）；有共用導覽列（/nav.js）時整條收掉，這些都在導覽列上 -->
+  <header class="ownbar"><span data-sa-home></span><b>棉被推幣機</b><span data-sa-slot></span><button class="mute" id="mute" aria-label="聲音"></button></header>
+
+  <!-- 1. 狀態列 -->
   <header class="top">
-    <div class="top-row">
-      <div class="purse">
-        <div class="label-row"><span class="label">賴床幣</span><span class="chip" id="labChip" hidden>無限中</span><span class="regen" id="regen"></span></div>
-        <div class="coins" id="coins" aria-live="off">0</div>
-      </div>
-      <div class="next">
-        <span class="next-label" id="nextLabel">下一枚</span>
-        <span class="next-chip" id="nextChip"><span id="nextIcon"></span><b id="nextName">賴床幣</b></span>
-        <span data-sa-slot></span>
-      </div>
+    <div class="purse">
+      <div class="label-row"><span class="label">賴床幣</span><span class="chip" id="labChip" hidden>無限中</span><span class="regen" id="regen"></span></div>
+      <div class="coins" id="coins" aria-live="off">0</div>
     </div>
-    <div class="slot" id="slot">
-      <div class="reels" aria-hidden="true"><span class="reel" id="r0"></span><span class="reel" id="r1"></span><span class="reel" id="r2"></span></div>
-      <div class="slot-info">
-        <div class="slot-msg" id="slotMsg">幸運洞集滿 5 枚就拉霸。</div>
-        <div class="pips" id="pips"></div>
-      </div>
-    </div>
-    <div class="fz" id="fz"><span id="fzLabel">賴床狂熱</span><span class="fz-bar"><i id="fzFill"></i></span><span id="fzN"></span></div>
+    <div class="queue" id="queue" aria-label="接下來三枚硬幣"></div>
   </header>
 
+  <!-- 2. 話框帶：平常的資訊、教學、訊息疊在同一格 -->
+  <div class="band" id="band">
+    <div class="band-idle" id="bandIdle">
+      <div class="who" id="who"></div>
+      <div class="fz" id="fz"><span id="fzLabel">賴床狂熱</span><span class="fz-bar"><i id="fzFill"></i></span><span id="fzN"></span></div>
+    </div>
+    <div class="coach" id="coach" hidden><p id="coachText"></p><button id="coachSkip">跳過</button></div>
+    <div class="band-msg" id="bandMsg" role="status" hidden></div>
+  </div>
+
+  <!-- 3. 檯面：裡面只有 3D 畫布、整片的染色和閃光、睡著的人的夢話 -->
   <div class="stage-wrap">
     <div class="stage" id="stage" role="button" tabindex="0" aria-label="點擊檯面投下硬幣">
       <div class="wash" id="wash"></div>
       <div class="flash" id="flash"></div>
-      <div class="bubble" id="bubble" hidden></div>
-      <div class="ebanner" id="ebanner" hidden></div>
       <div class="talk" id="talk" hidden></div>
-      <div class="banner" id="banner" hidden></div>
-      <div class="buffs" id="buffs"></div>
-      <div class="combo" id="combo" hidden></div>
     </div>
-    <!-- [feel][tutorial] -->
-    <div class="pay" id="pay" hidden>+0</div>
-    <button class="mute" id="mute" aria-label="聲音"></button>
-    <button class="shake" id="shake" aria-label="搖床"><span id="shakeTxt">搖床</span><span class="bar"><i id="shakeBar"></i></span><small id="shakeSub">床架</small></button>
-    <div class="coach" id="coach" hidden><p id="coachText"></p><button id="coachSkip">跳過教學</button></div>
+    <div class="pips" id="pips" aria-label="幸運洞"></div>
   </div>
 
+  <!-- 4. 結果列 -->
+  <div class="tray" id="tray">
+    <div class="buffs" id="buffs"></div>
+    <div class="gain" id="gain"><div class="combo" id="combo" hidden></div><div class="pay" id="pay" hidden>+0</div></div>
+  </div>
+
+  <!-- 5. 操作列 -->
   <nav class="bottom">
+    <button class="shake" id="shake" aria-label="搖床"><span id="shakeTxt">搖床</span><span class="bar"><i id="shakeBar"></i></span><small id="shakeSub">床架</small></button>
     <button id="openUp">升級</button>
     <button id="openMs">任務</button>
     <button id="openCol">收藏冊</button>
@@ -317,12 +397,12 @@ h3.sec:first-child{margin-top:2px}
 
 <!-- [start-screen] -->
 <div class="title" id="title" hidden>
-  <div class="patch title-card">
+  <div class="title-card">
     <div id="titleArt"></div>
     <h1>棉被推幣機</h1>
     <div class="sub">點檯面投幣，把打呼的人推下床。</div>
     <button class="big-btn" id="goTut">新手教學<span class="chip" id="tutChip" hidden>建議先玩</span></button>
-    <button class="big-btn alt" id="goPlay">直接開始玩</button>
+    <button class="big-btn" id="goPlay">直接開始玩</button>
     <div class="title-row"><button id="tUp">升級</button><button id="tCol">收藏冊</button></div>
   </div>
 </div>
@@ -332,7 +412,6 @@ h3.sec:first-child{margin-top:2px}
     <div class="sheet-scroll" id="sheetBody"></div>
   </div>
 </div>
-<div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -499,6 +578,7 @@ const PROGRESS = [
 
 /* ================= 狀態與存檔 ================= */
 const KEY = 'blanket-pusher-save-v1';
+const QN = 3;                                 // 畫面上排著幾枚「接下來的硬幣」
 let S;
 function fresh() {
   return { coins: 30, total: 0, drops: 0, up: { regen: 0, cap: 0, value: 0, special: 0, speed: 0, frame: 0 }, col: {},
@@ -508,7 +588,10 @@ function fresh() {
     /* 元素幣、搖床、貓狗加的欄位：eg 更新後第幾枚送第一枚元素幣（-1＝送過了）、edry 幾枚沒出元素幣、cdex 元素連鎖圖鑑、
        bed 床架（0 到 100）、broke 床腳還要修幾秒、shakes / breaks 搖床和搖垮的次數、sseen / shint 搖床的說明講過沒、
        pet 更新後先送狗和貓各一隻（送到第幾隻）、pseen 貓狗的說明講過沒 */
-    eg: 8, edry: 0, cdex: {}, bed: 100, broke: 0, shakes: 0, breaks: 0, sseen: 0, shint: 0, pet: 0, pseen: {} };
+    eg: 8, edry: 0, cdex: {}, bed: 100, broke: 0, shakes: 0, breaks: 0, sseen: 0, shint: 0, pet: 0, pseen: {},
+    /* 接下來三枚：q 是已經擲好、照順序排著的硬幣（q[0] 就是下一枚，next 永遠跟它一樣，給舊版和雲端存檔看）；
+       gq 是獎勵送的硬幣裡還沒排進去的。兩個都存起來，所以重新整理不會重擲。 */
+    q: [], gq: [] };
 }
 const cap = () => 40 + 10 * S.up.cap + (S.wins >= 5 ? 10 : 0);                      /* [pace] 30 → 40 */
 const regenEvery = () => 1.5 * Math.pow(.85, S.up.regen) * (S.wins >= 25 ? .9 : 1);  /* [pace] 4 秒 → 1.5 秒 */
@@ -525,6 +608,10 @@ function load(data) {
   S.wins = S.wins || 0;
   S.lab = !!S.lab;
   if (!TYPES[S.next] || TYPES[S.next].tier === 'child') S.next = 'normal';
+  /* 舊存檔只有 next 一枚：拿它當第一枚，後面兩枚到最下面的 fillQueue() 才擲 */
+  const okCoin = id => typeof id === 'string' && TYPES[id] && TYPES[id].tier !== 'child';
+  S.q = (Array.isArray(S.q) ? S.q.filter(okCoin) : []).slice(0, QN); if (!S.q.length) S.q = [S.next];
+  S.gq = (Array.isArray(S.gq) ? S.gq.filter(okCoin) : []).slice(0, 6);
   for (const k of ['dex', 'seen', 'sdex', 'cdex', 'pseen']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
   for (const k of ['dry', 'rdry', 'fz', 'fzN', 'best', 'msN', 'edry', 'shakes', 'breaks', 'pet']) S[k] = Number(S[k]) || 0;
   if (typeof S.eg !== 'number') S.eg = 8;
@@ -537,6 +624,7 @@ function load(data) {
     const n = Math.floor((Date.now() - S.ts) / 1000 / regenEvery());
     if (n > 0) S.coins = Math.min(cap(), S.coins + n);
   }
+  fillQueue();
 }
 function save() { S.ts = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function fmt(n) {
@@ -550,16 +638,90 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const DEBUG = new URLSearchParams(location.search).has('debug');   // 只給自動測試用：開一個 window.__pusher
 
-let toastT, toastOn = false;
-function toast(m) {
-  const t = $('toast'); t.textContent = m; t.hidden = false; toastOn = true;
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; toastOn = false; }, 2600);
+/* ================= 訊息：全部排同一條隊，一次一則，出現在檯面上方的「話框帶」 =================
+   以前有五種各放各的（黑色提示、棉被怪的對話框、元素橫幅、下床布條、教學框），會互相疊、也會蓋到檯面和棉被怪的臉。
+   現在不管誰要講話都呼叫 notify()：
+     k    長相：say 棉被怪講話／info 一般消息／good 好事／warn 壞消息／big 大事（元素、連鎖、有人下床、狂熱；再加 bad＝床腳斷了）
+     p    要緊的程度 1～5。5 床腳斷了、有人下床；4 元素、連鎖、狂熱；3 第一次的說明、任務、圖鑑；2 閒聊；1 可有可無。
+     t s  標題（可以沒有）和內文；html 是已經排好的內文（裡面有數字要換字型時用）
+     icon 左邊的圖（硬幣圖示的 HTML）、bg 底色、tag 標題後面的小籤、ms 顯示多久、key 同一個 key 的新訊息直接取代舊的
+   規則：一次只顯示一則。等著的先挑最要緊的，一樣要緊就先來的先講。更要緊的進來時，現在這則露臉滿 0.8 秒就讓位
+   （它如果是 3 以上而且還沒講到一半，之後補播一次）。後面有人在等，每一則就講快一點。
+   閒聊（2 以下）等超過 4.5 秒就不講了、3 等超過 15 秒也算了；4 以上一定會講到。 */
+const MSG = { q: [], cur: null, seq: 0, gapUntil: 0, log: [], all: [], lift: false };       // log / all 只在 ?debug 時記，給自動測試看
+const MSG_MIN = 800, MSG_GAP = 150;
+const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const SAY_ICON = '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5,29C2,17 8,6 17,6s15,11 12,23z" fill="#F6A6B5" stroke="#5A3A2E" stroke-width="2.2" stroke-linejoin="round"/>' +
+  '<path d="M10.500,19q2,2.200 4,0M19.500,19q2,2.200 4,0" fill="none" stroke="#5A3A2E" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="23.500" r="1.300" fill="#5A3A2E"/></svg>';
+function msgMs(m) {
+  const n = ((m.t || '') + (m.s || '') + (m.html || '')).length;
+  let ms = m.left || m.ms || clamp(1500 + n * 70, 2000, 5600);
+  if (MSG.q.length && m.p < 5) ms = Math.max(1500, ms * .6);        // 後面有人在等：講快一點
+  if (TUTOR.on) ms = Math.min(ms, 1900);                            // 教學中：訊息很快就把位置還給教學
+  return ms;
 }
-let sayT;
-function say(text, ms) {            // 棉被怪的對話框
-  const b = $('bubble'); b.textContent = text; b.hidden = false;
-  clearTimeout(sayT); sayT = setTimeout(() => { b.hidden = true; }, ms || 3400);
+function notify(m) {
+  const now = performance.now();
+  m.p = m.p || 2; m.k = m.k || 'info';
+  if (TUTOR.on && m.p <= 1) return;
+  if (DEBUG) { MSG.all.push({ p: m.p, k: m.k, key: m.key || '', t: m.t || '', tag: m.tag || '', s: m.s || m.html || '' }); if (MSG.all.length > 200) MSG.all.shift(); }
+  if (m.key) {
+    const c = MSG.cur;
+    if (c && c.key === m.key) { Object.assign(c, m); c.until = now + msgMs(c); msgRender(c, true); return; }
+    const i = MSG.q.findIndex(x => x.key === m.key);
+    if (i >= 0) { m.seq = MSG.q[i].seq; m.at = MSG.q[i].at; MSG.q[i] = m; return; }
+  }
+  m.seq = ++MSG.seq; m.at = now; MSG.q.push(m);
+  if (MSG.q.length > 8) {                                           // 排太長：先丟最不要緊、等最久的（4 以上不丟）
+    let w = -1; MSG.q.forEach((x, i) => { if (x.p < 4 && (w < 0 || x.p < MSG.q[w].p)) w = i; });
+    if (w >= 0) MSG.q.splice(w, 1);
+  }
+  const c = MSG.cur;
+  if (c && m.p > c.p && c.until > c.shown + MSG_MIN) {
+    if (c.p >= 3 && !c.again && c.until - now > (c.until - c.shown) * .5) { c.again = true; c.left = Math.max(1500, c.until - now); c.cut = true; }
+    c.until = c.shown + MSG_MIN;
+  }
+  msgPump();
 }
+function msgDrop(key) {                                             // 把某一則收掉（例如玩家已經照著做了的提示）
+  MSG.q = MSG.q.filter(x => x.key !== key);
+  if (MSG.cur && MSG.cur.key === key) MSG.cur.until = 0;
+}
+const msgBusy = () => !!MSG.cur && MSG.cur.p >= 3;
+function msgPump() {                                                // draw() 每格呼叫一次
+  const now = performance.now(), c = MSG.cur;
+  if (c && now >= c.until) {
+    MSG.cur = null; MSG.gapUntil = now + (MSG.q.length ? MSG_GAP : 0);
+    if (c.cut) { c.cut = false; c.at = now; MSG.q.push(c); }
+    msgRender(null);
+  }
+  if (!MSG.cur && now >= MSG.gapUntil && MSG.q.length) {
+    MSG.q = MSG.q.filter(x => x.p >= 4 || now - x.at < (x.p >= 3 ? 15000 : 4500));
+    let b = -1; MSG.q.forEach((x, i) => { if (b < 0 || x.p > MSG.q[b].p || (x.p === MSG.q[b].p && x.seq < MSG.q[b].seq)) b = i; });
+    if (b >= 0) {
+      const m = MSG.q.splice(b, 1)[0];
+      m.shown = now; m.until = now + msgMs(m); MSG.cur = m; msgRender(m);
+      if (DEBUG) { MSG.log.push({ t: Math.round(now), p: m.p, k: m.k, key: m.key || '', title: m.t || '', s: m.s || m.html || '' }); if (MSG.log.length > 80) MSG.log.shift(); }
+    }
+  }
+  /* 面板開著的時候，話框帶浮到面板的暗幕上面（位置不變），所以「任務獎勵 +15」這種訊息一樣看得到 */
+  const lift = !!MSG.cur && !$('sheet').hidden;
+  if (lift !== MSG.lift) { MSG.lift = lift; $('band').classList.toggle('lift', lift); }
+}
+function msgRender(m, same) {
+  const el = $('bandMsg'), band = $('band');
+  if (!m) { el.hidden = true; band.classList.remove('has'); return; }
+  const icon = m.icon || (m.k === 'say' ? SAY_ICON : '');
+  el.className = 'band-msg ' + m.k + (icon || m.mount ? '' : ' noico'); el.style.setProperty('--bg', m.bg || '');
+  el.innerHTML = (icon ? '<span class="b-ico">' + icon + '</span>' : '') + '<span class="b-txt">' +
+    (m.t ? '<b>' + esc(m.t) + (m.tag ? '<i>' + esc(m.tag) + '</i>' : '') + '</b>' : '') + '<span>' + (m.html || esc(m.s || '')) + '</span></span>';
+  if (m.mount) m.mount(el);
+  if (!same) { el.hidden = true; void el.offsetWidth; }
+  el.hidden = false; band.classList.add('has');
+}
+/* 舊的兩個入口留著：toast 是一般消息，say 是棉被怪講話。第三個參數可以改要緊程度和長相。 */
+function toast(text, o) { notify(Object.assign({ k: 'info', p: 2, s: text }, o)); }
+function say(text, ms, o) { notify(Object.assign({ k: 'say', p: 2, s: text, ms }, o)); }
 
 /* ================= 臉：同一份線條資料，畫在 canvas 貼圖上，也輸出成 SVG ================= */
 const circ = (cx, cy, r) => `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
@@ -1087,7 +1249,7 @@ function updateExpr() {
   let want = 'sleep';
   if (tempExpr && realT < tempUntil) want = tempExpr;
   else { tempExpr = null; if (shower > 0 || frenzyOn()) want = 'joy'; else if (simT < E.wake) want = 'frown'; else if (realT - lastDropT > 20 && roundState === 'play') want = 'drool'; }
-  if (want === 'drool' && !droolSaid) { droolSaid = true; say('你也睡著了嗎。那我繼續。'); }
+  if (want === 'drool' && !droolSaid) { droolSaid = true; say('你也睡著了嗎。那我繼續。', 0, { p: 1 }); }
   if (want !== curExpr) { curExpr = want; moundTex.userData.redraw(); snot.visible = want === 'sleep'; }
 }
 function jelly() { jellyT = realT; }
@@ -1317,19 +1479,30 @@ function resize() {
   renderer.setSize(w, h, false); outlineUniforms.uResY.value = h * DPR;
   camera.aspect = w / h;
   camera.fov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(.2582 / camera.aspect)), 30, 46);
-  let D = 17, lz = -1.5;
-  for (let round = 0; round < 6; round++) {
-    let lo = 6, hi = 70;
-    for (let i = 0; i < 22; i++) { D = (lo + hi) / 2; placeCamera(D, lz); v3.set(-VIS_W / 2 - .06, .2, FRONT).project(camera); if (v3.x < -.93) lo = D; else hi = D; }
-    lo = -8; hi = 4;
-    for (let i = 0; i < 22; i++) { lz = (lo + hi) / 2; placeCamera(D, lz); v3.set(0, -1.08, VIS_FRONT).project(camera); if (v3.y < -.925) lo = lz; else hi = lz; }
-  }
-  placeCamera(D, lz);
+  let D = 17, lz = -1.5, lim = .95;
+  const fit = () => {
+    D = 17; lz = -1.5;
+    for (let round = 0; round < 6; round++) {
+      let lo = 6, hi = 70;
+      for (let i = 0; i < 22; i++) { D = (lo + hi) / 2; placeCamera(D, lz); v3.set(-VIS_W / 2 - .06, .2, FRONT).project(camera); if (v3.x < -lim) lo = D; else hi = D; }
+      lo = -8; hi = 4;
+      for (let i = 0; i < 22; i++) { lz = (lo + hi) / 2; placeCamera(D, lz); v3.set(0, -1.08, VIS_FRONT).project(camera); if (v3.y < -.925) lo = lz; else hi = lz; }
+    }
+    placeCamera(D, lz);
+  };
   /* 棉被怪的長度：讓呆毛頂端離上緣約 5%，但最長 5.6（太長的手機會變成一大片粉紅） */
   const tipY = L => {
     const t = L - .2 + .62;
     return v3.set(0, PUSH_TOP + Math.cos(SLOPE) * t - Math.sin(SLOPE) * .6, -2 - Math.sin(SLOPE) * t - Math.cos(SLOPE) * .6).project(camera).y;
   };
+  /* 臉的上緣在畫面的哪裡（最短的棉被怪：眼睛在坡面 1.4 的高度，眉毛、冒出來的 z 再往上算 0.8） */
+  const faceTopY = () => v3.set(0, PUSH_TOP + Math.cos(SLOPE) * 2.2, -2 - Math.sin(SLOPE) * 2.2).project(camera).y;
+  fit();
+  /* 檯面區不夠高（矮螢幕）：床貼齊左右的話，最短的棉被怪頭頂也會被切掉。
+     先把整個場景縮小一點（最多 6%）讓牠整隻進來；還是不夠就不再縮了，讓頭頂被外框切掉一截，
+     但臉一定要留在畫面裡（真的連臉都放不下才繼續縮）。 */
+  for (let k = 0; k < 40 && lim > .95 * .94 && tipY(3.0) > .985; k++) { lim *= .99; fit(); }
+  for (let k = 0; k < 60 && faceTopY() > .93; k++) { lim *= .99; fit(); }
   let lo = 3.0, hi = 5.6;
   for (let i = 0; i < 20; i++) { const L = (lo + hi) / 2; if (tipY(L) < .9) lo = L; else hi = L; }
   /* 還有剩的高度就上下平分：整個場景往下挪一點 */
@@ -1532,7 +1705,7 @@ function explode(p) {
   const star = new THREE.Mesh(FXGEO.star, basic(YEL, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   star.position.set(p.x, (p.z < pusherBody.position.z + 2.5 ? PUSH_TOP : 0) + .008, p.z); scene.add(star);
   fx.push({ kind: 'star', m: star, t: 0, life: .21 });
-  setExpr('frown', 1.2); toast('誰把炸彈放在床上。'); FEEL.boom();   /* [feel] */
+  setExpr('frown', 1.2); toast('誰把炸彈放在床上。', { p: 1 }); FEEL.boom();   /* [feel] */
 }
 function puffs(x, y, z, n) {
   if (!FXGEO.puff) { FXGEO.puff = new THREE.SphereGeometry(1, 14, 10); FXGEO.puffM = basic(PATCH); }
@@ -1690,8 +1863,8 @@ function updateSleeper(dt, sdt) {
     b.velocity.x = 0; b.velocity.z = 0;
     if (b.position.y <= s.hy + .04 || s.dropT > 1.5) {
       s.state = 'sleep'; s.landT = realT; s.bestZ = b.position.z; s.zAt = simT + .8; jelly(); setExpr('poke', .6); FEEL.thump(s.def.boss ? 12 : 6);
-      puffs(b.position.x, .05, b.position.z + s.hz, 3); $('banner').hidden = true;
-      say((s.def.boss ? '大魔王掉下來了：' : '又掉一個下來：') + s.def.n + '。' + s.def.bio, 4600);
+      puffs(b.position.x, .05, b.position.z + s.hz, 3);
+      notify({ k: 'say', p: 2, t: (s.def.boss ? '大魔王掉下來了：' : '又掉一個下來：') + s.def.n, s: s.def.bio, ms: 4200 }); whoKey = '';
     }
   } else if (s.state === 'sleep') {
     const z = b.position.z;
@@ -1707,7 +1880,7 @@ function updateSleeper(dt, sdt) {
     /* 棉被怪的旁白：只在頭兩個人的時候講，之後就不囉嗦了 */
     if (S.wins < 2 && s.said < PROGRESS.length && z > PROGRESS[s.said][0]) { say(PROGRESS[s.said][1], 3800); s.said++; }
     /* 夢話（每個人講的不一樣） */
-    if (realT > talkAt && !toastOn && z < 3.4) { talkAt = realT + rand(14, 22); talkUntil = realT + 2.2; talkFixed = false; $('talk').textContent = pick(s.def.talk.concat(TALK)); $('talk').hidden = false; }
+    if (realT > talkAt && !msgBusy() && z < 3.4) { talkAt = realT + rand(14, 22); talkUntil = realT + 2.2; talkFixed = false; $('talk').textContent = pick(s.def.talk.concat(TALK)); $('talk').hidden = false; }
     shedCoins();
     /* 硬幣對他做的事：癢癢幣讓他自己扭、踢被子和鬧鐘把他往前帶、媽媽幣把他嚇回去；卡太久我用腳頂一下 */
     /* （他黏在檯面上，給速度馬上被摩擦吃掉，所以直接一點一點挪位置，前面的硬幣會被他擠開） */
@@ -1816,7 +1989,7 @@ function stripBoss() {
   sleeperHead(v3); v3.y += .75; floatSprite('bang', v3.clone(), .62, 0);
   pop('棉被 +10', true, b.position.x); jelly(); setExpr('poke', .9); FEEL.boom();
   s.recoil = simT + 1.1;                              // 被掀被子嚇一跳，往回縮一段
-  say('棉被我收回來了。' + s.def.n + '縮回去繼續睡，佩服。再推。', 4200);
+  say('棉被我收回來了。' + s.def.n + '縮回去繼續睡，佩服。再推。', 4200, { p: 3 });
 }
 function tipSleeper() {
   const s = SL, b = s.body;
@@ -1837,8 +2010,7 @@ function tipSleeper() {
   sleeperHead(talkPos); talkPos.y += 1.5; talkPos.z -= .5; talkFixed = true;     // 醒來那句話留在原地，人自己掉下去
   $('talk').textContent = '蛤？等一下等一下等——'; $('talk').hidden = false; talkUntil = realT + 1.6;
 }
-/* 人掉下去了：算人數、發獎勵、掛一條布條。不擋畫面、不重擺檯面，你可以一直投。 */
-let bannerT;
+/* 人掉下去了：算人數、發獎勵，在話框帶講一聲（最要緊的那一級）。不擋畫面、不重擺檯面，你可以一直投。 */
 function sleeperPushed() {
   const s = SL, def = s.def, lab = roundLab || S.lab, gifts = [];
   pushed++;
@@ -1846,19 +2018,17 @@ function sleeperPushed() {
     const v = Math.round(def.coins * s.rk);
     S.wins++; S.sdex[def.id] = (S.sdex[def.id] || 0) + 1; S.coins += v; S.total += v; TALLY.sleeper += v; gifts.push('+' + v + ' 枚'); bump('sleeper', 1);
   } else labK++;
-  if (def.buff === 'nap') { E.mult += 10; gifts.push('接下來 10 枚兩倍'); }
-  if (def.buff === 'coffee') { E.haste = Math.max(E.haste, simT) + 10; gifts.push('推板加速 10 秒'); }
+  if (def.buff === 'nap') { E.mult += 10; gifts.push('10 枚兩倍'); }
+  if (def.buff === 'coffee') { E.haste = Math.max(E.haste, simT) + 10; gifts.push('加速 10 秒'); }
   if (def.shower) { shower += def.shower; gifts.push('灑 ' + def.shower + ' 枚'); }
-  if (def.rare) { const r = rollTier(['rare', 'epic']); if (r) { if (TYPES[S.next].tier === 'base') { S.next = r; showNext(true); } else nextQ.push(r); gifts.push('送一枚稀有硬幣'); } }
-  if (def.prize || def.prizeId) { spawnPrizeTop(def.prizeId, true); gifts.push(def.prizeId ? '貓留在床上' : '縫一個獎品'); }
-  const el = $('banner');
-  el.innerHTML = '<b>' + (lab ? '' : '第 <em>' + S.wins + '</em> 個．') + def.n + (def.boss ? '（大魔王）' : '') + '下床了</b><span>' + def.bye + '</span><span>' +
-    gifts.join('．') + (lab ? (gifts.length ? '．' : '') + '無限模式不算人數' : '') + '</span>';
-  el.hidden = true; void el.offsetWidth; el.hidden = false; $('bubble').hidden = true;
-  clearTimeout(bannerT); bannerT = setTimeout(() => { el.hidden = true; }, 3600);
+  if (def.rare) { const r = rollTier(['rare', 'epic']); if (r) { giftCoin(r); gifts.push('送稀有幣'); } }
+  if (def.prize || def.prizeId) { spawnPrizeTop(def.prizeId, true); gifts.push(def.prizeId ? '貓留在床上' : '送獎品'); }
+  notify({ k: 'big', p: 5, t: (lab ? '' : '第 ' + S.wins + ' 個．') + def.n + (def.boss ? '（大魔王）' : '') + '下床了',
+    s: gifts.join('．') + (lab ? (gifts.length ? '．' : '') + '無限模式不算人數' : ''), ms: 3400 });
+  say(def.bye, 3200);
   const mile = !lab && MILES.find(m => m[0] === S.wins);
-  if (mile) toast('推下 ' + S.wins + ' 個人的里程碑：' + mile[1] + '。');
-  hudKey = ''; updateHud(); save();
+  if (mile) notify({ k: 'good', p: 3, t: '推下 ' + S.wins + ' 個人的里程碑', s: mile[1] + '。' });
+  hudKey = ''; whoKey = ''; updateHud(); save();
   if (!$('sheet').hidden) renderSheet();
 }
 function newRound(quiet) {
@@ -1873,10 +2043,9 @@ const E = { freeze: 0, stretch: 0, haste: 0, wake: 0, funnel: 0, kick: 0, kickX:
   tickle: 0, nudge: 0, frenzy: 0, mult: 0, lamps: 0, amp: PUSH_AMP };
 function resetEffects() { for (const k in E) E[k] = 0; E.amp = PUSH_AMP; comboN = 0; }
 let rigSpins = 0, magnetOn = null, lastTier = '', comboN = 0, comboUntil = 0;
-const nextQ = [];                             // 排隊中的「下一枚」（獎勵送的稀有硬幣）
 const frenzyOn = () => simT < E.frenzy;
 
-/* ---- 下一枚是什麼 ----
+/* ---- 接下來的硬幣是什麼（一次擲一枚，擲好就排進 S.q 的最後面） ----
    1. 有新解鎖、還沒進圖鑑的硬幣：每 6 枚保證來一種（照表的順序），所以每種都一定看得到。
    2. 不然先擲「是不是特殊硬幣」（升級「手氣變好」會加機率；連 9 枚都普通的話第 10 枚保底）。
    3. 是特殊的話再擲稀有度：常見 60／少見 28／稀有 10／超稀有 2（手氣每級讓後兩個 +15%）；連 40 枚沒出稀有就保底。
@@ -1893,7 +2062,7 @@ function rollTier(tiers, W) {
 /* 元素幣另外算：更新後第 8 枚先送一枚（只送一次）；之後特殊硬幣裡有 3% 是元素幣，最多隔 60 枚保底一枚
    （五種還沒看完之前是 22 枚）；元素幣發動後有四成的機會，3 到 6 枚內再來一枚能跟它連鎖的。優先給還沒看過的。 */
 function rollElem(want) {
-  const nu = ELEM_IDS.filter(id => !S.dex[id]);
+  const nu = ELEM_IDS.filter(id => !S.dex[id] && !S.q.includes(id));     // 已經排在佇列裡的不算「還沒看過」，免得同一種連來兩枚
   S.edry = 0;
   return want || pick(nu.length ? nu : ELEM_IDS);
 }
@@ -1905,7 +2074,7 @@ function rollNext() {
     if (S.edry >= (S.eg < 0 && ELEM_IDS.some(id => !S.dex[id]) ? 22 : ELEM_PITY)) return rollElem();
   }
   if (!S.lab && S.drops - S.newAt >= 6) {
-    const nu = DROPPABLE.find(id => id !== 'normal' && TYPES[id].tier !== 'elem' && isOpen(id) && !S.dex[id]);
+    const nu = DROPPABLE.find(id => id !== 'normal' && TYPES[id].tier !== 'elem' && isOpen(id) && !S.dex[id] && !S.q.includes(id));
     if (nu) { S.newAt = S.drops; S.dry = 0; return nu; }
   }
   S.dry++; S.rdry++;
@@ -1918,51 +2087,94 @@ function rollNext() {
   if (!id) id = rollTier(['common', 'uncommon', 'rare', 'epic'], { common: 60, uncommon: 28, rare: 10 * k, epic: 2 * k });
   return id || 'normal';
 }
-function pickNext() {
-  S.next = nextQ.shift() || rollNext();
-  lastTier = TYPES[S.next].tier;
+/* ---- 接下來三枚 ----
+   S.q 永遠排著 QN（3）枚已經擲好的硬幣，畫面右上角照順序顯示；投的時候拿走 q[0]、後面遞補、最後面再擲一枚新的。
+   所以「看到的」和「投出去的」一定是同一枚。會改到佇列的只有這幾個函式：
+     fillQueue()    補滿（開局、讀檔、歸零之後）
+     advanceQueue() 投出一枚之後往前遞補
+     giftCoin(id)   獎勵送的硬幣：換掉佇列裡最前面那枚賴床幣（當場看得到它變）；三枚都不是賴床幣就先記在 S.gq，下一個空位給它
+     forceNext(id)  教學和測試：指定下一枚
+   擲硬幣的規則（保底、新硬幣、元素幣、連鎖的後續）都在 rollNext()，只是比以前早兩枚擲。 */
+const isLoud = t => t === 'rare' || t === 'epic' || t === 'curse' || t === 'elem';
+const TIER_BADGE = { rare: '稀', epic: '超', curse: '咒' };
+function rollOne() {
+  const id = (S.gq.length ? S.gq.shift() : null) || rollNext();
+  lastTier = TYPES[id].tier;
   if (lastTier === 'rare' || lastTier === 'epic') S.rdry = 0;
-  showNext(true);
+  return id;
 }
-/* 右上角的「下一枚」：圖示＋名字；稀有和詛咒會換底色、彈一下；每種第一次抽到時，棉被怪講一句它是幹嘛的 */
-function showNext(reveal) {
-  const T = TYPES[S.next], tier = T.tier, chip = $('nextChip'), loud = tier === 'rare' || tier === 'epic' || tier === 'curse' || tier === 'elem';
-  $('nextIcon').innerHTML = coinIcon(S.next); $('nextName').textContent = T.n;
-  chip.className = 'next-chip t-' + tier; chip.style.setProperty('--el', T.el ? ELEM[T.el].soft : '');
-  $('nextLabel').innerHTML = '下一枚' + (loud ? '<b>' + TIER_NAME[tier] + (T.el ? '．' + ELEM[T.el].ch : '') + '</b>' : '');
-  if (!reveal || S.next === 'normal') return;
-  if (loud) { void chip.offsetWidth; chip.classList.add('reveal'); setExpr(tier === 'curse' ? 'frown' : 'joy', 1); jelly(); if (tier === 'curse') FEEL.thump(3); else FEEL.cheer(tier === 'epic' || tier === 'elem' ? 5 : 3); }
-  if (!S.seen[S.next] && !TUTOR.on) { S.seen[S.next] = 1; say('新硬幣「' + T.n + '」：' + T.d, 6000); }
+function fillQueue() {
+  let nu = null;
+  while (S.q.length < QN) { nu = rollOne(); S.q.push(nu); }
+  S.next = S.q[0];
+  return nu;
+}
+function advanceQueue() {
+  S.q.shift();
+  const nu = fillQueue(), tier = TYPES[nu].tier, loud = isLoud(tier);
+  showQueue(true, loud ? QN - 1 : -1);
+  /* 稀有、詛咒、元素：一排進來就有反應（不用等它變成下一枚） */
+  if (loud) { setExpr(tier === 'curse' ? 'frown' : 'joy', 1); jelly(); if (tier === 'curse') FEEL.thump(3); else FEEL.cheer(tier === 'epic' || tier === 'elem' ? 5 : 3); }
+  explainFront();
+}
+function giftCoin(id) {
+  const i = S.q.findIndex(t => TYPES[t].tier === 'base');
+  if (i < 0) { S.gq.push(id); return; }
+  S.q[i] = id; S.next = S.q[0]; lastTier = TYPES[id].tier;
+  showQueue(false, i); FEEL.cheer(4); explainFront();
+}
+function forceNext(id) { S.q[0] = id; fillQueue(); showQueue(false, 0); explainFront(); }
+/* 每種硬幣第一次輪到「下一枚」時，講一句它是幹嘛的 */
+function explainFront() {
+  const id = S.q[0], T = TYPES[id];
+  if (id === 'normal' || S.seen[id] || TUTOR.on) return;
+  S.seen[id] = 1;
+  notify({ k: 'info', p: 3, icon: coinIcon(id), html: '<u>新硬幣．' + T.n + '</u>　' + esc(T.d), ms: 6000 });
+}
+/* 右上角的佇列。shift＝剛投出一枚，播遞補的動畫；hi＝第幾枚要彈一下（剛排進來的稀有幣、被換掉的那一枚） */
+function showQueue(shift, hi) {
+  const el = $('queue'), T0 = TYPES[S.q[0]];
+  const attr = (T, i, base) => 'class="' + base + ' t-' + T.tier + (isLoud(T.tier) ? ' loud' : '') + (i === hi ? ' reveal' : '') + '"' + (T.el ? ' style="--el:' + ELEM[T.el].soft + '"' : '');
+  let more = '';
+  for (let i = 1; i < S.q.length; i++) {
+    const T = TYPES[S.q[i]];
+    more += '<span ' + attr(T, i, 'q2') + ' data-coin="' + S.q[i] + '" title="' + T.n + '">' + coinIcon(S.q[i]) + (isLoud(T.tier) ? '<i>' + (T.el ? ELEM[T.el].ch : TIER_BADGE[T.tier]) + '</i>' : '') + '</span>';
+  }
+  el.innerHTML = '<div class="q-col"><span class="q-label">下一枚' + (isLoud(T0.tier) ? '<b>' + TIER_NAME[T0.tier] + (T0.el ? '．' + ELEM[T0.el].ch : '') + '</b>' : '') + '</span>' +
+    '<span ' + attr(T0, 0, 'q1') + ' data-coin="' + S.q[0] + '">' + coinIcon(S.q[0]) + '<b id="nextName">' + T0.n + '</b></span></div>' +
+    '<div class="q-col"><span class="q-label">再來</span><div class="q-more">' + more + '</div></div>';
+  el.classList.remove('shift'); if (shift) { void el.offsetWidth; el.classList.add('shift'); }
 }
 /* 圖鑑：第一次投出（或變出）某種硬幣就登記，賞 5 枚 */
 function discover(type) {
   const first = !S.dex[type]; S.dex[type] = (S.dex[type] || 0) + 1;
   if (!first || type === 'normal') return;
   if (!S.lab) { S.coins += 5; S.total += 5; TALLY.dex += 5; }
-  toast('圖鑑新增：' + TYPES[type].n + (S.lab ? '。' : '。賞你 5 枚。'));
+  notify({ k: 'good', p: 3, icon: coinIcon(type), t: '圖鑑新增：' + TYPES[type].n, s: S.lab ? '收進收藏冊了。' : '賞你 5 枚。', ms: 2400 });
 }
-let lastDrop = 0, brokeAt = -9;
+let lastDrop = 0, brokeAt = -9, lastType = '';
 function drop(x, force) {
   const now = performance.now();
   if (!force && now - lastDrop < 110) return false;   /* [feel] 連發間隔 */
   if (roundState !== 'play') return false;
   if (!S.lab) {
     if (S.coins < 1) {
-      if (realT - brokeAt < 3) { setExpr('roll', 1.4); toast('就說沒了。點我也沒用。'); } else toast('沒幣了。去睡，不要煩我。');
+      if (realT - brokeAt < 3) { setExpr('roll', 1.4); toast('就說沒了。點我也沒用。', { k: 'warn', p: 3, key: 'nocoin', ms: 2000 }); } else toast('沒幣了。去睡，不要煩我。', { k: 'warn', p: 3, key: 'nocoin', ms: 2000 });
       brokeAt = realT; return false;
     }
     S.coins -= 1; S.drops++;
   } else roundLab = true;
   lastDrop = now; lastDropT = realT; droolSaid = false; roundDrops++;
   if (SL && SL.state === 'sleep') SL.stuck++;
-  const type = S.next, T = TYPES[type], lim = BED_W / 2 - T.r - .08;
+  const type = S.q[0], T = TYPES[type], lim = BED_W / 2 - T.r - .08; lastType = type;
   const dz = rand(-1.35, -1.0), o = spawnCoin(type, clamp(x, -lim, lim), 3.2, dz); FEEL.drop(clamp(x, -lim, lim), dz);   /* [feel] */
   if (o) o.dropped = true;
   if (o && T.mat === 'bouncy') o.body.velocity.y = -5;
   if (o && T.el) { ESFX.cue(T.el); bump('elem', 1); if (T.el === 'thunder') wash('#3B2F63', .5, .5, .7, .5); }      // 元素幣：一落下就開始預告
   discover(type); bump('drop', 1); if (type !== 'normal') bump('special', 1);
-  if (hintShown) { $('bubble').hidden = true; hintShown = false; }
-  pickNext(); updateHud();
+  if (hintShown) { msgDrop('hint'); hintShown = false; }
+  advanceQueue(); updateHud();
+  save();                                       // 每投一枚就存：重新整理回來，佇列還是同樣那三枚
   return true;
 }
 let hintShown = false, paidN = 0;
@@ -1990,7 +2202,7 @@ function collectPrize(o) {
   const d = o.def, v = d.reward * valueMult();
   if (!S.lab) { S.coins += v; S.total += v; TALLY.prize += v; }
   S.col[d.id] = (S.col[d.id] || 0) + 1; FEEL.pay(v);   /* [feel] */                 // 無限模式也照樣收進收藏冊
-  pop(d.n + ' +' + Math.floor(v), true, o.body.position.x); toast(d.n + '：' + d.d);
+  pop(d.n + ' +' + Math.floor(v), true, o.body.position.x); notify({ k: 'info', p: 2, t: d.n + ' +' + Math.floor(v), s: d.d });
   if (d.id === 'mini') queueSpin();
   if (d.pet) { FEEL.cheer(5); if (d.pet === 'cat') ESFX.meow(); else ESFX.woof(); setExpr('joy', 1.2); jelly(); }
   bump('prize', 1); addFrenzy(5);
@@ -2000,7 +2212,9 @@ function pop(text, big, x) {
   const p = document.createElement('div'); p.className = 'pop' + (big ? ' big' : ''); p.textContent = text;
   let left = 50;
   if (camera) { v3.set(clamp(x || 0, -2.6, 2.6), 0, FRONT).project(camera); left = clamp((v3.x + 1) * 50, 12, 88); }
-  p.style.left = left + '%'; $('stage').appendChild(p); setTimeout(() => p.remove(), 920);
+  p.style.left = left + '%';
+  if (Math.abs(left - 50) / 100 * $('stage').clientWidth < 78) p.style.bottom = '15px';     // 正中間騎著幸運洞的籤，數字往上讓一格
+  $('stage').appendChild(p); setTimeout(() => p.remove(), 920);
 }
 
 /* ---- 連掉：1.3 秒內接連掉下去就累計，到 3／5／8／12／16／20／30 枚各加一次獎金 ---- */
@@ -2028,7 +2242,7 @@ function addFrenzy(n) {
 function startFrenzy() {
   S.fz = 0; E.frenzy = simT + FZ_SEC; shower += 8; if (!S.lab) S.fzN++;
   bump('frenzy', 1); setExpr('joy', 2); jelly(); FEEL.cheer(6); shakeScreen(5);
-  say('賴床狂熱。' + FZ_SEC + ' 秒內掉下去的全部兩倍，快投。', 3600);
+  notify({ k: 'big', p: 4, bg: PINK, t: '賴床狂熱！', s: FZ_SEC + ' 秒內掉下去的全部兩倍，快投。', ms: 3000 });
 }
 /* ---- 任務 ---- */
 function fillMissions() {
@@ -2042,7 +2256,7 @@ function bump(k, n) {
   for (const m of S.ms) {
     const M = MISSIONS[m.i]; if (M.k !== k || m.p >= M.n) continue;
     m.p = Math.min(M.n, M.max ? Math.max(m.p, n) : m.p + n);
-    if (m.p >= M.n) toast('任務完成：' + M.t + '。去「任務」領。');
+    if (m.p >= M.n) notify({ k: 'good', p: 3, t: '任務完成', s: M.t + '。去「任務」領。' });
   }
 }
 
@@ -2144,9 +2358,9 @@ const ELEM = {
 const ELEM_IDS = Object.keys(ELEM);
 /* 元素連鎖：a、b 兩種元素誰先誰後都可以 */
 const COMBOS = {
-  leak:     { n: '漏電',   a: 'water', b: 'thunder', d: '漏水碰到打雷。濕掉的硬幣全部被電到彈起來。' },
-  firenado: { n: '火龍捲', a: 'fire',  b: 'wind',    d: '電毯碰到電扇。龍捲風燒起來了，捲過的硬幣全部點著。' },
-  mudslide: { n: '土石流', a: 'earth', b: 'water',   d: '漏水碰到地震。整片泥巴往床邊滑，上面的東西一起帶走。' }
+  leak:     { n: '漏電',   a: 'water', b: 'thunder', d: '漏水碰到打雷。濕掉的硬幣全部被電到彈起來。', s: '漏水＋打雷：濕掉的硬幣全部被電到彈起來' },
+  firenado: { n: '火龍捲', a: 'fire',  b: 'wind',    d: '電毯碰到電扇。龍捲風燒起來了，捲過的硬幣全部點著。', s: '電毯＋電扇：龍捲風燒起來，捲過的全部點著' },
+  mudslide: { n: '土石流', a: 'earth', b: 'water',   d: '漏水碰到地震。整片泥巴往床邊滑，上面的東西一起帶走。', s: '漏水＋地震：整片泥巴往床邊滑，全部帶走' }
 };
 const COMBO_IDS = Object.keys(COMBOS);
 const PARTNER = { water: ['thunder', 'earth'], fire: ['wind'], earth: ['water'], wind: ['fire'], thunder: ['water'] };
@@ -2459,7 +2673,7 @@ function buildElemFx() {
   for (let i = 0; i < 64; i++) EL.chO.push(null);
   FX.ready = true;
 }
-/* ---------------- 畫面上的（DOM）：染色、閃光、橫幅 ---------------- */
+/* ---------------- 畫面上的（DOM）：染色、閃光。字不在這裡，一律走 notify() 到話框帶 ---------------- */
 const WASH = { t0: -9, peak: 0, att: .1, hold: 0, dec: .5, shown: -1 }, FLASH = { t0: -9, peak: 0, att: .03, hold: .04, dec: .2, shown: -1 };
 function wash(hex, peak, att, hold, dec) {
   const el = $('wash'); el.style.background = 'radial-gradient(ellipse at 50% 60%,' + hex + '22 0%,' + hex + '88 62%,' + hex + 'ee 100%)';
@@ -2471,10 +2685,6 @@ function overlayStep(o, id) {
   if (t >= 0 && t < o.att + o.hold + o.dec) v = t < o.att ? t / o.att : t < o.att + o.hold ? 1 : 1 - (t - o.att - o.hold) / o.dec;
   v = Math.round(v * o.peak * 40) / 40;
   if (v !== o.shown) { o.shown = v; $(id).style.opacity = v; }
-}
-function elBanner(html, cls, sec, bg) {
-  const el = $('ebanner'); el.className = 'ebanner ' + (cls || ''); el.style.setProperty('--el', bg || YEL); el.innerHTML = html;
-  el.hidden = true; void el.offsetWidth; el.hidden = false; EL.bannerUntil = realT + sec;
 }
 /* ---------------- 聲音：全部用 WebAudio 合成（走原本的 audio()，靜音時不出聲） ---------------- */
 let noiseBuf = null;
@@ -2524,17 +2734,17 @@ function elemBegin(o, el, combo) {
   const T = TYPES[o.type];
   EL.fxPay = simT + 6;
   if (combo) comboFound(combo);
-  else elBanner(coinIcon(o.type) + '<span><b>' + T.n + '</b><small>' + ELEM[el].sub + '</small></span>', '', 1.9, ELEM[el].soft);
+  else notify({ k: 'big', p: 4, icon: coinIcon(o.type), t: T.n, s: ELEM[el].sub, bg: ELEM[el].soft, ms: 2400 });
   if (EL.skipFollow) EL.skipFollow = false;
-  else if (!EL.follow && !TUTOR.on && Math.random() < .4) { EL.follow = 3 + Math.floor(Math.random() * 4); EL.followEl = pick(PARTNER[el]); }
+  else if (!EL.follow && !TUTOR.on && Math.random() < .4) { EL.follow = 3 + Math.floor(Math.random() * 4) - (QN - 1); EL.followEl = pick(PARTNER[el]); }   // 佇列已經先擲好兩枚，所以少數兩枚：後續還是在 3 到 6 枚之後投出來
   setExpr(el === 'thunder' || el === 'earth' ? 'poke' : 'roll', 1.4); jelly();
 }
 function comboFound(id) {
   const C = COMBOS[id], first = !S.cdex[id];
   S.cdex[id] = (S.cdex[id] || 0) + 1;
-  elBanner('<span class="pair">' + coinIcon(C.a) + '＋' + coinIcon(C.b) + (first ? '<i>新連鎖</i>' : '<i>元素連鎖</i>') + '</span><b>' + C.n + '！</b><span>' + C.d + '</span>', 'cb', 3.2);
+  notify({ k: 'big', p: 4, icon: coinIcon(C.a) + coinIcon(C.b), t: C.n + '！', tag: first ? '新連鎖．收進圖鑑' : '元素連鎖', s: C.s, ms: 3400 });
   ESFX.combo(); flash(YEL, .5, .35); CAM.punch = Math.max(CAM.punch, 1.4); EL.fxPay = simT + 8;
-  if (first) { toast('圖鑑新增元素連鎖：' + C.n + '。'); save(); if (!$('sheet').hidden && sheetKind === 'col') renderSheet(); }
+  if (first) { save(); if (!$('sheet').hidden && sheetKind === 'col') renderSheet(); }
 }
 
 /* ---------------- 水：漏水幣 ----------------
@@ -2559,7 +2769,7 @@ function elWater(o) {
   for (let i = 0; i < 9; i++) { const k = pe(C_DROP, p.x + rand(-.25, .25), y, p.z + rand(-.2, .2), rand(-.5, .5), rand(8, 12), rand(-.3, .5), rand(.9, 1.2), rand(.8, 1.2), .5, LC.white, 1, 17, .2, P_ORI, i * .02); PA.str[k] = 1.5; }
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pe(C_PUFF, p.x + Math.cos(a) * .3, y, p.z + Math.sin(a) * .3, Math.cos(a) * 3, rand(.8, 1.6), Math.sin(a) * 3, .8, .7, 1.2, LC.foam, .95, 1.5, 2); }
   wash('#7DBBE3', .42, .08, .5, 1.2); flash('#EAF6FF', .3, .16); ESFX.water();
-  say('漏水了。不是我，是樓上。', 2800);
+  say('漏水了。不是我，是樓上。', 2800, { p: 1 });
 }
 /* ---------------- 火：電毯幣 ----------------
    落點附近的硬幣被點著。著火的硬幣每隔零點幾秒自己往前跳一下（像爆米花），而且會把火傳給前面的鄰居（最多四代、同時最多 30 枚）。
@@ -2586,7 +2796,7 @@ function elFire(o) {
   for (let i = 0; i < 8; i++) pe(C_FLAME, p.x + rand(-.3, .3), y + .2, p.z + rand(-.2, .2), rand(-.4, .4), rand(3, 6.5), 0, rand(.6, .9), rand(1.6, 2.3), .5, LC.white, 1, -2, .8, 0, i * .03);
   for (let i = 0; i < 6; i++) pe(C_SMOKE, p.x + rand(-.5, .5), y + .4, p.z + rand(-.5, .5), rand(-.3, .3), rand(1.2, 2), -.2, 1.6, .5, 1.2, LC.white, .75, -.3, .5, 0, .2 + i * .08);
   wash('#F0703F', .4, .06, .4, 1.3); flash('#FFE9B8', .32, .16); ESFX.fire();
-  say('電毯開太強了。硬幣都燙到跳起來。', 2800);
+  say('電毯開太強了。硬幣都燙到跳起來。', 2800, { p: 1 });
 }
 /* ---------------- 地：地震幣 ----------------
    整張床左右搖 2.8 秒：直接把重力往旁邊晃、再往前傾一點，疊高的硬幣山會垮、整床慢慢往前滑。人也被震得往前挪一點（還是沒醒）。 */
@@ -2602,7 +2812,7 @@ function elEarth(o) {
   for (let i = 0; i < 14; i++) pe(C_PUFF, -2.8 + i * .43, .25, 1.15 + rand(-.3, .3), rand(-.4, .4), rand(.8, 1.8), rand(-.3, .5), rand(.8, 1.3), .5, 1.1, LC.dust, .9, .5, 1.5, 0, rand(0, .15));
   wash('#B98A62', .4, .06, 1.6, 1.4); flash('#F3E3C6', .3, .16); ESFX.earth(); shakeScreen(16);
   if (SL && SL.state === 'sleep') slTalk('呼……嚕……（沒醒）', 2.6);
-  say('地震。規模不小。他居然還在睡。', 3000);
+  say('地震。規模不小。他居然還在睡。', 3000, { p: 1 });
 }
 /* ---------------- 風：電扇幣 ----------------
    落點捲起一道龍捲風，4 秒多從後面一路走到床緣（左右擺）。捲到的硬幣被吸進去繞圈、往上帶、跟著往前走，到床緣整把甩出去。
@@ -2619,7 +2829,7 @@ function elWind(o) {
   elemImpact('wind', p, 1);
   for (let i = 0; i < 18; i++) { const a = rand(0, TAU), s = rand(1.5, 4), k = pe(i % 3 ? C_LEAF : C_FEATHER, p.x, p.y + .3, p.z, Math.cos(a) * s, rand(2, 5), Math.sin(a) * s, rand(1, 1.6), rand(.3, .46), .26, LC.white, 1, 5, 1.2, 0); PA.vrot[k] = rand(-7, 7); }
   wash('#9FD9BC', .4, .08, .5, 1.2); flash('#F2FFF8', .28, .16);
-  say('誰把電風扇開到最強。我的被子。', 2800);
+  say('誰把電風扇開到最強。我的被子。', 2800, { p: 1 });
 }
 /* ---------------- 雷：打雷幣 ----------------
    閃電劈在落點，然後沿著硬幣一枚跳一枚（分兩岔、各最多 9 跳，優先往床緣的方向），被電到的往上彈、往前飛。人離得近會抖一下往前。 */
@@ -2678,7 +2888,7 @@ function elThunder(o) {
   elemBegin(o, 'thunder', leak ? 'leak' : null);
   strike(o, p.x, p.y, p.z, leak);
   if (leak) { flash('#FFF3A8', .95, .5); EL.pud.zapFx = realT; }
-  say(leak ? '漏水又打雷。這張床現在會電人。' : '打雷了。我沒有怕，我只是剛好想躲進被子。', 3000);
+  say(leak ? '漏水又打雷。這張床現在會電人。' : '打雷了。我沒有怕，我只是剛好想躲進被子。', 3000, { p: 1 });
 }
 function makeMud() {
   const P = EL.pud; if (!P.on || P.mud) return;
@@ -2876,7 +3086,6 @@ function elemDraw() {
   if (S.broke > 0 && tickC) pe(C_SMOKE, -2.9 + rand(-.3, .3), -.2, FRONT - .1, rand(-.2, .2), rand(.8, 1.4), 0, 1.5, .4, .9, LC.white, .7, 0, .3, 0);
   updateParticles(dt); updateDecals(dt); updateBolts();
   overlayStep(WASH, 'wash'); overlayStep(FLASH, 'flash');
-  if (EL.bannerUntil && realT >= EL.bannerUntil) { EL.bannerUntil = 0; $('ebanner').hidden = true; }
   /* 鏡頭：往前一頓（punch）、地震和斷腳時的歪斜（roll） */
   CAM.punch *= Math.exp(-dt * 6);
   let roll = 0;
@@ -2900,7 +3109,7 @@ function coinTint(o, T, age) {
 }
 
 /* ================= 搖床 =================
-   左下角的「搖床」：整張床猛晃一下，每枚硬幣往床緣跳一小步，掛在邊上的會掉下去，人也滑一點。
+   操作列最左邊的「搖床」：整張床猛晃一下，每枚硬幣往床緣跳一小步，掛在邊上的會掉下去，人也滑一點。
    代價是床架（S.bed，0 到 100）：搖一次扣 22，六秒內連搖再多扣 14；每秒自己回 2。扣到 0 床腳就斷：
    前排硬幣往回滑、狂熱量表歸零、我被吵醒只出不到一半的力、24 秒內不能再搖（或付 15 枚馬上修好）。已經進口袋的硬幣不會少。 */
 const SHAKE = { last: -99, lastReal: -99, brokeReal: -99, backUntil: 0, stage: 0 };
@@ -2931,10 +3140,10 @@ function shakeBed() {
   if (stage >= 1) ESFX.creak();
   if (stage === 2) {
     const k = pe(C_DISC, -2.9, .1, FRONT, rand(.5, 1.5), rand(5, 7), rand(.5, 1.5), 1.2, .22, .22, LC.smoke, 1, 14, 0, P_FLOOR); PA.vrot[k] = 14;
-    if (SHAKE.stage < 2) toast('床架在叫了，螺絲都彈出來了。再搖會垮。');
+    if (SHAKE.stage < 2) toast('床架在叫了，螺絲都彈出來了。再搖會垮。', { k: 'warn', p: 3 });
   }
   SHAKE.stage = stage;
-  if (!S.sseen) { S.sseen = 1; say('搖床：把快掉的硬幣震下去。搖太兇床架會垮，看按鈕上那條。', 5200); }
+  if (!S.sseen) { S.sseen = 1; say('搖床：把快掉的硬幣震下去。搖太兇床架會垮，看按鈕上那條。', 5200, { p: 3 }); }
   updateShakeUI();
   return true;
 }
@@ -2948,34 +3157,35 @@ function breakBed() {
   for (let i = 0; i < 20; i++) { const k = pe(i % 4 ? C_ROCK : C_DISC, -2.7 + rand(-.3, .3), .1, FRONT - .2, rand(-1, 3.5), rand(4, 9), rand(-2, 1.5), rand(.9, 1.5), rand(.2, .42), .2, i % 4 ? LC.dust : LC.smoke, 1, 16, .2, P_FLOOR); PA.vrot[k] = rand(-12, 12); }
   for (let i = 0; i < 10; i++) pe(C_SMOKE, -2.7 + rand(-.6, .6), .2, FRONT - .3 + rand(-.5, .3), rand(-.5, .8), rand(1, 2.4), 0, rand(1, 1.6), .6, 1.3, LC.white, .85, 0, .6, 0, i * .04);
   fxBurst(C_STAR, -2.7, .4, FRONT - .3, 10, 4, 6, .6, .5, .1, LC.yel, 8, 0);
-  elBanner('<b>床腳斷了！</b><span>床歪向後面，前排的硬幣滑回來了。修理要 ' + BED_FIX_SEC + ' 秒' + (S.lab ? '。' : '，或付 ' + BED_FIX_COST + ' 枚馬上修好。') + '</span>', 'cb bad', 3.4);
-  setExpr('frown', 5); jelly(); say('床架被你搖垮了。我醒了，而且很不爽。修好之前我只出一半力。', 5200);
+  /* 一則最要緊的消息講完就好；之後「床斷了」的狀態留在搖床按鈕上（變成修床＋倒數）和結果列的效果籤 */
+  notify({ k: 'big bad', p: 5, t: '床腳斷了！', s: S.lab ? '推力減半。' + BED_FIX_SEC + ' 秒後修好，等一下。' : '推力減半。' + BED_FIX_SEC + ' 秒後修好，或按左下角付 ' + BED_FIX_COST + ' 枚。', ms: 4200 });
+  setExpr('frown', 5); jelly();
   if (SL && SL.state === 'sleep') slTalk('嗯？……算了，繼續睡……', 2.4);
   save();
 }
 function repairBed(paid) {
   S.broke = 0; S.bed = paid ? 100 : 60; ESFX.fix(); jelly(); setExpr('joy', 1);
   for (let i = 0; i < 8; i++) pe(C_TWINK, -2.7 + rand(-.5, .5), .3 + rand(0, .6), FRONT - .3 + rand(-.3, .3), 0, rand(.5, 1.5), 0, .7, .5, .1, LC.yel, 1, 0, 0, 0, i * .05);
-  say(paid ? '修好了，收你 ' + BED_FIX_COST + ' 枚。下次輕一點。' : '床腳我用膠帶黏回去了。下次輕一點。', 3600);
+  say(paid ? '修好了，收你 ' + BED_FIX_COST + ' 枚。下次輕一點。' : '床腳我用膠帶黏回去了。下次輕一點。', 3600, { p: 3 });
   updateShakeUI(); save();
 }
 function payRepair() {
   if (!S.lab && S.coins >= BED_FIX_COST) { S.coins -= BED_FIX_COST; hudKey = ''; updateHud(); repairBed(true); }
-  else toast('修理中，還要 ' + Math.ceil(S.broke / frameR()) + ' 秒。' + (S.lab ? '無限模式不能花錢修。' : '付 ' + BED_FIX_COST + ' 枚可以馬上修好，你不夠。'));
+  else toast('修理中，還要 ' + Math.ceil(S.broke / frameR()) + ' 秒。' + (S.lab ? '無限模式不能花錢修。' : '付 ' + BED_FIX_COST + ' 枚可以馬上修好，你不夠。'), { k: 'warn', p: 3, key: 'fix', ms: 2400 });
 }
 function shakeTick(dt) {
   if (S.broke > 0) { S.broke -= dt * frameR(); if (S.broke <= 0) repairBed(false); }
   else if (S.bed < 100) { S.bed = Math.min(100, S.bed + 2 * frameR() * dt); if (S.bed >= 60) SHAKE.stage = 0; else if (S.bed >= 30 && SHAKE.stage > 1) SHAKE.stage = 1; }
   /* 沒搖過的人：投了十幾枚之後提醒一次 */
-  if (!S.sseen && !S.shint && !TUTOR.on && roundDrops >= 14 && $('bubble').hidden) { S.shint = 1; say('左下角可以「搖床」，把掛在床邊的硬幣震下去。別搖太兇。', 5200); }
+  if (!S.sseen && !S.shint && !TUTOR.on && roundDrops >= 14 && !MSG.cur) { S.shint = 1; say('左下角可以「搖床」，把掛在床邊的硬幣震下去。別搖太兇。', 5200, { p: 3 }); }
 }
 let shakeKey = '';
 function updateShakeUI() {
   const b = $('shake'), broke = S.broke > 0, cls = 'shake' + (broke ? ' broke' : S.bed < 30 ? ' danger' : S.bed < 60 ? ' warn' : '');
-  const txt = broke ? (S.lab ? '修理中' : '付' + BED_FIX_COST + '修好') : '搖床', sub = broke ? '還要 ' + Math.ceil(S.broke / frameR()) + ' 秒' : S.bed < 30 ? '快垮了' : S.bed < 60 ? '床架在叫' : '床架';
+  const txt = broke ? (S.lab ? '修理中' : '修床 ' + BED_FIX_COST + 'z') : '搖床', sub = broke ? '還要 ' + Math.ceil(S.broke / frameR()) + ' 秒' : S.bed < 30 ? '快垮了' : S.bed < 60 ? '床架在叫' : '床架';
   const w = Math.round(broke ? (1 - S.broke / BED_FIX_SEC) * 100 : S.bed), key = cls + txt + sub + w;
   if (key === shakeKey) return; shakeKey = key;
-  b.className = cls; $('shakeTxt').textContent = txt; $('shakeSub').textContent = sub; $('shakeBar').style.width = w + '%';
+  b.className = cls; b.setAttribute('aria-label', broke ? (S.lab ? '床腳修理中' : '付 ' + BED_FIX_COST + ' 枚把床修好') : '搖床'); $('shakeTxt').textContent = txt; $('shakeSub').textContent = sub; $('shakeBar').style.width = w + '%';
 }
 $('shake').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); shakeBed(); });
 $('shake').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); shakeBed(); } });
@@ -3082,7 +3292,7 @@ function petTick(o) {
   if (o.fell || p.y < -.3) return;
   capV(b, 9);
   /* 第一次見到：等玩家真的在玩、對話框空著的時候再介紹 */
-  if (!S.pseen[P.kind] && !TUTOR.on && $('title').hidden && $('bubble').hidden && roundDrops >= 2) { S.pseen[P.kind] = 1; say('新獎品「' + o.def.n + '」。' + PET_HINT[P.kind].split('：')[1], 6000); }
+  if (!S.pseen[P.kind] && !TUTOR.on && $('title').hidden && !MSG.cur && roundDrops >= 2) { S.pseen[P.kind] = 1; say('新獎品「' + o.def.n + '」。' + PET_HINT[P.kind].split('：')[1], 6000, { p: 3 }); }
   const resting = Math.abs(v.y) < .7 && p.y < petGround(p) + .95;
   if (P.kind === 'cat') {
     if (P.air) {
@@ -3122,7 +3332,12 @@ function petDraw(o) {
 
 /* ---- 拉霸 ---- */
 let spinQ = 0, spinning = false, shower = 0, showerT = 0;
-const reels = () => [$('r0'), $('r1'), $('r2')];
+/* 三格轉輪是三個一直留著的元素，拉霸那則訊息出現時才掛進話框帶；訊息被更要緊的插隊，轉輪照轉，結果照算。 */
+const REELS = [0, 1, 2].map(() => { const e = document.createElement('span'); e.className = 'reel'; return e; });
+const reels = () => REELS;
+function slotMsg(text, p, ms) {
+  notify({ k: 'info', key: 'slot', p: p || 2, s: text, ms: ms || 2600, mount: el => { const w = document.createElement('span'); w.className = 'reels'; REELS.forEach(e => w.appendChild(e)); el.insertBefore(w, el.firstChild); } });
+}
 function queueSpin() { spinQ++; if (!spinning) spin(); }
 function spin() {
   spinning = true; spinQ--; if (!S.lab) S.spins++;
@@ -3132,7 +3347,7 @@ function spin() {
   if (r < .12) { const s = Math.floor(Math.random() * N); res = [s, s, s]; }
   else if (r < .5) { const s = Math.floor(Math.random() * N), o = (s + 1 + Math.floor(Math.random() * (N - 1))) % N; res = [s, s, o].sort(() => Math.random() - .5); }
   else { const a = [0, 1, 2, 3, 4].sort(() => Math.random() - .5); res = a.slice(0, 3); }
-  $('slotMsg').textContent = '拉霸中，不要吵。';
+  slotMsg('拉霸中，不要吵。', 2, 2400);
   const els = reels(); els.forEach(e => e.classList.remove('hit'));
   if (DEBUG && window.__pusher.fast) { els.forEach((e, i) => { e.innerHTML = reelSvg(SYM[res[i]]); }); finishSpin(res, els); return; }
   const t0 = performance.now(); let flip = false;
@@ -3151,13 +3366,13 @@ function finishSpin(res, els) {
   if (three) {
     els.forEach(e => e.classList.add('hit')); if (!S.lab) S.jack++;
     setExpr('joy', 1.4); jelly();
-    if (SYM[res[0]] === 'seven') { shower += 20; spawnPrizeTop(); $('slotMsg').textContent = '７７７。灑 20 枚再送一個獎品。'; toast('７７７。灑 20 枚再送一個獎品。今天不用起床了。'); }
-    else { shower += 12; $('slotMsg').textContent = '三個' + SYM_NAME[SYM[res[0]]] + '。灑 12 枚，拿去。'; }
+    if (SYM[res[0]] === 'seven') { shower += 20; spawnPrizeTop(); slotMsg('７７７。灑 20 枚再送一個獎品。今天不用起床了。', 4, 3600); }
+    else { shower += 12; slotMsg('三個' + SYM_NAME[SYM[res[0]]] + '。灑 12 枚，拿去。', 3, 3000); }
   } else if (two) {
     const s = res[0] === res[1] || res[0] === res[2] ? res[0] : res[1];
     els.forEach((e, i) => { if (res[i] === s) e.classList.add('hit'); });
-    shower += 4; $('slotMsg').textContent = '兩個一樣。灑 4 枚，聊勝於無。';
-  } else $('slotMsg').textContent = pick(['槓龜。我表示同情，大概。', '差一點。騙你的，差很多。', '沒中。但你有努力過，吧。']);
+    shower += 4; slotMsg('兩個一樣。灑 4 枚，聊勝於無。', 3);
+  } else slotMsg(pick(['槓龜。我表示同情，大概。', '差一點。騙你的，差很多。', '沒中。但你有努力過，吧。']), 2, 2200);
   spinning = false; if (spinQ > 0) setTimeout(spin, 900);
 }
 function spawnPrizeTop(id, force) {
@@ -3168,7 +3383,7 @@ function spawnPrizeTop(id, force) {
 }
 
 /* ================= HUD 與面板 ================= */
-let regenAcc = 0, hudKey = '';
+let regenAcc = 0, hudKey = '', whoKey = '', buffKey = '';
 function updateHud() {
   const lab = S.lab, key = (lab ? 'L' : fmt(S.coins));
   if (key !== hudKey) { hudKey = key; $('coins').innerHTML = (lab ? '∞' : fmt(S.coins)) + ' <i>z</i><i>Z</i>'; }
@@ -3178,9 +3393,14 @@ function updateHud() {
   if (p.dataset.n !== String(S.lucky)) {
     p.dataset.n = S.lucky; let h = '';
     for (let i = 0; i < 5; i++) h += '<i' + (i < S.lucky ? ' class="on"' : '') + '></i>';
-    p.innerHTML = h + '<span>幸運洞 ' + S.lucky + ' / 5</span>';
+    p.innerHTML = '<b>Z</b>' + h; p.setAttribute('aria-label', '幸運洞 ' + S.lucky + ' / 5');
   }
-  $('slot').classList.toggle('shower', shower > 0);
+  /* 話框帶平常顯示的那一行：現在躺在床上的是誰 */
+  const wk = SL ? SL.def.id + SL.state + sleeperK() : '';
+  if (wk !== whoKey) {
+    whoKey = wk;
+    $('who').innerHTML = !SL ? '' : SL.state === 'wait' || SL.state === 'fall' ? '<b>床空了</b>下一個馬上掉下來。' : '<b>第 ' + sleeperK() + ' 個．' + SL.def.n + (SL.def.boss ? '（大魔王）' : '') + '</b>' + SL.def.bio;
+  }
   $('openUp').classList.toggle('dot', !lab && UPS.some(u => S.up[u.id] < MAXLV && S.coins >= upCost(u)));
   $('openMs').classList.toggle('dot', !lab && S.ms.some(m => m.p >= MISSIONS[m.i].n));
   /* 賴床狂熱的量表、進行中的效果 */
@@ -3189,18 +3409,24 @@ function updateHud() {
   $('fzLabel').textContent = fz ? '狂熱中．全部兩倍' : '賴床狂熱';
   $('fzFill').style.width = (fz ? left / FZ_SEC : Math.min(1, S.fz / FZ_NEED)) * 100 + '%';
   $('fzN').textContent = fz ? Math.ceil(left) + ' 秒' : Math.floor(S.fz) + '/' + FZ_NEED;
-  const sec = t => Math.ceil(t - simT) + ' 秒', bf = [];
-  if (E.mult > 0) bf.push('兩倍 剩 ' + E.mult + ' 枚');
-  if (E.lamps > 0) bf.push('夜燈 +' + Math.min(2, E.lamps));
-  if (simT < E.freeze) bf.push('冷到不想動 ' + sec(E.freeze)); else if (simT < E.stretch) bf.push('伸懶腰');
+  /* 進行中的效果：短短的籤，排在結果列左邊。照要緊的順序排，最多三個；放不下就從後面收起來，寫成「+N」。 */
+  const sec = t => Math.ceil(t - simT) + '秒', bf = [];
+  if (S.broke > 0) bf.push('推力減半');
+  if (E.mult > 0) bf.push('兩倍 剩' + E.mult);
+  if (EL.pud.on) bf.push(EL.pud.mud ? '土石流' : '漏水 ' + sec(EL.pud.until));
+  if (simT < EL.quake) bf.push('地震'); if (EL.tw.on) bf.push(EL.tw.fire ? '火龍捲' : '龍捲風'); if (EL.burnN > 0) bf.push('著火 ' + EL.burnN);
+  if (simT < E.freeze) bf.push('冷到不動 ' + sec(E.freeze)); else if (simT < E.stretch) bf.push('伸懶腰');
   if (simT < E.haste) bf.push('咖啡 ' + sec(E.haste));
   if (simT < E.wake) bf.push('起床氣 ' + sec(E.wake));
-  if (EL.pud.on) bf.push(EL.pud.mud ? '土石流' : '漏水 ' + sec(EL.pud.until));
-  if (simT < EL.quake) bf.push('地震'); if (EL.tw.on) bf.push(EL.tw.fire ? '火龍捲' : '龍捲風'); if (EL.burnN > 0) bf.push('著火 ' + EL.burnN + ' 枚');
-  if (S.broke > 0) bf.push('床腳斷了．推力減半');
+  if (E.lamps > 0) bf.push('夜燈 +' + Math.min(2, E.lamps));
   updateShakeUI();
-  const bh = bf.map(t => '<span>' + t + '</span>').join(''), be = $('buffs');
-  if (be.dataset.h !== bh) { be.dataset.h = bh; be.innerHTML = bh; }
+  const be = $('buffs'), bk = bf.join('|') + '|' + be.clientWidth;      // 右邊的連掉、收錢變寬，這邊能放的就變少：寬度變了也要重排
+  if (bk !== buffKey) {
+    buffKey = bk;
+    const put = n => { be.innerHTML = bf.slice(0, n).map(t => '<span>' + t + '</span>').join('') + (bf.length > n ? '<span class="more">+' + (bf.length - n) + '</span>' : ''); };
+    let n = Math.min(3, bf.length); put(n);
+    while (n > 1 && be.scrollWidth > be.clientWidth + 1) put(--n);
+  }
   if (!$('sheet').hidden && sheetKind === 'ms') updateMsButtons();
   if (!$('sheet').hidden && sheetKind === 'up') updateUpButtons();
 }
@@ -3329,12 +3555,14 @@ function setLab(on, quiet, sure) {
     A.ready.then(ok => {
       loginOpen = !!ok;
       if (!ok || signedIn()) { setLab(true, quiet, true); return; }
-      toast('這個秘密要先用 Google 登入才能開。'); closeSheet(); A.open();
+      toast('這個秘密要先用 Google 登入才能開。', { k: 'warn', p: 4 }); closeSheet(); A.open();
     }, () => setLab(true, quiet, true));
     return;
   }
   S.lab = on; hudKey = '';
-  if (!quiet) toast(on ? '無限模式開了。硬幣無限，尊嚴另計。' : '無限模式關了。歡迎回來當窮人。');
+  /* 關掉無限模式：佇列裡還沒解鎖的硬幣換回賴床幣（無限模式什麼都抽得到，不能帶回來用） */
+  if (!on) { S.q = S.q.map(id => isOpen(id) ? id : 'normal'); S.gq = S.gq.filter(isOpen); S.next = S.q[0]; showQueue(); }
+  if (!quiet) toast(on ? '無限模式開了。硬幣無限，尊嚴另計。' : '無限模式關了。歡迎回來當窮人。', { p: 3 });
   if (on && roundDrops > 0) roundLab = true;
   updateHud(); save();
   const sw = $('labSwitch'); if (sw) sw.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -3352,7 +3580,7 @@ $('sheet').addEventListener('click', e => {
   const mb = e.target.closest('[data-ms]');
   if (mb) {
     const i = +mb.dataset.ms, m = S.ms[i], M = m && MISSIONS[m.i];
-    if (M && !S.lab && m.p >= M.n) { S.coins += M.r; S.total += M.r; S.msN++; S.ms.splice(i, 1); fillMissions(); hudKey = ''; updateHud(); save(); renderSheet(); toast('任務獎勵 +' + M.r + ' 枚。下一個已經排好了。'); }
+    if (M && !S.lab && m.p >= M.n) { S.coins += M.r; S.total += M.r; S.msN++; S.ms.splice(i, 1); fillMissions(); hudKey = ''; updateHud(); save(); renderSheet(); toast('任務獎勵 +' + M.r + ' 枚。下一個已經排好了。', { k: 'good', p: 3 }); }
     return;
   }
   const b = e.target.closest('[data-up]');
@@ -3364,7 +3592,7 @@ $('sheet').addEventListener('click', e => {
   if (e.target.id === 'reset') {
     if (Date.now() - resetArmed < 4000) {
       try { localStorage.removeItem(KEY); } catch (x) {}
-      S = fresh(); fillMissions(); hudKey = ''; spinQ = 0; labK = 0; nextQ.length = 0; newRound(true); showNext(); updateHud(); renderSheet(); toast('全部歸零。我翻個身，當作沒發生過。');
+      S = fresh(); fillMissions(); hudKey = ''; spinQ = 0; labK = 0; lastTier = ''; S.q = [S.next]; fillQueue(); newRound(true); showQueue(); updateHud(); renderSheet(); toast('全部歸零。我翻個身，當作沒發生過。', { p: 3 });
     } else { resetArmed = Date.now(); e.target.textContent = '再按一次確認清除進度'; }
   }
 });
@@ -3399,6 +3627,12 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.tar
 /* [feel] ================= 手感：WebAudio 合成音效（靜音記在自己的 key）、瞄準圈、收錢計數、震一下、按住連發 ================= */
 const MUTE_KEY = 'blanket-pusher-mute';
 let muted = false; try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
+/* 有共用導覽列（/nav.js）時，喇叭在導覽列上，/sound.js 管得到這裡合成的聲音，所以自己那顆靜音鈕跟著 .ownbar 一起收掉、這裡一律不靜音。
+   以前在這一款按過靜音的人：把那個設定交給共用的喇叭（只交一次）。 */
+if (document.documentElement.classList.contains('sn-on')) {
+  if (muted && window.SuisingSound && window.SuisingSound.setMute) { try { window.SuisingSound.setMute(true); localStorage.setItem(MUTE_KEY, '0'); } catch (e) {} }
+  muted = false;
+}
 let AC = null, master = null, lastClink = 0;
 function audio() {
   if (muted) return null;
@@ -3484,14 +3718,16 @@ const TUT_KEY = 'blanket-pusher-tut';
 const tutSeen = () => { try { return localStorage.getItem(TUT_KEY) === '1'; } catch (e) { return false; } };
 const TUTOR = { on: false, i: -1, base: null, at: 0 };
 const TUT_STEPS = [
-  { t: '點檯面任何地方投一枚。點哪裡就掉哪裡，按住不放會連發。', done: b => S.drops > b.drops },
-  { t: '被角會把前排往前推。掉下床的硬幣才是你的，右下角會幫你數。再投幾枚。', done: b => S.total >= b.total + 3 || S.drops >= b.drops + 6 },
-  { t: '下一枚是「大硬幣」：又大又重，推下去值 5 枚。投下去。', set: () => { S.next = 'big'; showNext(); }, done: b => S.drops > b.drops },
-  { t: '下一枚是「炸彈幣」：落地一秒後爆炸，把周圍往前炸。', set: () => { S.next = 'bomb'; showNext(); }, done: b => S.drops > b.drops, wait: 1.6 },
-  { t: '下一枚是「磁鐵幣」：落地後把附近的硬幣往前吸。', set: () => { S.next = 'magnet'; showNext(); }, done: b => S.drops > b.drops, wait: 1.2 },
-  { t: '前緣中間黃色的是幸運洞，從那裡掉下去的集滿 5 枚就拉霸。我先幫你集 4 枚，再推一枚進去。', set: () => { S.lucky = 4; updateHud(); }, done: b => S.spins > b.spins || S.lucky < 4 },
-  { t: '最後：把打呼的小人推下床。推下去有獎勵，檯面不會重來，馬上會再掉一個新的人下來。往他身後投。', set: () => { if (SL && SL.state === 'sleep' && SL.body.position.z < 2.9) { SL.body.position.z = 2.9; SL.bestZ = 2.9; } }, done: b => pushed > b.pushed && SL.state === 'sleep', wait: 1.2 }
+  { t: '點檯面任何地方投一枚。點哪裡就掉哪裡，按住不放會連發。', hi: 'stage', done: b => S.drops > b.drops },
+  { t: '被角會把前排往前推。掉下床的硬幣才是你的，檯面右下方會幫你數。再投幾枚。', hi: 'gain', done: b => S.total >= b.total + 3 || S.drops >= b.drops + 6 },
+  { t: '右上角排著接下來三枚。最左邊那枚「大硬幣」又大又重，推下去值 5 枚。投下去。', hi: 'queue', set: () => forceNext('big'), done: b => S.drops > b.drops },
+  { t: '下一枚是「炸彈幣」：落地一秒後爆炸，把周圍往前炸。', hi: 'queue', set: () => forceNext('bomb'), done: b => S.drops > b.drops, wait: 1.6 },
+  { t: '下一枚是「磁鐵幣」：落地後把附近的硬幣往前吸。', hi: 'queue', set: () => forceNext('magnet'), done: b => S.drops > b.drops, wait: 1.2 },
+  { t: '前緣中間黃色的是幸運洞，掉進去 5 枚就拉霸，外框下緣那排格子在數。先送你 4 枚，再推一枚進去。', hi: 'pips', set: () => { S.lucky = 4; updateHud(); }, done: b => S.spins > b.spins || S.lucky < 4 },
+  { t: '最後：把打呼的人推下床。有獎勵，檯面不會重來，馬上再掉一個新的下來。往他身後投。', set: () => { if (SL && SL.state === 'sleep' && SL.body.position.z < 2.9) { SL.body.position.z = 2.9; SL.bestZ = 2.9; } }, done: b => pushed > b.pushed && SL.state === 'sleep', wait: 1.2 }
 ];
+/* 教學講到畫面上的哪一塊，那一塊就亮一圈 */
+TUTOR.mark = id => { for (const k of ['stage', 'gain', 'queue', 'pips']) $(k).classList.toggle('tut-hi', k === id); };
 TUTOR.start = () => {
   hideTitle(); newRound(true);
   if (!S.lab && S.coins < 40) { S.coins = 40; updateHud(); }        // 教學用的硬幣先補滿
@@ -3502,8 +3738,8 @@ TUTOR.next = () => {
   const st = TUT_STEPS[TUTOR.i]; if (!st) { TUTOR.end(true); return; }
   if (st.set) st.set();
   TUTOR.base = { drops: S.drops, total: S.total, spins: S.spins, wins: S.wins, pushed };
-  $('coachText').innerHTML = '<b>教學 ' + (TUTOR.i + 1) + ' / ' + TUT_STEPS.length + '</b>' + st.t;
-  $('coach').hidden = false; $('bubble').hidden = true;
+  $('coachText').innerHTML = '<b>' + (TUTOR.i + 1) + ' / ' + TUT_STEPS.length + '</b>' + st.t;
+  $('coach').hidden = false; $('band').classList.add('tut'); TUTOR.mark(st.hi);
 };
 TUTOR.poll = () => {
   if (!TUTOR.on) return;
@@ -3512,9 +3748,9 @@ TUTOR.poll = () => {
   if (TUTOR.at && realT >= TUTOR.at) TUTOR.next();
 };
 TUTOR.end = done => {
-  TUTOR.on = false; $('coach').hidden = true;
+  TUTOR.on = false; $('coach').hidden = true; $('band').classList.remove('tut'); TUTOR.mark();
   try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {}
-  if (done) say('教學結束。新的人躺好了，一個接一個，推不完的。左下角還可以搖床，別搖太兇。', 6000); else toast('教學跳過了。反正你看起來也不會聽。');
+  if (done) say('教學結束。新的人躺好了，一個接一個，推不完的。左下角還可以搖床，別搖太兇。', 6000, { p: 3 }); else toast('教學跳過了。反正你看起來也不會聽。');
 };
 $('coachSkip').onclick = () => TUTOR.end(false);
 /* [/tutorial] */
@@ -3522,12 +3758,13 @@ $('coachSkip').onclick = () => TUTOR.end(false);
 /* [start-screen] ================= 開始畫面：每次打開都先出現；第一次來的人教學掛「建議先玩」 ================= */
 function showTitle() {
   $('titleArt').innerHTML = titleArt();
-  $('tutChip').hidden = tutSeen() || S.drops > 0;
+  const old = tutSeen() || S.drops > 0;
+  $('tutChip').hidden = old; $('goTut').classList.toggle('main', !old); $('goPlay').classList.toggle('main', old);
   $('title').hidden = false;
 }
 function hideTitle() { $('title').hidden = true; if (roundDrops === 0) phase = -Math.PI / 2 - .25; }   // 開始玩的那一刻被角剛好縮到底：頭幾枚直接落在檯面上，下一推就把前排擠下去
 $('goTut').onclick = () => TUTOR.start();
-$('goPlay').onclick = () => { try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {} hideTitle(); if (S.drops === 0) { hintShown = true; say('點檯面投幣。點哪裡掉哪裡。不要點我。', 9000); } };
+$('goPlay').onclick = () => { try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {} hideTitle(); if (S.drops === 0) { hintShown = true; say('點檯面投幣。點哪裡掉哪裡。不要點我。', 9000, { key: 'hint' }); } };
 $('tUp').onclick = () => openSheet('up');
 $('tCol').onclick = () => openSheet('col');
 /* [/start-screen] */
@@ -3699,7 +3936,7 @@ function draw() {
       if (talkFixed) v3.copy(talkPos); else { sleeperHead(v3); v3.y += .8; }
       v3.project(camera);
       const st = $('stage'), t = $('talk');
-      t.style.left = clamp((v3.x + 1) / 2 * st.clientWidth, 70, st.clientWidth - 70) + 'px'; t.style.top = Math.max(30, (1 - v3.y) / 2 * st.clientHeight - 6) + 'px';
+      t.style.left = clamp((v3.x + 1) / 2 * st.clientWidth, 78, st.clientWidth - 78) + 'px'; t.style.top = Math.max(28, (1 - v3.y) / 2 * st.clientHeight - 6) + 'px';
     }
   }
   shadows.count = nShadow; shadows.instanceMatrix.needsUpdate = true;
@@ -3720,6 +3957,7 @@ function draw() {
   luckyFlash.visible = realT - luckyFlashT < .18;
   elemDraw();
   FEEL.frame();   /* [feel] */
+  msgPump();
   renderer.render(scene, camera);
 }
 let monZAt = 1.2; const perf = [];
@@ -3766,12 +4004,12 @@ function start(data) {
     $('stage').appendChild(f); console.warn(e); return;
   }
   reels().forEach((e, i) => { e.innerHTML = reelSvg(SYM[[0, 1, 2][i]]); });
-  resize(); addEventListener('resize', resize);
+  resize(); addEventListener('resize', () => { resize(); buffKey = ''; });
   if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
-  placeSleeper(false); fillBoard(); showNext(); updateHud();
+  placeSleeper(false); fillBoard(); showQueue(); updateHud();
   muteIcon(); showTitle();   /* [start-screen] 開場提示改由「直接開始玩」顯示 */
   /* 貼圖上的字要等網路字型到了再畫一次，不然會停在備用字型 */
-  const redrawAll = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; showNext(); };
+  const redrawAll = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; showQueue(); };
   if (document.fonts && document.fonts.ready) {
     Promise.all([document.fonts.load('800 64px "Baloo 2"', 'Zz5!79+×?'), document.fonts.ready]).then(redrawAll, redrawAll);
   }
@@ -3780,7 +4018,19 @@ function start(data) {
   if (DEBUG) {
     window.__pusher = {
       fast: false, paused: false, tick, draw, coins, prizes, spawnPrize, queueSpin, newRound, perf, showTitle, tutor: TUTOR, spawnCoin, E, TYPES, CAST, BOSSES, castAt, startFrenzy, bump, sleeperK, setLab,
-      setNext: t => { S.next = t; showNext(true); }, get combo() { return comboN; }, get pushed() { return pushed; }, get shower() { return shower; },
+      setNext: forceNext, forceNext, giftCoin, fillQueue, MSG, notify, discover, updateHud, get queue() { return S.q.slice(); }, get lastType() { return lastType; },
+      clearMsgs() { MSG.q = []; MSG.log.length = 0; if (MSG.cur) MSG.cur.until = 0; msgPump(); },
+      /* [debug] 把檯面、棉被怪的臉、整隻棉被怪投影成螢幕上的方框（client px） */
+      regions() {
+        const st = $('stage').getBoundingClientRect(), fs = faceScale(), et = eyeT();
+        const P = (x, y, z) => { v3.set(x, y, z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height]; };
+        const slope = (x, t) => P(x, PUSH_TOP + Math.cos(SLOPE) * t, -2 - Math.sin(SLOPE) * t);
+        const box = pts => { const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+        return { stage: [st.left, st.top, st.right, st.bottom],
+          table: box([P(-VIS_W / 2, 0, VIS_FRONT), P(VIS_W / 2, 0, VIS_FRONT), P(-VIS_W / 2, PUSH_TOP, -2), P(VIS_W / 2, PUSH_TOP, -2), P(-VIS_W / 2, -.3, VIS_FRONT), P(VIS_W / 2, -.3, VIS_FRONT)]),
+          face: box([slope(-2 * fs, et + .45 * fs), slope(2 * fs, et + .45 * fs), slope(-2 * fs, et - 1.15 * fs), slope(2 * fs, et - 1.15 * fs)]),
+          mound: box([slope(-MOUND_W / 2, moundL - .2), slope(MOUND_W / 2, moundL - .2), slope(-MOUND_W / 2, 0), slope(MOUND_W / 2, 0)]), moundL };
+      }, get combo() { return comboN; }, get pushed() { return pushed; }, get shower() { return shower; },
       lag: 0, fakeMs: undefined, ADAPT, OPT, TALLY, get paid() { return paidN; }, get limit() { return boardLimit; }, set limit(v) { setLimit(v, 'debug'); }, get onBoard() { return onBoard; }, get awake() { return awakeN; },
       get pusher() { return pusherBody; }, get simT() { return simT; }, get world() { return world; },
       get S() { return S; }, get sleeper() { return SL; }, get state() { return roundState; }, get roundDrops() { return roundDrops; },
@@ -3809,7 +4059,7 @@ function start(data) {
   } else hookAccount();
   addEventListener('suising:reward', e => {
     if (!e.detail || e.detail.game !== 'duvet-coin') return;
-    S.coins += 500; hudKey = ''; updateHud(); save(); say('謝啦。這 500 枚算我請你的。', 5000);
+    S.coins += 500; hudKey = ''; updateHud(); save(); say('謝啦。這 500 枚算我請你的。', 5000, { p: 4 });
   });
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 }

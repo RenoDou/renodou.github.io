@@ -253,7 +253,8 @@ h3.sec:first-child{margin-top:2px}
 .card.stat b{font-family:var(--font-num);font-weight:800;font-size:20px;line-height:1.2}
 /* 圖鑑：硬幣一排一枚，人一格一個 */
 .tabs{display:flex;gap:4px;margin:0 0 12px;position:sticky;top:-4px;z-index:2;background:var(--cloth);padding:4px 0 6px}
-.tabs button{flex:1;height:36px;border-radius:999px;background:var(--line);font-size:12px;font-weight:900}
+.tabs button{position:relative;flex:1;height:36px;border-radius:999px;background:var(--line);font-size:12px;font-weight:900}
+.tabs button::after{content:"";position:absolute;inset:-4px 0}   /* 看起來 36px，可以按的範圍 44px */
 .badge img{width:36px;height:36px;display:block}
 .row.off{opacity:.6}
 .tag{display:inline-block;font-size:10px;font-weight:900;border-radius:999px;padding:0 7px;margin-left:6px;background:var(--line);vertical-align:1px;letter-spacing:.04em}
@@ -419,7 +420,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 
 /* ================= 顏色 ================= */
-const INK = '#5A3A2E', CLOTH = '#F8EFDF', PATCH = '#FFF9EE';
+const INK = '#5A3A2E', PATCH = '#FFF9EE';
 const PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B';
 const CLOTH_SH = '#EADCC4', YEL_SH = '#E3B450', PINK_SH = '#D9788E';   // 只用在側面
 const MOUTH = '#B94A63', BLUSH = '#F2879C', TEAR = '#CFE6F4', CAT = '#8C8094', PEACH = '#F5A873';
@@ -604,8 +605,9 @@ function load(data) {
   if (!d) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
   S = Object.assign(fresh(), d || {});
   S.up = Object.assign(fresh().up, S.up || {});
-  S.col = S.col || {};
-  S.wins = S.wins || 0;
+  S.col = S.col && typeof S.col === 'object' ? S.col : {};
+  /* 壞掉的資料：該是數字的欄位不是數字就用預設值，免得幣數變成字串一路接下去 */
+  { const F = fresh(); for (const k of ['coins', 'total', 'drops', 'lucky', 'spins', 'jack', 'sincePrize', 'wins']) if (typeof S[k] !== 'number' || !isFinite(S[k])) S[k] = F[k]; }
   S.lab = !!S.lab;
   if (!TYPES[S.next] || TYPES[S.next].tier === 'child') S.next = 'normal';
   /* 舊存檔只有 next 一枚：拿它當第一枚，後面兩枚到最下面的 fillQueue() 才擲 */
@@ -1270,9 +1272,13 @@ function buildSpriteTextures() {
   });
 }
 /* kind: 'z' | 'Z' | 'bang'。delay 秒後出現，往上飄再淡掉 */
+/* 飄完的 Sprite 連同材質收進 spritePool 重用，不 dispose：
+   材質一 dispose，three.js 看到這支 shader 沒人用了就把它刪掉，下一個 Z 或驚嘆號出現時又要整支重新編譯、連結（那一格會卡一下，幾秒就來一次）。 */
+const spritePool = [];
 function floatSprite(kind, pos, size, delay) {
-  const mat = new THREE.SpriteMaterial({ map: zTex[kind], transparent: true, depthTest: false, depthWrite: false });
-  const spr = new THREE.Sprite(mat); spr.renderOrder = 10; spr.visible = false;
+  const spr = spritePool.pop() || new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex[kind], transparent: true, depthTest: false, depthWrite: false }));
+  const mat = spr.material; mat.map = zTex[kind]; mat.opacity = 1; mat.rotation = 0;
+  spr.renderOrder = 10; spr.visible = false;
   spr.position.copy(pos); spr.scale.setScalar(size); scene.add(spr);
   sprites.push({ spr, kind, t: -(delay || 0), size, x0: pos.x, y0: pos.y, life: kind === 'bang' ? .7 : 1.6 });
 }
@@ -1288,7 +1294,7 @@ function updateSprites(dt) {
       m.opacity = s.t > s.life - .5 ? Math.max(0, (s.life - s.t) / .5) : 1;
     }
     if (s.pop !== undefined) { s.pop += dt; s.spr.scale.setScalar(s.size * Math.max(0, 1 - s.pop / .12)); if (s.pop > .12) s.t = s.life; }
-    if (s.t >= s.life) { scene.remove(s.spr); m.dispose(); sprites.splice(i, 1); }
+    if (s.t >= s.life) { scene.remove(s.spr); spritePool.push(s.spr); sprites.splice(i, 1); }
   }
 }
 function popSprites() { for (const s of sprites) if (s.kind !== 'bang' && s.pop === undefined) { s.pop = 0; if (s.t < 0) s.t = s.life; } }
@@ -1531,7 +1537,6 @@ function coinShape(T) {
 function installCoinContacts() {
   const NP = world.narrowphase, generic = NP.convexConvex, COS = Math.cos(10 * Math.PI / 180);
   const up = new CANNON.Vec3(0, 1, 0), ui = new CANNON.Vec3(), uj = new CANNON.Vec3();
-  NP.fast = 0; NP.slow = 0; NP.cull = 0;
   NP.convexConvex = function (si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb) {
     const ri = si.coinR, rj = sj.coinR;
     if (!ri || !rj) return generic.call(this, si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb);
@@ -1543,10 +1548,9 @@ function installCoinContacts() {
       /* 歪的：先用兩枚硬幣各自的軸當分離軸試一下（真正的圓柱投影，幾個內積而已），分得開就不用進昂貴的演算法 */
       const c = ui.x * uj.x + ui.y * uj.y + ui.z * uj.z, sn = Math.sqrt(Math.max(0, 1 - c * c)), ac = Math.abs(c);
       if (Math.abs(dx * ui.x + dy * ui.y + dz * ui.z) > si.coinH / 2 + rj * sn + sj.coinH / 2 * ac ||
-          Math.abs(dx * uj.x + dy * uj.y + dz * uj.z) > sj.coinH / 2 + ri * sn + si.coinH / 2 * ac) { NP.cull++; return false; }
-      NP.slow++; return generic.call(this, si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb);
+          Math.abs(dx * uj.x + dy * uj.y + dz * uj.z) > sj.coinH / 2 + ri * sn + si.coinH / 2 * ac) return false;
+      return generic.call(this, si, sj, xi, xj, qi, qj, bi, bj, rsi, rsj, justTest, fa, fb);
     }
-    NP.fast++;
     const penV = hh - Math.abs(dy), d = Math.sqrt(d2), penH = R - d;
     if (penV <= 0 || penH <= 0) return false;
     if (justTest) return true;
@@ -1730,7 +1734,7 @@ function updateFx(dt) {
 
 /* ================= 睡死的人（推下床不會結束：歡呼一下，換下一個掉下來） ================= */
 const talkPos = new THREE.Vector3(); let talkFixed = false;
-let SL = null, roundState = 'play', roundDrops = 0, roundT = 0, roundLab = false, winAt = 0, talkAt = 16, talkUntil = 0;
+let SL = null, roundState = 'play', roundDrops = 0, roundLab = false, winAt = 0, talkAt = 16, talkUntil = 0;
 let labK = 0, pushed = 0;                     // 無限模式推下去的不算人數，但還是要輪到下一個；pushed 是這次開啟後推下去幾個
 const sleeperK = () => S.wins + labK + 1;     // 現在檯面上的是第幾個人
 const slTexCache = {};
@@ -1839,7 +1843,7 @@ function placeSleeper(dropIn, x) {
   world.addBody(b); b.wakeUp();
   s.g.position.copy(b.position); s.g.quaternion.copy(b.quaternion);
   s.state = dropIn ? 'drop' : 'sleep'; s.bestZ = .45; s.zAt = simT + 1;
-  roundState = 'play'; roundDrops = 0; roundT = 0; roundLab = false; timeScale = 1; talkAt = realT + rand(10, 16);
+  roundState = 'play'; roundDrops = 0; roundLab = false; timeScale = 1; talkAt = realT + rand(10, 16);
 }
 const nearSleeper = (x, z, r) => SL && (SL.state === 'sleep' || SL.state === 'drop') && Math.hypot(x - SL.body.position.x, z - SL.body.position.z) < r;
 const inLane = (s, x, w) => s && s.state === 'sleep' && Math.abs(s.body.position.x - x) < w + s.hx * .5;
@@ -1949,14 +1953,13 @@ function shedCoins() {
 }
 /* 檯面不會「滿」：超過 BOARD_LIMIT 時，把最靠前緣的幾枚輕輕往前送，讓它們掉下去、照樣算你的。
    玩家只會覺得這台機器很大方。 */
-let overT = 0, twitchAt = 0, onBoard = 0; const roomPick = [];
-function makeRoom(dt) {
+let twitchAt = 0, onBoard = 0; const roomPick = [];
+function makeRoom() {
   let on = 0;
   for (const o of coins) { const p = o.body.position; if (p.y > -.15 && p.z < FRONT + .1) on++; }
   onBoard = on;
   const over = on - boardLimit;
-  if (over <= 0) { overT = 0; return; }
-  overT += dt;
+  if (over <= 0) return;
   const k = Math.min(6, over), sp = 1.5 + .1 * Math.min(10, over); roomPick.length = 0;
   for (const o of coins) {
     const p = o.body.position; if (p.y <= -.15 || p.y > 1.5 || p.z >= FRONT + .1) continue;
@@ -2261,13 +2264,14 @@ function bump(k, n) {
 }
 
 /* ---- 各種硬幣的行為（TYPES 表裡掛的就是這些） ---- */
+const magnetF = new CANNON.Vec3();           // 磁鐵的吸力：每格每枚都要用，共用一個向量
 function magnetTick(o, age) {
   if (age < .7 || age > 4.7) return;
   magnetOn = o; const b = o.body;
   for (const c of coins) {
     if (c === o) continue;
     const cb = c.body, d = Math.hypot(cb.position.x - b.position.x, cb.position.z - b.position.z);
-    if (d < 1.9 && cb.position.y < .9) { if (cb.sleepState !== 0) cb.wakeUp(); cb.applyForce(new CANNON.Vec3(0, 0, 9 * cb.mass)); }
+    if (d < 1.9 && cb.position.y < .9) { if (cb.sleepState !== 0) cb.wakeUp(); magnetF.set(0, 0, 9 * cb.mass); cb.applyForce(magnetF); }
   }
 }
 /* 重的硬幣落地：把旁邊的擠開 */
@@ -2373,7 +2377,7 @@ const EL = {
   tw: { on: false, x: 0, z: 0, x0: 0, z0: 0, t0: 0, until: 0, fire: false, said: false, endT: -9, R: 1.05 },
   quake: 0, quakeT0: 0, wakeAt: 0, fireId: 0, burnN: 0, zapId: 0,
   emberUntil: 0, emberX: 0, emberZ: 0, crackUntil: 0, crackT0: -99, staticUntil: 0, staticX: 0, staticZ: 0, breezeUntil: 0,
-  heavyUntil: 0, fxPay: 0, wetN: 0, follow: 0, followEl: '', skipFollow: false, bannerUntil: 0,
+  heavyUntil: 0, fxPay: 0, wetN: 0, follow: 0, followEl: '', skipFollow: false,
   hotSl: 0, zapSl: 0, waveSl: 0, shakeSl: 0, lastX: 0, lastY: 0, lastZ: 0,
   chO: [], chT: new Float32Array(64), chDone: new Uint8Array(64), chFrom: new Int8Array(64), chX: new Float32Array(64), chY: new Float32Array(64), chZ: new Float32Array(64), chN: 0, chBig: false
 };
@@ -2586,7 +2590,7 @@ function boltV(P, C, v, x, y, z, c) { const o = v * 3; P[o] = x; P[o + 1] = y; P
 /* ---------------- 建立全部特效物件（只做一次） ---------------- */
 let pudMesh, pudSheen, crackMesh, crackTop, scorchMesh, swirlMesh, funnel, funnelU, bedMesh = null;
 const camBaseP = new THREE.Vector3(), camBaseQ = new THREE.Quaternion(), camFwd = new THREE.Vector3();
-const CAM = { punch: 0, roll: 0, tilt: 0, dirty: false, bedJ: -9 };
+const CAM = { punch: 0, tilt: 0, dirty: false, bedJ: -9 };
 function buildElemFx() {
   const L = (k, hex) => { LC[k] = new THREE.Color(hex); };
   L('white', '#FFFFFF'); L('cream', PATCH); L('ink', INK); L('water', '#7DBBE3'); L('waterD', '#4C93C9'); L('foam', '#EAF6FF'); L('fire', '#F0703F'); L('yel', YEL); L('hot', '#FFF3C4');
@@ -3334,7 +3338,6 @@ function petDraw(o) {
 let spinQ = 0, spinning = false, shower = 0, showerT = 0;
 /* 三格轉輪是三個一直留著的元素，拉霸那則訊息出現時才掛進話框帶；訊息被更要緊的插隊，轉輪照轉，結果照算。 */
 const REELS = [0, 1, 2].map(() => { const e = document.createElement('span'); e.className = 'reel'; return e; });
-const reels = () => REELS;
 function slotMsg(text, p, ms) {
   notify({ k: 'info', key: 'slot', p: p || 2, s: text, ms: ms || 2600, mount: el => { const w = document.createElement('span'); w.className = 'reels'; REELS.forEach(e => w.appendChild(e)); el.insertBefore(w, el.firstChild); } });
 }
@@ -3348,7 +3351,7 @@ function spin() {
   else if (r < .5) { const s = Math.floor(Math.random() * N), o = (s + 1 + Math.floor(Math.random() * (N - 1))) % N; res = [s, s, o].sort(() => Math.random() - .5); }
   else { const a = [0, 1, 2, 3, 4].sort(() => Math.random() - .5); res = a.slice(0, 3); }
   slotMsg('拉霸中，不要吵。', 2, 2400);
-  const els = reels(); els.forEach(e => e.classList.remove('hit'));
+  const els = REELS; els.forEach(e => e.classList.remove('hit'));
   if (DEBUG && window.__pusher.fast) { els.forEach((e, i) => { e.innerHTML = reelSvg(SYM[res[i]]); }); finishSpin(res, els); return; }
   const t0 = performance.now(); let flip = false;
   const iv = setInterval(() => {
@@ -3514,7 +3517,6 @@ function updateMsButtons() {
 }
 /* 收藏冊裡的人：從上面看的小圖。枕頭、頭、頭髮、棉被，和檯面上的同一組顏色。 */
 function sleeperSvg(c, on) {
-  const a = on ? '' : 'class="stitch thin" ';
   let h = '<svg class="art" viewBox="10 26 100 64" aria-hidden="true">';
   if (!on) return h + '<rect class="stitch" x="14" y="38" width="34" height="40" rx="9"/><circle class="stitch" cx="34" cy="58" r="15"/><rect class="stitch" x="46" y="34" width="62" height="48" rx="14"/></svg>';
   h += '<rect x="12" y="36" width="38" height="44" rx="10" fill="' + PATCH + '" stroke="' + INK + '" stroke-width="2.4"/>' +
@@ -3880,10 +3882,9 @@ function tick(dt) {
       { let x = 0, z = 0; for (let k = 0; k < 6; k++) { x = rand(-2.5, 2.5); z = rand(-1.3, 1.2); if (!nearSleeper(x, z, 1.0)) break; } spawnCoin('normal', x, 3.2, z); }
     }
   }
-  makeRoom(sdt); if (tips.length) tipStep();
+  makeRoom(); if (tips.length) tipStep();
   if (S.sincePrize >= 30 && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }   /* [pace] 25 → 12；檯面不重擺之後硬幣一直在流，12 枚一個獎品太多，改 30 */
   if (!S.lab && S.coins < cap()) { regenAcc += dt; if (regenAcc >= regenEvery()) { regenAcc = 0; S.coins = Math.min(cap(), S.coins + 1); } } else regenAcc = 0;
-  if (roundState === 'play' && roundDrops > 0) roundT += dt;
   updateExpr();
   hudAcc += dt; if (hudAcc > .2) { hudAcc = 0; updateHud(); }
   saveAcc += dt; if (saveAcc > 5) { saveAcc = 0; save(); }
@@ -3967,7 +3968,7 @@ let monZAt = 1.2; const perf = [];
    吃力（tick > 8 或整格 > 16）就降到「現在的枚數 − 15」。中間的灰色地帶不動，所以不會上上下下。
    開場前 5 秒和分頁在背景時不算。降下來時多的硬幣一樣是從前緣送下去，算玩家的。 */
 let awakeN = 0;
-const ADAPT = { tick: [], frame: [], acc: 0, good: 0, tickP95: 0, frameP95: 0, log: [] };
+const ADAPT = { tick: [], frame: [], acc: 0, good: 0, log: [] };
 const p95 = a => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * .95))]; };
 function setLimit(n, why) {
   n = clamp(Math.round(n), LIMIT_MIN, LIMIT_MAX); if (n === boardLimit) return;
@@ -3980,7 +3981,7 @@ function adaptLimit(tickMs, dt) {
   ADAPT.tick.push(tickMs); ADAPT.acc += dt;
   if (ADAPT.acc < 3 || ADAPT.tick.length < 40) return;
   const tp = p95(ADAPT.tick), fp = ADAPT.frame.length >= 20 ? p95(ADAPT.frame) : tp;
-  ADAPT.tickP95 = tp; ADAPT.frameP95 = fp; ADAPT.tick.length = 0; ADAPT.frame.length = 0; ADAPT.acc = 0;
+  ADAPT.tick.length = 0; ADAPT.frame.length = 0; ADAPT.acc = 0;
   if (tp > 8 || fp > 16) { ADAPT.good = 0; setLimit(Math.min(boardLimit, onBoard) - 15, 'slow ' + tp.toFixed(1) + '/' + fp.toFixed(1)); }
   else if (tp < 6 && fp < 14) { if (onBoard >= boardLimit - 12 && ++ADAPT.good >= 2) { ADAPT.good = 0; setLimit(boardLimit + 10, 'ok ' + tp.toFixed(1) + '/' + fp.toFixed(1)); } }
   else ADAPT.good = 0;
@@ -4003,10 +4004,14 @@ function start(data) {
     const f = document.createElement('div'); f.className = 'fail'; f.textContent = '這台裝置開不了 3D。換個瀏覽器，或者乾脆去睡。';
     $('stage').appendChild(f); console.warn(e); return;
   }
-  reels().forEach((e, i) => { e.innerHTML = reelSvg(SYM[[0, 1, 2][i]]); });
+  REELS.forEach((e, i) => { e.innerHTML = reelSvg(SYM[i]); });
   resize(); addEventListener('resize', () => { resize(); buffKey = ''; });
   if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage'));
   placeSleeper(false); fillBoard(); showQueue(); updateHud();
+  /* shader 開場先全部編好。特效的東西平常是藏著的，three.js 要到它第一次畫出來才編譯：第一道龍捲風、第一道閃電、第一次投幣的瞄準圈，
+     剛好都是最熱鬧的那一格，會卡一下。compile() 連藏著的也會編；瞄準圈本來是第一次投幣才做，這裡先做好（放在很久以前，所以看不到）。 */
+  aim(0, 0); aimT = -9;
+  try { renderer.compile(scene, camera); } catch (e) {}
   muteIcon(); showTitle();   /* [start-screen] 開場提示改由「直接開始玩」顯示 */
   /* 貼圖上的字要等網路字型到了再畫一次，不然會停在備用字型 */
   const redrawAll = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; showQueue(); };

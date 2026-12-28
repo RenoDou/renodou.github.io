@@ -53,12 +53,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .energy{font-family:var(--font-num);font-weight:800;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px;transform-origin:left center;white-space:nowrap}
 #energyBox{flex:1 1 auto;min-width:0;overflow:hidden}
 @media (max-width:379px){.energy i:nth-child(n+2){display:none}}
-.side{flex:0 0 auto}
 .energy.bump{animation:bump .28s ease-out}
 @keyframes bump{35%{transform:scale(1.13)}}
 .energy i{font-style:normal;font-size:16px}.energy i:nth-child(odd){font-size:22px}.energy i:nth-child(4n){font-size:13px}
 .rate{font-family:var(--font-num);font-weight:600;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
-.side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
 .stage-row{display:flex;align-items:center;gap:10px}
 .stage-name{font-weight:900;font-size:15px;white-space:nowrap}
 .stage-no{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);white-space:nowrap;margin-left:-5px}
@@ -108,9 +107,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-variant-numeric:tabular-nums;text-align:center;min-height:36px;white-space:nowrap}
 .snz.off{background:var(--yellow)}
 .snz:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+/* 看起來 36～40px 高的按鈕：可以按的範圍補到 44px */
+.snz::before,.tabs button::before{content:"";position:absolute;inset:-4px 0}
+.snz::before{inset:-6px 0}   /* 有 2px 的框：inset 是從框的內緣算 */
 
-/* 事件卡：靠在場景上緣，棉被怪留在下面照常可以戳 */
-.event{position:absolute;left:8px;right:8px;top:8px;background:var(--cloth);color:var(--ink);border-radius:18px;padding:9px 12px 10px;display:flex;flex-direction:column;gap:5px;
+/* 事件卡：靠在場景上緣，棉被怪留在下面照常可以戳。
+   掛在場景前面一個高度 0 的定位點上（不在場景裡面，場景會裁切）：棉被怪的頭比較高時，卡片往上讓，最多蓋到清單最下面 36px（placeEvent）。 */
+.event-anchor{position:relative;height:0;flex:0 0 0;z-index:7;margin:0 16px}
+.event{position:absolute;left:10px;right:10px;top:10px;background:var(--cloth);color:var(--ink);border-radius:18px;padding:9px 12px 10px;display:flex;flex-direction:column;gap:5px;
   text-align:left;border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22);animation:slide .25s ease-out;z-index:3;overflow:hidden}
 .event::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--yellow)}
 .event[hidden]{display:none}
@@ -119,10 +123,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .event p{font-size:12px;color:var(--soft);line-height:1.4;margin-top:2px}
 .event p b{font-size:14px;font-weight:900;color:var(--ink);margin-right:8px}
 .event .choices{display:flex;gap:8px;padding-bottom:3px;margin-top:2px}
-.event .choices button{flex:1;min-height:40px;padding:5px 8px;border-radius:999px;font-weight:900;font-size:13px;line-height:1.2;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22)}
+.event .choices button{position:relative;flex:1;min-height:40px;padding:5px 8px;border-radius:999px;font-weight:900;font-size:13px;line-height:1.2;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22)}
 .event .choices button:first-child{background:var(--yellow);box-shadow:0 3px 0 var(--ink)}
 .event .choices button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.event .choices button::before{content:"";position:absolute;inset:-4px 0}
 .event .result{font-size:13px;font-weight:700}
+/* 矮的手機：卡片收緊一點，才讓得出棉被怪的臉 */
+@media (max-height:700px){.event{padding:7px 12px 8px;gap:4px}}
 .scene.has-event .bubble{display:none}
 
 /* 夢話泡泡：自己飄出來，戳到就拿一筆 */
@@ -213,11 +220,6 @@ body.fighting .tabs,body.fighting .panel{opacity:.35;pointer-events:none}
 .tabs button.dot::after{content:"";position:absolute;top:7px;right:18%;width:9px;height:9px;border-radius:50%;background:var(--pink-deep);border:2px solid var(--cloth)}
 .panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 12px;-webkit-overflow-scrolling:touch}
 .panel,.panel *{touch-action:pan-y}
-/* 右上角：首頁按鈕和帳號按鈕排一列。首頁按鈕看起來小一點，但可以按的範圍仍有 40px */
-.acct-row{display:flex;align-items:center;gap:6px;max-width:100%}
-.acct-row .sa-home{min-height:28px;padding:0 10px 0 8px;font-size:12px;position:relative}
-.acct-row .sa-home::after{content:"";position:absolute;inset:-6px -4px}
-.acct-row .sa-home svg{width:15px;height:15px;flex-basis:15px}
 .list{display:flex;flex-direction:column;gap:8px;padding-bottom:3px}
 .row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 rgba(90,58,46,.14)}
 .row.can{box-shadow:inset 5px 0 0 var(--pink),0 2px 0 rgba(90,58,46,.14)}
@@ -240,7 +242,6 @@ body.fighting .tabs,body.fighting .panel{opacity:.35;pointer-events:none}
 .buy.bought{animation:bump .22s ease-out}
 h3.sec{font-size:12px;font-weight:900;color:var(--soft);letter-spacing:.1em;margin:14px 0 8px}
 h3.sec:first-child{margin-top:2px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding-bottom:3px}
 .card{background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 rgba(90,58,46,.14)}
 .card b{display:block;font-size:14px;font-weight:900}
 .card small{display:block;font-size:12px;color:var(--soft);line-height:1.4}
@@ -255,17 +256,13 @@ h3.sec:first-child{margin-top:2px}
 .card.form.now{box-shadow:inset 5px 0 0 var(--pink-deep),0 2px 0 rgba(90,58,46,.14),0 0 0 2px var(--ink)}
 .ach-note{font-size:12px;color:var(--soft);margin-bottom:8px}
 .foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--soft)}
-.foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:6px 0;white-space:nowrap}
-/* 提示訊息：浮在場景上緣外面（清單的最下面），不蓋能量數字、不蓋棉被怪 */
+.foot button{font-size:12px;color:var(--soft);text-decoration:underline;padding:14px 6px;margin:-8px -6px;white-space:nowrap}   /* 字的位置不變，可以按的範圍 44px 高 */
+/* 提示訊息：浮在場景上緣外面（清單的最下面），不蓋能量數字、不蓋棉被怪；事件卡往上讓的時候（--ev-lift）跟著往上 */
 .toast-anchor{position:relative;height:0;flex:0 0 0;z-index:8;margin:0 16px}
-.toast{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:7px 16px;border-radius:999px;
+.toast{position:absolute;left:50%;bottom:calc(8px + var(--ev-lift,0px));transform:translateX(-50%);background:var(--ink);color:var(--patch);padding:7px 16px;border-radius:999px;
   font-size:13px;font-weight:700;width:max-content;max-width:100%;text-align:center;pointer-events:none;animation:toastin .22s ease-out}
 .toast[hidden]{display:none}
 @keyframes toastin{from{transform:translateX(-50%) translateY(10px);opacity:0}}
-@media not all{
-  .blob,.blob.jelly,.event,.bubble,.snot,.sewing .m,.sewing .fillpart{animation:none}
-  .pop{animation-duration:.01s}
-}
 </style>
 </head>
 <body>
@@ -276,7 +273,7 @@ h3.sec:first-child{margin-top:2px}
         <div class="label">賴床能量</div>
         <div class="energy" id="energy">0</div>
       </div>
-      <div class="side"><div class="rate" id="rate">每秒 0</div><div class="acct-row"><span data-sa-home></span><span data-sa-slot></span></div></div>
+      <div class="side"><div class="rate" id="rate">每秒 0</div></div>
     </div>
     <div class="stage-row" id="stageRow">
       <span class="stage-name" id="stageName">一坨棉被</span><span class="stage-no" id="stageNo"></span>
@@ -292,6 +289,7 @@ h3.sec:first-child{margin-top:2px}
   </nav>
   <main class="panel" id="panel"></main>
   <div class="toast-anchor"><div class="toast" id="toast" hidden></div></div>
+  <div class="event-anchor"><div class="event" id="event" hidden></div></div>
 
   <div class="scene" id="scene" role="button" tabindex="0" aria-label="戳棉被，獲得賴床能量">
     <div id="sceneSvg"></div>
@@ -301,7 +299,6 @@ h3.sec:first-child{margin-top:2px}
     <div class="hint" id="hint">戳我。但不要太用力。</div>
     <button class="zb" id="zb" type="button" hidden aria-label="夢話泡泡">Zz</button>
     <button class="fight-btn" id="fightBtn" type="button" hidden></button>
-    <div class="event" id="event" hidden></div>
     <div class="fight" id="fight" hidden>
       <div class="bbar"><span id="bName"></span><span class="bhp" id="bHpBox"><i id="bHp"></i></span><span class="btime" id="bTime"></span></div>
       <div class="btip" id="bTip"><span></span></div>
@@ -469,6 +466,9 @@ function migrate(d){
   o.stage=Math.min(STAGES.length-1,int(o.stage));o.run=Math.max(0,num(o.run,o.total));
   o.top=Math.max(o.stage,Math.min(STAGES.length-1,int(o.top)));o.wins=int(o.wins);o.bl=int(o.bl);o.bf=Math.min(5,int(o.bf));o.fin=o.fin?1:0;o.loop=int(o.loop);
   o.taps=int(o.taps);o.tapLvl=Math.min(60,int(o.tapLvl));
+  /* 壞掉的資料（被改過、寫到一半）：時間和計數不是數字就歸零，狂熱不成形就拿掉，免得能量變成 NaN */
+  o.t=Math.max(0,num(o.t));o.nextEv=num(o.nextEv,20);o.fails=int(o.fails);o.events=int(o.events);o.snoozeUntil=num(o.snoozeUntil);o.ts=num(o.ts);
+  if(!o.buff||typeof o.buff.m!=='number'||typeof o.buff.until!=='number'||!isFinite(o.buff.m*o.buff.until))o.buff=null;
   if(!o.ach||typeof o.ach!=='object')o.ach={};
   if(!o.seen||typeof o.seen!=='object')o.seen={};
   return o;
@@ -812,17 +812,25 @@ function showEvent(){
   curEvent=ev;
   const el=$('event');
   el.innerHTML='<p><b>'+ev.t+'</b>'+ev.x+'</p><div class="choices"><button data-ch="a">'+ev.a[0]+'</button><button data-ch="b">'+ev.b[0]+'</button></div>';
-  el.hidden=false;$('scene').classList.add('has-event');sfx('toggle');
+  el.hidden=false;$('scene').classList.add('has-event');placeEvent();sfx('toggle');
   clearTimeout(evTimer);evTimer=setTimeout(()=>{if(curEvent===ev)closeEvent('你睡著了，事情自己解決了。')},12000);
 }
 function closeEvent(msg){
   const el=$('event');clearTimeout(evTimer);
   if(msg){el.innerHTML='<h2>'+(curEvent?curEvent.t:'')+'</h2><div class="result">'+msg+'</div>';curEvent=null;evTimer=setTimeout(()=>closeEvent(),2000)}
-  else{el.hidden=true;curEvent=null;$('scene').classList.remove('has-event')}
+  else{el.hidden=true;curEvent=null;$('scene').classList.remove('has-event');el.parentNode.parentNode.style.removeProperty('--ev-lift')}
   S.nextEv=S.t+30+Math.random()*20;
 }
-/* 卡片上只有兩顆選項會攔住手指；戳到卡片其他地方照樣算戳棉被 */
-$('event').addEventListener('pointerdown',e=>{if(e.target.closest('[data-ch]'))e.stopPropagation()});
+/* 卡片的位置：預設貼著場景上緣（往下 10px）。會蓋到棉被怪的頭就往上讓，最多讓 36px（蓋到清單最下面那一截）；提示訊息跟著往上 */
+const EV_LIFT=36;
+function placeEvent(){
+  const el=$('event'),bl=$('blob');if(el.hidden||!bl)return;
+  const top=Math.max(-EV_LIFT,Math.min(10,Math.floor(bl.getBoundingClientRect().top-$('scene').getBoundingClientRect().top-4-el.offsetHeight)));
+  el.style.top=top+'px';el.parentNode.parentNode.style.setProperty('--ev-lift',Math.max(0,-top)+'px');
+}
+addEventListener('resize',placeEvent);document.addEventListener('suising:nav-change',placeEvent);
+/* 卡片上只有兩顆選項會攔住手指；戳到卡片其他地方照樣算戳棉被（飄字出現在卡片下緣，才不會被卡片擋住） */
+$('event').addEventListener('pointerdown',e=>{if(e.target.closest('[data-ch]')){e.stopPropagation();return}e.preventDefault();if(!B)poke(e.clientX,Math.max(e.clientY,$('event').getBoundingClientRect().bottom+12))});
 $('event').addEventListener('click',e=>{
   e.stopPropagation();
   const b=e.target.closest('[data-ch]');if(!b||!curEvent)return;
@@ -1180,7 +1188,6 @@ sceneEl.addEventListener('pointerup',bossUp);sceneEl.addEventListener('pointerca
 ['touchstart','touchmove'].forEach(function(t){document.addEventListener(t,function(e){if(e.touches.length>1)e.preventDefault()},{passive:false})});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-/* （舊版這裡還有一層「350ms 內第二次手指放開就擋掉」，它會把按鈕的連續點擊吃掉，已經拿掉。連點放大由 touch-action 負責。） */
 /* 鍵盤：空白鍵或 Enter＝戳一下。魔王戰裡也能用（按住＝按住被角、滑走的那招自動滑第一個、選邊那招自動戳安全的那邊） */
 function bossKey(down){
   if(!B||B.state!=='fight')return;const m=B.def.m[B.pi][0],p=B.ph;
@@ -1216,7 +1223,7 @@ function doBuy(b,count){
   if(k>1)toast('一次買了 '+k+(id==='tap'?' 級「加厚棉被」':' 個「'+GENS[+id].n+'」'));
   afterBuy($(id==='tap'?'buyTap':'buy'+id),k);return k;
 }
-let resetArmed=0,lpTimer=0,lpFired=false;
+let resetArmed=0,loopArmed=0,lpTimer=0,lpFired=false;   /* 「重新開始」和「再睡一輪」各自要按兩次，不共用 */
 const lpStop=()=>{clearTimeout(lpTimer);lpTimer=0};
 /* 長按購買：按住 0.42 秒一次買 10 個（買得起幾個算幾個），繼續按著每 0.35 秒再買一批 */
 $('panel').addEventListener('pointerdown',e=>{
@@ -1235,14 +1242,14 @@ $('panel').addEventListener('click',e=>{
     if(b.dataset.buy==='snooze'){pressSnooze();return}
     if(b.dataset.buy==='loop'){
       if(!S.fin)return;
-      if(Date.now()-resetArmed<4000){resetArmed=0;newLoop(S);readySaid=-1;drawScene(0,true);closeEvent();shopKey='';renderTab();updateTop();save();toast('第 '+(S.loop+1)+' 輪。我縮回一坨了，但這次長得比較快。');sfx('evolve');checkAch()}
-      else{resetArmed=Date.now();b.innerHTML='再按一次<em>確定</em>'}
+      if(Date.now()-loopArmed<4000){loopArmed=0;newLoop(S);readySaid=-1;drawScene(0,true);closeEvent();shopKey='';renderTab();updateTop();save();toast('第 '+(S.loop+1)+' 輪。我縮回一坨了，但這次長得比較快。');sfx('evolve');checkAch()}
+      else{loopArmed=Date.now();b.innerHTML='再按一次<em>確定</em>'}
       return;
     }
     doBuy(b,1);return;
   }
   if(e.target.id==='reset'){
-    if(Date.now()-resetArmed<4000){try{localStorage.removeItem(KEY)}catch(x){}S=fresh();readySaid=-1;bossCool=0;drawScene(0);closeEvent();$('hint').hidden=false;shopKey='';renderTab();updateTop();checkBoss();toast('一切歸零。我縮回一坨了。')}
+    if(Date.now()-resetArmed<4000){resetArmed=0;try{localStorage.removeItem(KEY)}catch(x){}S=fresh();readySaid=-1;bossCool=0;drawScene(0);closeEvent();$('hint').hidden=false;shopKey='';renderTab();updateTop();checkBoss();toast('一切歸零。我縮回一坨了。')}
     else{resetArmed=Date.now();e.target.textContent='再按一次確認清除進度'}
   }
 });

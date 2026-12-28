@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被種田收成</title>
 <meta name="description" content="一小塊田，每天播種、澆水、收成、出貨，跟六位鄰居交朋友，順便派小棉球出門散步帶種子回來，把社區告示板修好。">
 <!--
   slug：d-farm
   類型：種田經營（直式、單屏）
-  存檔鍵：suising-d-farm-save-v1（靜音鍵 suising-d-farm-mute）
+  存檔鍵：suising-d-farm-save-v1
+  首頁、名稱、喇叭都在共用導覽列（/nav.js、/sound.js）；舊的靜音鍵 suising-d-farm-mute 由 /sound.js 接手，這裡不再讀寫。
   數值表：<script> 裡第一段「數值表 CFG」，內容表（作物 CROPS、動物 ANIMALS、鄰居 NEIGHBORS、告示板 BOARD、季末事件 EVENTS）緊接在後
   結構：1 數值表與內容 → 2 純邏輯（node 可跑，檔尾 module.exports）→ 3 圖（SVG 字串）→ 4 聲音 → 5 介面
   散步券：每個真實日 3 張，只看裝置日期，不讀步數、不讀定位。
@@ -23,7 +25,7 @@
 :root{
   --cloth:#F8EFDF; --patch:#FFF9EE; --ink:#5A3A2E; --soft:#A08876;
   --pink:#F6A6B5; --pink-deep:#E8869B; --yellow:#F6CE6B;
-  --leaf:#9CCB86; --soil:#DDB892; --soil-wet:#B98C68; --sky:#CFE6F4;
+  --soil:#DDB892; --soil-wet:#B98C68;
   --font-body:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --font-num:"Baloo 2","Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif;
   --flat:0 3px 0 rgba(90,58,46,.25);
@@ -46,18 +48,11 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .ii{display:inline-block;width:17px;height:17px;vertical-align:-3px;flex:none}
 .ii svg{width:100% !important;height:100% !important}
 
-/* ---------- 頂列（獨立元素，拿掉不影響下面） ---------- */
-#topbar{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;width:100%;max-width:462px;margin:0 auto}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;height:44px;display:flex;align-items:center}
-#topbar b{font-weight:900;font-size:16px;letter-spacing:.08em}
-#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
-#muteBtn span{width:36px;height:32px;border:2px solid var(--ink);border-radius:10px;background:var(--patch);box-shadow:var(--flat);display:flex;align-items:center;justify-content:center}
-#muteBtn svg{width:22px;height:22px}
-
 /* ---------- 遊戲本體 ---------- */
-#game{flex:1;min-height:0;position:relative;width:100%;max-width:462px;margin:0 auto;padding:0 16px 10px;display:flex;flex-direction:column;gap:6px}
+#game{flex:1;min-height:0;position:relative;width:100%;max-width:462px;margin:0 auto;padding:6px 16px 10px;display:flex;flex-direction:column;gap:6px}
 
-#hud{flex:none;display:flex;gap:6px;align-items:stretch;height:42px}
+#hud{flex:none;display:flex;gap:6px;align-items:flex-start;height:47px}
+#hud .pill{height:44px}
 .pill{background:var(--patch);border-radius:14px;box-shadow:var(--flat-soft);display:flex;align-items:center;gap:4px;padding:0 9px;min-width:0}
 .pill .ic{width:22px;height:22px;flex:none}
 .pill b{font-size:18px;line-height:1}
@@ -73,10 +68,9 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden}
 .bar i{display:block;height:100%;width:100%;background:var(--yellow);border-radius:6px}
 .bar i.late{background:var(--pink-deep)}
-.hbtn{flex:none;width:54px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:39px}
+.hbtn{flex:none;width:54px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:44px}
 .hbtn .ic{width:18px;height:18px}
 .hbtn:active,.btn:active,.tool:active,.nbtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
-.bump{animation:bump .3s ease-out}
 
 /* 農場：唯一有針腳外框的場景 */
 #farm{flex:1;min-height:0;border:2.5px dashed var(--ink);border-radius:18px;padding:6px;background:#E3EBC8;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden;touch-action:none;transition:background .8s}
@@ -176,19 +170,17 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .tool.late{opacity:.6}
 .tool.wide{width:auto;padding:0 12px;flex-direction:row;gap:6px;font-size:13px}
 .tool .ii{width:22px;height:22px}
-.tool .ii svg{width:100%;height:100%}
 .tool.hint{box-shadow:0 0 0 3px var(--yellow),var(--flat);animation:hint 1s ease-in-out infinite}
 .tool .badge{background:var(--patch);color:var(--ink);top:-5px;right:-5px}
 
-#nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;height:42px}
-.nbtn{position:relative;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px;height:39px;white-space:nowrap;padding:0 2px}
+#nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;height:47px}
+.nbtn{position:relative;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:4px;height:44px;white-space:nowrap;padding:0 2px}
 .nbtn svg{width:20px;height:20px;flex:none}
 .nbtn .badge{top:-7px;right:-3px}
 .nbtn .badge.y{background:var(--yellow);color:var(--ink)}
 
 .btn{border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-weight:900;font-size:14px;padding:7px 12px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .btn.pri{background:var(--yellow)}
-.btn.pink{background:var(--pink)}
 .btn.big{font-size:17px;padding:12px 18px;border-radius:14px;width:100%}
 .btn.off{opacity:.45}
 .btn svg{width:18px;height:18px;flex:none}
@@ -208,7 +200,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #panel .x{position:absolute;top:6px;right:6px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;opacity:.6}
 #panel .x svg{width:22px;height:22px}
 .tabs{display:flex;gap:6px;flex:none}
-.tabs button{flex:1;height:34px;border-radius:10px;background:#EFE2CC;font-size:13px;font-weight:900;color:var(--soft)}
+.tabs button{flex:1;height:44px;border-radius:10px;background:#EFE2CC;font-size:13px;font-weight:900;color:var(--soft)}
 .tabs button.on{background:var(--pink);color:var(--ink)}
 .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;scrollbar-width:none;padding-bottom:3px;width:100%}
 .list::-webkit-scrollbar{display:none}
@@ -217,7 +209,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .row .mid{flex:1;min-width:0}
 .row .t{font-size:14px;font-weight:900;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .row .d{font-size:12px;color:var(--soft);font-weight:700;line-height:1.3}
-.row .btn{flex:none;min-width:62px;min-height:38px}
+.row .btn{flex:none;min-width:62px;min-height:44px}
 .row .btn .ic{width:16px;height:16px}
 .row.dim{opacity:.55}
 .row.done{background:#E4EFD6}
@@ -290,12 +282,10 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 @keyframes snot{0%,100%{transform:scale(.7)}50%{transform:scale(1.15)}}
 .snot{transform-origin:42px 46px;animation:snot 3.2s ease-in-out infinite}
 @media (max-height:720px){ #sky .cloud,#sky .sunny{display:none} }
-@media (max-height:600px){ #talk{height:38px} #talk .mon{width:38px;height:38px} #bubble{height:36px;font-size:12px} }
+@media (max-height:600px){ #game{padding:0 16px 6px;gap:4px} #talk{height:38px} #talk .mon{width:38px;height:38px} #bubble{height:36px;font-size:12px} }
 </style>
 </head>
 <body>
-<header id="topbar"><a href="/">‹ 首頁</a><b>種田</b><button id="muteBtn" aria-label="靜音"><span id="muteIc"></span></button></header>
-
 <main id="game">
   <div id="hud">
     <div class="pill" id="moneyPill"><div><i class="ic" id="coinIc"></i><b class="num" id="coins">0</b></div><div><i class="ic" id="petalIc"></i><b class="num" id="petals">0</b></div></div>
@@ -339,7 +329,6 @@ svg{display:block;width:100%;height:100%;overflow:visible}
    ===================================================================== */
 const CFG = {
   SAVE_KEY: 'suising-d-farm-save-v1',
-  MUTE_KEY: 'suising-d-farm-mute',
   DAY_SEC: 90,                 // 遊戲裡的一天（秒）
   SEASON_DAYS: 28,             // 一季幾天
   WEEK: 7,                     // 行情每幾天換一次
@@ -1020,8 +1009,6 @@ const ICON = {
   heart0: svg(F('M16 27C6 20 4 13 8 9C11 6 15 8 16 11C17 8 21 6 24 9C28 13 26 20 16 27Z', '#EFE2CC', 2.6), '0 0 32 32'),
   lock: svg(F('M8 14H24V28H8Z', '#E6D6BC', 2.4) + L('M11 14V10C11 4 21 4 21 10V14', 2.6) + dot(16, 21, 2), '0 0 32 32'),
   check: svg(C(16, 16, 12, '#BFE0A0', 2.4) + L('M10 16l4 4l8 -9', 3), '0 0 32 32'),
-  spk: svg(F('M5 12H10L17 6V26L10 20H5Z', PATCH, 2.2) + L('M21 11q4 5 0 10M24.500 8q6 8 0 16', 2.2), '0 0 32 32'),
-  spk0: svg(F('M5 12H10L17 6V26L10 20H5Z', PATCH, 2.2) + L('M21 12l7 8M28 12l-7 8', 2.4), '0 0 32 32'),
   ticket: svg(sh('M3 4H61V14C56 14 56 26 61 26V36H3V26C8 26 8 14 3 14Z', YEL, 2.4) + L('M44 8V32', 1.8, SOFT) + at(15, 7, 0.8, F('M16 5C20 5 22 8 21 10C25 10 27 14 25 17C27 21 22 25 18 23C15 26 9 24 9 20C5 18 6 12 10 11C10 8 12 5 16 5Z', '#FFFFFF', 2.6) + dot(13, 15, 1.6) + dot(19, 15, 1.6)), '0 0 64 40'),
   spr: svg(L('M16 30V15', 3) + F('M10 9H22V15H10Z', '#A9C4F5', 2.4) + L('M7 7q-3 -1 -4 2M25 7q3 -1 4 2M16 5V2M10 4L8 1M22 4l2 -3', 2, '#7FA9CF'), '0 0 32 32'),
   plot: svg(sh('M5 8H27V26H5Z', '#DDB892', 2.2) + L('M16 21v-6M16 16q-4 0 -5 -3M16 16q4 0 5 -3', 2.2, DLEAF), '0 0 32 32'),
@@ -1087,20 +1074,19 @@ const DEF_ART = [
 if (typeof document !== 'undefined') (function () {
   const $ = id => document.getElementById(id);
 
-  /* ---------- 聲音：Web Audio 即時合成 ---------- */
+  /* ---------- 聲音：Web Audio 即時合成（開關與音量在共用導覽列的喇叭，/sound.js 會接管輸出） ---------- */
   const Snd = (function () {
     const AC = window.AudioContext || window.webkitAudioContext;
-    let ctx = null, master = null, muted = false;
-    try { muted = localStorage.getItem(CFG.MUTE_KEY) === '1'; } catch (e) {}
+    let ctx = null, master = null;
     function unlock() {
       if (!AC) return;
       try {
-        if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ctx.destination); }
+        if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); }
         if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
       } catch (e) { ctx = null; }
     }
     function tone(f, dur, type, vol, delay, slide) {
-      if (!ctx || muted) return;
+      if (!ctx) return;
       try {
         const t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain();
         o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -1111,7 +1097,7 @@ if (typeof document !== 'undefined') (function () {
       } catch (e) {}
     }
     function noise(dur, vol, delay, freq) {
-      if (!ctx || muted) return;
+      if (!ctx) return;
       try {
         const t = ctx.currentTime + (delay || 0), n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
         for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
@@ -1144,16 +1130,11 @@ if (typeof document !== 'undefined') (function () {
       win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.25, i * 0.11)); tone(1319, 0.5, 'triangle', 0.25, 0.68); }
     };
     function play(n) { if (fx[n]) fx[n](); }
-    function setMuted(m) {
-      muted = m;
-      try { localStorage.setItem(CFG.MUTE_KEY, m ? '1' : '0'); } catch (e) {}
-      if (master) master.gain.value = m ? 0 : 0.5;
-    }
     document.addEventListener('visibilitychange', function () {
       if (!ctx) return;
       try { if (document.hidden) ctx.suspend(); else ctx.resume(); } catch (e) {}
     });
-    return { unlock: unlock, play: play, setMuted: setMuted, isMuted: () => muted };
+    return { unlock: unlock, play: play };
   })();
 
   /* ---------- 存檔 ---------- */
@@ -1247,9 +1228,12 @@ if (typeof document !== 'undefined') (function () {
     else if (left <= 6) { note.textContent = left + ' 天後' + EV_SHORT[season(S)]; note.className = 'warn'; }
     else { note.textContent = isRain(S) ? (season(S) === 3 ? '下雪' : '下雨') : '晴'; note.className = ''; }
   }
-  function renderClock() {
-    const b = $('clockBar'), f = Math.max(0, S.t / dayLen(S));
-    b.style.width = (f * 100).toFixed(1) + '%'; b.classList.toggle('late', S.t <= 15);
+  const clockBar = $('clockBar');
+  let clockShown = -1, clockLate = null;
+  function renderClock() {                 // 每幀都會被叫：寬度（千分之一）或顏色真的變了才動樣式
+    const w = Math.round(Math.max(0, S.t / dayLen(S)) * 1000), late = S.t <= 15;
+    if (w !== clockShown) { clockShown = w; clockBar.style.width = (w / 10).toFixed(1) + '%'; }
+    if (late !== clockLate) { clockLate = late; clockBar.classList.toggle('late', late); }
   }
   function renderYard() {
     const bag = bagCount(S), bv = boxValue(S);
@@ -1301,7 +1285,6 @@ if (typeof document !== 'undefined') (function () {
     $('sunny').innerHTML = rain ? '' : (season(S) === 3 ? '' : ICON.sun);
   }
   function renderAll(anim) { renderHud(); renderClock(); renderGrid(anim); renderYard(); renderLane(); renderTools(); renderNav(); renderWeather(); }
-  function bump(id) { const e = $(id); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
 
   /* ---------- 小特效 ---------- */
   function fxPos(el) { const a = el.getBoundingClientRect(), b = $('fx').getBoundingClientRect(); return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, w: a.width }; }
@@ -1876,13 +1859,10 @@ if (typeof document !== 'undefined') (function () {
     act(el);
   });
   $('path').addEventListener('pointerdown', function () { if (ui.started && !ui.tut) act({ dataset: { act: 'puff' } }); });
-  $('muteBtn').addEventListener('pointerdown', function () {
-    Snd.unlock(); Snd.setMuted(!Snd.isMuted()); $('muteIc').innerHTML = Snd.isMuted() ? ICON.spk0 : ICON.spk; Snd.play('click');
-  });
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
   document.addEventListener('visibilitychange', function () { if (document.hidden && S) save(); });
   window.addEventListener('pagehide', function () { if (S) save(); });
-  window.addEventListener('resize', function () { layout(); });
+  window.addEventListener('resize', layout);
+  ['suising:nav-ready', 'suising:nav-change'].forEach(n => document.addEventListener(n, layout));   // 共用導覽列排好、轉向或厚度變了
 
   /* ---------- 主迴圈 ---------- */
   let last = Date.now();
@@ -1907,12 +1887,12 @@ if (typeof document !== 'undefined') (function () {
     }
     requestAnimationFrame(frame);
   }
+  const puff = $('puff'), tip = $('puffTip'), pathEl = $('path');
   function tickWalk(now) {
-    const puff = $('puff'), tip = $('puffTip');
     if (!S.wk) { if (puff.className !== 'idle') { puff.className = 'idle'; puff.style.left = '14px'; tip.classList.remove('on'); } return; }
     const left = walkLeft(S, now), f = 1 - left / CFG.WALK_MS;
     if (left > 0) {
-      const x = f < 0.5 ? f * 2 : (1 - f) * 2, w = $('path').clientWidth;
+      const x = f < 0.5 ? f * 2 : (1 - f) * 2, w = pathEl.clientWidth;
       const px = 14 + x * (w - 28);
       puff.className = f < 0.5 ? 'go' : 'back'; puff.style.left = px + 'px'; puff.style.transform = '';
       const msg = f > 0.16 && f < 0.3 ? '撿到種子！' : f > 0.44 && f < 0.58 ? '種了一朵花' : f > 0.7 && f < 0.84 ? '花瓣！' : '';
@@ -1935,7 +1915,6 @@ if (typeof document !== 'undefined') (function () {
   refreshTickets(S, dateKey(new Date()));
   buildGrid();
   $('coinIc').innerHTML = ICON.coin; $('petalIc').innerHTML = ICON.petal; $('sleepIc').innerHTML = ICON.moon;
-  $('muteIc').innerHTML = Snd.isMuted() ? ICON.spk0 : ICON.spk;
   $('mon').innerHTML = monsterSvg('sleep');
   $('puff').innerHTML = PUFF_SVG; $('puff').style.left = '14px';
   $('gate').innerHTML = GATE_SVG;

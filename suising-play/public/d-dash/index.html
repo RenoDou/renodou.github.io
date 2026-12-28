@@ -4,7 +4,8 @@
 <!--
   slug：d-dash
   類型：一鍵節奏跑酷（自動前進、點一下跳），橫式；直拿時整個遊戲自動轉 90 度
-  存檔鍵：suising-d-dash-save-v1（靜音：suising-d-dash-mute）
+  存檔鍵：suising-d-dash-save-v1
+  首頁、名稱、喇叭都在共用導覽列（/nav.js、/sound.js）；舊的靜音鍵 suising-d-dash-mute 由 /sound.js 接手，這裡不再讀寫。
   數值表：<script> 開頭的 CFG 常數物件（物理、碰撞盒、重來時間、計分）；
           小節樣式庫 PAT、十首曲子 SONGS、十關 LEVEL_DEFS 緊接在後面
   結構：第一、二段是純邏輯（node 可跑，檔尾 module.exports 匯出 Logic），
@@ -15,6 +16,7 @@
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被節奏一鍵跳</title>
 <meta name="description" content="棉被自己往前衝，跟著拍子點一下跳過鬧鐘刺，撞到就整關重來。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -40,17 +42,7 @@ body{
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 [hidden]{display:none!important}
 
-/* 頂列：獨立元素，站方之後會換成共用導覽列；拿掉它下面的舞台會自己長滿 */
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;width:100%}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-weight:900;font-size:16px;letter-spacing:.06em}
-#muteBtn{min-width:64px;height:44px;display:flex;align-items:center;justify-content:flex-end}
-#muteBtn svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#muteBtn .off{display:none}
-#muteBtn.muted .on{display:none}
-#muteBtn.muted .off{display:inline}
-
-/* 舞台＝頂列以下的全部；#app 是橫式的遊戲根節點，直拿時由 JS 轉 90 度 */
+/* 舞台＝共用導覽列以外的全部；#app 是橫式的遊戲根節點，直拿時由 JS 轉 90 度 */
 #stage{flex:1 1 auto;min-height:0;position:relative;overflow:hidden}
 #app{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;touch-action:none;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 /* 直拿轉 90 度時：遊戲的右邊＝手機的下緣（Home 條那一側） */
@@ -60,7 +52,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 /* 遊玩中的抬頭列 */
 #hud{position:absolute;top:6px;left:max(12px,var(--sl));right:max(12px,var(--sr));display:flex;align-items:center;gap:10px;pointer-events:none;z-index:3}
 #hud button{pointer-events:auto}
-.btn-s{height:40px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-weight:700;font-size:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.btn-s{height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);font-weight:700;font-size:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);white-space:nowrap;display:flex;align-items:center;gap:6px}
 .btn-s:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .btn-s i{display:inline-block;width:10px;height:12px;border-left:3.5px solid var(--ink);border-right:3.5px solid var(--ink)}
 #prog{flex:1;height:14px;background:rgba(90,58,46,.13);border-radius:999px;overflow:hidden;position:relative}
@@ -71,11 +63,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #pracBtns{position:absolute;top:54px;right:max(12px,var(--sr));display:flex;gap:8px;z-index:3}
 #toast{position:absolute;top:54px;left:50%;transform:translateX(-50%);background:var(--patch);border-radius:14px;box-shadow:0 2px 0 rgba(90,58,46,.1);padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap;z-index:3;pointer-events:none;opacity:0;transition:opacity .12s}
 #toast.show{opacity:1}
+#pracBtns:not([hidden]) ~ #toast{left:calc(50% - 95px)}   /* 練習模式：右上有兩顆存檔點按鈕，訊息往左讓，窄螢幕才不會疊在一起 */
 #app.tut #toast{top:116px}
 #tutCard{position:absolute;top:54px;left:50%;transform:translateX(-50%);background:var(--patch);border-radius:16px;box-shadow:0 3px 0 rgba(90,58,46,.1);padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;z-index:4;max-width:calc(100% - 32px)}
 #tutText{font-size:16px;font-weight:700;line-height:1.35;white-space:nowrap}
 #tutText em{font-style:normal;font-family:var(--font-num);font-weight:800;color:var(--pink-deep);margin-right:6px}
-#tutSkip{font-size:13px;color:var(--soft);font-weight:700;height:40px;padding:0 8px;text-decoration:underline;white-space:nowrap}
+#tutSkip{font-size:13px;color:var(--soft);font-weight:700;height:44px;padding:0 8px;text-decoration:underline;white-space:nowrap}
 
 /* 全螢幕層：開始、選關、暫停、通關 */
 .layer{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:10px max(16px,var(--sr)) 12px max(16px,var(--sl))}
@@ -90,19 +83,18 @@ h2{font-size:22px;font-weight:900;line-height:1.2}
 .row2 .btn{flex:1}
 .btn{height:48px;border:2px solid var(--ink);border-radius:16px;background:var(--patch);font-weight:900;font-size:17px;box-shadow:0 3px 0 rgba(90,58,46,.25);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;white-space:nowrap}
 .btn.main{background:var(--yellow)}
-.btn.sm{height:42px;font-size:15px}
+.btn.sm{height:44px;font-size:15px}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
-.link{font-size:13px;color:var(--soft);font-weight:700;text-decoration:underline;height:32px;padding:0 10px}
 
 #start{justify-content:flex-end}
 #start .card{width:46%;min-width:300px;max-width:380px}
 #startStats{display:flex;gap:8px;justify-content:center}
 
 #levels{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;background:var(--cloth);padding-top:6px}
-.lv-head{display:flex;align-items:center;gap:10px;flex:0 0 42px}
+.lv-head{display:flex;align-items:center;gap:10px;flex:0 0 47px}
 .lv-head h2{flex:1;text-align:left;font-size:19px}
 .chips{display:flex;gap:6px}
-.chip{font-size:14px;font-weight:700;border-radius:999px;padding:0 14px;height:38px;background:rgba(90,58,46,.08);color:var(--ink);white-space:nowrap}
+.chip{font-size:14px;font-weight:700;border-radius:999px;padding:0 14px;height:44px;background:rgba(90,58,46,.08);color:var(--ink);white-space:nowrap}
 .chip.on{background:var(--pink)}
 .lv-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;gap:8px}
 .lv{background:var(--patch);border-radius:14px;box-shadow:0 3px 0 rgba(90,58,46,.1);padding:7px 10px 8px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;min-width:0;position:relative}
@@ -135,13 +127,6 @@ h2{font-size:22px;font-weight:900;line-height:1.2}
 </style>
 </head>
 <body>
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>節奏一鍵跳</b>
-  <button id="muteBtn" aria-label="靜音切換">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
-  </button>
-</header>
 <main id="stage">
   <div id="app">
     <canvas id="cv"></canvas>
@@ -819,7 +804,7 @@ function toScreen(x, y, rot, left, top, w) {
 }
 
 /* ---------- 存檔 ---------- */
-var SAVE_KEY = 'suising-d-dash-save-v1', MUTE_KEY = 'suising-d-dash-mute';
+var SAVE_KEY = 'suising-d-dash-save-v1';
 function blankSave() {
   var z = function (v) { var a = []; for (var i = 0; i < CFG.LEVELS; i++) a.push(v); return a; };
   return { v: 1, total: 0, wins: 0, tut: false, best: z(0), star: z(0), prac: z(0), att: z(0), last: 0, jumps: 0 };
@@ -872,7 +857,7 @@ var Logic = {
   barEvents: barEvents, degToMidi: degToMidi, degOfChar: degOfChar, partOf: partOf,
   beatToSec: beatToSec, tickToSec: tickToSec, secToTick: secToTick, beatToX: beatToX,
   toLogical: toLogical, toScreen: toScreen,
-  SAVE_KEY: SAVE_KEY, MUTE_KEY: MUTE_KEY, blankSave: blankSave, normSave: normSave, parseSave: parseSave,
+  SAVE_KEY: SAVE_KEY, blankSave: blankSave, normSave: normSave, parseSave: parseSave,
   isUnlocked: isUnlocked, topUnlocked: topUnlocked, scoreForClear: scoreForClear, applyResult: applyResult
 };
 
@@ -892,9 +877,8 @@ if (typeof document !== 'undefined') (function () {
   function nowS() { return performance.now() / 1000; }
 
   /* ---------- 存檔 ---------- */
-  var save = blankSave(), muted = false;
+  var save = blankSave();
   try { var rawSave = localStorage.getItem(SAVE_KEY); if (rawSave) save = parseSave(rawSave); } catch (e) {}
-  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
   function storeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
   /* ---------- 小合成器 ---------- */
@@ -964,7 +948,7 @@ if (typeof document !== 'undefined') (function () {
   function audioInit() {
     if (AC || !ACtor) return;
     try {
-      AC = new ACtor(); RIG = makeRig(AC, AC.destination); RIG.master.gain.value = muted ? 0 : CFG.VOL;
+      AC = new ACtor(); RIG = makeRig(AC, AC.destination);
       AC.onstatechange = function () { attachAudio(); };
     } catch (e) { AC = null; RIG = null; }
   }
@@ -1054,12 +1038,6 @@ if (typeof document !== 'undefined') (function () {
     else if (name === 'ok') { tone(RIG, d, t, 784, 0.09, 'triangle', 0.12, 0.003, 0.05); tone(RIG, d, t + 0.1, 1175, 0.16, 'triangle', 0.12, 0.003, 0.08); }
     else if (name === 'flag') { tone(RIG, d, t, 880, 0.07, 'sine', 0.1, 0.002, 0.04); tone(RIG, d, t + 0.08, 1175, 0.1, 'sine', 0.1, 0.002, 0.05); }
     else if (name === 'clear') { [523, 659, 784, 1047, 1319].forEach(function (hz, i) { tone(RIG, d, t + i * 0.09, hz, i === 4 ? 0.4 : 0.12, 'triangle', 0.13, 0.004, 0.1); }); }
-  }
-  function setMuted(m) {
-    muted = m;
-    $('muteBtn').classList.toggle('muted', m);
-    try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch (e) {}
-    if (RIG) RIG.master.gain.value = m ? 0 : CFG.VOL;
   }
 
   /* ---------- 版面：橫式；直拿時把 #app 轉 90 度 ---------- */
@@ -1540,14 +1518,16 @@ if (typeof document !== 'undefined') (function () {
     var s = run.s;
     fx.flipA += ((s.g < 0 ? Math.PI : 0) - fx.flipA) * Math.min(1, dt * 16);
   }
-  function updateHud() {
-    if (screen !== 'play' || $('hud').hidden) return;
+  var hudEl = $('hud'), progFill = $('progFill'), pctEl = $('pct'), attTag = $('attTag'), resumeCount = $('resumeCount');
+  var hudFill = -1, hudAtt = -1;
+  function updateHud() {                    // 每一格畫面都會跑：元素先抓好，數字真的變了才寫進 DOM
+    if (screen !== 'play' || hudEl.hidden) return;
     var pct = progressOf(run.L, run.s);
-    $('progFill').style.transform = 'scaleX(' + Math.min(1, xOfTick(run.s.t) / run.L.endX).toFixed(4) + ')';
-    if (pct !== run.lastPct) { run.lastPct = pct; $('pct').textContent = pct + '%'; }
-    var att = '第 ' + run.attempt + ' 次';
-    if ($('attTag').textContent !== att) $('attTag').textContent = att;
-    if (!$('resumeCount').hidden && gameSec() >= run.s.t * run.L.secPerTick) $('resumeCount').hidden = true;
+    var fill = Math.round(Math.min(1, xOfTick(run.s.t) / run.L.endX) * 10000);
+    if (fill !== hudFill) { hudFill = fill; progFill.style.transform = 'scaleX(' + (fill / 10000).toFixed(4) + ')'; }
+    if (pct !== run.lastPct) { run.lastPct = pct; pctEl.textContent = pct + '%'; }
+    if (run.attempt !== hudAtt) { hudAtt = run.attempt; attTag.textContent = '第 ' + hudAtt + ' 次'; }
+    if (!resumeCount.hidden && gameSec() >= run.s.t * run.L.secPerTick) resumeCount.hidden = true;
   }
 
   function draw(p) {
@@ -1560,7 +1540,7 @@ if (typeof document !== 'undefined') (function () {
     camX = run.phase === 'clear' ? Math.min(px, L.endX + 1.5) : px;
     var bgX = camX + run.loops * L.len;
     var tint = L.index >= 0 ? TINTS[L.index] : TINTS[0];
-    var i, o, sx;
+    var i, o;
 
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     c.fillStyle = CLOTH; c.fillRect(0, 0, W, H);
@@ -1819,10 +1799,8 @@ if (typeof document !== 'undefined') (function () {
   window.addEventListener('keyup', function (e) {
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyX') { keyDown = false; pressInput(false); }
   });
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
-  tap($('muteBtn'), function () { setMuted(!muted); });
   tap($('btnMain'), function () {
     if ($('btnMain').textContent === '繼續玩') startLevel(Math.min(save.last, topUnlocked(save)), false);
     else startTutorial(0);
@@ -1880,6 +1858,7 @@ if (typeof document !== 'undefined') (function () {
   });
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
+  ['suising:nav-ready', 'suising:nav-change'].forEach(function (n) { document.addEventListener(n, layout); });   // 共用導覽列排好、轉向或厚度變了
   if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
 
   /* 自我驗證用的小窗口（不影響遊戲）：讓測試腳本可以開關卡、餵輸入、離線算曲子 */
@@ -1898,7 +1877,6 @@ if (typeof document !== 'undefined') (function () {
     render: renderLevel
   };
 
-  setMuted(muted);
   layout();
   showStart();
   requestAnimationFrame(frame);

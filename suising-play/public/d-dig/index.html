@@ -7,7 +7,7 @@
   類型：側面看的 2D 挖掘／合成／蓋屋／守夜沙盒（橫式；手機直拿時整個遊戲自動轉 90 度）
   存檔鍵：suising-d-dig-save-v1（進度摘要，會雲端同步，8KB 內）
           suising-d-dig-world-v1（世界本體，行程長度編碼，只留本機）
-          suising-d-dig-mute（靜音）
+          首頁、名稱、喇叭都在共用導覽列（/nav.js、/sound.js）；舊的靜音鍵 suising-d-dig-mute 由 /sound.js 接手，這裡不再讀寫
   數值表：<script> 開頭的 CFG 常數物件；方塊表 BLOCKS、物品表 ITEMS、配方表 RECIPES 緊接在後
   結構：CFG／資料表 → 純邏輯（可在 node 跑，檔尾 module.exports）→ 音效 → 畫圖 → 介面
   未做事項：沒有背景音樂；沒有掉落物實體（挖到直接進背包）；沒有液體與重力方塊；
@@ -15,13 +15,14 @@
             晚上讀檔時，鬧鐘會重新出現而不是停在原位
 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F8EFDF'/%3E%3Cpath d='M10 50C6 50 6 42 10 34C15 18 24 12 32 12C40 12 49 18 54 34C58 42 58 50 54 50Z' fill='%23F6A6B5' stroke='%235A3A2E' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M20 36q4 4 8 0M36 36q4 4 8 0' fill='none' stroke='%235A3A2E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>棉被挖礦蓋屋｜棉被怪遊樂場</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@500;800&family=Noto+Sans+TC:wght@500;800&display=swap" rel="stylesheet">
 <script src="/account.js" data-game="d-dig" data-keys="suising-d-dig-save-v1" data-score="total"></script>
 <style>
-:root{--cloth:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;--red:#E5564B;--slot:44px}
+:root{--cloth:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--pinkd:#E8869B;--yellow:#F6CE6B;--slot:44px}
 *{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","Noto Sans TC",sans-serif;font-weight:500;
@@ -31,12 +32,6 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 #app{position:fixed;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;background:var(--cloth);overflow:hidden;
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
 #app.rot{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--sb:env(safe-area-inset-left,0px)}
-#topbar{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 calc(16px + var(--sr)) 0 calc(16px + var(--sl))}
-#topbar a{color:var(--ink);text-decoration:none;font-weight:800;font-size:15px;min-width:64px;line-height:44px}
-#topbar b{font-size:16px}
-#muteBtn{width:40px;height:34px;margin-left:24px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);
-  box-shadow:0 3px 0 rgba(90,58,46,.25);display:grid;place-items:center;padding:0;color:var(--ink)}
-#muteBtn svg{width:20px;height:20px}
 #game{flex:1 1 auto;min-height:0;position:relative;overflow:hidden}
 #stage{position:absolute;inset:0;touch-action:none;background:var(--cloth)}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -64,7 +59,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 .btn.sel{background:var(--pink)}
 .btn:active,.btn.down{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
 .btn:disabled{opacity:.42}
-#side .btn{min-height:42px;padding:0 12px;font-size:15px;display:flex;align-items:center;gap:5px}
+#side .btn{min-height:44px;padding:0 12px;font-size:15px;display:flex;align-items:center;gap:5px}
 #side .btn svg{width:18px;height:18px}
 #side .btn.pulse,.slot.pulse{animation:pulse .7s ease-in-out infinite}
 @keyframes pulse{50%{background:var(--pink);transform:scale(1.07)}}
@@ -84,7 +79,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 #hintText{flex:1}
 #hintText b{color:var(--pinkd)}
 #hintText em{font-style:normal;color:var(--soft);font-size:12px;display:block}
-#skipBtn{flex:0 0 auto;min-height:36px;font-size:13px;padding:0 9px;border-radius:10px}
+#skipBtn{flex:0 0 auto;min-height:44px;font-size:13px;padding:0 9px;border-radius:10px}
 #toast{position:absolute;left:50%;bottom:calc(var(--slot) + 30px + var(--sb));transform:translateX(-50%);max-width:min(440px,calc(100% - 120px));background:var(--ink);color:var(--patch);border-radius:14px;
   padding:7px 14px;font-size:14px;line-height:1.35;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
 #toast.on{opacity:.94}
@@ -96,9 +91,9 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 .phead{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 10px 6px 14px}
 .phead h2{font-size:17px;margin:0 6px 0 0;white-space:nowrap}
 .phead .tabs{display:flex;gap:5px;flex:1;min-width:0}
-.tab{font:inherit;font-size:13px;font-weight:800;color:var(--soft);background:#F1E6D2;border:0;border-radius:10px;padding:7px 10px;white-space:nowrap}
+.tab{font:inherit;font-size:13px;font-weight:800;color:var(--soft);background:#F1E6D2;border:0;border-radius:10px;padding:0 10px;min-height:44px;white-space:nowrap}
 .tab.on{background:var(--pink);color:var(--ink)}
-.xbtn{min-height:36px;width:40px;padding:0;font-size:18px;border-radius:12px;flex:0 0 auto}
+.xbtn{min-height:44px;width:44px;padding:0;font-size:18px;border-radius:12px;flex:0 0 auto}
 .scroll{flex:1 1 auto;min-height:0;overflow:hidden;position:relative;touch-action:none}
 .scroll>div{padding:2px 10px 12px;will-change:transform}
 .rrow{display:flex;align-items:center;gap:9px;background:var(--patch);border-radius:12px;padding:6px 8px 6px 9px;margin-bottom:6px;box-shadow:0 2px 0 rgba(90,58,46,.07);min-height:54px}
@@ -111,7 +106,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 .chip{display:inline-flex;align-items:center;gap:3px;background:#F1E6D2;border-radius:8px;padding:1px 6px 1px 3px;font-size:12px;line-height:1.5;white-space:nowrap}
 .chip canvas{width:16px;height:16px}
 .chip.lack{background:#FBE3E6;color:#B4443A}
-.rrow .btn{min-height:40px;min-width:56px;padding:0 10px;font-size:15px;border-radius:12px;flex:0 0 auto}
+.rrow .btn{min-height:44px;min-width:56px;padding:0 10px;font-size:15px;border-radius:12px;flex:0 0 auto}
 .rrow .btn.can{background:var(--pink)}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
 .bcell{position:relative;background:var(--patch);border-radius:12px;padding:6px 2px 4px;text-align:center;font-size:12px;line-height:1.2;box-shadow:0 2px 0 rgba(90,58,46,.07);
@@ -133,7 +128,7 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 #menuBtns{display:flex;flex-direction:column;gap:8px}
 #menuBtns .btn{min-height:46px;font-size:17px}
 #modes{display:flex;gap:8px}
-#modes .btn{flex:1;min-height:40px;font-size:14px;padding:0 4px;border-radius:12px}
+#modes .btn{flex:1;min-height:44px;font-size:14px;padding:0 4px;border-radius:12px}
 #modeNote{font-size:12px;color:var(--soft);line-height:1.35;min-height:32px;margin:0}
 #menuStat{font-size:12px;color:var(--soft);margin:0}
 #result{background:rgba(248,239,223,.9);align-items:center;justify-content:center;padding:8px}
@@ -152,11 +147,6 @@ body{background:var(--cloth);color:var(--ink);font-family:"Chiron GoRound TC","N
 </head>
 <body>
 <div id="app">
-<header id="topbar">
-  <a href="/">‹ 首頁</a>
-  <b>挖礦蓋屋</b>
-  <button id="muteBtn" aria-label="靜音"></button>
-</header>
 <main id="game">
   <div id="stage"><canvas id="cv" aria-label="被窩世界：按住方塊挖、點空格放方塊"></canvas></div>
 
@@ -375,7 +365,7 @@ const QUESTS = [
 /* =====================================================================
    純邏輯（不碰畫面，可在 node 跑）
    ===================================================================== */
-const SLUG = 'd-dig', SAVE_KEY = 'suising-d-dig-save-v1', WORLD_KEY = 'suising-d-dig-world-v1', MUTE_KEY = 'suising-d-dig-mute';
+const SAVE_KEY = 'suising-d-dig-save-v1', WORLD_KEY = 'suising-d-dig-world-v1';
 
 /* ---------- 亂數與雜訊（都由種子決定，同種子同世界） ---------- */
 function rng(seed) {
@@ -983,26 +973,25 @@ function mapPoint(cx, cy, rot, pw) { return rot ? { x: cy, y: pw - cx } : { x: c
    ===================================================================== */
 if (typeof document !== 'undefined') (function () {
   const $ = function (id) { return document.getElementById(id); };
-  const INK = '#5A3A2E', PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B', PATCH = '#FFF9EE', CLOTH = '#F8EFDF';
+  const INK = '#5A3A2E', PINK = '#F6A6B5', PINKD = '#E8869B', YEL = '#F6CE6B', PATCH = '#FFF9EE';
   const TAU = Math.PI * 2;
 
-  /* ---------- 音效：全部即時合成 ---------- */
-  let ac = null, master = null, muted = false, noiseBuf = null;
-  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (err) { /* 沒有 localStorage 就當沒靜音 */ }
+  /* ---------- 音效：全部即時合成（開關與音量在共用導覽列的喇叭，/sound.js 會接管輸出） ---------- */
+  let ac = null, master = null, noiseBuf = null;
   function audioOn() {
     if (ac) { if (ac.state === 'suspended' && !document.hidden) ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
       ac = new AC();
-      master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
+      master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (err) { ac = null; }
   }
   function tone(f, dur, type, vol, to, delay) {
-    if (!ac || muted) return;
+    if (!ac) return;
     const t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
     if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
@@ -1010,7 +999,7 @@ if (typeof document !== 'undefined') (function () {
     o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
   }
   function noise(dur, vol, freq, delay) {
-    if (!ac || muted) return;
+    if (!ac) return;
     const t = ac.currentTime + (delay || 0), s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter();
     s.buffer = noiseBuf; fl.type = 'lowpass'; fl.frequency.value = freq || 1200;
     g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -1036,11 +1025,6 @@ if (typeof document !== 'undefined') (function () {
     use: function () { tone(520, 0.1, 'sine', 0.18, 880); tone(1040, 0.16, 'sine', 0.12, 0, 0.09); },
     boss: function () { for (let i = 0; i < 14; i++) tone(i % 2 ? 1175 : 988, 0.06, 'square', 0.1, 0, i * 0.06); noise(0.9, 0.12, 500); }
   };
-  function muteIcon() {
-    $('muteBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/>' +
-      (muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>') + '</svg>';
-  }
 
   /* ---------- 畫圖小工具（方塊與物品都畫在 16×16 的單位格上） ---------- */
   function fr(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x, y, w, h); }
@@ -1250,7 +1234,7 @@ if (typeof document !== 'undefined') (function () {
     if (ROT.on) { app.style.width = ph + 'px'; app.style.height = pw + 'px'; app.style.transform = 'translateX(' + pw + 'px) rotate(90deg)'; }
     else { app.style.width = pw + 'px'; app.style.height = ph + 'px'; app.style.transform = ''; }
     const aw = ROT.on ? ph : pw;
-    app.style.setProperty('--slot', clamp(Math.floor((aw - 400) / 8), 34, 46) + 'px');
+    app.style.setProperty('--slot', clamp(Math.floor((aw - 270) / 8), 34, 46) + 'px');
     resize();
   }
   function toLogical(e) { return mapPoint(e.clientX, e.clientY, ROT.on, ROT.pw); }
@@ -1282,13 +1266,28 @@ if (typeof document !== 'undefined') (function () {
   }
 
   /* ---------- 小提示 ---------- */
-  let toastTimer = 0;
-  function toast(text, ms) {
+  /* 一次只顯示一則。前一則出來還不到 TOAST_MIN 毫秒，新的就排隊（最多留 3 則），不會把還沒看到的訊息蓋掉。
+     quick＝玩家自己剛點出來的回饋（選快捷列、放不下去、構不到）：馬上顯示，被打斷的那一則排回最前面。 */
+  const TOAST_MIN = 1100, toastQ = [], toastEl = $('toast');
+  let toastTimer = 0, toastAt = -1e9, toastCur = null;
+  function showToast(q) {
+    toastCur = q; toastAt = performance.now();
+    toastEl.textContent = q[0]; toastEl.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(nextToast, toastQ.length ? TOAST_MIN : q[1]);
+  }
+  function nextToast() {
+    if (toastQ.length) showToast(toastQ.shift());
+    else { toastCur = null; toastEl.classList.remove('on'); }
+  }
+  function toast(text, ms, quick) {
     const now = performance.now();
     if (text === lastToast && now - lastToastT < 1800) return;
     lastToast = text; lastToastT = now;
-    const el = $('toast'); el.textContent = text; el.classList.add('on');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('on'); }, ms || 2400);
+    const q = [text, ms || 2400, !!quick], wait = toastCur ? TOAST_MIN - (now - toastAt) : 0;
+    if (wait <= 0) { showToast(q); return; }
+    if (quick) { if (!toastCur[2]) toastQ.unshift(toastCur); showToast(q); }
+    else { toastQ.push(q); clearTimeout(toastTimer); toastTimer = setTimeout(nextToast, wait); }
+    if (toastQ.length > 3) toastQ.length = 3;
   }
   function floatText(x, y, text, col) { floats.push({ x: x, y: y, text: text, col: col || INK, life: 1 }); }
   function puff(x, y, col, n, sp) {
@@ -1345,9 +1344,9 @@ if (typeof document !== 'undefined') (function () {
     if (!skipped) sfx.craft();
   }
   function showMenu() {
-    screen = 'menu'; paused = false;
+    screen = 'menu'; paused = false; toastQ.length = 0;
     $('menu').hidden = false; $('hud').hidden = true; $('result').hidden = true;
-    ['craft', 'bag', 'pause'].forEach(function (id) { $(id).hidden = true; });
+    hideSheets();
     const back = !!(save.tut || worlds.sv || worlds.fb || save.total > 0);
     const has = !!worlds[menuMode === 'free' ? 'fb' : 'sv'];
     $('menuBtns').innerHTML = back
@@ -1466,7 +1465,8 @@ if (typeof document !== 'undefined') (function () {
         '<br>累積 <b class="num">' + save.total + '</b> 分・撐過 <b class="num">' + save.wins + '</b> 夜・挖了 <b class="num">' + save.dug + '</b> 塊';
     }
   }
-  function closeSheets() { ['craft', 'bag', 'pause'].forEach(function (k) { $(k).hidden = true; }); paused = false; }
+  function hideSheets() { ['craft', 'bag', 'pause'].forEach(function (k) { $(k).hidden = true; }); }
+  function closeSheets() { hideSheets(); paused = false; }
 
   /* ---------- 背包 ---------- */
   function renderBag() {
@@ -1504,9 +1504,8 @@ if (typeof document !== 'undefined') (function () {
     $('resRows').innerHTML = o.rows.map(function (r) { return '<div' + (r[2] ? ' class="sum"' : '') + '><span>' + r[0] + '</span><b class="num">' + r[1] + '</b></div>'; }).join('');
     $('resBtns').innerHTML = '<button class="btn" data-res="menu">回主選單</button><button class="btn primary" data-res="go">' + o.btn + '</button>';
     $('result').hidden = false; paused = true; wp = null; joy = null; inp.mx = inp.my = 0; inp.jump = false; jumpHeld = false;
-    closeSheetsKeepPause();
+    hideSheets();
   }
-  function closeSheetsKeepPause() { ['craft', 'bag', 'pause'].forEach(function (k) { $(k).hidden = true; }); }
   const DAWN_QUIP = ['天亮了，鬧鐘下班了。你居然還醒著，佩服。', '又撐過一夜。牆有沒有破自己去看，我不想知道。', '太陽出來了。現在輪到我睡，你去挖。', '鬧鐘都回家了。它們明天還會來，跟星期一一樣。'];
   const DEAD_QUIP = ['被鬧鐘叫醒了。這一夜不算，牆蓋厚一點啦。', '起床失敗……不對，是賴床失敗。回被窩重來。', '它們只是鬧鐘，你怎麼會輸。算了，補個眠再說。'];
 
@@ -1578,7 +1577,7 @@ if (typeof document !== 'undefined') (function () {
   function tryPlace(c) {
     const r = placeAt(S, c.x, c.y);
     if (r === 'far') reachFlash = 1;
-    if (r !== 'ok' && r !== 'full') { toast(PLACE_MSG[r]); if (r !== 'far') sfx.fail(); }
+    if (r !== 'ok' && r !== 'full') { toast(PLACE_MSG[r], 0, true); if (r !== 'far') sfx.fail(); }
     return r;
   }
   function beginWorldTouch(q) {
@@ -1595,15 +1594,15 @@ if (typeof document !== 'undefined') (function () {
     const m = mobAt(c.wx, c.wy);
     if (wp.mode === 'atk' || (wp.mode === 'dig' && m)) {
       const t = m || (S.mobs.indexOf(wp.mob) >= 0 ? wp.mob : null);
-      if (t) { if (attack(S, t) === 'far') { reachFlash = 1; toast('打不到。走近一點。'); } S.dig = null; return; }
+      if (t) { if (attack(S, t) === 'far') { reachFlash = 1; toast('打不到。走近一點。', 0, true); } S.dig = null; return; }
       if (wp.mode === 'atk') return;
     }
     if (wp.mode === 'dig') {
       const id = cellAt(S, c.x, c.y), r = digStep(S, c.x, c.y, dt);
       if (r === 'dig') { digSndT -= dt; if (digSndT <= 0) { digSndT = 0.16; sfx.dig(); puff(c.x + 0.5, c.y + 0.5, PUFF_COL[id], 1, 1.6); } }
-      else if (r === 'far') { reachFlash = 1; toast('構不到。走近一點，我手很短。'); }
-      else if (r === 'tier') { toast('這個要「' + TIER_NAME[BLOCKS[id].tier] + '」才挖得動。用手？你當我是挖土機？'); if (digSndT <= 0) { sfx.fail(); digSndT = 0.6; } digSndT -= dt; }
-      else if (r === 'floor') toast('水泥地，到底了。再挖就是樓下鄰居家。');
+      else if (r === 'far') { reachFlash = 1; toast('構不到。走近一點，我手很短。', 0, true); }
+      else if (r === 'tier') { toast('這個要「' + TIER_NAME[BLOCKS[id].tier] + '」才挖得動。用手？你當我是挖土機？', 0, true); if (digSndT <= 0) { sfx.fail(); digSndT = 0.6; } digSndT -= dt; }
+      else if (r === 'floor') toast('水泥地，到底了。再挖就是樓下鄰居家。', 0, true);
     } else if (wp.mode === 'place') {
       const k = c.x + ',' + c.y;
       if (k !== wp.last) { wp.last = k; if (cellAt(S, c.x, c.y) === AIR) tryPlace(c); }
@@ -1666,7 +1665,7 @@ if (typeof document !== 'undefined') (function () {
   ['pointerup', 'pointercancel'].forEach(function (n) { jb.addEventListener(n, function () { jumpHeld = false; jb.classList.remove('down'); }); });
   press($('useBtn'), function () {
     const id = S.hot[S.sel];
-    if (!useItem(S, id)) { sfx.fail(); toast(id === I.snack ? '心是滿的。棉花糖留著，別亂吃。' : '現在用不了。'); }
+    if (!useItem(S, id)) { sfx.fail(); toast(id === I.snack ? '心是滿的。棉花糖留著，別亂吃。' : '現在用不了。', 0, true); }
   });
   $('hotbar').addEventListener('pointerdown', function (e) {
     e.preventDefault(); e.stopPropagation(); audioOn();
@@ -1674,7 +1673,7 @@ if (typeof document !== 'undefined') (function () {
     if (!b) return;
     S.sel = +b.getAttribute('data-slot'); sfx.click();
     const id = S.hot[S.sel];
-    if (id) toast(itemName(id) + '：' + itemDesc(id), 1800);
+    if (id) toast(itemName(id) + '：' + itemDesc(id), 1800, true);
     updateHud(true);
   });
   $('craftTabs').addEventListener('pointerdown', function (e) {
@@ -1699,16 +1698,11 @@ if (typeof document !== 'undefined') (function () {
     $('result').hidden = true; paused = false;
     if (b.getAttribute('data-res') === 'menu') { saveNow(); menuMode = S.mode; showMenu(); }
   });
-  press($('muteBtn'), function () {
-    muted = !muted;
-    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (err) { /* 略 */ }
-    if (master) master.gain.value = muted ? 0 : 0.5;
-    muteIcon(); sfx.click();
-  });
 
   /* ---------- 畫世界 ---------- */
   function mix(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
   const SKY_DAY = [248, 239, 223], SKY_DUSK = [246, 205, 170], SKY_NIGHT = [70, 60, 104];
+  const CR = [[8, 8, 4, 3], [8, 8, 12, 5], [8, 8, 9, 13], [4, 3, 2, 6], [12, 5, 14, 2], [9, 13, 5, 14], [8, 8, 3, 10], [12, 5, 14, 9], [9, 13, 13, 14]];   // 挖掘裂痕的線段
   function nightAmount() {                                         // 0＝白天、1＝深夜，前後各 8 秒漸變
     if (!S) return 0;
     const t = S.t, d = CFG.dayLen;
@@ -1729,8 +1723,8 @@ if (typeof document !== 'undefined') (function () {
     const cx = V.camX + sx, cy = V.camY + sy, na = nightAmount();
     const PX = function (wx) { return Math.round((wx - cx) * ts); }, PY = function (wy) { return Math.round((wy - cy) * ts); };
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const sky = na < 0.5 ? mix(SKY_DAY, SKY_DUSK, na * 2) : mix(SKY_DUSK, SKY_NIGHT, (na - 0.5) * 2);
-    c.fillStyle = 'rgb(' + sky.join(',') + ')'; c.fillRect(0, 0, cv.width, cv.height);
+    const sky = 'rgb(' + (na < 0.5 ? mix(SKY_DAY, SKY_DUSK, na * 2) : mix(SKY_DUSK, SKY_NIGHT, (na - 0.5) * 2)).join(',') + ')';
+    c.fillStyle = sky; c.fillRect(0, 0, cv.width, cv.height);
     // 遠景：窗戶、太陽或月亮（慢速視差）
     const par = function (wx, f) { return (wx - cx * f) * ts; };
     const wx0 = par(30, 0.25) % (ts * 26), horizon = PY(CFG.gen.surface + 3);
@@ -1740,7 +1734,7 @@ if (typeof document !== 'undefined') (function () {
       c.fillStyle = na > 0.5 ? 'rgba(255,249,238,.10)' : 'rgba(255,249,238,.75)'; rr(c, bx, by, ts * 5, ts * 6, ts * 0.5); c.fill();
       c.strokeStyle = na > 0.5 ? 'rgba(255,249,238,.2)' : 'rgba(160,136,118,.28)'; c.lineWidth = ts * 0.09; c.setLineDash([ts * 0.3, ts * 0.22]); rr(c, bx, by, ts * 5, ts * 6, ts * 0.5); c.stroke(); c.setLineDash([]);
       c.beginPath(); c.moveTo(bx + ts * 2.5, by); c.lineTo(bx + ts * 2.5, by + ts * 6); c.moveTo(bx, by + ts * 3); c.lineTo(bx + ts * 5, by + ts * 3); c.stroke();
-      if (na > 0.5) { ci(c, bx + ts * 3.7, by + ts * 1.5, ts * 0.7, '#F4EBC8'); ci(c, bx + ts * 4, by + ts * 1.3, ts * 0.6, 'rgb(' + sky.join(',') + ')'); }
+      if (na > 0.5) { ci(c, bx + ts * 3.7, by + ts * 1.5, ts * 0.7, '#F4EBC8'); ci(c, bx + ts * 4, by + ts * 1.3, ts * 0.6, sky); }
       else ci(c, bx + ts * 3.7, by + ts * 1.5, ts * 0.75, na > 0.2 ? '#F3A36B' : YEL);
     }
     const x0 = Math.max(0, Math.floor(cx)), x1 = Math.min(W - 1, Math.floor(cx + vw) + 1), y0 = Math.max(0, Math.floor(cy)), y1 = Math.min(H - 1, Math.floor(cy + vh) + 1);
@@ -1781,7 +1775,6 @@ if (typeof document !== 'undefined') (function () {
     if (S.dig) {
       const a = PX(S.dig.x), b = PY(S.dig.y), pr = S.dig.p, u = ts / 16;
       c.strokeStyle = INK; c.lineWidth = ts * 0.07; c.beginPath();
-      const CR = [[8, 8, 4, 3], [8, 8, 12, 5], [8, 8, 9, 13], [4, 3, 2, 6], [12, 5, 14, 2], [9, 13, 5, 14], [8, 8, 3, 10], [12, 5, 14, 9], [9, 13, 13, 14]];
       for (let i = 0; i < Math.ceil(pr * CR.length); i++) { c.moveTo(a + CR[i][0] * u, b + CR[i][1] * u); c.lineTo(a + CR[i][2] * u, b + CR[i][3] * u); }
       c.stroke();
       c.lineWidth = ts * 0.13; c.strokeStyle = PATCH; c.beginPath(); c.arc(a + ts / 2, b + ts / 2, ts * 0.62, 0, TAU); c.stroke();
@@ -1856,8 +1849,9 @@ if (typeof document !== 'undefined') (function () {
   function puffChew(m) { if (Math.random() < 0.15) puff(m.chewX + 0.5, m.chewY + 0.5, '#FFFFFF', 1, 1.5); }
 
   /* 開始畫面的圖：棉被怪拿著鎬，旁邊是拼布牆跟一隻進不來的鬧鐘 */
+  const menuCv = $('menuCv'), menuCtx = menuCv.getContext('2d');
   function renderMenu(t) {
-    const m = $('menuCv'), c = m.getContext('2d'), w = m.width, h = m.height;
+    const m = menuCv, c = menuCtx, w = m.width, h = m.height;
     if (!w || !h) return;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.lineCap = 'round'; c.lineJoin = 'round';
     const pad = Math.round(Math.min(w, h) * 0.05), fw = w - pad * 2, fh = h - pad * 2, u = Math.min(fw / 9, fh / 6.3), ox = pad + (fw - u * 9) / 2, gy = pad + fh - u * 1.6;
@@ -1917,13 +1911,13 @@ if (typeof document !== 'undefined') (function () {
     else { lastT = performance.now(); if (ac && ac.state === 'suspended') ac.resume(); }
   });
   window.addEventListener('pagehide', function () { if (screen === 'play') saveNow(); });
-  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('resize', layout);
   window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
-  if (window.ResizeObserver) new ResizeObserver(function () { if (stage.clientHeight !== V.h || stage.clientWidth !== V.w) resize(); }).observe(stage);   // 頂列被站方換掉時，畫布跟著重算
+  ['suising:nav-ready', 'suising:nav-change'].forEach(function (n) { document.addEventListener(n, layout); });   // 共用導覽列排好、轉向或厚度變了
+  if (window.ResizeObserver) new ResizeObserver(function () { if (stage.clientHeight !== V.h || stage.clientWidth !== V.w) resize(); }).observe(stage);   // 舞台大小被外面改了（例如共用導覽列換邊）時，畫布跟著重算
 
-  loadAll(); muteIcon(); layout(); showMenu();
+  loadAll(); layout(); showMenu();
   requestAnimationFrame(function (t) { lastT = t; frame(t); });
 
   /* 自測用的把手：只讀狀態與換算座標，不影響遊戲 */
@@ -1938,7 +1932,7 @@ if (typeof document !== 'undefined') (function () {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {
   CFG: CFG, BLOCKS: BLOCKS, ITEMS: ITEMS, RECIPES: RECIPES, RECIPE_BY: RECIPE_BY, QUESTS: QUESTS, B: B, I: I, AIR: AIR, NBLOCK: NBLOCK,
-  SAVE_KEY: SAVE_KEY, WORLD_KEY: WORLD_KEY, MUTE_KEY: MUTE_KEY,
+  SAVE_KEY: SAVE_KEY, WORLD_KEY: WORLD_KEY,
   rng: rng, hash2: hash2, vnoise: vnoise, heightMap: heightMap, genWorld: genWorld, rleEncode: rleEncode, rleDecode: rleDecode,
   newState: newState, cellAt: cellAt, setCell: setCell, spawnPoint: spawnPoint, addItem: addItem, takeItem: takeItem, have: have, got: got,
   toolTier: toolTier, weaponDmg: weaponDmg, maxHp: maxHp, isNight: isNight, isBossNight: isBossNight, currentQuest: currentQuest,

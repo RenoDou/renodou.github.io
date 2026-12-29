@@ -13,7 +13,7 @@ const tile = (g) => {
   const r = typeof g.rank === 'string' && g.rank.trim() ? g.rank.trim().slice(0, 16) : '';
   const reno = /^Reno/i.test(r), label = reno ? '' : ' title="同類玩法：' + esc(r) + '" aria-label="同類玩法：' + esc(r) + '"';   // 排行是「同類玩法」的榜上位置
   const rank = r ? '<span class="rank' + (reno ? ' reno' : '') + '"' + label + '>' + esc(r) + '</span>' : '<span class="rank none" aria-hidden="true"></span>';
-  return '    <li><a class="tile" id="tile-' + g.slug + '" href="/' + g.slug + '" aria-label="' + esc(g.title || g.slug) + '，看介紹"><span class="art">' + art + '</span><b>' + esc(g.short || g.title || g.slug) + '</b>' + rank + '</a></li>';
+  return '    <li><a class="tile" id="tile-' + g.slug + '" href="/' + g.slug + '" aria-label="' + esc(g.title || g.slug) + '"><span class="art">' + art + '</span><b>' + esc(g.short || g.title || g.slug) + '</b>' + rank + '</a></li>';
 };
 const file = path.join(PUB, 'index.html');
 let html = fs.readFileSync(file, 'utf8');

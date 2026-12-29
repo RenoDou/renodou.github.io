@@ -440,8 +440,8 @@ T('自動插入 account.js：只有 games.json 裡的遊戲頁會被插入、只
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-inject-'));
   const page = (body) => '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n<title>t</title>\n<script>var early=1</script>\n</head>\n<body>' + body + '</body></html>';
   const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
-  put('games.json', JSON.stringify([{ slug: 'g-plain', title: '純遊戲 & <測試>', desc: '第一句話。第二句不要。', art: '/icons/g-plain.svg' }, { slug: 'g-seo', title: 'SEO', short: 'SEO 短名', hold: '橫式', start: false }, { slug: 'g-hasstart' }, { slug: 'g-tuned', start: false, account: { keys: ['k1', 'k"2'], score: 'total,drops', home: 'bottom-left:52', chip: 'none', reward: '500 枚<金幣>', other: 'x' } },
-    { slug: 'g-static', start: false }, { slug: 'g-dynamic', start: false }, { slug: 'g-nohead', start: false }, { slug: 'g-missing' }, { slug: 'g-data' }]));
+  put('games.json', JSON.stringify([{ slug: 'g-plain', intro: false, title: '純遊戲 & <測試>', desc: '第一句話。第二句不要。', art: '/icons/g-plain.svg' }, { slug: 'g-seo', intro: false, title: 'SEO', short: 'SEO 短名', hold: '橫式', start: false }, { slug: 'g-hasstart' }, { slug: 'g-tuned', start: false, account: { keys: ['k1', 'k"2'], score: 'total,drops', home: 'bottom-left:52', chip: 'none', reward: '500 枚<金幣>', other: 'x' } },
+    { slug: 'g-static', intro: false, start: false }, { slug: 'g-dynamic', intro: false, start: false }, { slug: 'g-nohead', intro: false, start: false }, { slug: 'g-missing' }, { slug: 'g-data' }]));
   // SEO 工具處理過的頁面：<head> 裡有用註解標出來的區塊、<title> 被改寫、<body> 開頭有 noscript
   const seoPage = '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<!-- seo:start -->\n<meta name="description" content="x">\n<link rel="canonical" href="https://play.suising.com/g-seo">\n<!-- seo:end -->\n<meta charset="utf-8">\n<title>SEO 標題</title>\n</head>\n<body><noscript><p>介紹</p></noscript><script>game()</script></body></html>';
   put('g-seo/index.html', seoPage); put('g-hasstart/index.html', page('x').replace('<title>', '<script src="/start.js" data-game="g-hasstart"></script><title>'));
@@ -581,6 +581,27 @@ T('刪除帳號的稽核雜湊：有 AUDIT_PEPPER 時是 HMAC，知道 Google �
   assert.equal(d, e, '太短的密鑰當作沒設');
   assert.equal(a, 'del:' + crypto.createHmac('sha256', pepper).update('deleted:9001').digest('hex').slice(0, 32));
   assert.notEqual(await run({ AUDIT_PEPPER: pepper }, '9002'), a);
+});
+
+T('自動插入 intro.js：排最後一支、介紹寫在屬性裡（有跳脫）、intro 欄位只收認得的、false 不插、設定變了 ETag 跟著變', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-inject3-'));
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  const list = [{ slug: 'i-one', title: '一', desc: '說明 "引號" & <b>。', tags: ['a', 'b', 7], rank: 'Reno 指定', rankAll: ['Reno 指定', '台灣下載第1'], rankNote: '補充', hold: '橫式', art: '/icons/i-one.svg', start: false, intro: { before: '#x', icon: true, save: 'k1', other: 'no', countdown: true } },
+    { slug: 'i-off', start: false, intro: false }, { slug: 'i-min', rank: '日本下載第2' }];
+  put('games.json', JSON.stringify(list)); for (const g of list) put(g.slug + '/index.html', '<!DOCTYPE html>\n<html>\n<head>\n<title>t</title>\n</head>\n<body>x</body></html>');
+  put('_headers', fs.readFileSync(path.join(ROOT, '_headers'), 'utf8'));
+  resetGameListCache(); const env = makeEnv(root);
+  const get = async (p, h = {}) => { const r = await worker.fetch(new Request(ORIGIN + p, { headers: h }), env); return { status: r.status, text: await r.text(), etag: r.headers.get('etag') }; };
+  const un = (v) => JSON.parse(v.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+  let r = await get('/i-one'); const tag = /<script src="\/intro\.js"[^>]*><\/script>/.exec(r.text)[0];
+  assert.ok(r.text.includes('data-auto="1"></script>\n' + tag + '\n<title>'), '四支裡的最後一支、在頁面自己的內容之前');
+  assert.deepEqual(un(/data-info="([^"]*)"/.exec(tag)[1]), { t: ['a', 'b'], d: '說明 "引號" & <b>。', r: ['Reno 指定', '台灣下載第1'], n: '補充', h: 1, i: '/icons/i-one.svg' });
+  assert.deepEqual(un(/data-cfg="([^"]*)"/.exec(tag)[1]), { before: '#x', save: 'k1', icon: true });
+  assert.equal((await get('/i-one', { 'if-none-match': r.etag })).status, 304);
+  assert.equal((await get('/i-off')).text.includes('/intro.js'), false);
+  const min = (await get('/i-min')).text; assert.ok(min.indexOf('/start.js') < min.indexOf('/intro.js')); assert.equal(min.includes('data-cfg'), false); assert.deepEqual(un(/data-info="([^"]*)"/.exec(min)[1]).r, ['日本下載第2']);
+  list[0].desc = '改了'; put('games.json', JSON.stringify(list)); resetGameListCache(); assert.notEqual((await get('/i-one')).etag, r.etag);
+  fs.rmSync(root, { recursive: true, force: true }); resetGameListCache();
 });
 
 T('自動插入：nav.js／sound.js 的 games.json 設定、每一支各自判斷要不要插、只出現在註解裡的不算', async () => {

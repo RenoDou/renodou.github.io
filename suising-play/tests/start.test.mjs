@@ -65,7 +65,7 @@ const dashed = (page) => page.evaluate(() => {
 await test('duvet 第一次進來：開始畫面在最上面，兩顆按鈕，新手教學是主要按鈕', async () => {
   const { page, ctx, errors } = await open('duvet', 390, 780);
   assert.equal(await page.locator('#ss-screen').isVisible(), true);
-  assert.deepEqual(await page.locator('#ss-acts button').allInnerTexts().then((a) => a.map((t) => t.replace(/\s+/g, ' '))), ['新手教學 約 30 秒', '直接開始玩']);
+  assert.deepEqual(await page.locator('#ss-acts button').allInnerTexts().then((a) => a.map((t) => t.replace(/\s+/g, ' ').replace(/ [1-5]$/, ''))), ['新手教學 約 30 秒', '直接開始玩']);
   assert.match(await page.locator('#ss-tutorial').getAttribute('class'), /ss-main/);
   assert.equal(await page.locator('.ss-title').innerText(), '棉被點點樂');
   if (BAR) {   // 有導覽列：開始畫面自己不放「回首頁」，導覽列上那顆在開始畫面開著時照樣看得到；喇叭和首頁各一顆、都在導覽列裡
@@ -114,7 +114,7 @@ await test('「直接開始玩」：發出 suising:start {mode:play, first:true}
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('suising-start:duvet')).seen), 1);
   await page.evaluate(() => save());
   await page.reload({ waitUntil: 'load' }); await settle(page, 500);
-  assert.deepEqual(await page.locator('#ss-acts button').allInnerTexts().then((a) => a.map((t) => t.replace(/\s+/g, ' '))), ['繼續玩', '新手教學 約 30 秒']);
+  assert.deepEqual(await page.locator('#ss-acts button').allInnerTexts().then((a) => a.map((t) => t.replace(/\s+/g, ' ').replace(/ [1-5]$/, ''))), ['繼續玩', '新手教學 約 30 秒']);
   assert.match(await page.locator('#ss-play').getAttribute('class'), /ss-main/);
   await shot(page, '03-start-returning-390x780');
   await page.keyboard.press('Enter'); await settle(page);       // 焦點在主要按鈕上：Enter 就進去
@@ -127,7 +127,7 @@ await test('「直接開始玩」：發出 suising:start {mode:play, first:true}
 await test('舊玩家（只有存檔、沒有旗標）也算玩過：看到「繼續玩」，舊存檔自動轉成新格式（欄位只多不少）', async () => {
   const old = { e: 1234, total: 5000, taps: 77, tapLvl: 1, g: [3, 1, 0, 0, 0, 0, 0, 0, 0, 0], ach: { tap1: 1 }, seen: {}, fails: 0, events: 0, buff: null, t: 50, nextEv: 999, stage: 2, snoozeUntil: 0, ts: 0 };
   const { page, ctx, errors } = await open('duvet', 390, 780, { init: `if(!localStorage.getItem('blanket-monster-save-v1'))localStorage.setItem('blanket-monster-save-v1', ${JSON.stringify(JSON.stringify(old))})` });
-  assert.equal(await page.locator('#ss-play').innerText(), '繼續玩');
+  assert.equal((await page.locator('#ss-play').innerText()).replace(/\s+[1-5]$/, ''), '繼續玩');
   await tapSel(page, '#ss-play'); await settle(page);
   assert.deepEqual(await page.evaluate(() => window.__ev[0][1]), { game: 'duvet', mode: 'play', first: false });
   const s = await page.evaluate(() => { save(); return JSON.parse(localStorage.getItem('blanket-monster-save-v1')); });
@@ -273,7 +273,7 @@ await test('SuisingStart.show()：再叫一次開始畫面（玩過的版本）�
   await tapSel(page, '#ss-play'); await settle(page);
   await page.evaluate(() => SuisingStart.show()); await settle(page);
   assert.equal(await page.locator('#ss-screen').isVisible(), true);
-  assert.equal(await page.locator('#ss-play').innerText(), '繼續玩');
+  assert.equal((await page.locator('#ss-play').innerText()).replace(/\s+[1-5]$/, ''), '繼續玩');
   await tapSel(page, '#tap'); assert.equal(await page.evaluate(() => n), 0);
   await tapSel(page, '#ss-play'); await settle(page);
   assert.equal(await page.evaluate(() => window.__ev.length), 2);
@@ -334,7 +334,7 @@ for (const [w, h] of SIZES) {
     const slug = w > h ? 'zz-land' : 'duvet';
     const { page, ctx } = await open(slug, w, h);
     assert.deepEqual(await overflow(page, '#ss-screen'), []);
-    const bs = await page.evaluate(() => [...document.querySelectorAll('#ss-acts button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+    const bs = await page.evaluate(() => [...document.querySelectorAll('#ss-acts button:not(.si-more)')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
     for (const [bw, bh] of bs) { assert.ok(bh >= 48, '按鈕高度 ' + bh); assert.ok(bw >= 200, '按鈕寬度 ' + bw); }
     const g = await page.evaluate(() => { const r = document.querySelector('.ss-acts').getBoundingClientRect(), t = (document.querySelector('.ss-top') || document.querySelector('.ss-acts')).getBoundingClientRect(), s = document.getElementById('ss-screen').getBoundingClientRect(); return [t.left - s.left, s.right - t.right, r.left - s.left, s.right - r.right]; });
     assert.ok(g.every((x) => x >= 15.5), '左右留 16px：' + g);

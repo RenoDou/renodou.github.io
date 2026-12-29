@@ -133,7 +133,8 @@ async function gameList(env, url) {
       .map((g) => ({ slug: g.slug, title: String(g.short || g.title || g.slug).slice(0, 24), account: g.account && typeof g.account === 'object' ? g.account : null,
         short: typeof g.short === 'string' ? g.short.slice(0, 24) : '', hold: g.hold === '橫式' ? '橫式' : '直式',
         nav: g.nav === false ? false : g.nav && typeof g.nav === 'object' ? g.nav : null, sound: g.sound === false ? false : g.sound && typeof g.sound === 'object' ? g.sound : null,
-        name: String(g.title || g.slug).slice(0, 40), desc: String(g.desc || '').slice(0, 200), art: typeof g.art === 'string' && /^\/icons\/[a-z0-9-]+\.svg$/.test(g.art) ? g.art : '', start: g.start !== false }));
+        name: String(g.title || g.slug).slice(0, 40), desc: String(g.desc || '').slice(0, 200), art: typeof g.art === 'string' && /^\/icons\/[a-z0-9-]+\.svg$/.test(g.art) ? g.art : '', start: g.start !== false,
+        info: introInfo(g), intro: g.intro === false ? false : g.intro && typeof g.intro === 'object' ? g.intro : null }));
     if (list.length) gamesCache = { at: Date.now(), list };
   } catch (e) { /* 讀不到就沿用上一份；完全沒有就一律拒絕 */ }
   return gamesCache.list || [];
@@ -530,6 +531,7 @@ async function handleApi(request, env, url) {
 //   <script src="/sound.js" data-game="<slug>" data-music="auto"></script>                          音效、音樂、喇叭按鈕
 //   <script src="/account.js" data-game="<slug>" data-auto="1"></script>                            登入、存檔、「首頁」按鈕
 //   <script src="/start.js" data-game="<slug>" data-title=… data-tagline=… data-icon=… data-auto="1"></script>   開始畫面（games.json 寫了 "start": false 就不插）
+//   <script src="/intro.js" data-game="<slug>" data-info="{…}" [data-cfg="{…}"]></script>            開始畫面上的介紹和五秒倒數（games.json 寫了 "intro": false 就不插）
 // 每一支各自判斷：頁面裡已經有真的 <script src="/那一支.js"> 標籤、或有程式動態載入它（x.src='/那一支.js'）就不插那一支。
 // 只出現在註解裡的字（<!-- … -->、// …、/* … */）不算。
 // games.json 該遊戲的選填欄位：
@@ -537,6 +539,7 @@ async function handleApi(request, env, url) {
 //   "nav": false（不要導覽列）或 { "mode": "top|side|left|off", "height": 44, "links": "keep", "topbar": "keep", "zoom": "keep", "title": "…" }
 //   "sound": false（不要 sound.js）或 { "music": false|"off"|"calm"|"puzzle"|"bouncy"|"action"|"party"|"auto", "intensity": 0..1,
 //             "autoUi": "on|off", "adopt": false, "button": "none|top-right:44…", "idle": "snore:20", "muteKey": "…"|false, "sfxMap": { "選擇器": "音效" } }
+//   "intro": false（不要介紹和倒數）或 { "before": "選擇器", "icon": true, "countdown": false, "save": "存檔 key" }        → intro.js 的 data-cfg
 //   沒寫的時候：data-title 用 "short"，"hold" 是「橫式」就加 data-nav="side"，音樂是 data-music="auto"。
 // 首頁、/privacy、/admin、/downloads 不是遊戲頁，只插 account.js 一支（圓形的帳號按鈕每一頁都要有），見 PAGES_WITH_ACCOUNT；
 // 頁面已經自己接了 account.js（例如首頁最下面那一行）就原樣送出。其他路徑一律不動（回傳 null，交給原本的程式）。
@@ -564,6 +567,21 @@ function startTag(game) {
   const first = (/^[^。！？!?]*[。！？!?]?/.exec(game.desc || '') || [''])[0];     // 介紹的第一句
   return '<script src="/start.js" data-game="' + game.slug + '" data-title="' + attr(game.name || game.slug) + '"' +
     (first ? ' data-tagline="' + attr(first) + '"' : '') + (game.art ? ' data-icon="' + attr(game.art) + '"' : '') + ' data-auto="1"></script>';
+}
+// 開始畫面上的介紹（以前首頁說明卡的內容）：直接寫在標籤的屬性裡，頁面不用再抓一次 games.json，離線版也看得到。
+function introInfo(g) {
+  const list = (a, n) => (Array.isArray(a) ? a : []).filter((t) => typeof t === 'string' && t.trim()).slice(0, n).map((t) => t.trim().slice(0, 20));
+  const rank = typeof g.rank === 'string' && g.rank.trim() ? [g.rank] : [];
+  return { t: list(g.tags, 5), d: String(g.desc || '').slice(0, 200), r: list(Array.isArray(g.rankAll) ? g.rankAll : rank, 12), n: typeof g.rankNote === 'string' ? g.rankNote.trim().slice(0, 80) : '',
+    h: g.hold === '橫式' ? 1 : 0, i: typeof g.art === 'string' && /^\/icons\/[a-z0-9-]+\.svg$/.test(g.art) ? g.art : '' };
+}
+function introTag(game) {
+  const json = (o) => JSON.stringify(o).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const c = {}, o = game.intro || {};
+  for (const k of ['before', 'save']) if (typeof o[k] === 'string' && o[k]) c[k] = o[k].slice(0, 120);
+  if (o.icon === true) c.icon = true;
+  if (o.countdown === false) c.countdown = false;
+  return '<script src="/intro.js" data-game="' + game.slug + '" data-info="' + json(game.info) + '"' + (Object.keys(c).length ? ' data-cfg="' + json(c) + '"' : '') + '></script>';
 }
 function navTag(game) {
   const n = game.nav || {};
@@ -617,6 +635,7 @@ export function tagsFor(game, html) {
   if (game.sound !== false) want.push(['/sound.js', soundTag(game)]);
   want.push(['/account.js', accountTag(game)]);
   if (game.start) want.push(['/start.js', startTag(game)]);
+  if (game.info && game.intro !== false) want.push(['/intro.js', introTag(game)]);
   return want.filter((w) => !hasScript(html, w[0])).map((w) => w[1]);
 }
 // 不是遊戲、但也要有帳號按鈕的頁面。account.js 沒有 data-game：不同步任何存檔，只有按鈕和面板。

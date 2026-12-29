@@ -1,0 +1,64 @@
+{
+ "duvet-coin": {
+  "intro": {
+   "save": "blanket-pusher-save-v1"
+  }
+ },
+ "duvet-alarm": {
+  "intro": {
+   "save": "blanket-alarm-save-v1",
+   "icon": true
+  }
+ },
+ "d-war": {
+  "intro": {
+   "save": "duvet_defense_v1",
+   "icon": true
+  }
+ },
+ "d-snooze": {
+  "intro": {
+   "save": "suising-d-snooze-tut-v1"
+  }
+ },
+ "d-army": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-run": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-zone": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-lane": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-maker": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-maple": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-kick": {
+  "intro": {
+   "icon": true
+  }
+ },
+ "d-ludo": {
+  "intro": {
+   "icon": true
+  }
+ }
+}

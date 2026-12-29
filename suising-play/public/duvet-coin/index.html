@@ -607,7 +607,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .eco-seg button{min-width:44px;min-height:44px;padding:0 9px;font-size:12px;font-weight:900;border-radius:0;background:transparent}
 .eco-seg button+button{border-left:2px solid var(--ink)}
 .eco-seg button[aria-checked="true"]{background:var(--yellow)}
-.pf-pre .title-card button{pointer-events:none;opacity:.55}
+.pf-pre .title-card button{opacity:.55}
 /* ==== PERF end ==== */
 </style>
 <script type="importmap">
@@ -5364,7 +5364,7 @@ function start(data) {
       WX,   /* WEATHER */
       XC: XDBG,   /* CHESS */
       EQ: EQDBG,   /* EQUIP */
-      PF, PFACE,   /* PERF */
+      PF, PFACE, PSET,   /* PERF */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -9709,10 +9709,57 @@ function perfWarm() {
 function perfStart(data) {
   if (QS.has('noperf')) { start(data); return; }
   const root = document.documentElement; let went = false;
-  const go = () => { if (went) return; went = true; start(data); root.classList.remove('pf-pre'); if (!world) $('title').hidden = true; };
-  try { load(data); PF.st.pre = true; const a = AUTO.armed; AUTO.armed = true; muteIcon(); showTitle(); AUTO.armed = a; root.classList.add('pf-pre'); }
-  catch (e) { PF.st.pre = false; go(); return; }
+  const go = () => { if (went) return; went = true; start(data); if (!world) { $('title').hidden = true; AUTO.armed = false; PSET.live = true; root.classList.remove('pf-pre'); return; } perfSettle(); };
+  try { load(data); PF.st.pre = true; AUTO.armed = true; muteIcon(); showTitle(); root.classList.add('pf-pre'); perfGuard(); }
+  catch (e) { PF.st.pre = false; AUTO.armed = false; PSET.live = true; root.classList.remove('pf-pre'); went = true; start(data); return; }
   requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 400);            // 分頁一開就在背景的話沒有下一格，0.4 秒後照樣建
+}
+/* 按鈕什麼時候才亮：場景好了，而且卡片的排版不再動。
+   網站的 intro.js 會晚一點把一塊介紹插進卡片、把按鈕往下擠一排；手指瞄準「直接開始玩」，落下時那裡已經是「新手教學」。
+   所以：有 intro.js 的頁面等介紹插進來、再等 0.3 秒沒有任何變動才亮（它最多找 6 秒，這裡最多等 6.5 秒）；單獨開的檔案最多等 0.6 秒。
+   倒數在按鈕亮了之後才開始。亮了之後按鈕如果又被擠動（字型到了、轉向），0.3 秒內點在它上面的那一下不算；按鈕還沒亮的時候就點下去、排隊到後來才送到的那一下也不算。 */
+const PSET = { live: false, readyAt: 0, lastAt: 0, intro: false, box: false, moved: new Map(), rects: new Map(), mo: null, why: '', watch: null, liveAt: 0, blocked: 0, boxAt: 0 };
+function perfSettle() {
+  const card = document.querySelector('.title-card'), title = $('title'), root = document.documentElement, now = () => performance.now();
+  if (!card) { AUTO.armed = false; PSET.live = true; root.classList.remove('pf-pre'); return; }
+  PSET.readyAt = PSET.lastAt = now(); PSET.intro = !!document.querySelector('script[src*="intro.js"]');
+  const touch = () => { PSET.lastAt = now(); };
+  try { PSET.mo = new MutationObserver(touch); PSET.mo.observe(card, { childList: true, subtree: true, attributes: true, characterData: true }); } catch (e) {}
+  /* 每一格看一次按鈕的位置；動了超過 3 px 就記下時間 */
+  const watch = () => {
+    let any = false;
+    card.querySelectorAll('button').forEach(b => { const r = b.getBoundingClientRect(), o = PSET.rects.get(b); if (o && (Math.abs(o[0] - r.left) > 3 || Math.abs(o[1] - r.top) > 3 || Math.abs(o[2] - r.width) > 3)) { PSET.moved.set(b, now()); any = true; } PSET.rects.set(b, [r.left, r.top, r.width]); });
+    if (any) PSET.lastAt = now();
+  };
+  const live = why => {
+    PSET.live = true; PSET.liveAt = performance.now(); PSET.why = why; if (PSET.mo) { PSET.mo.disconnect(); PSET.mo = null; }
+    root.classList.remove('pf-pre'); AUTO.armed = false;
+    if (!title.hidden) autoArm(tutSeen() || S.drops > 0);
+  };
+  const loop = () => {
+    if (title.hidden) { if (!PSET.live) live('gone'); return; }
+    requestAnimationFrame(loop); watch();
+    if (PSET.live) return;
+    const t = now(), since = t - PSET.readyAt, quiet = t - PSET.lastAt; PSET.box = PSET.box || !!card.querySelector('#si-box');
+    /* intro.js 在整頁載完、字型到了的時候還會再排一次版：等這兩件事過了再亮（介紹插進來之後最多多等 3 秒） */
+    if (PSET.box && !PSET.boxAt) PSET.boxAt = t;
+    const done = document.readyState === 'complete' && (!document.fonts || document.fonts.status === 'loaded');
+    if (PSET.intro ? (PSET.box && quiet >= 300 && (done || t - PSET.boxAt >= 3000)) || since >= 6500 : quiet >= 300 || since >= 600) live(PSET.intro ? (PSET.box ? 'intro' : 'timeout') : 'alone');
+  };
+  requestAnimationFrame(loop);
+  setTimeout(() => { if (!PSET.live && document.hidden) live('hidden'); }, 7000);
+  PSET.watch = watch;
+}
+/* 還沒亮、或剛被擠動的按鈕：那一下不算。開始卡片一出現就裝上（按鈕只是變淡，不能用 pointer-events 擋：intro.js 是用「按不按得到」來認開始畫面的） */
+function perfGuard() {
+  const card = document.querySelector('.title-card'); if (!card) return;
+  card.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('button'); if (!b || !card.contains(b)) return;
+    if (PSET.watch) PSET.watch(); const m = PSET.moved.get(b);
+    /* e.timeStamp 是手指真的碰到的時間，不是這一下被處理的時間：場景還在建的時候點的，會排隊到按鈕亮了才送到，那種也不算 */
+    const at = e.isTrusted && e.timeStamp > 0 ? e.timeStamp : performance.now();
+    if (!PSET.live || at < PSET.liveAt || (m && at < m + 300)) { e.stopImmediatePropagation(); e.preventDefault(); PSET.blocked++; }
+  }, true);
 }
 /* ---- 背景：分頁藏起來時畫面和物理本來就停了（frame() 直接跳出）；這裡把聲音的時鐘也停掉，回來再開。離開頁面也一樣。 ---- */
 function perfQuiet(off) { if (!AC || QS.has('noperf')) return; try { if (off) AC.suspend(); else if (!muted) AC.resume(); } catch (e) {} }

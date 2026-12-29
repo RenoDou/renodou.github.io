@@ -331,6 +331,26 @@ h3.sec:first-child{margin-top:2px}
 .queue.j-idle .q1{animation:jidle 1.2s cubic-bezier(.3,1.4,.5,1) infinite}
 @keyframes jidle{0%,55%,100%{transform:none}68%{transform:translateY(-4px) rotate(-2deg)}80%{transform:translateY(1px) scale(1.03,.96)}}
 /* ==== JUICE end ==== */
+/* ==== WEATHER begin ==== 今天的天氣：結果列最左邊的小籤、點開的說明、開始卡片上的一行 */
+.wx-chip{position:relative;flex:0 0 auto;display:flex;align-items:center;gap:3px;height:20px;padding:0 8px 0 4px;border-radius:999px;background:var(--wx,var(--patch));box-shadow:inset 0 0 0 1.5px var(--ink);font-size:10.5px;font-weight:900;line-height:20px;white-space:nowrap}
+.wx-chip::after{content:"";position:absolute;inset:-5px -6px}
+.wx-chip svg,.wx-title svg{width:16px;height:16px;display:block;flex:0 0 auto}
+.wx-chip.off{opacity:.55}
+.wx-chip.gust{animation:wob .16s ease-in-out infinite alternate}
+.wx-pop{position:fixed;z-index:4;width:252px;background:var(--patch);border:2px solid var(--ink);border-radius:14px;padding:8px 12px 9px;box-shadow:0 3px 0 rgba(90,58,46,.22)}
+.wx-pop[hidden]{display:none}
+.wx-pop b{display:block;font-size:14px;line-height:19px;font-weight:900}
+.wx-pop p{margin:2px 0 0;font-size:12px;line-height:17px;font-weight:700}
+.wx-pop small{display:block;margin-top:4px;font-size:11px;line-height:15px;color:var(--soft)}
+.wx-pop button{margin-top:4px;min-height:44px;width:100%;border-radius:999px;font-size:12px;font-weight:900;background:var(--line)}
+.wx-title{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;padding:3px 12px 3px 8px;border-radius:14px;background:var(--wx,var(--cloth));font-size:12px;line-height:16px;font-weight:700;text-align:left}
+.wx-title b{font-weight:900;white-space:nowrap}
+.stage[data-wx="dark"]{background:#3D3654}
+.stage[data-wx="fog"]{background:#E9E9E6}
+.stage[data-wx="cold"]{background:#E6F0F5}
+.stage[data-wx="plum"]{background:#DFE8EA}
+@media (max-height:600px){.wx-chip{height:18px;line-height:18px}.wx-title{font-size:11px;line-height:14px}}
+/* ==== WEATHER end ==== */
 /* ==== STAGEC begin ==== */
 .ctri{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}
 .ctri>span{min-width:0;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -825,7 +845,7 @@ const BOSS_EVERY = 5;
 function castAt(k) {
   const lap = Math.floor((k - 1) / 10);
   const def = k % BOSS_EVERY === 0 ? BOSSES[(k / BOSS_EVERY - 1) % BOSSES.length] : CAST[(k - Math.floor(k / BOSS_EVERY) - 1) % CAST.length];
-  return { def, lap, mk: 1 + Math.min(.6, .12 * lap), rk: 1 + .5 * Math.min(6, lap) };
+  return { def, lap, mk: (1 + Math.min(.6, .12 * lap)) * WX.k('mk'), rk: (1 + .5 * Math.min(6, lap)) * WX.k('rk') };   /* WEATHER */
 }
 /* 推下床的人數里程碑：永久的小加成（硬幣的解鎖寫在 TYPES 的 uw） */
 const MILES = [
@@ -910,6 +930,7 @@ function fresh() {
        pet 更新後先送狗和貓各一隻（送到第幾隻）、pseen 貓狗的說明講過沒 */
     eg: 8, edry: 0, cdex: {}, bed: 100, broke: 0, shakes: 0, breaks: 0, sseen: 0, shint: 0, pet: 0, pseen: {},
     goals: goalsFresh(),   /* GOALS */
+    weather: WX.fresh(),   /* WEATHER */
     /* 接下來三枚：q 是已經擲好、照順序排著的硬幣（q[0] 就是下一枚，next 永遠跟它一樣，給舊版和雲端存檔看）；
        gq 是獎勵送的硬幣裡還沒排進去的。兩個都存起來，所以重新整理不會重擲。 */
     daily: typeof DAILY !== 'undefined' ? DAILY.fresh() : {},
@@ -955,6 +976,7 @@ function cleanSave(d) {
   R.pen = penLoad(g('pen'), R.wins);
   R.pc = xcLoad(g('pc'));   /* CHESS */
   R.eq = eqLoad(g('eq'), R);   /* EQUIP */
+  R.weather = WX.load(g('weather'));   /* WEATHER */
   R.nkAt = Math.min(R.pen.n, intIn(g('nkAt'), -999, 1e9, -999));   /* STAGEB */
   for (const k of Object.keys(d)) if ((OPAQUE.includes(k) || !own(F, k)) && !(k in Object.prototype) && d[k] && typeof d[k] === 'object') R[k] = d[k];      // 別人的欄位
   return R;
@@ -1868,6 +1890,7 @@ function initScene() {
   xcBuild();   /* CHESS */
   J.build();   /* JUICE */
   eqBuild();   /* EQUIP */
+  WX.build();   /* WEATHER */
 }
 
 /* ---- 鏡頭：俯角 56°，水平視野固定；左右貼齊床寬、下緣貼齊床腳，多出來的高度給棉被怪長高 ---- */
@@ -2492,7 +2515,7 @@ function rollTier(tiers, W, loose) {
 function rollElem(want) {
   const nu = ELEM_IDS.filter(id => !S.dex[id] && !S.q.includes(id));     // 已經排在佇列裡的不算「還沒看過」，免得同一種連來兩枚
   S.edry = 0;
-  return want || penElemPick(nu.length ? nu : ELEM_IDS);
+  return want || penElemPick(WX.elems(nu.length ? nu : ELEM_IDS));   /* WEATHER */
 }
 function rollNext() {
   S.edry++;
@@ -2666,6 +2689,7 @@ function collectCoin(o) {
   if (E.mult > 0 && o.type !== 'feather') { E.mult--; v *= 2; tag = ' ×2'; }
   if (frenzyOn()) { v *= 2; tag = ' ×2'; }
   if (E.lamps > 0 && o.type !== 'lamp') v += Math.min(ECON.lampMax, E.lamps);
+  v += WX.coin(o, T);   /* WEATHER */
   if (!S.lab) { S.coins += v; S.total += v; TALLY.coin += v; TALLY.coinN++; }
   eqBank(v);   /* EQUIP */
   S.sincePrize++; FEEL.pay(v, o.type, x);   /* [feel] */
@@ -2724,6 +2748,7 @@ function comboHit(x, noBonus) {
 /* ---- 賴床狂熱：掉下去的硬幣把量表集滿，接下來 FZ_SEC 秒全部兩倍，外加灑幾枚 ---- */
 function addFrenzy(n) {
   if (frenzyOn()) return;
+  n *= WX.k('fz');   /* WEATHER */
   S.fz += n; if (S.fz >= eqFzNeed() /* EQUIP */) startFrenzy();
 }
 function startFrenzy() {
@@ -3293,6 +3318,7 @@ function startPuddle(p) {
   const P = EL.pud;
   P.on = true; P.mud = false; P.slide = 0; P.x0 = p.x; P.z0 = Math.max(p.z, -1.6); P.cx = clamp(p.x, -1.45, 1.45); P.cz = 1.3; P.born = simT; P.until = simT + 16 * eqLastK() /* EQUIP */; P.zapAt = 0; P.mudAt = 0; P.ripple = 0; P.drip = 0;
   P.x = P.x0; P.z = P.z0; P.rx = .3; P.rz = .3;
+  P.until += WX.k('pud', 0);   /* WEATHER */
   pudMesh.material.map = DTEX.puddle; pudSheen.material.map = DTEX.puddle;
 }
 function elWater(o) {
@@ -3314,7 +3340,7 @@ function elWater(o) {
    濕的硬幣點不著。人離得近會熱到往床邊挪。 */
 function ignite(c, gen, fid) {
   if (c.fid === fid || c.wetM || c.held || TYPES[c.type].dud || EL.burnN >= 30) return false;
-  c.fid = fid; c.burn = simT + rand(3.6, 4.4); c.hopAt = simT + rand(.05, .3); c.spreadAt = gen < 4 ? simT + rand(.4, .6) : 0; c.gen = gen; EL.burnN++;
+  c.fid = fid; c.burn = simT + rand(3.6, 4.4); c.hopAt = simT + rand(.05, .3); c.spreadAt = gen < 4 ? simT + rand(.4, .6) * WX.k('fire') /* WEATHER */ : 0; c.gen = gen; EL.burnN++;
   const p = c.body.position; pe(C_FLAME, p.x, p.y + .25, p.z, 0, 2.2, 0, .45, .9, .4, LC.white, 1, 0, 0, 0); fxBurst(C_EMBER, p.x, p.y + .2, p.z, 3, 1.2, 3, .6, .16, .05, LC.white, 5, 0);
   return true;
 }
@@ -3955,7 +3981,7 @@ addPenalty('fire', {
       n++; if (Math.random() * n < 1) src = c;
     }
     if (src && ev.t >= ev.next && ev.t < C.spreadSec * ev.k + .1) {
-      ev.next = ev.t + C.every * eqSpreadK() /* EQUIP */; const p = src.body.position; let best = null, bd = C.reach;
+      ev.next = ev.t + C.every * eqSpreadK() /* EQUIP */ * WX.k('fire') /* WEATHER */; const p = src.body.position; let best = null, bd = C.reach;
       for (const c of coins) { const q = c.body.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && hotOK(c)) { bd = d; best = c; } }
       if (best && hotLight(ev, best)) n++;
     }
@@ -5064,6 +5090,7 @@ function tick(dt) {
   }
   eqStroke(); ampT *= eqAmp(); spd *= eqSpd();   /* EQUIP */
   if (S.broke > 0) { ampT *= .42; spd *= .85; }          // 床腳斷了：我只出一半力
+  spd *= WX.k('spd');   /* WEATHER */
   E.amp += (ampT - E.amp) * Math.min(1, sdt * 3);
   const w = TAU / period() * spd; phase += w * sdt;
   pusherBody.position.z = PUSH_BASE + E.amp * Math.sin(phase); pusherBody.velocity.set(0, 0, E.amp * w * Math.cos(phase));
@@ -5093,6 +5120,7 @@ function tick(dt) {
   cTick(dt, sdt);   /* STAGEC */
   xcTick(dt, sdt);   /* CHESS */
   eqTick(dt, sdt);   /* EQUIP */
+  WX.tick(dt, sdt);   /* WEATHER */
   if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
   const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
@@ -5120,7 +5148,7 @@ function tick(dt) {
     }
   }
   makeRoom(); if (tips.length) tipStep();
-  if (S.sincePrize >= eqPrizeEvery() /* EQUIP */ && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }   /* [pace] 25 → 12；檯面不重擺之後硬幣一直在流，12 枚一個獎品太多，改 30，後來再改 90（ECON） */
+  if (S.sincePrize >= eqPrizeEvery() /* EQUIP */ * WX.k('prize') /* WEATHER */ && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }
   if (!S.lab && S.coins < cap()) { regenAcc += dt; if (regenAcc >= regenEvery()) { regenAcc = 0; S.coins = Math.min(cap(), S.coins + 1); } } else regenAcc = 0;
   updateExpr();
   hudAcc += dt; if (hudAcc > .2) { hudAcc = 0; updateHud(); }
@@ -5202,6 +5230,7 @@ function draw() {
   luckyFlash.visible = realT - luckyFlashT < .18;
   cDraw();   /* STAGEC */
   elemDraw();
+  WX.draw();   /* WEATHER */
   J.draw();   /* JUICE */
   FEEL.frame();   /* [feel] */
   msgPump();
@@ -5298,6 +5327,7 @@ function start(data) {
       get mouseXY() { const ev = penOn('thief'); if (!ev) return null; const st = $('stage').getBoundingClientRect(); v3.set(ev.x, ev.y + .15, ev.z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height, ev.phase]; },
       C: CDBG,   /* STAGEC */
       J,   /* JUICE */
+      WX,   /* WEATHER */
       XC: XDBG,   /* CHESS */
       EQ: EQDBG,   /* EQUIP */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
@@ -5679,6 +5709,149 @@ const J = (() => {
     test(i) { winX = 0; fire(i, C.tiers[i].at); return st.fired.slice(); } };
 })();
 /* ==== JUICE end ==== */
+
+/* ==== WEATHER begin ==== 今天的天氣：一天一條規則，檯面看得出來
+   ・用這台裝置的當地日期算（不連網），同一天大家一樣。星期一固定是「週一」；其他六天從八種裡面抽，一個禮拜內不重複。
+   ・DAILY 管早安禮和第幾個早上，這裡不碰；這裡只記「看到哪一天、看過幾天、每種幾次、今天要不要關掉」，放在 S.weather。
+   ・規則都是乘數，用 WX.k('名字') 在原本那一行讀；關掉、教學中都回到 1。
+   ・畫面：檯面、被子、抱枕的材質顏色乘一個色（不換 shader，硬幣不乘，所以停電時硬幣像在發光），天上飄的東西用原本的粒子池子。
+   加一種：WTYPE 加一列、WORDER 加一個 id。測試：網址加 ?debug&wx=typhoon，或 __pusher.WX.set('typhoon')。 */
+const WCFG = {
+  rollHour: 0,                                   // 幾點換日。0＝日曆上的一天（早安禮是 5 點，要一致就改 5）
+  every: 20,                                     // 幾秒看一次有沒有過半夜
+  gust: { gap: [9, 15], sec: 2.4, gx: 9, gz: 1.6, wake: 60, push: .32 },      // 颱風：隔幾秒一陣、吹幾秒、橫的力、往床邊的力、每次最多叫醒幾枚
+  frost: { gap: [10, 16], r: 1.15, max: 5, sec: 5 },                          // 寒流：隔幾秒結一塊霜、多大、幾枚、幾秒
+  liveMax: 400                                   // 粒子池子用到這麼多就先不飄天氣，留給特效
+};
+/* elem 哪種元素加重幾倍、pud 水漬多留幾秒、fire 火傳得多快（秒數乘這個）、wet 泡過水的多值幾枚、fz 狂熱量表、prize 幾枚一個獎品、spec 特殊幣多值幾枚、spd 推板、mk 人的重量、rk 人的獎勵
+   tint 檯面乘的顏色、bg 外框底色、soft 籤的底色、rate 每秒飄幾顆 */
+const WTYPE = {
+  typhoon:  { n: '颱風天', good: '風也會把硬幣往床邊推，電扇幣兩倍常來。', odd: '每十幾秒吹一陣，硬幣往旁邊跑。', elem: { wind: 2 }, tint: '#D6E4DE', soft: '#D5EFDF', rate: 5 },
+  plum:     { n: '梅雨', good: '漏水幣兩倍常來。', odd: '床單乾得很慢，水漬多留十秒。', elem: { water: 2 }, pud: 10, tint: '#CFDDE6', bg: 'plum', soft: '#CBE6F6', rate: 13 },
+  cold:     { n: '寒流', good: '冷氣幣三倍常來，結霜的硬幣一推就溜。', odd: '被子不想動，推得慢一成。', elem: { aircon: 3 }, spd: .9, frost: 1, tint: '#D3E4F2', bg: 'cold', soft: '#DDF1FA', rate: 9 },
+  muggy:    { n: '悶熱', good: '泡過水的硬幣掉下去多 1 枚，漏水幣自己多 3 枚。', odd: '火傳得快一倍。', fire: .5, wet: 1, elem: { water: 1.5, fire: 1.5 }, tint: '#FFDCC2', soft: '#F9C9B4', rate: 4 },
+  sunny:    { n: '大晴天', good: '賴床狂熱集得快一半。', odd: '太亮了，睡不著，也不想起床。', fz: 1.5, tint: '#FFF2C6', soft: '#F6E08A', rate: 4 },
+  fog:      { n: '起霧', good: '獎品來得比較勤，60 枚一個。', odd: '檯面上飄著霧，看個大概就好。', prize: 2 / 3, tint: '#E6E8E8', bg: 'fog', soft: '#E9E9E6', rate: 3 },
+  blackout: { n: '停電', good: '特殊幣掉下去多 1 枚。', odd: '整張床都黑了，只剩硬幣在亮。', spec: 1, tint: '#655C8A', bg: 'dark', soft: '#C9C2E6', rate: 3 },
+  monday:   { n: '週一', good: '推下床的獎勵多一半。', odd: '每個人都特別重，叫不起來。', mk: 1.25, rk: 1.5, tint: '#D9D2CE', soft: '#DDD2C8', rate: 1.5 },
+  calm:     { n: '沒事的一天', good: '跟平常一樣。', odd: '沒有天氣，也是一種天氣。', soft: '#FFF9EE', rate: 0 }
+};
+const WORDER = ['typhoon', 'plum', 'cold', 'muggy', 'sunny', 'fog', 'blackout', 'calm'], WIDS = Object.keys(WTYPE);
+const WICON = {
+  typhoon: '<path d="M3,8h9a2.5,2.5 0 1 0 -2.5,-2.5M3,12h12a2.5,2.5 0 1 1 -2.5,2.5M3,16h5"/>', plum: '<path d="M5,10a4,4 0 0 1 8,-3a3,3 0 0 1 2,5h-9a2,2 0 0 1 -1,-2zM7,15l-1,3M11,15l-1,3M15,15l-1,3"/>',
+  cold: '<path d="M10,2v16M3,6l14,8M17,6l-14,8"/>', muggy: '<path d="M10,2c1,4 5,5 5,10a5,5 0 0 1 -10,0c0,-2 1,-3 2,-4c0,2 1,2 2,2c-1,-3 0,-6 1,-8z"/>', sunny: '<circle cx="10" cy="10" r="4"/><path d="M10,1.5v2M10,16.5v2M1.5,10h2M16.5,10h2M4,4l1.500,1.500M14.500,14.500l1.500,1.500M16,4l-1.500,1.500M5.500,14.500l-1.500,1.500"/>',
+  fog: '<path d="M3,6h11M6,10h11M3,14h11"/>', blackout: '<path d="M15,13a7,7 0 1 1 -7,-10a6,6 0 0 0 7,10z"/>', monday: '<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3,8h14M7,2v3M13,2v3M7,12h6"/>', calm: '<circle cx="10" cy="10" r="7"/><path d="M6.500,9q1.200,1.500 2.400,0M11,9q1.200,1.500 2.400,0"/>'
+};
+const WX = (() => {
+  const C = WCFG, st = { day: -1, id: 'calm', forced: '', on: false, look: '', nextDay: 0, gustAt: 0, gustTo: -9, gustT0: 0, dir: 1, wakeAt: 0, wi: 0, frostAt: 0, acc: 0, dropT: 0, last: 0, gusts: 0, frosts: 0, ui: '', nx: 1, saidOff: false };
+  /* 日序：當地的年月日換成第幾天（1970-01-01 是第 0 天，星期四） */
+  const dayOf = ms => { const t = new Date(ms - C.rollHour * 3600e3); return Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5); };
+  /* 第幾天是什麼：每個禮拜用週數當種子洗一次牌，星期二到星期日各拿一張 */
+  function idOf(day) {
+    const wd = ((day + 3) % 7 + 7) % 7; if (wd === 0) return 'monday';                 // 0＝星期一
+    let s = Math.imul(Math.floor((day + 3) / 7) + 7919, 2654435761) >>> 0; const L = WORDER.slice();
+    for (let i = L.length - 1; i > 0; i--) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; const j = s % (i + 1), t = L[i]; L[i] = L[j]; L[j] = t; }
+    return L[wd - 1];
+  }
+  const fresh = () => ({ v: 1, day: -1, n: 0, seen: {}, off: -1 });
+  /* 存檔：day 看過最新的那一天、n 看過幾天、seen 每種幾天、off 哪一天被關掉（只關當天）。壞掉的值換成預設 */
+  function load(raw) {
+    const R = fresh(); if (!isObj(raw)) return R; const g = k => own(raw, k) ? raw[k] : undefined;
+    R.day = Math.min(dayOf(Date.now()), intIn(g('day'), -1, 1e6, -1)); R.n = intIn(g('n'), 0, 1e6, 0); R.off = intIn(g('off'), -1, 1e6, -1); R.seen = cleanMap(g('seen'), WIDS); return R;
+  }
+  function look(now) { if (now < st.nextDay && st.day >= 0) return; st.nextDay = now + C.every * 1000; const d = dayOf(Date.now()); if (d !== st.day) { st.day = d; st.id = idOf(d); st.dropT = -1; } }
+  const today = () => { if (st.day < 0) look(performance.now()); return st.forced || st.id; };
+  const isOff = () => !!S && !!S.weather && S.weather.off === st.day;
+  const cur = () => TUTOR.on || isOff() ? WTYPE.calm : WTYPE[today()];
+  const k = (name, def) => { const v = cur()[name]; return v === undefined ? def === undefined ? 1 : def : v; };
+  /* 元素幣抽哪一種：加重的那種在名單裡多放幾次（小數的照機率多放一次） */
+  function elems(L) { const E2 = cur().elem; if (!E2) return L; const R = L.slice(); for (const id in E2) { if (!L.includes(id)) continue; let m = E2[id] - 1; while (m > 0) { if (m >= 1 || Math.random() < m) R.push(id); m--; } } return R; }
+  /* 一枚硬幣掉下去多值幾枚 */
+  function coin(o, T) { const w = cur(); let v = 0; if (w.wet) { if (T.el === 'water') v += 3; else if (o.wxW) v += w.wet; } if (w.spec && o.type !== 'normal' && !T.dud) v += w.spec; return v; }
+  /* ---- 畫面 ---- */
+  const MT = [], mul = new THREE.Color(), white = new THREE.Color('#FFFFFF');
+  function grab(root) { root.traverse(m => { const L = m.material ? Array.isArray(m.material) ? m.material : [m.material] : []; for (const t of L) if (t.isMeshBasicMaterial && !MT.some(x => x.m === t)) MT.push({ m: t, c: t.color.clone() }); }); }
+  const svg = id => '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true">' + WICON[id] + '</svg>';
+  let chip = null, popE = null, line = null;
+  function build() {
+    grab(bedMesh); grab(pusherMesh); grab(mound); for (const m of scene.children) if (m.geometry && m.geometry.type === 'CapsuleGeometry') grab(m);
+    chip = document.createElement('button'); chip.type = 'button'; chip.className = 'wx-chip'; chip.id = 'wxChip'; chip.setAttribute('aria-controls', 'wxPop'); chip.setAttribute('aria-expanded', 'false'); $('tray').prepend(chip);
+    popE = document.createElement('div'); popE.className = 'wx-pop'; popE.id = 'wxPop'; popE.setAttribute('role', 'status'); popE.hidden = true; document.body.appendChild(popE);
+    line = document.createElement('div'); line.className = 'wx-title'; line.id = 'wxTitle'; const sub = document.querySelector('.title-card .sub'); if (sub) sub.after(line);
+    chip.addEventListener('click', () => popE.hidden ? show() : shut());
+    document.addEventListener('pointerdown', e => {
+      if (popE.hidden || !e.target.closest || e.target.closest('#wxPop,#wxChip')) return;
+      shut(); if (e.target.closest('#stage')) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    if (DEBUG) { const q = QS.get('wx'); if (q && own(WTYPE, q)) st.forced = q; }
+    look(performance.now()); apply();
+  }
+  function shut() { if (popE.hidden) return; popE.hidden = true; chip.setAttribute('aria-expanded', 'false'); }
+  function show() {
+    const id = today(), w = WTYPE[id], off = isOff();
+    popE.innerHTML = '<b>今天：' + w.n + (off ? '（關掉了）' : '') + '</b><p>' + w.good + '</p><p>' + w.odd + '</p><small>大家今天都是這個天氣，半夜十二點換。你看過 ' + count(S.weather.n) + ' 天的天氣，這種 ' + count(S.weather.seen[id]) + ' 天。</small>' +
+      (id === 'calm' ? '' : '<button type="button" id="wxOff">' + (off ? '開回來' : '今天不看天氣') + '</button>');
+    popE.hidden = false; chip.setAttribute('aria-expanded', 'true'); const b = $('wxOff'); if (b) b.onclick = () => { S.weather.off = isOff() ? -1 : st.day; shut(); apply(); save(); };
+    const r = chip.getBoundingClientRect(); popE.style.left = clamp(r.left, 8, document.documentElement.clientWidth - 260) + 'px'; popE.style.bottom = innerHeight - r.top + 8 + 'px';
+  }
+  /* 換天氣（開場、過半夜、關掉、教學開始結束）：改顏色和字 */
+  function apply() {
+    const id = today(), w = cur(), off = isOff(), key = id + (w === WTYPE.calm ? '0' : '1') + off; if (key === st.ui) return; st.ui = key;
+    mul.set(w.tint || '#FFFFFF'); for (const x of MT) x.m.color.copy(x.c).multiply(mul);
+    if (w.bg) $('stage').dataset.wx = w.bg; else delete $('stage').dataset.wx;
+    chip.innerHTML = svg(id) + WTYPE[id].n; chip.classList.toggle('off', off); chip.style.setProperty('--wx', WTYPE[id].soft); chip.setAttribute('aria-label', '今天的天氣：' + WTYPE[id].n + '，看說明');
+    line.innerHTML = svg(id) + '<span><b>今天：' + WTYPE[id].n + '</b>　' + WTYPE[id].odd + '</span>'; line.style.setProperty('--wx', WTYPE[id].soft);
+    st.gustTo = -9; st.gustAt = simT + 5; st.frostAt = simT + 6; buffKey = '';
+  }
+  /* 今天第一次投幣：記一天、講一次。時鐘往回調不重複記 */
+  function firstDrop() {
+    const s = S.weather, id = st.id, w = WTYPE[id]; if (st.day <= s.day) return;
+    s.day = st.day; s.n++; s.seen[id] = (s.seen[id] || 0) + 1;
+    if (id !== 'calm') notify({ k: 'info', p: 3, key: 'wx-day', icon: svg(id), t: '今天：' + w.n, s: w.odd, ms: 3200 });
+    save();
+  }
+  /* ---- 每格規則（在元素、棋子之後）---- */
+  function tick(dt, sdt) {
+    look(performance.now()); apply(); const w = cur();
+    if (lastDropT !== st.dropT) { const first = st.dropT === -1 && lastDropT === 0; st.dropT = lastDropT; if (!first && !TUTOR.on && lastDropT > 0 && !S.lab) firstDrop(); }
+    if (PEN.stop) return;
+    if (w === WTYPE.typhoon) gust(sdt);
+    if (w.wet && EL.wetN) for (const o of coins) if (o.wetM) o.wxW = 1;
+    if (w.frost && simT > st.frostAt) { const F = C.frost; st.frostAt = simT + rand(F.gap[0], F.gap[1]); st.frosts++; cFreezeNear(rand(-2.2, 2.2), rand(.8, 3.2), F.r, F.max, F.sec); }
+  }
+  function gust(sdt) {
+    const G2 = C.gust, g = world.gravity;
+    if (simT > st.gustAt) { st.gustAt = simT + rand(G2.gap[0], G2.gap[1]); st.gustT0 = simT; st.gustTo = simT + G2.sec; st.dir = Math.random() < .5 ? -1 : 1; st.gusts++; st.wakeAt = 0; EL.heavyUntil = Math.max(EL.heavyUntil, simT + G2.sec + .4); howl(); }
+    const on = simT < st.gustTo; if (on !== st.on) { st.on = on; chip.classList.toggle('gust', on); }
+    if (!on || simT < EL.quake) return;                                      // 地震正在晃重力：讓它
+    const e = Math.sin((simT - st.gustT0) / G2.sec * Math.PI); g.x = G2.gx * e * st.dir; g.z = G2.gz * e;      // elemTick 每格會歸零，所以停了自己就沒了
+    if (simT > st.wakeAt && coins.length) { st.wakeAt = simT + .3; const n = Math.min(G2.wake, coins.length); for (let i = 0; i < n; i++) { st.wi = (st.wi + 1) % coins.length; const b = coins[st.wi].body; if (b.sleepState !== 0) b.wakeUp(); } }
+    for (const o of coins) { const b = o.body, p = b.position; if (b.sleepState !== 0 || !onBed(p) || o.held || o.gum) continue; const x = p.x + G2.push * e * st.dir * sdt; if (Math.abs(x) < BED_W / 2 - TYPES[o.type].r) p.x = x; }
+    if (SL && SL.state === 'sleep') SL.body.angularVelocity.y = Math.sin(simT * 14) * .5 * e;
+  }
+  function howl() { if (!$('title').hidden || !audio() || AC.state !== 'running') return; const t = AC.currentTime; if (SND.near(t, .1) >= 6) return; noise(t, C.gust.sec, .13, 'bandpass', 260, 820, 1.8); SND.ri = (SND.ri + 1) & 15; SND.rt[SND.ri] = t; SND.re[SND.ri] = t + 1; }
+  /* ---- 每格畫面：飄東西 ---- */
+  function draw() {
+    const dt = clamp(realT - st.last, 0, .05); st.last = realT; const w = cur(); if (!w.rate || FX.live > C.liveMax) return;
+    st.acc += dt * w.rate * JCFG.scale * (st.on && w === WTYPE.typhoon ? 6 : 1);
+    while (st.acc >= 1) { st.acc--; mote(w); }
+  }
+  function mote(w) {
+    const x = rand(-3.4, 3.4), z = rand(-1.8, 3.8);
+    if (w === WTYPE.typhoon) { const s = st.on ? st.dir * rand(6, 9) : st.dir * rand(1, 2), i = pe(st.on && Math.random() < .4 ? C_STREAK : C_LEAF, st.on ? -st.dir * 3.6 : x, rand(.5, 2.4), z, s, rand(-.4, .5), rand(0, .6), st.on ? 1.1 : 2, .3, .24, LC.white, .9, 0, 0, st.on ? P_ORI : 0); PA.vrot[i] = rand(-6, 6); }
+    else if (w === WTYPE.plum) { pe(C_DROP, x, 3.4, z, .3, -7, .2, .48, .2, .16, LC.white, .75, 0, 0, P_ORI); if (Math.random() < .3) decal('ring', x, .05, clamp(z, .2, 3.6), .05, .3, .5, LC.water, .6, .45); }
+    else if (w === WTYPE.cold) { const i = pe(C_DISC, x, 3.2, z, rand(-.4, .4), -.95, rand(-.1, .3), 3.2, .12, .1, LC.white, .9, 0, 0, 0); PA.vrot[i] = rand(-2, 2); }
+    else if (w === WTYPE.muggy) pe(C_SOFT, x, .2, z, rand(-.15, .15), rand(.5, .9), 0, 2.2, .4, 1, LC.fire, .2, 0, 0, 0);
+    else if (w === WTYPE.sunny) pe(C_TWINK, x, rand(.4, 2.2), z, .15, .15, 0, 1.4, .1, .34, LC.hot, .9, 0, 0, 0);
+    else if (w === WTYPE.fog) pe(C_SOFT, x - 1, rand(.6, 1.4), z, rand(.25, .5), 0, 0, 5, 1.6, 3.2, LC.white, .34, 0, 0, 0);
+    else if (w === WTYPE.blackout) pe(C_SOFT, x, rand(.4, 2.4), z, rand(-.4, .4), rand(-.1, .3), rand(-.3, .3), 2.4, .14, .22, LC.bolt, .9, 0, 0, P_ADD);
+    else if (w === WTYPE.monday) { const i = pe(C_FEATHER, x, 3, z, rand(-.3, .3), -.8, .1, 3.2, .3, .3, LC.smoke, .85, 0, 0, 0); PA.vrot[i] = rand(-1.5, 1.5); }
+  }
+  return { C, st, fresh, load, idOf, dayOf, today, cur, k, elems, coin, build, tick, draw, show, shut,
+    set(id) { st.forced = own(WTYPE, id) ? id : ''; st.dropT = -1; if (chip) apply(); return today(); } };
+})();
+/* ==== WEATHER end ==== */
 
 /* ==== GOALS begin ==== */
 /* 常駐的短目標鏈：話框帶第一行永遠有一個進行中的小目標，五個一串叫一個「夜晚」，做完開寶箱（三選一）。

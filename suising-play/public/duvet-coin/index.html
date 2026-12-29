@@ -1364,7 +1364,7 @@ const outlineMat = new THREE.ShaderMaterial({
 function withOutline(mesh) {
   let o;
   if (mesh.isInstancedMesh) {
-    o = new THREE.InstancedMesh(mesh.geometry, outlineMat, mesh.instanceMatrix.count);
+    o = new THREE.InstancedMesh(mesh.geometry, perfOutlineI() /* PERF */, mesh.instanceMatrix.count);
     o.instanceMatrix = mesh.instanceMatrix; o.count = 0;
     scene.add(o); mesh.userData.hull = o;
   } else { o = new THREE.Mesh(mesh.geometry, outlineMat); mesh.add(o); }
@@ -1623,7 +1623,7 @@ const COIN_ART = {
 };
 let atlasTex;
 function buildAtlas() {
-  atlasTex = tex(2048, 2048, (g, w) => {
+  atlasTex = tex(PF.atlas() /* PERF */, PF.atlas(), (g, w) => {
     const cs = w / GRID, k = cs * (1 - 2 * CELL_M) / 2;
     TYPE_IDS.forEach((id, i) => {
       const T = TYPES[id], cx = (i % GRID + .5) * cs, cy = (Math.floor(i / GRID) + .5) * cs;
@@ -1677,6 +1677,7 @@ function buildMound(L) {
     g.setTransform(c.width / faceLen(MOUND_W, MOUND_R), 0, 0, c.height / faceLen(moundL, MOUND_R), c.width / 2, c.height / 2);
     g.setLineDash([]); g.globalAlpha = 1; drawMound(g); t.needsUpdate = true;
   };
+  t.userData.draw0 = t.userData.redraw; t.userData.redraw = perfFaceReset;   /* PERF */
   t.userData.redraw();
 }
 /* 表情：暫時表情優先；太久沒投幣就流口水 */
@@ -1687,7 +1688,7 @@ function updateExpr() {
   if (tempExpr && realT < tempUntil) want = tempExpr;
   else { tempExpr = null; if (shower > 0 || frenzyOn()) want = 'joy'; else if (simT < E.wake) want = 'frown'; else if (realT - lastDropT > 20 && roundState === 'play') want = 'drool'; }
   if (want === 'drool' && !droolSaid) { droolSaid = true; say('你也睡著了嗎。那我繼續。', 0, { p: 1 }); }
-  if (want !== curExpr) { curExpr = want; moundTex.userData.redraw(); snot.visible = want === 'sleep'; }
+  if (want !== curExpr) { curExpr = want; perfFace() /* PERF */; snot.visible = want === 'sleep'; }
 }
 function jelly() { jellyT = realT; }
 
@@ -1783,6 +1784,7 @@ function initScene() {
   world = new CANNON.World({ gravity: new CANNON.Vec3(0, -22, 0) });
   world.broadphase = OPT.bp === 'naive' ? new CANNON.NaiveBroadphase() : new CANNON.SAPBroadphase(world);
   world.allowSleep = true; world.solver.iterations = 8;
+  perfPhysics();   /* PERF */
   if (!QS.has('slowcc')) installCoinContacts();
   world.defaultContactMaterial.friction = .28; world.defaultContactMaterial.restitution = .03;
   /* 睡著的人比較黏檯面，但不會卡牆 */
@@ -5361,7 +5363,7 @@ function start(data) {
       WX,   /* WEATHER */
       XC: XDBG,   /* CHESS */
       EQ: EQDBG,   /* EQUIP */
-      PF,   /* PERF */
+      PF, PFACE,   /* PERF */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -5388,6 +5390,7 @@ function start(data) {
     S.coins += 500; hudKey = ''; updateHud(); save(); say('謝啦。這 500 枚算我請你的。', 5000, { p: 4 });
   });
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+  setTimeout(perfWarm, 700);   /* PERF */
 }
 /* ==== JUICE begin ==== 手感：掉錢、進帳、把人推下床的回饋
    只管「讓玩家看到、聽到、摸到已經發生的事」，不改任何獎勵和機率：所有數字都是真的進帳，沒發生的不演。
@@ -9350,7 +9353,7 @@ const PCF = {
 const PF = (() => {
   const C = PCF, KEY = 'blanket-pusher-eco', LKEY = 'blanket-pusher-eco-lv', TKEY = 'blanket-pusher-eco-told';
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, lastDraw: 0, told: false, live0: 0, wlive0: 0, geo: null, log: [] };
+  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, limWas: 0, capWas: 0, warmed: false, warmProg: 0, lastDraw: 0, told: false, live0: 0, wlive0: 0, geo: null, log: [] };
   { const m = lsGet(KEY); st.mode = m === 'on' || m === 'off' ? m : 'auto'; st.told = lsGet(TKEY) === '1'; }
   /* 開場的猜測：便宜的線索，猜錯了幾秒後量到的會改回來。最多猜到第 2 級 */
   function guess() {
@@ -9381,7 +9384,8 @@ const PF = (() => {
     const d = Math.min(devicePixelRatio || 1, l.dpr);
     if (d !== DPR) { DPR = d; renderer.setPixelRatio(d); outlineUniforms.uPx.value = LINE_CSS_PX * d; resize(); }
     if (st.geo || l.seg !== 32) coinGeoFor(l.seg);
-    setLimit(boardLimit, 'eco');
+    /* 枚數上限：被這一級壓下來之前是多少先記著，級數回去就還原（中間如果量出來更慢、自己降了，就不還原） */
+    { const was = st.limWas && boardLimit >= st.capWas ? Math.max(st.limWas, boardLimit) : boardLimit; st.limWas = was > l.lim ? was : 0; st.capWas = l.lim; setLimit(was, 'eco'); }
     document.documentElement.dataset.eco = String(st.level);
   }
   function go(n, why) {
@@ -9438,8 +9442,267 @@ const PF = (() => {
   return { C, st, apply, meter, skip, set, sheet, go, guess,
     force(n) { st.mode = 'off'; st.level = clamp(Math.round(n), 0, 3); apply(); },
     get level() { return st.level; }, get mode() { return st.mode; },
+    atlas: () => st.level >= 2 && !QS.has('noperf') ? 1024 : 2048,      // 開場就在省的那兩級：硬幣圖集用一半的邊長（少 16 MB 顯示記憶體；開場決定，中途不換）
     dpr: () => L().dpr, aa: () => st.level < 2, sub: () => L().sub, hud: () => L().hud, limMax: () => L().lim, limMin: () => L().min };
 })();
+/* ---- 物理：結果一模一樣，只是不再每一格丟一大堆垃圾 ----
+   量到的：檯面一百多枚時，一格 1.6 MB 的垃圾有七成來自 cannon-es 的「一般凸多面體」那條路（硬幣碰床墊、牆、推板、人、歪掉的硬幣），
+   每一對都 new 幾十個向量；另外牆的「外接球」比整張床還大，每一枚醒著的硬幣每一格都跟牆算一次（算完才知道沒碰到）。
+   ・粗篩：硬幣對「不是硬幣的東西」改用包圍盒：盒子沒碰到的本來就不會有接觸點，結果不變，只是少算。
+   ・下面幾個函式（凸多面體的四個、包圍盒、解算）是 cannon-es 0.20.0 同名函式照抄，算式、順序一個字沒改；只把暫存的向量、陣列換成重複使用的，
+     「這個面旁邊有哪些面」只算第一次（形狀不會變）。網址加 ?noperf 可以關掉來對照。 */
+function perfPhysics() {
+  const np = QS.get('noperf'); if (np === '' || np === 'all') return;
+  /* 硬幣碰硬幣照舊用外接球（平躺的兩枚是照「圓」算接觸的，八邊形的包圍盒會比圓小一點，會漏）；其他的（床墊、牆、推板、人、獎品）用包圍盒 */
+  /* 遊戲有些地方直接改位置（吸走、黏住、棋子、睡著的硬幣被搬動），cannon 不知道包圍盒舊了：位置跟上次算的不一樣就重算 */
+  const fresh = b => {
+    if (b.type === 2) return; const p = b.position, q = b.quaternion;
+    if (b.pfX !== p.x || b.pfY !== p.y || b.pfZ !== p.z || b.pfW !== q.w || b.pfQ !== q.x + q.z) { b.pfX = p.x; b.pfY = p.y; b.pfZ = p.z; b.pfW = q.w; b.pfQ = q.x + q.z; b.aabbNeedsUpdate = true; }
+  };
+  if (np !== 'bp') world.broadphase.intersectionTest = function (a, b, p1, p2) {
+    if (a.shapes[0].coinR && b.shapes[0].coinR) { this.doBoundingSphereBroadphase(a, b, p1, p2); return; }
+    fresh(a); fresh(b); this.doBoundingBoxBroadphase(a, b, p1, p2);
+  };
+  if (np === 'pool') return;
+  const CP = CANNON.ConvexPolyhedron.prototype, V = () => new CANNON.Vec3();
+  const fA = V(), fB = V(), fD = V(), fE0 = V(), fE1 = V(), fC = V(), mmA = [0, 0], mmB = [0, 0], PROJ = CANNON.ConvexPolyhedron.project;
+  /* 原版的 testSepAxis 分開時回傳 false、重疊時回傳數字，引擎每次都得替那個數字另外配置一塊；這裡分開時回傳 -1（重疊的深度不會是負的） */
+  const sep = (hullA, axis, hullB, posA, quatA, posB, quatB) => {
+    PROJ(hullA, axis, posA, quatA, mmA); PROJ(hullB, axis, posB, quatB, mmB);
+    const maxA = mmA[0], minA = mmA[1], maxB = mmB[0], minB = mmB[1];
+    if (maxA < minB || maxB < minA) return -1;
+    const d0 = maxA - minB, d1 = maxB - minA;
+    return d0 < d1 ? d0 : d1;
+  };
+  CP.findSeparatingAxis = function (hullB, posA, quatA, posB, quatB, target, faceListA, faceListB) {
+    const faceANormalWS3 = fA, Worldnormal1 = fB, deltaC = fD, worldEdge0 = fE0, worldEdge1 = fE1, Cross = fC;
+    let dmin = Number.MAX_VALUE; const hullA = this;
+    if (!hullA.uniqueAxes) {
+      const numFacesA = faceListA ? faceListA.length : hullA.faces.length;
+      for (let i = 0; i < numFacesA; i++) {
+        const fi = faceListA ? faceListA[i] : i;
+        faceANormalWS3.copy(hullA.faceNormals[fi]); quatA.vmult(faceANormalWS3, faceANormalWS3);
+        const d = sep(hullA, faceANormalWS3, hullB, posA, quatA, posB, quatB);
+        if (d < 0) return false;
+        if (d < dmin) { dmin = d; target.copy(faceANormalWS3); }
+      }
+    } else {
+      for (let i = 0; i !== hullA.uniqueAxes.length; i++) {
+        quatA.vmult(hullA.uniqueAxes[i], faceANormalWS3);
+        const d = sep(hullA, faceANormalWS3, hullB, posA, quatA, posB, quatB);
+        if (d < 0) return false;
+        if (d < dmin) { dmin = d; target.copy(faceANormalWS3); }
+      }
+    }
+    if (!hullB.uniqueAxes) {
+      const numFacesB = faceListB ? faceListB.length : hullB.faces.length;
+      for (let i = 0; i < numFacesB; i++) {
+        const fi = faceListB ? faceListB[i] : i;
+        Worldnormal1.copy(hullB.faceNormals[fi]); quatB.vmult(Worldnormal1, Worldnormal1);
+        const d = sep(hullA, Worldnormal1, hullB, posA, quatA, posB, quatB);
+        if (d < 0) return false;
+        if (d < dmin) { dmin = d; target.copy(Worldnormal1); }
+      }
+    } else {
+      for (let i = 0; i !== hullB.uniqueAxes.length; i++) {
+        quatB.vmult(hullB.uniqueAxes[i], Worldnormal1);
+        const d = sep(hullA, Worldnormal1, hullB, posA, quatA, posB, quatB);
+        if (d < 0) return false;
+        if (d < dmin) { dmin = d; target.copy(Worldnormal1); }
+      }
+    }
+    for (let e0 = 0; e0 !== hullA.uniqueEdges.length; e0++) {
+      quatA.vmult(hullA.uniqueEdges[e0], worldEdge0);
+      for (let e1 = 0; e1 !== hullB.uniqueEdges.length; e1++) {
+        quatB.vmult(hullB.uniqueEdges[e1], worldEdge1); worldEdge0.cross(worldEdge1, Cross);
+        if (!Cross.almostZero()) {
+          Cross.normalize();
+          const dist = sep(hullA, Cross, hullB, posA, quatA, posB, quatB);
+          if (dist < 0) return false;
+          if (dist < dmin) { dmin = dist; target.copy(Cross); }
+        }
+      }
+    }
+    posB.vsub(posA, deltaC);
+    if (deltaC.dot(target) > 0.0) target.negate(target);
+    return true;
+  };
+  /* 重複使用的向量、頂點清單、接觸點 */
+  const VP = [], RP = [], LA = [], LB = []; let vN = 0, rN = 0;
+  const vGet = () => { if (vN >= 2048) vN = 0; return VP[vN] || (VP[vN] = V()), VP[vN++]; };
+  const cW = V();
+  CP.clipAgainstHull = function (posA, quatA, hullB, posB, quatB, separatingNormal, minDist, maxDist, result) {
+    const WorldNormal = cW; let closestFaceB = -1, dmax = -Number.MAX_VALUE;
+    for (let face = 0; face < hullB.faces.length; face++) {
+      WorldNormal.copy(hullB.faceNormals[face]); quatB.vmult(WorldNormal, WorldNormal);
+      const d = WorldNormal.dot(separatingNormal);
+      if (d > dmax) { dmax = d; closestFaceB = face; }
+    }
+    vN = 0; rN = 0; const worldVertsB1 = LA; worldVertsB1.length = 0;
+    for (let i = 0; i < hullB.faces[closestFaceB].length; i++) {
+      const b = hullB.vertices[hullB.faces[closestFaceB][i]], worldb = vGet();
+      worldb.copy(b); quatB.vmult(worldb, worldb); posB.vadd(worldb, worldb); worldVertsB1.push(worldb);
+    }
+    if (closestFaceB >= 0) this.clipFaceAgainstHull(separatingNormal, posA, quatA, worldVertsB1, minDist, maxDist, result);
+  };
+  const hN = V(), hE = V(), hW = V(), hP = V(), hQ = V(), hA1 = V(), hL = V(), hS = V();
+  CP.clipFaceAgainstHull = function (separatingNormal, posA, quatA, worldVertsB1, minDist, maxDist, result) {
+    const faceANormalWS = hN, edge0 = hE, WorldEdge0 = hW, worldPlaneAnormal1 = hP, planeNormalWS1 = hQ, worldA1 = hA1, localPlaneNormal = hL, planeNormalWS = hS;
+    const hullA = this; let pVtxIn = worldVertsB1, pVtxOut = pVtxIn === LB ? LA : LB; pVtxOut.length = 0;
+    let closestFaceA = -1, dmin = Number.MAX_VALUE;
+    for (let face = 0; face < hullA.faces.length; face++) {
+      faceANormalWS.copy(hullA.faceNormals[face]); quatA.vmult(faceANormalWS, faceANormalWS);
+      const d = faceANormalWS.dot(separatingNormal);
+      if (d < dmin) { dmin = d; closestFaceA = face; }
+    }
+    if (closestFaceA < 0) return;
+    const polyA = hullA.faces[closestFaceA];
+    if (!polyA.perfCF) {
+      polyA.connectedFaces = [];
+      for (let i = 0; i < hullA.faces.length; i++) for (let j = 0; j < hullA.faces[i].length; j++) {
+        if (polyA.indexOf(hullA.faces[i][j]) !== -1 && i !== closestFaceA && polyA.connectedFaces.indexOf(i) === -1) polyA.connectedFaces.push(i);
+      }
+      polyA.perfCF = true;
+    }
+    const numVerticesA = polyA.length;
+    for (let i = 0; i < numVerticesA; i++) {
+      const a = hullA.vertices[polyA[i]], b = hullA.vertices[polyA[(i + 1) % numVerticesA]];
+      a.vsub(b, edge0); WorldEdge0.copy(edge0); quatA.vmult(WorldEdge0, WorldEdge0); posA.vadd(WorldEdge0, WorldEdge0);
+      worldPlaneAnormal1.copy(this.faceNormals[closestFaceA]); quatA.vmult(worldPlaneAnormal1, worldPlaneAnormal1); posA.vadd(worldPlaneAnormal1, worldPlaneAnormal1);
+      WorldEdge0.cross(worldPlaneAnormal1, planeNormalWS1); planeNormalWS1.negate(planeNormalWS1);
+      worldA1.copy(a); quatA.vmult(worldA1, worldA1); posA.vadd(worldA1, worldA1);
+      const otherFace = polyA.connectedFaces[i];
+      localPlaneNormal.copy(this.faceNormals[otherFace]);
+      const localPlaneEq = this.getPlaneConstantOfFace(otherFace);
+      planeNormalWS.copy(localPlaneNormal); quatA.vmult(planeNormalWS, planeNormalWS);
+      const planeEqWS = localPlaneEq - planeNormalWS.dot(posA);
+      this.clipFaceAgainstPlane(pVtxIn, pVtxOut, planeNormalWS, planeEqWS);
+      /* 原版是把 out 搬回 in；這裡兩張清單對調，內容一樣 */
+      pVtxIn.length = 0; const t = pVtxIn; pVtxIn = pVtxOut; pVtxOut = t;
+    }
+    localPlaneNormal.copy(this.faceNormals[closestFaceA]);
+    const localPlaneEq = this.getPlaneConstantOfFace(closestFaceA);
+    planeNormalWS.copy(localPlaneNormal); quatA.vmult(planeNormalWS, planeNormalWS);
+    const planeEqWS = localPlaneEq - planeNormalWS.dot(posA);
+    for (let i = 0; i < pVtxIn.length; i++) {
+      let depth = planeNormalWS.dot(pVtxIn[i]) + planeEqWS;
+      if (depth <= minDist) depth = minDist;
+      if (depth <= maxDist) {
+        const point = pVtxIn[i];
+        if (depth <= 1e-6) { if (rN >= 256) rN = 0; const p = RP[rN] || (RP[rN] = { point: null, normal: null, depth: 0 }); rN++; p.point = point; p.normal = planeNormalWS; p.depth = depth; result.push(p); }
+      }
+    }
+  };
+  CP.clipFaceAgainstPlane = function (inVertices, outVertices, planeNormal, planeConstant) {
+    let n_dot_first, n_dot_last; const numVerts = inVertices.length;
+    if (numVerts < 2) return outVertices;
+    let firstVertex = inVertices[inVertices.length - 1], lastVertex = inVertices[0];
+    n_dot_first = planeNormal.dot(firstVertex) + planeConstant;
+    for (let vi = 0; vi < numVerts; vi++) {
+      lastVertex = inVertices[vi]; n_dot_last = planeNormal.dot(lastVertex) + planeConstant;
+      if (n_dot_first < 0) {
+        if (n_dot_last < 0) { const newv = vGet(); newv.copy(lastVertex); outVertices.push(newv); }
+        else { const newv = vGet(); firstVertex.lerp(lastVertex, n_dot_first / (n_dot_first - n_dot_last), newv); outVertices.push(newv); }
+      } else if (n_dot_last < 0) {
+        const newv = vGet(); firstVertex.lerp(lastVertex, n_dot_first / (n_dot_first - n_dot_last), newv); outVertices.push(newv); outVertices.push(lastVertex);
+      }
+      firstVertex = lastVertex; n_dot_first = n_dot_last;
+    }
+    return outVertices;
+  };
+  /* 包圍盒：原版每算一次 new 一個向量 */
+  const aT = V();
+  CP.calculateWorldAABB = function (pos, quat, min, max) {
+    const verts = this.vertices; let minx, miny, minz, maxx, maxy, maxz; const v = aT;
+    for (let i = 0; i < verts.length; i++) {
+      v.copy(verts[i]); quat.vmult(v, v); pos.vadd(v, v);
+      if (minx === undefined || v.x < minx) minx = v.x;
+      if (maxx === undefined || v.x > maxx) maxx = v.x;
+      if (miny === undefined || v.y < miny) miny = v.y;
+      if (maxy === undefined || v.y > maxy) maxy = v.y;
+      if (minz === undefined || v.z < minz) minz = v.z;
+      if (maxz === undefined || v.z > maxz) maxz = v.z;
+    }
+    min.set(minx, miny, minz); max.set(maxx, maxy, maxz);
+  };
+  /* 解算：GSSolver.solve 照抄，三張暫存表換成固定型別的陣列（原版用一般陣列，每一格都在長、都在配置） */
+  let sB = new Float64Array(4096), sC = new Float64Array(4096), sL = new Float64Array(4096);
+  world.solver.solve = function (dt, world) {
+    let iter = 0; const maxIter = this.iterations, tolSquared = this.tolerance * this.tolerance, equations = this.equations, Neq = equations.length, bodies = world.bodies, Nbodies = bodies.length, h = dt;
+    let B, invC, deltalambda, deltalambdaTot, GWlambda, lambdaj;
+    if (Neq !== 0) for (let i = 0; i !== Nbodies; i++) bodies[i].updateSolveMassProperties();
+    if (Neq > sB.length) { const n = Neq * 2; sB = new Float64Array(n); sC = new Float64Array(n); sL = new Float64Array(n); }
+    const invCs = sC, Bs = sB, lambda = sL;
+    for (let i = 0; i !== Neq; i++) { const c = equations[i]; lambda[i] = 0.0; Bs[i] = c.computeB(h); invCs[i] = 1.0 / c.computeC(); }
+    if (Neq !== 0) {
+      for (let i = 0; i !== Nbodies; i++) { const b = bodies[i]; b.vlambda.set(0, 0, 0); b.wlambda.set(0, 0, 0); }
+      for (iter = 0; iter !== maxIter; iter++) {
+        deltalambdaTot = 0.0;
+        for (let j = 0; j !== Neq; j++) {
+          const c = equations[j]; B = Bs[j]; invC = invCs[j]; lambdaj = lambda[j];
+          GWlambda = c.computeGWlambda();
+          deltalambda = invC * (B - GWlambda - c.eps * lambdaj);
+          if (lambdaj + deltalambda < c.minForce) deltalambda = c.minForce - lambdaj;
+          else if (lambdaj + deltalambda > c.maxForce) deltalambda = c.maxForce - lambdaj;
+          lambda[j] += deltalambda;
+          deltalambdaTot += deltalambda > 0.0 ? deltalambda : -deltalambda;
+          c.addToWlambda(deltalambda);
+        }
+        if (deltalambdaTot * deltalambdaTot < tolSquared) break;
+      }
+      for (let i = 0; i !== Nbodies; i++) {
+        const b = bodies[i], v = b.velocity, w = b.angularVelocity;
+        b.vlambda.vmul(b.linearFactor, b.vlambda); v.vadd(b.vlambda, v);
+        b.wlambda.vmul(b.angularFactor, b.wlambda); w.vadd(b.wlambda, w);
+      }
+      let l = equations.length; const invDt = 1 / h;
+      while (l--) equations[l].multiplier = lambda[l] * invDt;
+    }
+    return iter;
+  };
+}
+/* ---- 外框線的材質：硬幣（instancing）和其他東西原本共用同一個，three.js 每換一種就重新查一次 shader（每格幾十次、每次都配置記憶體）。
+   分成兩個、共用同一份 uniforms，畫出來一樣。 ---- */
+let perfOI = null;
+function perfOutlineI() { if (QS.has('noperf')) return outlineMat; if (!perfOI) { perfOI = outlineMat.clone(); perfOI.uniforms = outlineMat.uniforms; } return perfOI; }
+/* ---- 棉被怪的臉：原本每換一次表情就把 1024×512 整張重畫、重傳一次（投幣時大約每秒兩次，核彈倒數、飛碟墜毀前後各好幾次）。
+   改成一種表情留一張（最多 3 張，睡著那張永遠留著），換表情只是換一張貼圖。字型到了、棉被怪長度變了就全部重畫。 ---- */
+const PFACE = { m: new Map(), ep: 0, max: 3, draws: 0, swaps: 0 };
+function perfFaceDraw(t) {
+  const c = t.image, g = c.getContext('2d');
+  g.setTransform(c.width / faceLen(MOUND_W, MOUND_R), 0, 0, c.height / faceLen(moundL, MOUND_R), c.width / 2, c.height / 2);
+  g.setLineDash([]); g.globalAlpha = 1; drawMound(g); t.needsUpdate = true; PFACE.draws++;
+}
+function perfFace() {
+  if (QS.has('noperf')) { moundTex.userData.draw0(); return; }
+  const fm = mound.userData.fm, M = PFACE.m; let e = M.get(curExpr);
+  if (!e) {
+    if (!M.size) e = { t: moundTex, ep: -1, at: 0 };
+    else if (M.size < PFACE.max) { const t = tex(moundTex.image.width, moundTex.image.height, () => {}); t.userData.redraw = () => { PFACE.ep++; }; e = { t, ep: -1, at: 0 }; }
+    else { let old = null, ok = ''; for (const [k, x] of M) if (k !== 'sleep' && x.t !== fm.map && (!old || x.at < old.at)) { old = x; ok = k; } if (!old) for (const [k, x] of M) if (x.t !== fm.map) { old = x; ok = k; } M.delete(ok); e = { t: old.t, ep: -1, at: 0 }; }
+    M.set(curExpr, e);
+  }
+  e.at = realT;
+  if (e.ep !== PFACE.ep) { e.ep = PFACE.ep; perfFaceDraw(e.t); }
+  if (fm.map !== e.t) { fm.map = e.t; PFACE.swaps++; }
+}
+function perfFaceReset() { PFACE.ep++; perfFace(); }
+/* ---- 開場後把每一種東西真的畫一次（只畫在畫布角落的一個像素）：
+   compile() 只編 shader，貼圖要到第一次畫出來才上傳、有些手機連 shader 都拖到第一次用才真的做完；
+   核彈爆炸那一格原本要現傳 512×512 加兩張 256×256，飛碟第一次出現也是。這裡趁開始畫面先做掉。 ---- */
+function perfWarm() {
+  if (QS.has('noperf') || !renderer || PF.st.warmed) return; PF.st.warmed = true;
+  const sv = [], n0 = renderer.info.programs.length;
+  scene.traverse(o => {
+    const dr = o.geometry && o.geometry.drawRange ? o.geometry.drawRange.count : -1;
+    sv.push(o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : -1, dr);
+    o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; if (dr === 0) o.geometry.setDrawRange(0, 3);
+  });
+  try { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, camera); } catch (e) {}
+  renderer.setScissorTest(false);
+  for (let i = 0; i < sv.length; i += 5) { const o = sv[i]; o.visible = sv[i + 1]; o.frustumCulled = sv[i + 2]; if (sv[i + 3] >= 0) o.count = sv[i + 3]; if (sv[i + 4] === 0) o.geometry.setDrawRange(0, 0); }
+  PF.st.warmProg = renderer.info.programs.length - n0;
+}
 /* ==== PERF end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot && window.claude.hot.data || {});

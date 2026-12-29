@@ -602,6 +602,12 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .eq-show{width:100%;height:46px;border-radius:999px;background:var(--yellow);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-weight:900;font-size:14px;margin:4px 0 3px}
 .eq-show:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 /* ==== EQUIP end ==== */
+/* ==== PERF begin ==== 省電模式：收藏冊裡的三段開關 */
+.eco-seg{flex:0 0 auto;display:flex;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--patch)}
+.eco-seg button{min-width:44px;min-height:44px;padding:0 9px;font-size:12px;font-weight:900;border-radius:0;background:transparent}
+.eco-seg button+button{border-left:2px solid var(--ink)}
+.eco-seg button[aria-checked="true"]{background:var(--yellow)}
+/* ==== PERF end ==== */
 </style>
 <script type="importmap">
 {"imports":{
@@ -1765,8 +1771,8 @@ let luckyFlash, luckyFlashT = -9, chevrons, sleeperMat, tableMat, wallMat, sleep
 const PM = {};                               // 物理材質：coin 一般硬幣、push 推板、bouncy / ice / sticky 特殊硬幣
 function initScene() {
   const st = $('stage');
-  DPR = Math.min(devicePixelRatio || 1, 2);
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
+  DPR = Math.min(devicePixelRatio || 1, PF.dpr());   /* PERF */
+  renderer = new THREE.WebGLRenderer({ antialias: PF.aa() /* PERF */, alpha: true, stencil: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(DPR);
   outlineUniforms.uPx.value = LINE_CSS_PX * DPR;
   MAXA = renderer.capabilities.getMaxAnisotropy();
@@ -3743,7 +3749,7 @@ function breakBed() {
   for (const o of coins) { const b = o.body, p = b.position; if (!onBed(p)) continue; b.wakeUp(); b.velocity.y = Math.max(b.velocity.y, 1.6); if (p.z > 2.2) b.velocity.z = -rand(1.4, 2.2); }
   for (const o of prizes) { o.body.wakeUp(); if (o.pet && o.pet.kind === 'cat') catJump(o, true); }
   E.wake = 0; E.haste = 0; S.fz = 0;                    // 咖啡、起床氣、狂熱量表都被嚇沒了
-  CAM.bedJ = realT; CAM.punch = 1.6; shakeScreen(18); ESFX.snap(); flash('#FFF9EE', .8, .35); wash('#E8869B', .5, .05, .8, 1.6);
+  CAM.bedJ = realT; CAM.punch = 1.6; shakeScreen(18); ESFX.snap(); flash('#FFF9EE', .8, .23 /* PERF (a) 整段最多 0.3 秒 */); wash('#E8869B', .5, .05, .8, 1.6);
   decal('burst', -2.7, .3, FRONT - .3, .5, 2.6, .35, LC.white, 1); decal('ring', -2.7, .3, FRONT - .3, .3, 4, .7, LC.pink, 1);
   for (let i = 0; i < 20; i++) { const k = pe(i % 4 ? C_ROCK : C_DISC, -2.7 + rand(-.3, .3), .1, FRONT - .2, rand(-1, 3.5), rand(4, 9), rand(-2, 1.5), rand(.9, 1.5), rand(.2, .42), .2, i % 4 ? LC.dust : LC.smoke, 1, 16, .2, P_FLOOR); PA.vrot[k] = rand(-12, 12); }
   for (let i = 0; i < 10; i++) pe(C_SMOKE, -2.7 + rand(-.6, .6), .2, FRONT - .3 + rand(-.5, .3), rand(-.5, .8), rand(1, 2.4), 0, rand(1, 1.6), .6, 1.3, LC.white, .85, 0, .6, 0, i * .04);
@@ -4550,6 +4556,7 @@ function renderSheet() {
     typeof DAILY !== 'undefined' && DAILY.onSheet();
     SHARE.sheet($('sheetBody'));
     J.sheet($('sheetBody'));   /* JUICE */
+    PF.sheet($('sheetBody'));   /* PERF */
   }
 }
 function updateMsButtons() {
@@ -4644,7 +4651,8 @@ $('sheet').addEventListener('click', e => {
   if (e.target.id === 'reset') {
     if (Date.now() - resetArmed < 4000) {
       try { localStorage.removeItem(KEY); } catch (x) {}
-      S = fresh(); fillMissions(); hudKey = ''; spinQ = 0; labK = 0; lastTier = ''; S.q = [S.next]; fillQueue(); newRound(true); showQueue(); updateHud(); renderSheet(); toast('全部歸零。我翻個身，當作沒發生過。', { p: 3 });
+      S = fresh(); S.coins = Math.max(S.coins, cap());   /* PERF (d) 跟第一次開一樣，口袋是滿的 */
+      fillMissions(); hudKey = ''; spinQ = 0; labK = 0; lastTier = ''; S.q = [S.next]; fillQueue(); newRound(true); showQueue(); updateHud(); renderSheet(); toast('全部歸零。我翻個身，當作沒發生過。', { p: 3 });
     } else { resetArmed = Date.now(); e.target.textContent = '再按一次確認清除進度'; }
   }
 });
@@ -5114,7 +5122,7 @@ function tick(dt) {
   pusherBody.position.z = PUSH_BASE + E.amp * Math.sin(phase); pusherBody.velocity.set(0, 0, E.amp * w * Math.cos(phase));
   /* 醒著的硬幣很多時，解算次數少一點（一大堆在動的時候本來就看不出差別） */
   world.solver.iterations = OPT.iters || (awakeN > 110 ? 5 : awakeN > 60 ? 6 : 8);
-  world.step(STEP, sdt, 3);
+  world.step(STEP, sdt, PF.sub() /* PERF */);
 
   magnetOn = null; let lamps = 0, awake = 0;
   for (let i = coins.length - 1; i >= 0; i--) {
@@ -5170,7 +5178,7 @@ function tick(dt) {
   if (S.sincePrize >= eqPrizeEvery() /* EQUIP */ * WX.k('prize') /* WEATHER */ && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }
   if (!S.lab && S.coins < cap()) { regenAcc += dt; if (regenAcc >= regenEvery()) { regenAcc = 0; S.coins = Math.min(cap(), S.coins + 1); } } else regenAcc = 0;
   updateExpr();
-  hudAcc += dt; if (hudAcc > .2) { hudAcc = 0; updateHud(); }
+  hudAcc += dt; if (hudAcc > PF.hud() /* PERF */) { hudAcc = 0; updateHud(); }
   typeof GOALS !== 'undefined' && GOALS && GOALS.tick(dt);   /* GOALS */
   saveAcc += dt; if (saveAcc > 5) { saveAcc = 0; save(); }
   adaptLimit(performance.now() - tk0, dt);
@@ -5266,7 +5274,8 @@ let awakeN = 0;
 const ADAPT = { tick: [], frame: [], acc: 0, good: 0, log: [] };
 const p95 = a => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * .95))]; };
 function setLimit(n, why) {
-  n = clamp(Math.round(n), LIMIT_MIN, LIMIT_MAX); if (n === boardLimit) return;
+  n = clamp(Math.round(n), PF.limMin(), PF.limMax());   /* PERF */
+  if (n === boardLimit) return;
   ADAPT.log.push([+realT.toFixed(1), boardLimit, n, why]); if (ADAPT.log.length > 40) ADAPT.log.shift();
   boardLimit = n; try { localStorage.setItem(LIMIT_KEY, String(n)); } catch (e) {}
 }
@@ -5283,6 +5292,7 @@ function adaptLimit(tickMs, dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (PF.skip(now)) return;   /* PERF */
   const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
   if (document.hidden) return;
   const t0 = performance.now();
@@ -5290,6 +5300,7 @@ function frame(now) {
   const t1 = performance.now();
   draw();
   const t2 = performance.now(); if (realT >= 5 && simT >= EL.heavyUntil) ADAPT.frame.push(t2 - t0);
+  PF.meter(now, t2 - t0);   /* PERF */
   if (DEBUG) { perf.push([t1 - t0, t2 - t1, coins.length]); if (perf.length > 600) perf.shift(); }   /* [debug] 每格耗時 */
 }
 
@@ -5306,6 +5317,7 @@ function start(data) {
   /* shader 開場先全部編好。特效的東西平常是藏著的，three.js 要到它第一次畫出來才編譯：第一道龍捲風、第一道閃電、第一次投幣的瞄準圈，
      剛好都是最熱鬧的那一格，會卡一下。compile() 連藏著的也會編；瞄準圈本來是第一次投幣才做，這裡先做好（放在很久以前，所以看不到）。 */
   aim(0, 0); aimT = -9;
+  PF.apply();   /* PERF */
   try { renderer.compile(scene, camera); } catch (e) {}
   muteIcon(); showTitle();   /* [start-screen] 開場提示改由「直接開始玩」顯示 */
   /* 貼圖上的字要等網路字型到了再畫一次，不然會停在備用字型 */
@@ -5349,6 +5361,7 @@ function start(data) {
       WX,   /* WEATHER */
       XC: XDBG,   /* CHESS */
       EQ: EQDBG,   /* EQUIP */
+      PF,   /* PERF */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -5812,7 +5825,8 @@ const WX = (() => {
     popE.innerHTML = '<b>今天：' + w.n + (off ? '（關掉了）' : '') + '</b><p>' + w.good + '</p><p>' + w.odd + '</p><small>大家今天都是這個天氣，半夜十二點換。你看過 ' + count(S.weather.n) + ' 天的天氣，這種 ' + count(S.weather.seen[id]) + ' 天。</small>' +
       (id === 'calm' ? '' : '<button type="button" id="wxOff">' + (off ? '開回來' : '今天不看天氣') + '</button>');
     popE.hidden = false; chip.setAttribute('aria-expanded', 'true'); const b = $('wxOff'); if (b) b.onclick = () => { S.weather.off = isOff() ? -1 : st.day; shut(); apply(); save(); };
-    const r = chip.getBoundingClientRect(); popE.style.left = clamp(r.left, 8, document.documentElement.clientWidth - 260) + 'px'; popE.style.bottom = innerHeight - r.top + 8 + 'px';
+    const r = chip.getBoundingClientRect(); popE.style.left = clamp(r.left, 8, document.documentElement.clientWidth - 260) + 'px'; popE.style.bottom = 'auto'; popE.style.top = '0px';   /* PERF (c) 用量到的位置往上擺，不靠 innerHeight（手機網址列收放時會差一截，蓋到下面的按鈕） */
+    { const p0 = popE.getBoundingClientRect(); popE.style.top = Math.max(8 - p0.top, r.top - 8 - p0.height - p0.top) + 'px'; }
   }
   /* 換天氣（開場、過半夜、關掉、教學開始結束）：改顏色和字 */
   function apply() {
@@ -8822,7 +8836,7 @@ const EQ_ITEMS = {
   roll:   { s: 'pocket', ext: 1, n: '襪子裡的私房錢', e: '接下來的硬幣看得到四枚。', c: '口袋回復慢兩成。', p: 2000, how: ['第 14 個早上', 14, () => S.daily && S.daily.n || 0] },
   mask:   { s: 'pillow', ext: 1, n: '眼罩', e: '所有硬幣的價值多兩成。', c: '接下來的硬幣只看得到一枚。', bad: 1, how: ['推下 21 個人', 21, () => S.wins] },
   amulet: { s: 'charm', ext: 1, n: '平安符', e: '核彈多給你五秒，拆掉的獎勵兩倍。', c: '惡夢來得比較勤。它只保平安，不保安靜。', bad: 1, how: ['拆掉 5 顆核彈', 5, () => S.pen.beat.nuke || 0] },
-  mist:   { s: 'side', ext: 1, n: '加濕器', e: '水系範圍大三成。火的惡夢燒得慢。', c: '冷氣幣讓我多縮一下。', p: 4000 }
+  mist:   { s: 'side', ext: 1, n: '加濕器', e: '水系範圍大三成。火的惡夢燒得慢。', c: '冷氣幣會讓推板多停快一秒。', p: 4000 }
 };
 const EQ_IDS = Object.keys(EQ_ITEMS), eqSlot = id => EQ_SLOTS.find(s => s.id === id), eqOf = s => EQ_IDS.filter(id => EQ_ITEMS[id].s === s);
 const eqNum = v => typeof v === 'function' ? v() : v;
@@ -9311,6 +9325,122 @@ const EQDBG = { ECFG, EQ, EQ_ITEMS, EQ_IDS, EQ_SLOTS, eqOn, eqLoad, eqFresh, eqW
   wear(id) { const I = EQ_ITEMS[id]; S.eq.own[id] = 1; S.wins = Math.max(S.wins, ECFG.open[I.s]); S.eq.op = eqOpenN(S.wins); eqPut(I.s, id); eqSync(); fillQueue(); showQueue(); eqBtn(); updateHud(); return eqOn(id); },
   bare() { for (const s of EQ_SLOTS) eqPut(s.id, ''); S.eq.next = {}; eqSync(); showQueue(); eqBtn(); } };
 /* ==== EQUIP end ==== */
+/* ==== PERF begin ====
+   省電／畫質：給慢的手機用的。全部的數字在 PCF；PF 是管的人。
+   ・四級（0＝跟原本一模一樣，3＝最省）。每一級只調「份量」：畫布解析度、粒子倍率（BCFG.q、CCFG.q、JCFG.scale，天氣跟著 JCFG.scale）、
+     硬幣的邊數、檯面枚數的上限、狀態列多久寫一次、最省那級再加上每秒最多畫 30 格、物理一格最多補 2 步。
+     獎勵、機率、物理材質、解算次數都不碰。每一種事件照樣演，只是粒子少一點、畫面糊一點。
+   ・自動：開場先用便宜的線索猜（核心數、記憶體、上次量到的結果），之後每 3 秒看一次平均一格花多久，
+     連兩次太慢就降一級；很輕鬆撐滿 30 秒才升一級，升了又掉回來的話下次等更久，掉三次這一場就不再升。
+     開場前 6 秒、分頁在背景、卡了一大下（超過 250 毫秒）的那幾格不算。
+   ・開關在收藏冊（震動那一列旁邊）：自動／開／關，記在這台裝置（blanket-pusher-eco），不進存檔。
+   ・?debug：__pusher.PF（level、st、set(mode)、force(level)）。網址有 fix 的時候不自動調（給測試用）。 */
+const PCF = {
+  lv: [
+    { dpr: 2,    q: 1,   live: 1,   seg: 32, lim: 300, min: 90, hud: .2,  sub: 3, fps: 0 },
+    { dpr: 1.5,  q: .75, live: .8,  seg: 32, lim: 220, min: 90, hud: .2,  sub: 3, fps: 0 },
+    { dpr: 1.25, q: .55, live: .6,  seg: 16, lim: 160, min: 90, hud: .3,  sub: 3, fps: 0 },
+    { dpr: 1,    q: .4,  live: .45, seg: 16, lim: 120, min: 80, hud: .4,  sub: 2, fps: 30 }
+  ],
+  warm: 6, win: 3, hitch: 250,                  // 開場幾秒不算｜幾秒看一次｜一格超過幾毫秒當作卡一下、不算
+  slow: 24, awful: 40,                          // 平均一格超過幾毫秒算慢（連兩次降一級）｜超過這個一次就降
+  okIv: 18.5, okWork: 6, okWork30: 5,           // 升級要：平均一格不到幾毫秒、而且規則＋畫圖不到幾毫秒（鎖 30 格的那級只看後者）
+  upN: 10, upMax: 80, upFail: 3, failSec: 60    // 連續幾次輕鬆才升一級｜失敗一次加倍，最多等幾次｜失敗幾次就不再升｜升級後幾秒內又掉算失敗
+};
+const PF = (() => {
+  const C = PCF, KEY = 'blanket-pusher-eco', LKEY = 'blanket-pusher-eco-lv', TKEY = 'blanket-pusher-eco-told';
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, lastDraw: 0, told: false, live0: 0, wlive0: 0, geo: null, log: [] };
+  { const m = lsGet(KEY); st.mode = m === 'on' || m === 'off' ? m : 'auto'; st.told = lsGet(TKEY) === '1'; }
+  /* 開場的猜測：便宜的線索，猜錯了幾秒後量到的會改回來。最多猜到第 2 級 */
+  function guess() {
+    const hc = navigator.hardwareConcurrency || 0, dm = navigator.deviceMemory || 0; let h = 0;
+    if (dm && dm <= 2) h = 2; else if (dm && dm <= 4 && hc && hc <= 4) h = 1; else if (hc && hc <= 2) h = 1;
+    const lim = +lsGet(LIMIT_KEY); if (lim >= LIMIT_MIN && lim < 110) h = Math.max(h, 1);          // 上次量出來檯面只放得下一百枚左右
+    const px = (screen.width || 0) * (screen.height || 0) * Math.pow(Math.min(devicePixelRatio || 1, 2), 2); if (h === 1 && px > 3.3e6) h = 2;      // 慢的機器配大螢幕
+    return h;
+  }
+  st.hint = guess();
+  { const v = lsGet(LKEY), n = v === null || v === '' ? NaN : +v; st.level = st.mode === 'on' ? 3 : st.mode === 'off' ? 0 : n >= 0 && n <= 3 ? Math.round(n) : st.hint; }
+  const L = () => C.lv[st.level];
+  /* 硬幣的邊數：少邊的那一份第一次用到才做，跟原本的共用每枚硬幣的資料（aCell、aTint） */
+  function coinGeoFor(seg) {
+    if (!st.geo) { st.geo = { 32: {}, 16: null }; for (const k in coinMesh) st.geo[32][k] = coinMesh[k].geometry; }
+    if (seg === 16 && !st.geo[16]) {
+      st.geo[16] = {};
+      for (const k in coinMesh) { const g0 = st.geo[32][k], g = coinGeo(CLS[k].r, CLS[k].h + .03, .028, 16); g.setAttribute('aCell', g0.attributes.aCell); g.setAttribute('aTint', g0.attributes.aTint); st.geo[16][k] = g; }
+    }
+    for (const k in coinMesh) { const g = st.geo[seg][k], im = coinMesh[k]; if (im.geometry !== g) { im.geometry = g; im.userData.hull.geometry = g; } }
+  }
+  function apply() {
+    const l = L();
+    BCFG.q = l.q; CCFG.q = l.q; JCFG.scale = l.q;
+    if (!st.live0) { st.live0 = CCFG.liveMax; st.wlive0 = WCFG.liveMax; }
+    CCFG.liveMax = Math.round(st.live0 * l.live); WCFG.liveMax = Math.round(st.wlive0 * l.live);
+    if (!renderer) return;
+    const d = Math.min(devicePixelRatio || 1, l.dpr);
+    if (d !== DPR) { DPR = d; renderer.setPixelRatio(d); outlineUniforms.uPx.value = LINE_CSS_PX * d; resize(); }
+    if (st.geo || l.seg !== 32) coinGeoFor(l.seg);
+    setLimit(boardLimit, 'eco');
+    document.documentElement.dataset.eco = String(st.level);
+  }
+  function go(n, why) {
+    n = clamp(Math.round(n), 0, 3); if (n === st.level) return;
+    st.log.push([+realT.toFixed(1), st.level, n, why]); if (st.log.length > 40) st.log.shift();
+    const down = n > st.level; st.level = n; st.bad = 0; st.good = 0; apply();
+    if (st.mode === 'auto') {
+      lsSet(LKEY, String(n));
+      if (down && !st.told) { st.told = true; lsSet(TKEY, '1'); notify({ k: 'info', p: 2, s: '畫面調簡單一點，比較不卡。', key: 'eco', ms: 3200 }); }
+    }
+  }
+  const reset = () => { st.prev = 0; st.acc = 0; st.n = 0; st.sumIv = 0; st.sumWork = 0; };
+  /* frame() 每格最後呼叫：now 是這一格的時間，work 是規則＋畫圖花的毫秒 */
+  function meter(now, work) {
+    const iv = st.prev ? now - st.prev : 0; st.prev = now;
+    if (st.mode !== 'auto' || OPT.fix || realT < C.warm || !iv || iv > C.hitch) return;
+    st.acc += iv; st.n++; st.sumIv += iv; st.sumWork += work;
+    if (st.acc < C.win * 1000 || st.n < 20) return;
+    let aIv = st.sumIv / st.n, aWork = st.sumWork / st.n; st.acc = 0; st.n = 0; st.sumIv = 0; st.sumWork = 0;
+    if (DEBUG && window.__pusher.fakeIv !== undefined) { aIv = window.__pusher.fakeIv; aWork = window.__pusher.fakeWork || 0; }      // 測試用：假裝這台裝置很慢／很快
+    const l = L();
+    if (!l.fps && aIv > C.slow) {
+      st.good = 0;
+      if (aIv > C.awful || ++st.bad >= 2) {
+        if (realT - st.upAt < C.failSec) { st.fails++; st.upNeed = Math.min(C.upMax, st.upNeed * 2); }
+        go(st.level + 1, 'slow ' + aIv.toFixed(1) + '/' + aWork.toFixed(1));
+      }
+    } else if (l.fps ? aWork < C.okWork30 : aIv < C.okIv && aWork < C.okWork) {
+      st.bad = 0;
+      if (st.level > 0 && st.fails < C.upFail && ++st.good >= st.upNeed) { st.upAt = realT; go(st.level - 1, 'ok ' + aIv.toFixed(1) + '/' + aWork.toFixed(1)); }
+    } else { st.bad = 0; st.good = 0; }
+  }
+  /* 最省那級：每秒最多畫 30 格。回傳 true 表示這一格跳過 */
+  function skip(now) { const f = L().fps; if (!f) return false; if (now - st.lastDraw < 1000 / f - 5) return true; st.lastDraw = now; return false; }
+  function set(mode) {
+    st.mode = mode === 'on' || mode === 'off' ? mode : 'auto'; lsSet(KEY, st.mode); reset(); st.bad = 0; st.good = 0;
+    const v = lsGet(LKEY), n = v === null || v === '' ? NaN : +v;
+    const to = st.mode === 'on' ? 3 : st.mode === 'off' ? 0 : n >= 0 && n <= 3 ? Math.round(n) : st.hint;
+    if (to !== st.level) { st.log.push([+realT.toFixed(1), st.level, to, 'mode ' + st.mode]); st.level = to; }
+    apply();
+  }
+  /* 收藏冊裡的那一列：自動／開／關 */
+  const NAMES = [['auto', '自動'], ['on', '開'], ['off', '關']];
+  function sheet(body) {
+    const lab = body.querySelector('.lab-row'); if (!lab) return;
+    const r = document.createElement('div'); r.className = 'row eco-row'; r.style.marginTop = '8px';
+    r.innerHTML = '<div class="info"><b>省電模式</b><small>畫面簡單一點，手機比較不燙。選自動的話，我邊睡邊看著辦。</small></div><div class="eco-seg" role="radiogroup" aria-label="省電模式">' +
+      NAMES.map(n => '<button type="button" role="radio" data-eco="' + n[0] + '">' + n[1] + '</button>').join('') + '</div>';
+    const mark = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.eco === st.mode ? 'true' : 'false'));
+    r.querySelectorAll('button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); set(b.dataset.eco); mark(); }));
+    mark(); lab.after(r);
+  }
+  document.addEventListener('visibilitychange', reset);
+  return { C, st, apply, meter, skip, set, sheet, go, guess,
+    force(n) { st.mode = 'off'; st.level = clamp(Math.round(n), 0, 3); apply(); },
+    get level() { return st.level; }, get mode() { return st.mode; },
+    dpr: () => L().dpr, aa: () => st.level < 2, sub: () => L().sub, hud: () => L().hud, limMax: () => L().lim, limMin: () => L().min };
+})();
+/* ==== PERF end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>

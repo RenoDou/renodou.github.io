@@ -588,6 +588,14 @@ const TYPES = {
   thief:    { n: '小偷幣',   d: '裡面躲一隻老鼠，會把檯面上最值錢的那枚叼走。點牠就放下來。', c: BAD_C, tier: 'bad', at: .62, fire: penLand },
   tax:      { n: '稅單幣',   d: '掉下床就收你口袋一成。別推它，再投 40 枚就過期。', c: BAD_C, v: 0, tier: 'bad', dud: true, keep: true, at: .62, fire: penLand, collect: taxCollect },
   ash:      { n: '灰燼幣',   d: '被電毯燒完的。值 0 枚，還會弄髒床單。', c: '#A9A29C', m: .35, v: 0, tier: 'child', dud: true, noLucky: true },
+  /* ==== STAGEB begin ==== 核彈、外星人、黑洞、蛀蟲、連環鬧鐘。數字在 BCFG，行為在檔尾那一大段 STAGEB */
+  wakeup:   { n: '連環鬧鐘幣', d: '響十秒。沒把它推下床，睡著的人會醒來發脾氣，把棉被往回扯。', c: BAD_C, tier: 'bad', keep: true, at: .62, fire: penLand },
+  moth:     { n: '蛀蟲幣',   d: '飛出幾隻蛾，專咬硬幣的價值。五秒內搖床，牠們就散了。', c: BAD_C, tier: 'bad', at: .62, fire: penLand },
+  hole:     { n: '黑洞幣',   d: '床單破了一個洞，八秒內一直吸硬幣。拿重的東西壓上去就塞住了。', c: BAD_C, tier: 'bad', keep: true, at: .62, fire: penLand },
+  alien:    { n: '外星人幣', d: '他叫了飛碟來。硬幣會被吸走，打下來的話雙倍還你。', c: BAD_C, tier: 'bad', at: .62, fire: penLand },
+  nuke:     { n: '核彈幣',   d: '落地 8 秒後爆炸，檯面少掉六成。爆炸前推下床就算拆彈，賞 25 枚。', c: BAD_C, r: .44, h: .13, m: 1.6, v: 0, tier: 'bad', dud: true, keep: true, at: .62, fire: penLand, collect: () => {} },
+  holey:    { n: '破洞幣',   d: '被蛾咬過的。看得到對面。值 0 枚。', c: '#CFC4A6', v: 0, tier: 'child', dud: true, noLucky: true },
+  /* ==== STAGEB end ==== */
   /* --- 元素幣：水火地風雷。el 是哪一種元素；行為在「元素幣」那一段 --- */
   water:    { n: '漏水幣',   d: '天花板漏水。床單濕一大片，上面的硬幣和人都滑得跟泥鰍一樣。', c: '#7DBBE3', tier: 'elem', el: 'water', at: .62, fire: elWater },
   fire:     { n: '電毯幣',   d: '電毯開到最強。燙到的自己跳下床，跳太慢的會燒成灰。漏水可以救。', c: '#EE6A4B', tier: 'elem', el: 'fire', at: .62, fire: elFire },
@@ -731,7 +739,7 @@ function fresh() {
     /* 接下來三枚：q 是已經擲好、照順序排著的硬幣（q[0] 就是下一枚，next 永遠跟它一樣，給舊版和雲端存檔看）；
        gq 是獎勵送的硬幣裡還沒排進去的。兩個都存起來，所以重新整理不會重擲。 */
     daily: typeof DAILY !== 'undefined' ? DAILY.fresh() : {},
-    q: [], gq: [] };
+    q: [], gq: [], nkAt: -999 /* STAGEB 上一顆核彈是第幾枚 */ };
 }
 const cap = () => 40 + 10 * S.up.cap + (S.wins >= 5 ? 10 : 0);                      /* [pace] 30 → 40 */
 const regenEvery = () => 1.5 * Math.pow(.85, S.up.regen) * (S.wins >= 25 ? .9 : 1);  /* [pace] 4 秒 → 1.5 秒 */
@@ -771,6 +779,7 @@ function cleanSave(d) {
   const ms = g('ms'); R.ms = [];
   if (Array.isArray(ms)) for (const m of ms.slice(0, 16)) { if (R.ms.length >= 3 || !isObj(m) || !Number.isInteger(m.i) || !own(MISSIONS, m.i) || R.ms.some(x => x.i === m.i)) continue; R.ms.push({ i: m.i, p: numIn(m.p, 0, MISSIONS[m.i].n, 0) }); }
   R.pen = penLoad(g('pen'), R.wins);
+  R.nkAt = Math.min(R.pen.n, intIn(g('nkAt'), -999, 1e9, -999));   /* STAGEB */
   for (const k of Object.keys(d)) if ((OPAQUE.includes(k) || !own(F, k)) && !(k in Object.prototype) && d[k] && typeof d[k] === 'object') R[k] = d[k];      // 別人的欄位
   return R;
 }
@@ -1678,6 +1687,7 @@ function initScene() {
     c.position.set(0, .012, .5 + i * .4); chevrons.add(c);
   }
   buildElemFx();
+  bBuild();   /* STAGEB */
 }
 
 /* ---- 鏡頭：俯角 56°，水平視野固定；左右貼齊床寬、下緣貼齊床腳，多出來的高度給棉被怪長高 ---- */
@@ -2062,6 +2072,7 @@ function placeSleeper(dropIn, x) {
   s.g.position.copy(b.position); s.g.quaternion.copy(b.quaternion);
   s.state = dropIn ? 'drop' : 'sleep'; s.bestZ = .45; s.zAt = simT + 1;
   roundState = 'play'; roundDrops = 0; roundLab = false; timeScale = 1; talkAt = realT + rand(10, 16);
+  bRound();   /* STAGEB */
 }
 const nearSleeper = (x, z, r) => SL && (SL.state === 'sleep' || SL.state === 'drop') && Math.hypot(x - SL.body.position.x, z - SL.body.position.z) < r;
 const inLane = (s, x, w) => s && s.state === 'sleep' && Math.abs(s.body.position.x - x) < w + s.hx * .5;
@@ -2235,11 +2246,11 @@ function tipSleeper() {
 }
 /* 人掉下去了：算人數、發獎勵，在話框帶講一聲（最要緊的那一級）。不擋畫面、不重擺檯面，你可以一直投。 */
 function sleeperPushed() {
-  const s = SL, def = s.def, lab = roundLab || S.lab, gifts = [];
+  const s = SL, def = s.blown ? bLoot(s.def) : s.def, lab = roundLab || S.lab, gifts = [];   /* STAGEB blown */
   pushed++;
   if (!lab) {
     const v = Math.round(def.coins * s.rk);
-    S.wins++; penLevelUp(); S.sdex[def.id] = (S.sdex[def.id] || 0) + 1; S.coins += v; S.total += v; TALLY.sleeper += v; gifts.push('+' + v + ' 枚'); bump('sleeper', 1);
+    S.wins++; penLevelUp(); S.sdex[def.id] = (S.sdex[def.id] || 0) + 1; S.coins += v; S.total += v; TALLY.sleeper += v; gifts.push(s.blown ? '被炸的，沒有獎勵' : '+' + v + ' 枚'); bump('sleeper', 1);
   } else labK++;
   if (def.buff === 'nap') { E.mult += ECON.nap; gifts.push(ECON.nap + ' 枚兩倍'); }
   if (def.buff === 'coffee') { E.haste = Math.max(E.haste, simT) + 10; gifts.push('加速 10 秒'); }
@@ -2248,7 +2259,7 @@ function sleeperPushed() {
   if (def.prize || def.prizeId) { spawnPrizeTop(def.prizeId, true); gifts.push(def.prizeId ? '貓留在床上' : '送獎品'); }
   notify({ k: 'big', p: 5, t: (lab ? '' : '第 ' + S.wins + ' 個．') + def.n + (def.boss ? '（大魔王）' : '') + '下床了',
     s: gifts.join('．') + (lab ? (gifts.length ? '．' : '') + '無限模式不算人數' : ''), ms: 3400 });
-  if (!lab) SHARE.moment('sleeper', { n: def.n, k: S.wins, boss: def.boss ? 1 : 0 });
+  if (!lab && !s.blown) SHARE.moment('sleeper', { n: def.n, k: S.wins, boss: def.boss ? 1 : 0 });
   say(def.bye, 3200);
   const mile = !lab && MILES.find(m => m[0] === S.wins);
   if (mile) notify({ k: 'good', p: 3, t: '推下 ' + S.wins + ' 個人的里程碑', s: mile[1] + '。' });
@@ -2434,6 +2445,7 @@ function drop(x, force) {
   const now = performance.now();
   if (!force && now - lastDrop < 110) return false;   /* [feel] 連發間隔 */
   if (roundState !== 'play') return false;
+  if (bBlock()) return false;   /* STAGEB */
   if (!S.lab) {
     if (S.coins < 1) {
       if (realT - brokeAt < 3) { setExpr('roll', 1.4); toast('就說沒了。點我也沒用。', { k: 'warn', p: 3, key: 'nocoin', ms: 2000 }); } else toast('沒幣了。去睡，不要煩我。', { k: 'warn', p: 3, key: 'nocoin', ms: 2000 });
@@ -3179,6 +3191,7 @@ function zapCoin(o, i) {
   if (SL && SL.state === 'sleep' && Math.hypot(SL.body.position.x - p.x, SL.body.position.z - p.z) < 1.3 && simT > EL.zapSl) { EL.zapSl = simT + (big ? .65 : .3); slTalk('嗚哇——（還是沒醒）', 1.8); }
 }
 function strike(src, x, y, z, leak) {
+  bZap(x, z);   /* STAGEB */
   buildChain(src, x, z, leak);
   EL.lastX = x; EL.lastY = y + .25; EL.lastZ = z;
   const sx = x + rand(-.8, .8);
@@ -3409,6 +3422,7 @@ function elemDraw() {
 /* 檯面上的硬幣要染什麼顏色（濕、泥、著火、被電、還沒發動的元素幣）。回傳混色比例，顏色寫進 TINT。 */
 const TINT = new THREE.Color();
 function coinTint(o, T, age) {
+  if (o.btU > simT) return bTint(o);   /* STAGEB */
   if (simT - o.zap < .3) { TINT.copy(LC.boltW); return .9 * (1 - (simT - o.zap) / .3); }
   if (o.burn > simT && o.hot) { const u = clamp((o.burn - simT) / PCFG.fire.burnSec, 0, 1); TINT.copy(LC.ink).lerp(LC.fire, .25 + .75 * u); return .5 + .25 * (1 - u) + .15 * Math.sin(simT * 20 + o.born * 9); }      // 越燒越黑
   if (o.gum) { TINT.copy(LC.pink); return .5; }
@@ -3588,10 +3602,10 @@ function penRoll() {
   const back = S.q.length + 1, at = S.pen.n + back;             // 現在擲的這枚會是第幾枚投出去的
   if (!penAllowed(at, roundDrops + back)) return null;
   if (Math.random() * Math.max(1, stepOf(PCFG.every, penLv()) - PCFG.minGap) >= 1) return null;
-  let tot = 0; for (const id of PEN_IDS) { const D = PENALTIES[id]; if (D.kind === 'coin' && penOpen(id)) tot += D.w; }
+  let tot = 0; for (const id of PEN_IDS) { const D = PENALTIES[id]; if (D.kind === 'coin' && penOpen(id) && bGate(id, at, roundDrops + back)) tot += D.w; }
   if (!tot) return null;
   let r = Math.random() * tot;
-  for (const id of PEN_IDS) { const D = PENALTIES[id]; if (D.kind !== 'coin' || !penOpen(id)) continue; r -= D.w; if (r <= 0) { S.pen.at = at; if (id === 'fire') { S.pen.hot = 1; S.edry = 0; } return id; } }
+  for (const id of PEN_IDS) { const D = PENALTIES[id]; if (D.kind !== 'coin' || !penOpen(id) || !bGate(id, at, roundDrops + back)) continue; r -= D.w; if (r <= 0) { S.pen.at = at; if (id === 'fire') { S.pen.hot = 1; S.edry = 0; } return id; } }
   return null;
 }
 /* 元素幣自己擲到電毯幣：可以燒的時候就佔掉一次惡夢的名額；隔太近就換別種元素 */
@@ -3671,7 +3685,7 @@ function penWater(x, z, r) { for (const ev of PEN.act) if (ev.on && ev.D.water) 
 function penTap(x, y) { if (PEN.stop) return false; for (const ev of PEN.act) if (ev.on && ev.D.tap && ev.D.tap(ev, x, y)) return true; return false; }
 function penReset() {
   for (const ev of PEN.act) penEnd(ev, 'reset');
-  PEN.act.length = 0; for (const id of PEN_IDS) PENALTIES[id].clock = 0;
+  PEN.act.length = 0; for (const id of PEN_IDS) PENALTIES[id].clock = 0; bReset();   /* STAGEB */
 }
 const squeak = up => { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .11]) tone(up ? 1100 : 1500, 'sine', t + d, .08, .06, up ? 1600 : 950); };
 
@@ -3935,6 +3949,7 @@ function penDraw() {
   }
   mouse.visible = mv; gumBlob.visible = gv; gumLine.count = nl; gumLine.visible = nl > 0; if (nl) gumLine.instanceMatrix.needsUpdate = true;
   for (let i = nt; i < TAGS.length; i++) TAGS[i].spr.visible = false;
+  bDraw();   /* STAGEB */
 }
 /* 收藏冊「戰績」多的兩格 */
 const penBeatN = () => Object.values(S.pen.beat).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -4832,6 +4847,7 @@ function tick(dt) {
   E.lamps = lamps; awakeN = awake;
   boardEffects(); elemTick(dt, sdt); shakeTick(dt);
   penTick(sdt);
+  bTick(dt, sdt);   /* STAGEB */
   if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
   const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
@@ -5030,7 +5046,7 @@ function start(data) {
         if (id === 'fire') S.pen.hot = 1; forceNext(id); return drop(x || 0, true) ? coins[coins.length - 1] : null;
       },
       get mouseXY() { const ev = penOn('thief'); if (!ev) return null; const st = $('stage').getBoundingClientRect(); v3.set(ev.x, ev.y + .15, ev.z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height, ev.phase]; },
-      EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
+      B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
   try { window.claude && window.claude.hot && window.claude.hot.snapshot(() => S); } catch (e) {}
@@ -5801,6 +5817,539 @@ const SHARE = (() => {
   return api;
 })();
 /* ==== SHARE end ==== */
+/* ==== STAGEB begin ====
+   第二批惡夢：核彈（nuke）、飛碟（alien 硬幣叫來的，後期也會自己來＝ufo）、黑洞（hole）、蛀蟲（moth）、連環鬧鐘（wakeup）。
+   規矩跟第一批一樣（看「惡夢」那一段的說明）：看得到、擋得掉、有上限、第一次減半。這一段只加新東西，別的地方各接一行：
+     bBuild()   initScene() 最後：模型、貼圖、粒子顏色全部先做好，藏著（start() 的 compile() 會一起編好，玩到一半不會再編 shader）
+     bTick()    tick() 裡 penTick() 之後；bDraw() 在 penDraw() 最後；bReset() 在 penReset()；bRound() 換下一個人的時候
+     bGate()    penRoll() 挑惡夢時再問一次（核彈有自己的間隔）；bBlock() 投幣時問一次（被吵醒的人擋著不給投）
+     bZap()     打雷的時候：飛碟在場就劈它；bTint() 硬幣染色；bLoot() 被炸下床的人不發獎勵
+   存檔只多一個數字 S.nkAt（上一顆核彈是第幾枚），在 cleanSave() 檢查。
+   全部的數量和秒數都在 BCFG；q 是粒子數的倍率，之後省電模式調小就好。 */
+const BCFG = {
+  q: 1,                                         // 粒子數倍率（1＝全開；0.4 大概剩四成，最少還是會有一顆）
+  voices: 12,                                   // 這一段同時最多幾個聲音
+  nuke: { lv: 12, w: 1, dz: [1.5, 2.3], sec: 8, secFirst: 12, cap: .7, pct: [.62, .68], gap: 250, round: 40, reward: 25, slide: .6, slideSec: .34, hop: 3.4,
+          throwH: [2.2, 5], throwV: [4, 8], throwMax: 9, slGo: 7.5, slUp: 10.5, relief: .4, reliefAt: 4.5, scorchSec: 20, scorchR: 2.6,
+          cloudSec: 6, cloudH: 4.9, cap1: 26, stem1: 14, skirt1: 16, rings: 3, shakePx: 22, shakeSec: 1.7, coinsFx: 36, embers: 40, smoke: 14, dust: 18 },
+          // sec 倒數幾秒（第一次 secFirst）｜pct 炸掉檯面的幾成（隨機取一個；cap 是框架的上限）｜gap 兩顆之間至少隔幾枚、round 每個人的頭幾枚不出｜
+          // slide / slideSec / hop 搖一次床它往前滑多遠｜throw* 剩下的硬幣被掀飛的速度｜slGo / slUp 人飛出去的速度｜relief 炸掉的幾成在 reliefAt 秒後當「補助」灑回來｜
+          // scorch* 焦痕幾秒、多大｜cloud* 蘑菇雲幾秒、多高、傘蓋／柱子／底下各幾團｜rings 衝擊圈幾圈
+  alien: { lv: 11, w: 1.2 },
+  ufo: { lv: 14, every: [[14, 900], [20, 720], [30, 600]], cap: .25, toss: .7, down: 1.4, beam: 7, leave: 1.8, crash: 1.7, y: 3.7, back: 2.1, tilt: -.42, R: 1.0, grab: .15, lift: 1.05, spin: 8,
+          shakes: 2, taps: 5, tapPx: 62, tapCut: .7, zero: 3, rainEvery: .05, motes: 3, smoke: 2 },
+          // every 自己來：[推下幾個人之後, 幾秒一次]｜toss 沒被打下來、飛走的時候丟回幾成｜down / beam / leave / crash 下降、吸、離開、墜毀各幾秒｜R 光束落在檯面的半徑｜grab 幾秒吸一枚、lift 一枚吸上去幾秒｜
+          // back 飛碟在光點後面多遠（光束斜斜照下來才看得到）、tilt 往後仰多少（看得到駕駛的臉）｜shakes 搖幾次床、taps 點幾下打下來，每點一下少吸 tapCut 秒｜zero 一枚都還沒被吸走就打下來的獎金｜rainEvery 還硬幣時幾秒掉一枚
+  hole: { lv: 10, w: 1.6, dz: [.9, 2.2], sec: 8, cap: .15, back: 8, R: 1.75, eat: 1, every: .4, sink: .7, pull: 2.1, spin: 2.6, max: 26, heavy: 3, reward: 4, gift: 8, motes: 2 },
+          // R 吸得到的半徑、eat 進到多近被捲進去、every 幾秒捲一枚、sink 捲進去要幾秒、max 一格最多推幾枚｜heavy 多重的硬幣也塞得住｜gift 吞滿幾枚會吐一枚特殊幣，再加 back 枚賴床幣
+  moth: { lv: 7, w: 1.8, dz: [.8, 2], n: 6, sec: 5, fly: .9, reach: 1.9, reward: 3, dust: 1 },
+  wakeup: { lv: 6, w: 2, dz: [1.5, 2.4], sec: 10, pull: .85, pullV: 2.1, front: 1.7, block: 3, reward: 4 }
+          // pull 棉被往回扯幾秒、pullV 多快、front 扯到檯面多後面（z）｜block 幾秒不給投幣
+};
+for (const k of ['nuke', 'hole', 'moth', 'wakeup']) PCFG[k] = BCFG[k];      // penDz() 看的是 PCFG[id].dz
+const bN = n => Math.max(1, Math.round(n * BCFG.q));
+
+Object.assign(SMAT, { nuke: 'iron', alien: 'crystal', hole: 'rubber', moth: 'cloth', wakeup: 'bell', holey: 'wood' });
+Object.assign(QTIP, {
+  nuke: () => '落地 ' + BCFG.nuke.sec + ' 秒後爆炸，檯面少六成。趕快推下床，搖床有用。拆掉賞 ' + BCFG.nuke.reward + ' 枚。',
+  alien: '叫飛碟來吸硬幣。搖床兩次、點它五下、或打雷，打下來雙倍還你。',
+  hole: '吸硬幣吸八秒。用大硬幣、熱水袋、獎品壓住，或讓人滑過去。',
+  moth: '蛾會把最多 6 枚咬成 0 元。五秒內搖床趕走。',
+  wakeup: '響十秒。響完前推下床，不然他醒來扯棉被，還不給你投。'
+});
+Object.assign(COIN_ART, {
+  nuke(g, T) {
+    ringU(g, .86, BAD_R, T.r); dot(g, 0, 0, .66, YEL); pen(g, INK, .07); g.beginPath(); g.arc(0, 0, .66, 0, TAU); g.stroke();
+    g.fillStyle = INK; for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * TAU / 3; g.beginPath(); g.arc(0, 0, .54, a - .52, a + .52); g.arc(0, 0, .2, a + .52, a - .52, true); g.closePath(); g.fill(); }
+    dot(g, 0, 0, .12, INK);
+  },
+  alien(g, T) {
+    ringU(g, .84, BAD_R, T.r);
+    pen(g, '#8FCB86', .08); poly(g, [-.16, -.4, -.3, -.64]); g.stroke(); poly(g, [.16, -.4, .3, -.64]); g.stroke(); dot(g, -.31, -.64, .09, YEL); dot(g, .31, -.64, .09, YEL);
+    g.beginPath(); g.moveTo(0, .58); g.bezierCurveTo(-.3, .5, -.58, .1, -.52, -.14); g.bezierCurveTo(-.46, -.42, -.24, -.52, 0, -.52); g.bezierCurveTo(.24, -.52, .46, -.42, .52, -.14); g.bezierCurveTo(.58, .1, .3, .5, 0, .58); g.closePath();
+    g.fillStyle = '#8FCB86'; g.fill();
+    for (const s of [-1, 1]) { g.save(); g.translate(s * .24, -.02); g.rotate(s * -.5); g.beginPath(); g.ellipse(0, 0, .13, .21, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.restore(); dot(g, s * .21, -.09, .045, PATCH); }
+    pen(g, INK, .06); g.beginPath(); g.moveTo(-.1, .32); g.quadraticCurveTo(0, .4, .1, .32); g.stroke();
+  },
+  hole(g, T) {
+    ringU(g, .86, BAD_R, T.r); dot(g, 0, 0, .68, '#5B4B8A');
+    for (let k = 0; k < 3; k++) { g.beginPath(); for (let i = 0; i <= 24; i++) { const t = i / 24, a = k * TAU / 3 + t * 3.2, r = .16 + t * .48; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } pen(g, PATCH, .085); g.stroke(); }
+    dot(g, 0, 0, .24, '#2B1B22');
+  },
+  moth(g, T) {
+    ringU(g, .84, BAD_R, T.r);
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(0, -.1); g.bezierCurveTo(s * .2, -.56, s * .66, -.5, s * .62, -.14); g.bezierCurveTo(s * .6, .06, s * .3, .12, 0, .06); g.closePath(); g.fillStyle = CLOTH_SH; g.fill();
+      g.beginPath(); g.moveTo(0, .06); g.bezierCurveTo(s * .3, .06, s * .48, .22, s * .42, .4); g.bezierCurveTo(s * .34, .56, s * .1, .46, 0, .2); g.closePath(); g.fillStyle = '#D9BE93'; g.fill();
+      dot(g, s * .38, -.22, .1, BAD_C); dot(g, s * .38, -.22, .045, YEL);
+      pen(g, PATCH, .055); g.beginPath(); g.moveTo(s * .04, -.32); g.quadraticCurveTo(s * .08, -.54, s * .2, -.6); g.stroke();
+    }
+    g.fillStyle = PATCH; g.beginPath(); g.ellipse(0, .04, .1, .38, 0, 0, TAU); g.fill();
+  },
+  wakeup(g, T) {
+    ringU(g, .86, BAD_R, T.r);
+    for (const s of [-1, 1]) { dot(g, s * .32, -.44, .19, YEL); pen(g, YEL, .09); poly(g, [s * .24, .42, s * .36, .58]); g.stroke(); }
+    dot(g, 0, .04, .48, PATCH); pen(g, INK, .085); poly(g, [0, -.24, 0, .06, .2, .18]); g.stroke(); dot(g, 0, .06, .06, MOUTH);
+    pen(g, BAD_R, .075); for (const s of [-1, 1]) { g.beginPath(); g.arc(0, .04, .64, s > 0 ? -.4 : Math.PI - .4, s > 0 ? .4 : Math.PI + .4); g.stroke(); }
+  },
+  holey(g, T) {
+    ringU(g, .82, '#9C8A66', T.r); glyph(g, 'Z', 0, .01, .74, '#9C8A66');
+    for (const [x, y, r] of [[-.34, -.3, .27], [.36, .2, .32], [-.3, .46, .17], [.82, -.62, .36], [-.98, .3, .3]]) {      // 三個洞、邊緣被咬掉兩口
+      const q = (k, dx) => { g.beginPath(); for (let i = 0; i <= 24; i++) { const a = i / 24 * TAU, w = r * k * (1 + .13 * Math.sin(a * 4 + x * 9)); i ? g.lineTo(x + dx + Math.cos(a) * w, y + dx + Math.sin(a) * w) : g.moveTo(x + dx + Math.cos(a) * w, y + dx + Math.sin(a) * w); } g.closePath(); };
+      q(1.16, 0); g.fillStyle = PATCH; g.fill(); q(1, 0); g.fillStyle = INK; g.fill(); q(.78, .04); g.fillStyle = '#3A2620'; g.fill();
+    }
+  }
+});
+
+/* ---- 聲音 ---- 全部接到自己的一條（bBus）再進 master，所以靜音鈕一按，連還沒響完的尾巴也立刻沒聲；同時最多 BCFG.voices 個。 */
+let bBus = null, bRumble = null; const bVoice = new Float64Array(24);
+function bAudio() {
+  if (!audio()) return 0;
+  if (!bBus || bBus.context !== AC) { bBus = AC.createGain(); bBus.connect(master); bVoice.fill(0); }
+  return AC.currentTime + .005;
+}
+function bSlot(t, dur) { const n = Math.min(24, BCFG.voices); for (let i = 0; i < n; i++) if (bVoice[i] <= AC.currentTime) { bVoice[i] = t + dur; return true; } return false; }
+function bTone(f, type, t, dur, vol, f2, att) {
+  if (!bSlot(t, dur)) return; const o = AC.createOscillator(), e = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol, t + (att || .006)); e.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(e); e.connect(bBus); o.start(t); o.stop(t + dur + .02);
+}
+function bNoise(t, dur, vol, type, f0, f1, q) {
+  if (!noiseBuf || !bSlot(t, dur)) return; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), e = AC.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q || .8; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol, t + Math.min(.05, dur * .2)); e.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(e); e.connect(bBus); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+const BS = {
+  siren(hi) { const t = bAudio(); if (!t) return; bTone(hi ? 620 : 470, 'triangle', t, .42, .15, hi ? 880 : 660, .05); bTone(hi ? 310 : 235, 'sawtooth', t, .4, .035, hi ? 440 : 330, .05); },
+  tick(u) { const t = bAudio(); if (!t) return; bTone(1150 + 500 * u, 'square', t, .045, .05 + .03 * u, 700); },
+  boom(k) {
+    const t = bAudio(); if (!t) return; if (!noiseBuf) noise(t, .02, .0001, 'lowpass', 200);
+    bNoise(t, .14, .5, 'highpass', 1500, 0, .7); bTone(120, 'sine', t, 3.4 * k, .55, 24); bTone(75, 'triangle', t, 1.1, .38, 30);
+    bNoise(t + .02, 5.2 * k, .6, 'lowpass', 900, 50, .8); bNoise(t + .35, 6.2 * k, .34, 'lowpass', 150, 42, 1.1);
+  },
+  defuse() { const t = bAudio(); if (!t) return; for (let i = 0; i < 5; i++) bTone([523, 659, 784, 1047, 1319][i], 'triangle', t + .12 + i * .075, .3, .11); bTone(700, 'square', t, .1, .05, 180); },
+  hum(u, whine) { const t = bAudio(); if (!t) return; bTone(96 + 14 * Math.sin(realT * 5), 'triangle', t, .62, .13, 110, .12); bTone(143, 'sine', t, .62, .07, 151, .12); if (whine) bTone(260 + 620 * u, 'sine', t, .6, .055, 300 + 760 * u, .1); },
+  slurp(u) { const t = bAudio(); if (!t) return; bTone(420 + 500 * u, 'sine', t, .2, .07, 1100 + 900 * u); },
+  knock() { const t = bAudio(); if (!t) return; bTone(780, 'triangle', t, .22, .16, 420); bTone(1170, 'sine', t, .3, .07, 1100); },
+  crash() { const t = bAudio(); if (!t) return; bTone(980, 'sawtooth', t, 1.5, .08, 110, .03); bTone(1240, 'sine', t, 1.4, .08, 150); if (noiseBuf) bNoise(t + 1.45, 1.2, .36, 'lowpass', 700, 60); bTone(110, 'sine', t + 1.45, .7, .32, 38); },
+  bye() { const t = bAudio(); if (!t) return; bTone(330, 'sine', t, 1.4, .1, 1500, .1); bTone(110, 'triangle', t, 1.2, .08, 300, .1); },
+  suck(u) { const t = bAudio(); if (!t) return; bTone(150 - 60 * u, 'sine', t, .7, .16, 62, .15); if (noiseBuf) bNoise(t, .7, .09, 'bandpass', 700, 240, 2); },
+  gulp() { const t = bAudio(); if (!t) return; bTone(300, 'sine', t, .16, .16, 75); },
+  plug() { const t = bAudio(); if (!t) return; bTone(240, 'triangle', t, .13, .22, 520); bTone(520, 'sine', t + .06, .2, .1, 260); },
+  flutter() { const t = bAudio(); if (!t) return; for (let i = 0; i < 3; i++) bTone(190 + 40 * i, 'triangle', t + i * .055, .05, .05, 130); },
+  bell() { const t = bAudio(); if (!t) return; for (let i = 0; i < 4; i++) bTone(i % 2 ? 1180 : 990, 'triangle', t + i * .075, .1, .13); },
+  grump() { const t = bAudio(); if (!t) return; bTone(150, 'sawtooth', t, .5, .12, 92, .04); bTone(224, 'triangle', t, .45, .1, 120, .04); if (noiseBuf) bNoise(t + .3, .8, .14, 'bandpass', 500, 1300, 1); }
+};
+const bBuzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+
+/* ---- 共用 ---- */
+const NK = { t0: -99, x: 0, z: 0, k: 1, n: 0, shareAt: 0, reliefAt: 0, scorch0: -99, scorchK: 1 };      // 爆炸之後的演出（事件本身在爆的那一刻就結束了）
+const RAIN = { q: [], at: 0 };                                       // 飛碟還回來的硬幣，排隊掉
+const BST = { block: 0, blockSay: -9, tugT: -9, tugK: 1, wokeT: 0, wokeS: null, n: 0 };
+let bMesh = null;                                                    // bBuild() 做好的全部東西
+const bFree = c => !c.held && c.landed && TYPES[c.type].tier !== 'bad' && !(TYPES[c.type].at && !c.done) && onBed(c.body.position);
+const bGone = p => p.y < -.15 || p.z > FRONT + .15;                   // 已經離開檯面
+function bKill(o) { const i = coins.indexOf(o); if (i >= 0) { world.removeBody(o.body); coins.splice(i, 1); } }
+function bStill(b, x, y, z) { b.position.set(x, y, z); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); if (b.sleepState !== 0) b.wakeUp(); }
+function bMark(o, k) { o.btK = k; o.btU = simT + .12; }              // 染色：1 紅（快爆了） 2 綠（被光束照到） 3 紫（被黑洞拉）
+function bTint(o) { const k = o.btK; TINT.copy(k === 1 ? bMesh.red : k === 2 ? bMesh.green : LC.storm); return k === 1 ? .25 + .3 * Math.abs(Math.sin(simT * 7)) : .45; }
+const bXY = (x, y, z) => { const st = $('stage').getBoundingClientRect(); v3.set(x, y, z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height]; };
+const bPenOf = o => { for (const ev of PEN.act) if (ev.on && ev.o === o) return ev; return null; };
+/* 每擲一枚時問：這種現在可以來嗎。at 是它會是第幾枚、rd 是那時這個人掉下來之後投了幾枚 */
+function bGate(id, at, rd) { const C = BCFG[id]; return !C || ((!C.gap || at - S.nkAt >= C.gap) && (!C.round || rd >= C.round)); }
+/* 換了一個人（或重新整理）：排在佇列裡的核彈收起來，每個人的頭 40 枚不會遇到 */
+function bRound() { let n = -1; for (let i = 0; i < S.q.length; i++) if (S.q[i] === 'nuke') { S.q[i] = 'normal'; n = i; } if (n >= 0) { S.next = S.q[0]; showQueue(false, n); } }
+/* 被吵醒的人擋著：這時候投幣不成立（不扣錢） */
+function bBlock() {
+  if (simT >= BST.block) return false;
+  if (realT - BST.blockSay > 1) { BST.blockSay = realT; toast('他在發脾氣，先不要投。等 ' + Math.ceil(BST.block - simT) + ' 秒。', { k: 'warn', p: 3, key: 'bblock', ms: 1400 }); }
+  return true;
+}
+const bLoot = def => Object.assign({}, def, { coins: 0, buff: '', shower: 0, rare: false, prize: false, prizeId: '', bye: '他是用飛的下床。不算你推的，但我有幫你記一筆。' });
+
+/* ---- 核彈 ----
+   落地開始倒數。爆之前掉出床緣＝拆彈。爆了：檯面上的硬幣炸掉 62～68%（第一次減半），剩下的往外掀飛，人被炸下床（算推下去的人數，不發獎勵）。
+   川普是真人，不拿他開這種玩笑：他在場的時候睡得很熟，不會飛出去。 */
+addPenalty('nuke', {
+  kind: 'coin', lv: BCFG.nuke.lv, w: BCFG.nuke.w, cap: BCFG.nuke.cap, reward: BCFG.nuke.reward,
+  msg: ev => ({ p: 5, t: '核彈！倒數 ' + Math.ceil(ev.sec), s: ev.first ? '爆炸前推下床，賞 ' + BCFG.nuke.reward + ' 枚。搖床會讓它滑。' : '快推下床！搖床有用。', ms: 1600 }),
+  start(ev, o) {
+    if (frenzyOn()) return false;
+    ev.sec = ev.first ? BCFG.nuke.secFirst : BCFG.nuke.sec; ev.left = Math.ceil(ev.sec); ev.beat = 0; ev.tk = 0; ev.hi = false; ev.slide = 0; S.nkAt = S.pen.n;
+    setExpr('poke', 1.5); jelly(); BS.siren(true);
+  },
+  tick(ev, sdt) {
+    const C = BCFG.nuke, o = ev.o, b = o.body, p = b.position, left = ev.sec - ev.t;
+    if (bGone(p)) { bDefuse(ev, Math.max(1, Math.ceil(left))); return; }
+    if (!b.world) { msgDrop('pen-nuke'); penEnd(ev); return; }          // 被下一個掉下來的人壓扁了：不爆
+    if (left <= 0) { bDetonate(ev); return; }
+    const u = 1 - left / ev.sec; bMark(o, 1); o.r = TYPES.nuke.r * (1 + (.06 + .1 * u) * Math.abs(Math.sin(ev.t * (3 + 7 * u))));
+    if (ev.slide > 0) { ev.slide -= sdt; if (b.sleepState !== 0) b.wakeUp(); p.z += C.slide / C.slideSec * sdt; }
+    const n = Math.ceil(left);
+    if (n !== ev.left) { ev.left = n; notify({ k: 'warn', p: 5, key: 'pen-nuke', icon: coinIcon('nuke'), t: '核彈！倒數 ' + n, s: n > 3 ? '快推下床！搖床有用。' : '來不及就抱好枕頭。', ms: 1600 }); }
+    if (ev.t >= ev.beat) {                                             // 紅光和警報：最快一秒 2.4 次，不閃
+      const per = left > 4 ? 1 : left > 2 ? .6 : .42; ev.beat = ev.t + per; ev.hi = !ev.hi; wash('#E03A4E', .5 + .35 * u, per * .3, .02, per * .6); BS.siren(ev.hi);
+      decal('ring', p.x, p.y + .25, p.z, .4, 1.5, .5, bMesh.red, 1); if (left < 3) shakeScreen(3);
+    }
+    if (ev.t >= ev.tk) { ev.tk = ev.t + Math.max(.11, .5 * left / ev.sec); BS.tick(u); }
+  },
+  shake(ev) { const b = ev.o.body, C = BCFG.nuke; ev.slide = C.slideSec; b.wakeUp(); b.velocity.y = Math.max(b.velocity.y, C.hop); },
+  end(ev) { if (ev.o) ev.o.r = 0; }
+});
+function bDefuse(ev, sec) {
+  const p = ev.o.body.position, x = clamp(p.x, -2.6, 2.6);
+  penBeat(ev, BCFG.nuke.reward, '拆彈成功', '還剩 ' + sec + ' 秒。', x); penEnd(ev, 'beat');
+  SHARE.moment('nukeOff', { sec }, null, 'pen-nuke');
+  BS.defuse(); bBuzz(60); wash('#F6CE6B', .4, .06, .2, .8); CAM.punch = Math.max(CAM.punch, .8);
+  decal('burst', x, .3, FRONT - .3, .4, 2.2, .35, LC.yel, 1); decal('ring', x, .3, FRONT - .3, .3, 3.4, .7, LC.white, .9);
+  fxBurst(C_STAR, x, .4, FRONT - .2, bN(18), 4, 7, .9, .5, .12, LC.yel, 9, 0); fxBurst(C_TWINK, x, .5, FRONT - .2, bN(14), 3, 5, .8, .5, .1, LC.white, 5, P_ADD);
+}
+function bDetonate(ev) {
+  const C = BCFG.nuke, o = ev.o, k = ev.k, x = o.body.position.x, z = o.body.position.z, B = bMesh;
+  /* 挑要炸掉的：近的先，摻一點隨機，剩下的才會散在各處 */
+  const list = []; for (const c of coins) if (c !== o && onBed(c.body.position)) { c.bd = Math.hypot(c.body.position.x - x, c.body.position.z - z) + rand(0, 2.4); list.push(c); }
+  list.sort((a, b) => a.bd - b.bd);
+  const N = list.length, want = Math.ceil(N * rand(C.pct[0], C.pct[1]) * k); ev.max = Math.max(ev.lost, want); let fx = 0; const fxN = bN(C.coinsFx);
+  for (let i = 0; i < want; i++) {
+    const c = list[i], p = c.body.position; if (!penDestroy(ev, c, false)) break; c.held = false;
+    if (fx++ < fxN) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1, s = rand(3, 7), j = pe(C_DISC, p.x, p.y + .2, p.z, dx / d * s, rand(6, 13), dz / d * s, rand(.8, 1.4), .46, .3, i % 3 ? LC.yel : LC.fire, 1, 17, .3, P_FLOOR); PA.vrot[j] = rand(-14, 14); }
+  }
+  bKill(o);
+  /* 剩下的：往外掀飛 */
+  for (const c of coins) {
+    const b = c.body, p = b.position, v = b.velocity; if (!onBed(p) || c.held) continue; b.wakeUp();
+    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1, f = clamp(1.25 - d / 7, .45, 1), h = rand(C.throwH[0], C.throwH[1]) * f * (.6 + .4 * k);
+    v.x += dx / d * h; v.z += dz / d * h * (dz > 0 ? .75 : 1); v.y = Math.max(v.y, rand(C.throwV[0], C.throwV[1]) * f * (.6 + .4 * k)); capV(b, C.throwMax); b.angularVelocity.set(rand(-7, 7), rand(-3, 3), rand(-7, 7));
+  }
+  for (const pr of prizes) { const b = pr.body; if (!onBed(b.position)) continue; b.wakeUp(); b.velocity.y = Math.max(b.velocity.y, 5 * k); b.velocity.x += clamp(b.position.x - x, -1, 1) * 2; if (pr.pet && pr.pet.kind === 'cat') catJump(pr, true); }
+  /* 人 */
+  const s = SL; let who = '';
+  if (s && s.state === 'sleep') {
+    if (s.def === GUEST_TRUMP) { slTalk('…', 2); who = '他翻個身，沒醒。'; }
+    else if (k < 1) { E.nudge = Math.max(E.nudge, simT + .5); slTalk('嗯……誰放鞭炮……', 2.4); who = '下次是兩倍大。'; }
+    else { s.blown = true; tipSleeper(); const b = s.body; b.velocity.set(clamp((b.position.x - x) * 1.5, -1.6, 1.6), C.slUp, C.slGo); b.angularVelocity.set(9, rand(-3, 3), rand(-7, 7)); who = s.def.n + '也飛出去了。'; }
+  }
+  /* 畫面、聲音 */
+  NK.t0 = realT; NK.x = x * .7; NK.z = z - .5; NK.k = k; NK.n = ev.lost; NK.shareAt = realT + .75; NK.reliefAt = simT + C.reliefAt; NK.scorch0 = realT; NK.scorchK = k; B.scorch.position.set(clamp(x, -.4, .4), .013, Math.min(z, 1.85)); B.scorch.rotation.y = Math.random() < .5 ? 0 : Math.PI;
+  EL.heavyUntil = Math.max(EL.heavyUntil, simT + 5); EL.fxPay = Math.max(EL.fxPay, simT + 3.5); lastDropT = realT;
+  flash('#FFFFFF', 1, .28); wash('#F0703F', .75, .02, .7, 1.8); CAM.punch = Math.max(CAM.punch, 1.5 + 1.1 * k); CAM.bedJ = realT; shakeScreen(C.shakePx * (.5 + .5 * k)); jelly(); setExpr('cross', 3);
+  for (let i = 0; i < C.rings; i++) decal('ring', x, .35 + i * .02, z, .3, (5.5 + i * 1.6) * (.6 + .4 * k), .75 + .25 * i, i === 1 ? LC.fire : LC.white, 1, i * .16);
+  decal('burst', x, .33, z, .8, 4.4 * (.6 + .4 * k), .4, LC.hot, 1); decal('burst', x, .34, z, .4, 2.6, .55, LC.fire, 1, .06);
+  fxLines(x, .5, z, bN(18), LC.white); fxBurst(C_EMBER, x, .5, z, bN(C.embers), 6, 11, 1.7, .34, .08, LC.white, 8, 0);
+  for (let i = 0, n = bN(C.dust); i < n; i++) { const a = i / n * TAU; pe(C_PUFF, x + Math.cos(a) * .5, .3, z + Math.sin(a) * .5, Math.cos(a) * 6.5, rand(.4, 1.2), Math.sin(a) * 6.5, rand(1, 1.5), .8, 1.7, LC.dust, .95, 0, 1.7, 0); }
+  for (let i = 0, n = bN(C.smoke); i < n; i++) pe(C_SMOKE, x + rand(-2, 2), .3, z + rand(-1.6, 1.2), rand(-.3, .3), rand(.6, 1.6), -.2, rand(2, 3.4), .6, 1.6, LC.white, .7, 0, .2, 0, .9 + i * .1);
+  BS.boom(k < 1 ? .7 : 1); bBuzz(k < 1 ? 180 : [220, 60, 420]);
+  notify({ k: 'big bad', p: 5, key: 'pen-nuke', icon: '', t: '轟！', s: '少了 ' + ev.lost + ' 枚。口袋沒事。' + who, ms: 3600 });
+  penEnd(ev, 'boom'); if (SL && !s.blown) hudKey = '';
+}
+
+/* ---- 飛碟 ----
+   外星人幣落地就叫來（alien），後期也會自己來（ufo 的 every）。下降 → 光束來回掃、硬幣繞著圈被吸上去 → 飛走。
+   被打雷、搖床兩次、點五下就墜機：吸走的（還有正在吸的）全部雙倍掉回來。 */
+addPenalty('alien', {
+  kind: 'coin', lv: BCFG.alien.lv, w: BCFG.alien.w, cap: BCFG.ufo.cap,
+  start(ev) { if (penOn('ufo') || !penStart('ufo', null)) return false; ev.eaten = true; if (ev.o) { const p = ev.o.body.position; puffs(p.x, Math.max(.05, p.y), p.z, 3); fxBurst(C_TWINK, p.x, p.y + .3, p.z, bN(12), 2, 7, .9, .5, .1, bMesh.green, 2, P_ADD); } },
+  tick(ev) { penEnd(ev); }
+});
+addPenalty('ufo', {
+  kind: 'event', lv: BCFG.ufo.lv, cap: BCFG.ufo.cap, every: lv => stepOf(BCFG.ufo.every, lv),
+  ready: () => !!SL && SL.state === 'sleep' && !RAIN.q.length && onBoard > 40,
+  msg: ev => ({ t: '外星人來了！', s: ev.first ? '搖床兩次，或點飛碟五下，打下來雙倍還你。' : '搖床兩次或點它五下，雙倍還你。', icon: coinIcon('alien'), ms: 3600 }),
+  start(ev) {
+    if (RAIN.q.length) return false;
+    ev.phase = 0; ev.pt = 0; ev.beam = BCFG.ufo.beam; ev.dir = Math.random() < .5 ? -1 : 1; ev.x = 0; ev.y = 9; ev.z = .6; ev.vx = 0; ev.vy = 0; ev.bag = []; ev.air = 0; ev.next = 0; ev.snd = 0; ev.shk = 0; ev.taps = 0; ev.kick = 0; ev.kx = 0; ev.roll = 0;
+    if (bMesh) bMesh.arm.rotation.z = 0; setExpr('poke', 1.6); jelly(); BS.hum(0, false);
+  },
+  tick(ev, sdt) {
+    const C = BCFG.ufo; ev.pt += sdt; ev.kick = Math.max(0, ev.kick - sdt * 2.2);
+    if (ev.phase < 3 && ev.t >= ev.snd) { ev.snd = ev.t + .5; BS.hum(Math.min(1, ev.pt / ev.beam), ev.phase === 1); }
+    if (ev.phase === 0) { const u = Math.min(1, ev.pt / C.down), e = 1 - Math.pow(1 - u, 3); ev.y = 9 + (C.y - 9) * e; ev.x = ev.dir * 2.2 * e; if (u >= 1) { ev.phase = 1; ev.pt = 0; EL.heavyUntil = Math.max(EL.heavyUntil, simT + C.beam); } }
+    else if (ev.phase === 1) {
+      const w = ev.pt / C.beam * TAU * 1.15; ev.x = ev.dir * 2.2 * Math.cos(w); ev.z = .6 + 1.9 * Math.min(1, ev.pt / (C.beam * .75)); ev.y = C.y + .1 * Math.sin(ev.t * 4);
+      bBeam(ev, sdt); if (ev.pt >= ev.beam && !ev.air) { ev.phase = 2; ev.pt = 0; BS.bye(); if (ev.lost) { setExpr('cry', 1.6); notify({ k: 'warn', p: 4, key: 'pen-ufo', icon: coinIcon('alien'), t: '飛走了', s: '吸走 ' + ev.lost + ' 枚，嫌重又丟回 ' + bToss(ev) + ' 枚。', ms: 2800 }); } else notify({ k: 'info', p: 3, key: 'pen-ufo', icon: coinIcon('alien'), t: '飛走了', s: '什麼都沒吸到，還是揮了手。', ms: 2400 }); }
+    } else if (ev.phase === 2) { const u = ev.pt / C.leave; ev.y = C.y + (u < .55 ? .15 * Math.sin(u * 12) : 14 * (u - .55) * (u - .55) * 4); if (u >= 1) penEnd(ev); }
+    else { ev.vy -= 5.5 * sdt; ev.y += ev.vy * sdt; ev.x += ev.vx * sdt; ev.z -= .5 * sdt; ev.roll += ev.dir * 5 * sdt; if (ev.pt >= C.crash) { shakeScreen(9); penEnd(ev, 'beat'); } }
+  },
+  shake(ev) { if (ev.phase > 1) return; ev.kick = 1; ev.kx = rand(-1, 1); if (++ev.shk >= BCFG.ufo.shakes) bUfoDown(ev, '被你搖下來了'); else { BS.knock(); notify({ k: 'warn', p: 4, key: 'pen-ufo', icon: coinIcon('alien'), t: '它晃了一下', s: '再搖一次就掉下來。', ms: 2200 }); } },
+  tap(ev, x, y) {
+    if (ev.phase > 1) return false; const q = bXY(ev.x, ev.y, bUz(ev)); if (Math.hypot(q[0] - x, q[1] - y) > BCFG.ufo.tapPx) return false;
+    ev.kick = 1; ev.kx = x < q[0] ? 1 : -1; if (ev.phase === 1) ev.beam -= BCFG.ufo.tapCut; fxBurst(C_STAR, ev.x, ev.y, bUz(ev) + .6, bN(6), 3, 3, .45, .42, .1, LC.yel, 6, 0); BS.knock();
+    if (++ev.taps >= BCFG.ufo.taps) bUfoDown(ev, '被你點下來了'); else pop('再 ' + (BCFG.ufo.taps - ev.taps) + ' 下', false, ev.x); return true;
+  },
+  end(ev, why) { bLoose(ev, why === 'reset'); }
+});
+/* 光束：每 grab 秒挑一枚照得到的吸上去；已經在半空中的繞著圈往上，到了就算被吸走 */
+/* 沒打下來：他揮揮手，把載不動的丟回來（單倍） */
+function bToss(ev) {
+  const n = Math.min(ev.bag.length, Math.round(ev.lost * BCFG.ufo.toss)); for (let i = 0; i < n; i++) RAIN.q.push(ev.bag[i]); RAIN.at = simT + .5;
+  if (n && !S.lab) { const v = ev.lostV * n / ev.lost; S.pen.lost = Math.max(0, S.pen.lost - n); S.pen.lostV = Math.max(0, S.pen.lostV - v); PEN.hurt = Math.max(0, PEN.hurt - v); } return n;
+}
+const bUz = ev => ev.z - BCFG.ufo.back;                                // 飛碟本體的 z（ev.x, ev.z 是光點）
+function bBeam(ev, sdt) {
+  const C = BCFG.ufo; let air = 0;
+  if (ev.pt >= ev.next && ev.pt < ev.beam - C.lift * .6 && ev.lost + ev.air < ev.max) {
+    let best = null, bd = C.R * 1.15; for (const c of coins) { if (!bFree(c)) continue; const q = c.body.position, d = Math.hypot(q.x - ev.x, q.z - ev.z) - q.y * .3; if (d < bd) { bd = d; best = c; } }
+    if (best) { const c = best, q = c.body.position; ev.next = ev.pt + C.grab; unpin(c); c.held = true; c.hot = false; c.burn = 0; c.body.collisionResponse = false; c.ub = ev; c.ut = 0; c.ua = Math.atan2(q.z - ev.z, q.x - ev.x); c.ur = Math.hypot(q.x - ev.x, q.z - ev.z); c.uy = q.y; }
+  }
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    if (c.ub !== ev) { const q = c.body.position; if (Math.hypot(q.x - ev.x, q.z - ev.z) < C.R && q.y < 1.5 && q.y > -.1) bMark(c, 2); continue; }
+    c.ut += sdt; const u = Math.min(1, c.ut / C.lift), e = u * u * (3 - 2 * u), r = c.ur * (1 - e) + .12; c.ua += C.spin * (.5 + u) * sdt;
+    c.ux = ev.x + Math.cos(c.ua) * r; c.uz = ev.z - BCFG.ufo.back * e + Math.sin(c.ua) * r; c.uh = c.uy + (ev.y - .3 - c.uy) * e; bStill(c.body, c.ux, c.uh, c.uz); c.r = TYPES[c.type].r * (1 - .6 * e); bMark(c, 2);
+    if (u >= 1) { const ty = TYPES[c.type]; c.ub = null; if (penDestroy(ev, c, false)) { ev.bag.push(ty.dud || ty.tick ? 'normal' : c.type); BS.slurp(ev.lost / ev.max); fxBurst(C_TWINK, ev.x, ev.y - .35, bUz(ev) + .3, bN(3), 1.6, 1.5, .4, .36, .1, bMesh.green, 2, P_ADD); } else bDropHeld(c); }
+    else air++;
+  }
+  ev.air = air;
+}
+function bDropHeld(c) { c.ub = null; c.held = false; c.r = 0; c.body.collisionResponse = true; if (c.body.world) { c.body.velocity.set(0, 0, 0); c.body.wakeUp(); } }
+function bLoose(ev, reset) { for (const c of coins) if (c.ub === ev) { if (reset) c.ub = null; else bDropHeld(c); } ev.air = 0; }
+function bUfoDown(ev, how) {
+  if (ev.phase > 2) return;
+  for (const c of coins) if (c.ub === ev) { const T = TYPES[c.type]; ev.bag.push(T.dud || T.tick ? 'normal' : c.type); RAIN.q.push(ev.bag[ev.bag.length - 1]); }      // 半空中那幾枚自己掉回來，再多給一枚
+  const inAir = RAIN.q.length, back = ev.bag.length * 2; bLoose(ev, false);
+  for (let i = 0; i < ev.bag.length - inAir; i++) RAIN.q.push(ev.bag[i], ev.bag[i]);
+  if (!S.lab) { S.pen.lost = Math.max(0, S.pen.lost - ev.lost); S.pen.lostV = Math.max(0, S.pen.lostV - ev.lostV); PEN.hurt = Math.max(0, PEN.hurt - ev.lostV); }      // 還回來了，不算損失
+  ev.phase = 3; ev.pt = 0; ev.vx = (ev.x >= 0 ? 1 : -1) * 3.4; ev.dir = ev.x >= 0 ? -1 : 1; ev.vy = 2.6; RAIN.at = simT + .5; EL.fxPay = Math.max(EL.fxPay, simT + 4); EL.heavyUntil = Math.max(EL.heavyUntil, simT + 4);
+  if (back) { penBeat(ev, 0, '飛碟掉了！', how + '。雙倍還你 ' + back + ' 枚。', ev.x); SHARE.moment('ufo', { n: back }, null, 'pen-ufo'); }
+  else penBeat(ev, BCFG.ufo.zero, '飛碟掉了！', '一枚都還沒吸到。', ev.x);
+  BS.crash(); flash('#EAFBE4', .55, .22); CAM.punch = Math.max(CAM.punch, 1.3); shakeScreen(13); bBuzz([80, 40, 120]);
+  fxBurst(C_STAR, ev.x, ev.y, bUz(ev), bN(18), 5, 5, .8, .6, .12, LC.yel, 7, 0); fxBurst(C_EMBER, ev.x, ev.y, bUz(ev), bN(16), 4, 4, .9, .3, .08, LC.white, 6, 0); for (let i = 0; i < bN(6); i++) pe(C_SMOKE, ev.x + rand(-.5, .5), ev.y, bUz(ev), rand(-1, 1), rand(.5, 2), 0, 1.3, .8, 1.7, LC.smoke, .9, 0, .5, 0);
+}
+/* 打雷：飛碟在場就先劈它（strike() 呼叫） */
+function bZap(x, z) { const ev = penOn('ufo'); if (!ev || ev.phase > 1) return; bolt(ev.x + rand(-.6, .6), 10, bUz(ev) - 3, ev.x, ev.y + .4, bUz(ev), .5, .26, 1); bolt(ev.x, ev.y - .2, bUz(ev), x, .3, z, .4, .14, .7); decal('burst', ev.x, ev.y + .3, bUz(ev), .5, 2, .3, LC.boltW, 1); bUfoDown(ev, '被雷劈到'); }
+
+/* ---- 黑洞 ----
+   停在落點不動，把附近的硬幣繞著圈拉進來，進到中間的吞掉。重的硬幣、獎品、睡著的人壓上去就塞住。吞滿 8 枚，關門前會吐一枚特殊幣。 */
+addPenalty('hole', {
+  kind: 'coin', lv: BCFG.hole.lv, w: BCFG.hole.w, cap: BCFG.hole.cap, reward: BCFG.hole.reward,
+  msg: ev => ({ t: '床上破了一個洞！', s: ev.first ? '硬幣會被吸進去。拿大硬幣或獎品壓住它。' : '拿重的壓住它，不然一直吸。', ms: 3400 }),
+  start(ev, o) {
+    const b = o.body, p = b.position; ev.x = clamp(p.x, -2.4, 2.4); ev.z = clamp(p.z, .2, 3); ev.y = TYPES.hole.h / 2; ev.next = .5; ev.snd = 0; ev.sec = BCFG.hole.sec; b.collisionResponse = false; o.held = true;
+    ev.sl0 = bOver(ev, SL && SL.state === 'sleep' ? SL.body.position : null, SL ? SL.hx : 0, SL ? SL.hz : 0) ? SL : null;      // 一開始就蓋在上面的不算：要「之後壓過來」才塞得住
+    for (const pr of prizes) pr.hs = Math.hypot(pr.body.position.x - ev.x, pr.body.position.z - ev.z) < .75 ? ev : null; for (const c of coins) if (TYPES[c.type].m >= BCFG.hole.heavy) c.hs = Math.hypot(c.body.position.x - ev.x, c.body.position.z - ev.z) < TYPES[c.type].r + .15 ? ev : null;
+    wash('#3B2F63', .4, .15, .5, 1); setExpr('poke', 1); BS.suck(0);
+  },
+  tick(ev, sdt) {
+    const C = BCFG.hole, o = ev.o; if (!o.body.world) { penEnd(ev); return; }
+    bStill(o.body, ev.x, ev.y, ev.z); const left = ev.sec - ev.t, g = Math.min(1, ev.t / .5); if (ev.t >= ev.snd) { ev.snd = ev.t + .6; BS.suck(ev.t / ev.sec); }
+    /* 塞住 */
+    let plug = '';
+    if (SL && SL.state === 'sleep') { if (bOver(ev, SL.body.position, SL.hx, SL.hz)) { if (ev.sl0 !== SL) plug = SL.def.n; } else if (ev.sl0 === SL) ev.sl0 = null; }
+    if (!plug) for (const pr of prizes) { const q = pr.body.position, d = Math.hypot(q.x - ev.x, q.z - ev.z); if (d < .55 && q.y < 1) { if (pr.hs !== ev) { plug = pr.def.n; break; } } else if (d > .8) pr.hs = null; }
+    if (!plug) for (const c of coins) { const T = TYPES[c.type]; if (T.m < C.heavy || c === o) continue; const q = c.body.position, d = Math.hypot(q.x - ev.x, q.z - ev.z); if (d < .45 && q.y < .8) { if (c.hs !== ev) { plug = T.n; break; } } else if (d > .8) c.hs = null; }
+    if (plug) { penBeat(ev, C.reward, '塞住了', plug + '壓上去剛剛好。', ev.x); BS.plug(); decal('ring', ev.x, .32, ev.z, .3, 1.8, .5, LC.white, 1); bKill(o); penEnd(ev, 'beat'); return; }
+    /* 拉、吞 */
+    let k = 0, eat = null, ed = C.eat, air = 0; const full = ev.lost >= ev.max;
+    for (const c of coins) {
+      if (c === o || !bFree(c) || TYPES[c.type].m >= C.heavy) continue; const b = c.body, p = b.position, dx = p.x - ev.x, dz = p.z - ev.z, d = Math.hypot(dx, dz); if (d > C.R || k >= C.max) continue;
+      k++; if (d < ed) { ed = d; eat = c; } if (full) continue; if (b.sleepState !== 0) b.wakeUp(); const f = g * (.35 + .65 * (1 - d / C.R)), n = d || 1, v = b.velocity;
+      v.x += ((-dx * C.pull - dz * C.spin) / n * f - v.x) * .25; v.z += ((-dz * C.pull + dx * C.spin) / n * f - v.z) * .25; if (p.y < .25 && v.y < .5 && Math.random() < .05) v.y = 1.6; bMark(c, 3);
+    }
+    for (let i = coins.length - 1; i >= 0; i--) {                    // 已經捲進去的：繞著圈往下沉、越來越小
+      const c = coins[i]; if (c.ub !== ev) continue; c.ut += sdt; const u = Math.min(1, c.ut / C.sink), r = c.ur * (1 - u * u); c.ua += (5 + 9 * u) * sdt;
+      c.ux = ev.x + Math.cos(c.ua) * r; c.uz = ev.z + Math.sin(c.ua) * r; c.uh = c.uy + (.12 - c.uy) * u; bStill(c.body, c.ux, c.uh, c.uz); c.r = TYPES[c.type].r * (1 - .85 * u); bMark(c, 3);
+      if (u >= 1) { c.ub = null; if (penDestroy(ev, c, false)) { ev.gulp = realT; BS.gulp(); } else bDropHeld(c); } else air++;
+    }
+    if (eat && ev.t >= ev.next && ev.lost + air < ev.max && left > C.sink) { const c = eat, q = c.body.position; ev.next = ev.t + C.every; unpin(c); c.held = true; c.hot = false; c.burn = 0; c.body.collisionResponse = false; c.ub = ev; c.ut = 0; c.ua = Math.atan2(q.z - ev.z, q.x - ev.x); c.ur = Math.hypot(q.x - ev.x, q.z - ev.z); c.uy = q.y; }
+    if (left <= 0) {
+      const gift = ev.lost >= C.gift; bKill(o);
+      if (gift) { const id = rollTier(['uncommon', 'rare']) || 'gold', c = spawnCoin(id, ev.x, .5, ev.z); if (c) { c.body.velocity.set(rand(-.6, .6), 7.5, .8); if (TYPES[id].tier === 'rare') S.rdry = 0; } for (let i = 0; i < C.back; i++) { const a = i / C.back * TAU, e = spawnCoin('normal', ev.x + Math.cos(a) * .3, .4, ev.z + Math.sin(a) * .3); if (e) e.body.velocity.set(Math.cos(a) * 1.8, 5.5, Math.sin(a) * 1.8); } fxBurst(C_STAR, ev.x, .4, ev.z, bN(12), 2.5, 6, .7, .5, .1, LC.yel, 8, 0);
+        notify({ k: 'good', p: 4, key: 'pen-hole', icon: coinIcon(id), t: '吐出來一枚', s: '吃了 ' + ev.lost + ' 枚，吐回一枚' + TYPES[id].n + '和零錢。', ms: 3000 }); }
+      else notify({ k: 'info', p: 3, key: 'pen-hole', icon: coinIcon('hole'), t: '洞補好了', s: ev.lost ? '少了 ' + ev.lost + ' 枚。床單的事我們不提。' : '一枚都沒吃到，它自己沒趣。', ms: 2600 });
+      BS.gulp(); decal('ring', ev.x, .32, ev.z, 1.5, .2, .4, LC.storm, 1); penEnd(ev);
+    }
+  },
+  end(ev, why) { if (ev.o) ev.o.held = false; bLoose(ev, why === 'reset'); }
+});
+function bOver(ev, p, hx, hz) { return !!p && Math.abs(p.x - ev.x) < hx + .05 && Math.abs(p.z - ev.z) < hz + .12; }
+
+/* ---- 蛀蟲 ---- 飛出最多 6 隻，各找一枚停上去咬；時間到就變成破洞幣（值 0）。搖一次床全部散掉。硬幣先掉下去的照價算。 */
+const MOTHS = []; for (let i = 0; i < BCFG.moth.n; i++) MOTHS.push({ on: false, c: null, x: 0, y: 0, z: 0, x0: 0, y0: 0, z0: 0, t: 0, out: 0, a: 0 });
+addPenalty('moth', {
+  kind: 'coin', lv: BCFG.moth.lv, w: BCFG.moth.w, reward: BCFG.moth.reward,
+  msg: ev => ({ t: '蛀蟲來了！', s: ev.first ? '牠們會把硬幣咬成 0 元。快搖床趕走。' : Math.round(ev.sec) + ' 秒內搖床，不然咬成 0 元。', ms: 3000 }),
+  start(ev, o) {
+    const C = BCFG.moth, p = o.body.position; ev.sec = C.sec * (ev.first ? 1.5 : 1); ev.max = Math.min(Math.max(1, ev.max), Math.ceil(C.n * ev.k)); ev.snd = 0; ev.bit = false;
+    const near = []; for (const c of coins) if (c !== o && bFree(c) && !TYPES[c.type].dud && !TYPES[c.type].el && c.body.position.z < FRONT - .2) { c.bd = Math.hypot(c.body.position.x - p.x, c.body.position.z - p.z) - c.body.position.y; if (c.bd < C.reach + 1) near.push(c); }
+    near.sort((a, b) => a.bd - b.bd); let n = 0;
+    for (const m of MOTHS) { m.on = false; m.c = null; if (n >= ev.max || !near.length) continue; const c = near.splice(Math.floor(Math.random() * Math.min(9, near.length)), 1)[0]; m.on = true; m.c = c; m.x = m.x0 = p.x; m.y = m.y0 = p.y + .2; m.z = m.z0 = p.z; m.t = -.08 * n; m.out = 0; m.a = rand(0, TAU); n++; }
+    if (!n) return false; ev.eaten = true; puffs(p.x, Math.max(.05, p.y), p.z, 3); setExpr('flat', 1.4); BS.flutter();
+  },
+  tick(ev, sdt) {
+    const C = BCFG.moth; let live = 0;
+    if (ev.t >= ev.snd && !ev.bit) { ev.snd = ev.t + .42; BS.flutter(); }
+    for (const m of MOTHS) {
+      if (!m.on) continue; m.t += sdt;
+      if (m.out) { m.out += sdt; m.x += Math.cos(m.a) * 3.2 * sdt; m.y += 3.4 * sdt; m.z += Math.sin(m.a) * 2 * sdt; if (m.out > 1.1) m.on = false; else live++; continue; }
+      const c = m.c, q = c.body.position; live++; if (!c.body.world || bGone(q) || TYPES[c.type].dud || c.held) { m.out = .01; continue; }
+      const u = clamp(m.t / C.fly, 0, 1), e = u * u * (3 - 2 * u); m.x = m.x0 + (q.x - m.x0) * e + Math.sin(m.t * 9) * .25 * (1 - e); m.y = m.y0 + (q.y + .2 - m.y0) * e + Math.sin(Math.PI * e) * 1.1; m.z = m.z0 + (q.z - m.z0) * e;
+      if (ev.t >= ev.sec) { if (penDestroy(ev, c, true)) bHoley(c); m.out = .01; }
+    }
+    if (ev.t >= ev.sec && !ev.bit) { ev.bit = true; if (ev.lost) { discover('holey'); BS.gulp(); notify({ k: 'warn', p: 3, key: 'pen-moth', icon: coinIcon('holey'), t: '咬完了', s: ev.lost + ' 枚變成破洞幣，推下去也沒用。', ms: 2600 }); } }
+    if (!live) penEnd(ev);
+  },
+  shake(ev) { if (ev.bit) return; ev.bit = true; for (const m of MOTHS) if (m.on && !m.out) { m.out = .01; m.a = rand(0, TAU); } penBeat(ev, BCFG.moth.reward, '蛀蟲散了', '一枚都沒咬到。'); },
+  end() { for (const m of MOTHS) { m.on = false; m.c = null; } }
+});
+function bHoley(o) {
+  const b = o.body, p = b.position; o.hot = false; o.burn = 0; o.r = o.r || TYPES[o.type].r; o.type = 'holey'; o.done = true; o.sq = simT; b.material = coinMat(o); if (b.sleepState !== 0) b.wakeUp();
+  for (let i = 0, n = bN(4); i < n; i++) { const j = pe(C_DISC, p.x + rand(-.15, .15), p.y + .15, p.z, rand(-1, 1), rand(1.5, 3), rand(-1, 1), .5, .16, .08, LC.dust, 1, 9, 0, P_FLOOR); PA.vrot[j] = 8; }
+}
+
+/* ---- 連環鬧鐘 ---- 響 sec 秒。響完還在床上：人醒來發脾氣，把棉被往回扯（前面幾排跟著往後拖，不會不見），block 秒不給投。響完前推下去有賞。 */
+addPenalty('wakeup', {
+  kind: 'coin', lv: BCFG.wakeup.lv, w: BCFG.wakeup.w, reward: BCFG.wakeup.reward,
+  msg: ev => ({ t: '鬧鐘響了！', s: ev.first ? '十秒內推下床。不然他會醒，而且心情很差。' : '十秒內推下床，不然他會醒。', ms: 3000 }),
+  start(ev) { ev.sec = BCFG.wakeup.sec; ev.snd = 0; ev.left = Math.ceil(ev.sec); setExpr('poke', 1); },
+  tick(ev) {
+    const C = BCFG.wakeup, o = ev.o, p = o.body.position, left = ev.sec - ev.t;
+    if (bGone(p)) { penBeat(ev, C.reward, '安靜了', '他翻個身，繼續睡。', clamp(p.x, -2.6, 2.6)); penEnd(ev, 'beat'); return; }
+    if (!o.body.world) { penEnd(ev); return; }
+    ev.left = Math.max(0, Math.ceil(left)); bMark(o, 1); o.r = TYPES.wakeup.r * (1 + .09 * Math.abs(Math.sin(ev.t * 26)));
+    if (ev.t >= ev.snd) { ev.snd = ev.t + (left < 3 ? .42 : .62); BS.bell(); decal('ring', p.x, p.y + .25, p.z, .35, 1.7, .55, LC.yel, 1); if (SL && SL.state === 'sleep' && left < 6) SL.body.angularVelocity.y = rand(-1, 1); }
+    if (left > 0) return;
+    o.type = 'normal'; o.r = 0; o.sq = simT; penEnd(ev);
+    const s = SL; if (!s || s.state !== 'sleep') { notify({ k: 'info', p: 3, key: 'pen-wakeup', t: '鬧鐘響完了', s: '床上沒人。白響了。', ms: 2400 }); return; }
+    s.headM.map = s.texAwake; BST.wokeS = s; BST.wokeT = simT + C.block; BST.tugT = simT; BST.tugK = ev.k; BST.block = simT + C.block * ev.k; EL.heavyUntil = Math.max(EL.heavyUntil, simT + 2); bMesh.fold.children[0].material.color.set(s.def.bl);
+    sleeperHead(v3); v3.y += .75; floatSprite('bang', v3.clone(), .62, 0); slTalk('誰的鬧鐘！！', 2.6); setExpr('flat', 2); jelly(); shakeScreen(8); BS.grump();
+    notify({ k: 'warn', p: 4, key: 'pen-wakeup', icon: coinIcon('wakeup'), t: '他醒了，很不爽', s: '棉被扯回去，' + (C.block * ev.k) + ' 秒不給你投。', ms: 3000 });
+  },
+  end(ev) { if (ev.o) ev.o.r = 0; }
+});
+
+/* ---- 每格：事件結束後還在演的東西（物理那一半） ---- */
+function bTick(dt, sdt) {
+  if (PEN.stop) {                                                   // 面板開著：吸到一半的硬幣停在半空中
+    for (const c of coins) if (c.ub) bStill(c.body, c.ux, c.uh, c.uz);
+    const h = penOn('hole'); if (h && h.o.body.world) bStill(h.o.body, h.x, h.y, h.z);
+  } else if (RAIN.q.length && simT >= RAIN.at && coins.length < MAX_COINS - 10) {
+    RAIN.at = simT + BCFG.ufo.rainEvery; const id = RAIN.q.pop(), c = spawnCoin(id, rand(-2.4, 2.4), 3.4, rand(.2, 3)); if (c) { c.done = true; c.body.velocity.y = -3; if (RAIN.q.length % 3 === 0) pe(C_TWINK, c.body.position.x, 3.3, c.body.position.z, 0, -2, 0, .6, .6, .2, LC.yel, 1, 0, 0, P_ADD); }
+  }
+  if (NK.reliefAt && simT >= NK.reliefAt) { NK.reliefAt = 0; const n = Math.round(BCFG.nuke.relief * NK.n); if (n > 0) { shower += n; say('災害補助金 ' + n + ' 枚。灑完就沒了，不要問。', 3200, { p: 3 }); } }
+  if (NK.shareAt && realT >= NK.shareAt) { NK.shareAt = 0; SHARE.moment('nukeHit', { n: NK.n }, null, 'pen-nuke'); }
+  /* 棉被往回扯 */
+  const C = BCFG.wakeup, tt = simT - BST.tugT;
+  if (tt >= 0 && tt < C.pull * BST.tugK) { const edge = bFoldZ(tt); for (const c of coins) { const b = c.body, p = b.position; if (!onBed(p) || c.held || p.z < edge - .9 || p.z < C.front || p.z > FRONT + .05) continue; if (b.sleepState !== 0) b.wakeUp(); b.velocity.z = Math.min(b.velocity.z, -C.pullV); if (p.y < .2 && b.velocity.y < .6) b.velocity.y = .6; } }
+  if (BST.wokeS) { const s = BST.wokeS; if (s !== SL || s.state !== 'sleep') BST.wokeS = null; else if (simT < BST.wokeT) { s.body.angularVelocity.y = Math.sin(simT * 26) * 1.1; } else { s.headM.map = s.texSleep; BST.wokeS = null; } }
+}
+const bFoldZ = t => { const u = clamp(t / BCFG.wakeup.pull, 0, 1); return FRONT - .15 - (FRONT - .15 - BCFG.wakeup.front) * u * (2 - u); };
+function bReset() {
+  NK.t0 = NK.scorch0 = -99; NK.shareAt = NK.reliefAt = 0; RAIN.q.length = 0; BST.block = 0; BST.tugT = -9; BST.wokeS = null; if (bBus && !muted) bBus.gain.value = 1;
+}
+
+/* ---- 模型 ---- 全部開場做好一份，藏著 */
+function bBuild() {
+  const B = bMesh = { red: new THREE.Color(BAD_R), green: new THREE.Color('#9BE58A'), n: -1 }, C = BCFG.nuke, sph = new THREE.SphereGeometry(1, 16, 12);
+  const add = (o, p) => { (p || scene).add(o); return o; }, ball = (p, m, x, y, z, sx, sy, sz, line) => { let o = new THREE.Mesh(line ? new THREE.SphereGeometry(1, 30, 14).scale(sx, sy, sz) : sph, m); if (line) o = withOutline(o); else o.scale.set(sx, sy, sz); o.position.set(x, y, z); p.add(o); return o; };
+  /* 蘑菇雲：一堆球（instanced，外框線共用同一份矩陣），顏色每格從白熱 → 橘 → 粉灰 */
+  B.cloudN = C.cap1 + C.stem1 + C.skirt1; B.cloud = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), basic(0xffffff), B.cloudN); B.cloud.frustumCulled = false; B.cloud.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  B.cloud.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(B.cloudN * 3).fill(1), 3); B.cloud.instanceColor.setUsage(THREE.DynamicDrawUsage); add(B.cloud); withOutline(B.cloud); B.cloud.count = 0; B.cloud.visible = B.cloud.userData.hull.visible = false;
+  B.cr = new Float32Array(B.cloudN * 4); const rnd = seeded(41); for (let i = 0; i < B.cr.length; i++) B.cr[i] = rnd();
+  B.ramp = ['#FFFBE8', '#FFE08A', '#F59A4C', '#E8745A', '#D98F86', '#CDBFB4'].map(h => new THREE.Color(h)); B.cool = ['#E9DCCF', '#D8C3B8', '#C4AFA8', '#E3B9AE'].map(h => new THREE.Color(h));
+  const sheet = (t, order, top) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: !top, polygonOffset: !top, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))); m.renderOrder = order; m.visible = false; m.frustumCulled = false; return m; };
+  B.scorch = sheet(tex(512, 512, (g, s) => {
+    const r = seeded(19); g.translate(s / 2, s / 2); g.scale(s / 2, s / 2); g.lineCap = 'round';
+    for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + r() * .12, q = .72 + r() * .26; pen(g, 'rgba(74,47,38,.5)', .03 + r() * .05); g.beginPath(); g.moveTo(Math.cos(a) * .4, Math.sin(a) * .4); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); g.stroke(); }
+    blobPath(g, 0, 0, .8, r); g.fillStyle = 'rgba(90,58,46,.42)'; g.fill(); blobPath(g, 0, 0, .58, r); g.fillStyle = 'rgba(58,34,28,.6)'; g.fill(); blobPath(g, 0, 0, .3, r); g.fillStyle = 'rgba(36,20,18,.72)'; g.fill();
+    for (let i = 0; i < 16; i++) { const a = r() * TAU, q = r() * .6; dot(g, Math.cos(a) * q, Math.sin(a) * q, .012 + r() * .018, i % 2 ? '#F0703F' : YEL); }
+  }), 0, false);
+  /* 硬幣上面的大倒數（核彈、鬧鐘共用） */
+  B.tagN = -1; B.tagHot = false; const tg = tex(160, 160, (g, s) => {
+    g.clearRect(0, 0, s, s); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 10, 0, TAU); g.fillStyle = B.tagHot ? BAD_R : PATCH; g.fill(); g.strokeStyle = INK; g.lineWidth = 11; g.stroke();
+    g.font = '800 ' + (B.tagN > 9 ? 84 : 104) + 'px "Baloo 2",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = B.tagHot ? PATCH : INK; g.fillText(String(Math.max(0, B.tagN)), s / 2, s / 2 + 9);
+  });
+  B.tag = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tg, transparent: true, depthTest: false, depthWrite: false }))); B.tag.renderOrder = 22; B.tag.visible = false; B.tagT = tg;
+  /* 飛碟 */
+  const U = B.ufo = add(new THREE.Group()), body = B.ufoIn = add(new THREE.Group(), U), shell = basic('#B9A9D9'), rim = basic('#8F7DB8'), green = basic('#8FCB86'), ink = basic(INK), cream = basic(PATCH);
+  ball(body, rim, 0, -.12, 0, .78, .26, .78, true); ball(body, shell, 0, 0, 0, 1.2, .2, 1.2, true); ball(body, basic(YEL), 0, -.32, 0, .34, .1, .34, true); B.lights = [];
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; B.lights.push(ball(body, basic(i % 2 ? YEL : PINK), Math.cos(a) * 1.02, .07, Math.sin(a) * 1.02, .1, .1, .1)); }
+  const al = B.alien = add(new THREE.Group(), body); al.position.set(0, .2, 0); al.scale.setScalar(1.25); al.rotation.x = -.3;
+  ball(al, green, 0, .08, 0, .2, .2, .17, true); ball(al, green, 0, .44, .02, .3, .27, .25, true);
+  for (const s of [-1, 1]) { const e = ball(al, ink, s * .125, .46, .225, .085, .125, .05); e.rotation.z = s * -.45; ball(al, cream, s * .115, .5, .27, .024, .028, .02); const an = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .24, 6), green); an.position.set(s * .13, .76, 0); an.rotation.z = s * -.35; al.add(an); ball(al, basic(YEL), s * .18, .88, 0, .055, .055, .055, true); }
+  B.arm = add(new THREE.Group(), al); B.arm.position.set(.2, .16, .06); const am = withOutline(new THREE.Mesh(new THREE.CapsuleGeometry(.055, .3, 4, 8), green)); am.position.y = .2; B.arm.add(am); ball(B.arm, green, 0, .42, 0, .09, .09, .07, true);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(.74, 24, 12, 0, TAU, 0, Math.PI / 2).scale(1, 1.75, 1), basic(TEAR, { transparent: true, opacity: .3, depthWrite: false })); dome.position.y = .08; dome.renderOrder = 8; body.add(dome);
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(.74, .035, 6, 28).rotateX(Math.PI / 2), ink); hoop.position.y = .13; body.add(hoop); U.visible = false;
+  /* 牽引光束：上窄下寬的筒子，貼圖一圈一圈往上捲 */
+  B.beamT = tex(64, 256, (g, w, h) => { g.fillStyle = 'rgba(155,229,138,.5)'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(238,255,226,.85)'; g.fillRect(0, i * h / 4, w, h / 14); g.fillStyle = 'rgba(94,178,92,.6)'; g.fillRect(0, i * h / 4 + h / 14, w, h / 50); } });
+  B.beamT.wrapS = B.beamT.wrapT = THREE.RepeatWrapping;
+  B.beam = add(new THREE.Mesh(new THREE.CylinderGeometry(.24, 1, 1, 28, 1, true).translate(0, -.5, 0), new THREE.MeshBasicMaterial({ map: B.beamT, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))); B.beam.renderOrder = 7; B.beam.frustumCulled = false; B.beam.visible = false;
+  B.spot = sheet(tex(256, 256, (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(226,255,214,.95)'); gr.addColorStop(.72, 'rgba(155,229,138,.6)'); gr.addColorStop(.9, 'rgba(120,205,110,.75)'); gr.addColorStop(1, 'rgba(155,229,138,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }), 5, true);
+  /* 黑洞：漩渦兩層加中間的黑 */
+  B.hole = sheet(tex(256, 256, (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, s * .1, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(30,16,26,1)'); gr.addColorStop(.34, 'rgba(43,27,34,1)'); gr.addColorStop(.5, 'rgba(72,56,112,.82)'); gr.addColorStop(.8, 'rgba(91,75,138,.35)'); gr.addColorStop(1, 'rgba(91,75,138,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }), 5, true);
+  B.sw1 = sheet(DTEX.swirl, 6, true); B.sw2 = sheet(DTEX.swirl, 6, true); B.sw1.material.color.set('#CFC2F2'); B.sw2.material.color.set('#8E79C9');
+  /* 蛾 */
+  const wing = new THREE.SphereGeometry(1, 12, 8).scale(.2, .022, .16).translate(.19, 0, 0), mb = new THREE.SphereGeometry(1, 10, 8).scale(.065, .065, .19);
+  B.wing = new THREE.InstancedMesh(wing, basic('#E6DAF2'), BCFG.moth.n * 2); B.mbody = new THREE.InstancedMesh(mb, basic('#8F7DB8'), BCFG.moth.n);
+  for (const m of [B.wing, B.mbody]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); add(m); withOutline(m); m.visible = m.userData.hull.visible = false; }
+  /* 被扯回去的棉被：一條捲起來的邊 */
+  B.fold = add(new THREE.Group()); const fm = new THREE.Mesh(new THREE.CapsuleGeometry(.27, 5.2, 6, 18).rotateZ(Math.PI / 2), basic(YEL)); B.fold.add(withOutline(fm)); B.fold.visible = false;
+}
+const bCol = new THREE.Color(), bAcc = { t: 0, a: 0 };
+function bCloud(t) {                                                 // t：爆炸後幾秒（真實時間）
+  const B = bMesh, C = BCFG.nuke, k = .62 + .38 * NK.k, D = C.cloudSec * (.75 + .25 * NK.k), M = B.cloud, col = M.instanceColor.array; let n = 0;
+  const rise = 1 - Math.pow(1 - Math.min(1, t / 1.7), 3), hi = clamp(moundL / 4.4, .66, 1), yc = (.5 + (C.cloudH * hi - .5) * rise + .12 * hi * Math.max(0, t - 1.7)) * k, R = (.5 + .92 * rise + .05 * t) * k, tube = (.42 + .4 * rise) * k, fade = t - (D - 1.9);
+  for (let i = 0; i < B.cloudN; i++) {
+    const r0 = B.cr[i * 4], r1 = B.cr[i * 4 + 1], r2 = B.cr[i * 4 + 2], r3 = B.cr[i * 4 + 3]; let x, y, z, s, heat;
+    if (i < C.cap1) {                                                // 傘蓋：一圈一圈往外翻
+      if (i < 5) { const a = i * TAU / 5 + r0; x = Math.cos(a) * R * .35; z = Math.sin(a) * R * .35; y = yc + tube * (.75 + .15 * r1); s = (.62 + .2 * r2) * k * (.4 + .6 * rise); heat = .25; }
+      else { const a = (i - 5) / (C.cap1 - 5) * TAU * 2 + r0 * .3, f = r1 * TAU + t * 1.5; x = Math.cos(a) * (R + Math.cos(f) * tube * .6); z = Math.sin(a) * (R + Math.cos(f) * tube * .6); y = yc + Math.sin(f) * tube * .75; s = (.5 + .24 * r2) * k * (.4 + .6 * rise); heat = Math.sin(f) < -.2 ? .5 : 0; }
+    } else if (i < C.cap1 + C.stem1) { const u = (i - C.cap1 + r0) / C.stem1, a = r1 * TAU + t * .8, w = (.34 + .16 * Math.pow(1 - u, 2)) * k; x = Math.cos(a) * w * .55; z = Math.sin(a) * w * .55; y = .15 + u * (yc - .2); s = (.36 + .14 * r2) * k; heat = .75; }
+    else { const u = i - C.cap1 - C.stem1, a = u / C.skirt1 * TAU + r0 * .2, w = (.5 + 2.1 * (1 - Math.exp(-t * 2.2))) * k; x = Math.cos(a) * w; z = Math.sin(a) * w; y = .2 + .1 * r1; s = (.34 + .2 * r2) * k * Math.max(0, 1 - Math.max(0, t - 1.6) / 1.6); heat = -.3; }
+    s *= Math.min(1, t / .14 + .15); if (fade > 0) s *= clamp(1.25 - fade / 1.5 - .25 * r3 + .25, 0, 1);
+    if (s < .02) continue;
+    /* 顏色：越久越冷 */
+    const h = clamp((t - heat * 1.1 + r3 * .5) / 3, 0, .999) * (B.ramp.length - 1), j = h | 0; bCol.copy(B.ramp[j]).lerp(j > 3 ? B.cool[i % 4] : B.ramp[j + 1], h - j); col[n * 3] = bCol.r; col[n * 3 + 1] = bCol.g; col[n * 3 + 2] = bCol.b;
+    dummy.position.set(NK.x + x, y, NK.z + z - y * .62); dummy.rotation.set(0, 0, 0); dummy.scale.set(s, s * .92, s); dummy.updateMatrix(); M.setMatrixAt(n++, dummy.matrix);      // 往後仰一點：從上面看下去才看得到柱子
+  }
+  M.count = M.userData.hull.count = n; M.visible = M.userData.hull.visible = n > 0; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true;
+}
+function bDraw() {
+  const B = bMesh; if (!B) return; const dt = clamp(realT - bAcc.t, 0, .05); bAcc.t = realT; bAcc.a += dt; const beat = bAcc.a > .05; if (beat) bAcc.a = 0;
+  if (bBus) { const g = muted ? 0 : 1; if (bBus.gain.value !== g) bBus.gain.value = g; }
+  /* 蘑菇雲、焦痕、持續的震動 */
+  const nt = realT - NK.t0;
+  if (nt >= 0 && nt < BCFG.nuke.cloudSec + .2) { bCloud(nt); if (nt < BCFG.nuke.shakeSec) shakeScreen(BCFG.nuke.shakePx * .6 * NK.k * (1 - nt / BCFG.nuke.shakeSec)); if (beat && nt < 3 && Math.random() < BCFG.q) pe(C_EMBER, NK.x + rand(-1.6, 1.6), rand(.5, 4), NK.z - 1 + rand(-.6, .6), rand(-.6, .6), rand(.6, 2), 0, rand(.7, 1.2), .24, .06, LC.white, 1, 1, 0, 0); }
+  else if (B.cloud.visible) { B.cloud.visible = B.cloud.userData.hull.visible = false; B.cloud.count = B.cloud.userData.hull.count = 0; }
+  const sc = realT - NK.scorch0, sd = BCFG.nuke.scorchSec; B.scorch.visible = sc >= 0 && sc < sd;
+  if (B.scorch.visible) { const r = BCFG.nuke.scorchR * (.6 + .4 * NK.scorchK) * 2; B.scorch.scale.set(r, 1, r * .8); B.scorch.material.opacity = Math.min(1, (sd - sc) / (sd * .6)); }
+  let tag = false, uf = false, bm = false, hl = false, mo = false;
+  for (const ev of PEN.act) {
+    if (!ev.on) continue;
+    if (ev.id === 'nuke' || (ev.id === 'wakeup' && !tag)) {
+      const p = ev.o.body.position, hot = ev.id === 'nuke' && ev.left <= 3; tag = true; if (B.tagN !== ev.left || B.tagHot !== hot) { B.tagN = ev.left; B.tagHot = hot; B.tagT.userData.redraw(); }
+      const big = ev.id === 'nuke' ? 1.05 : .72, f = (ev.sec - ev.t) % 1; B.tag.position.set(p.x, p.y + (ev.id === 'nuke' ? 1 : .5), p.z - (ev.id === 'nuke' ? .3 : .15)); B.tag.scale.setScalar(big * (1 + .28 * f * f * f)); if (ev.id === 'wakeup') B.tag.position.x += .3;
+    } else if (ev.id === 'ufo') {
+      uf = true; const U = B.ufo, k = ev.kick; U.position.set(ev.x + k * ev.kx * .35 * Math.sin(realT * 30), ev.y, bUz(ev)); B.ufoIn.rotation.set(BCFG.ufo.tilt + (ev.phase === 3 ? Math.sin(realT * 9) * .3 : 0), 0, ev.phase === 3 ? ev.roll : Math.sin(realT * 2.3) * .1 + k * .3 * Math.sin(realT * 24));
+      const wave = ev.phase === 2 ? 1 : .55; B.arm.rotation.z = -.5 - wave * .45 + Math.sin(realT * (ev.phase === 2 ? 13 : 7)) * .5 * wave; B.alien.position.y = .2 + .03 * Math.sin(realT * 5); B.alien.rotation.z = Math.sin(realT * 3.1) * .08;
+      for (let i = 0; i < B.lights.length; i++) B.lights[i].scale.setScalar((Math.floor(realT * 6) + i) % 3 ? .085 : .13);
+      if (ev.y < 6) { v3.set(ev.x, .05, ev.z); putShadow(v3, 1, .8); }
+      if (ev.phase === 1) {
+        bm = true; const w = Math.min(1, ev.pt / .4) * Math.min(1, Math.max(.05, (ev.beam + BCFG.ufo.lift - ev.pt) / .5)), y = ev.y - .3; v3.set(0, y - .02, -BCFG.ufo.back); const len = v3.length(); B.beam.position.set(ev.x, y, bUz(ev)); B.beam.quaternion.setFromUnitVectors(UP, v3.normalize()); B.beam.scale.set(BCFG.ufo.R * w * 1.05, len, BCFG.ufo.R * w * .92); B.beamT.offset.y = -realT * .9 % 1; B.beam.material.opacity = .5 + .08 * Math.sin(realT * 17);
+        B.spot.position.set(ev.x, .3, ev.z); B.spot.scale.set(BCFG.ufo.R * 2.3 * w, 1, BCFG.ufo.R * 2.3 * w); B.spot.material.opacity = .5 + .12 * Math.sin(realT * 11);
+        if (beat) for (let i = 0, n = bN(BCFG.ufo.motes); i < n; i++) { const a = rand(0, TAU), r = rand(.3, .95); pe(i % 2 ? C_TWINK : C_BUBBLE, ev.x + Math.cos(a) * r, rand(.1, .8), ev.z + Math.sin(a) * r, -Math.cos(a) * r * .8, rand(2.8, 4), -Math.sin(a) * r * .8 - 1.7, rand(.7, 1), .3, .1, B.green, .95, -1, 0, i % 2 ? P_ADD : 0); }
+      } else if (ev.phase === 3 && beat) for (let i = 0, n = bN(BCFG.ufo.smoke); i < n; i++) { pe(C_SMOKE, ev.x + rand(-.3, .3), ev.y + .2, bUz(ev), rand(-.4, .4), rand(.4, 1.2), 0, 1.2, .6, 1.5, LC.smoke, .9, 0, .4, 0); pe(C_FLAME, ev.x + rand(-.4, .4), ev.y, bUz(ev), rand(-.5, .5), rand(1, 2), 0, .4, .8, .2, LC.white, 1, 0, 0, 0); }
+    } else if (ev.id === 'hole') {
+      hl = true; const g = Math.min(1, ev.t / .4) * clamp((ev.sec - ev.t) / .35, .05, 1), gp = 1 + .22 * Math.max(0, 1 - (realT - (ev.gulp || -9)) * 5), R = BCFG.hole.R; B.hole.position.set(ev.x, .31, ev.z); B.hole.scale.set(R * 1.35 * g * gp, 1, R * 1.35 * g * gp);
+      B.sw1.position.set(ev.x, .32, ev.z); B.sw1.rotation.y = -realT * 5; B.sw1.scale.set(R * 1.7 * g, 1, R * 1.7 * g); B.sw1.material.opacity = .8; B.sw2.position.set(ev.x, .315, ev.z); B.sw2.rotation.y = -realT * 2.6 + 1; B.sw2.scale.set(R * 2.25 * g, 1, R * 2.25 * g); B.sw2.material.opacity = .55;
+      if (beat) for (let i = 0, n = bN(BCFG.hole.motes); i < n; i++) { const a = rand(0, TAU), j = pe(C_STREAK, ev.x + Math.cos(a) * R, .4, ev.z + Math.sin(a) * R, -Math.cos(a) * 3 - Math.sin(a) * 2, 0, -Math.sin(a) * 3 + Math.cos(a) * 2, .42, .42, .1, i % 2 ? LC.storm : LC.white, .9, 0, 0, P_ORI); PA.str[j] = 1.5; }
+    } else if (ev.id === 'moth') {
+      mo = true; let nw = 0, nb = 0;
+      for (const m of MOTHS) {
+        if (!m.on || m.t < 0) continue; const sit = m.t > BCFG.moth.fly && !m.out, fl = Math.sin(realT * (sit ? 12 : 34) + m.a) * (sit ? .5 : 1) + .35, yaw = m.a + (sit ? Math.sin(realT * 2 + m.a) * .4 : realT * 2);
+        for (const s of [1, -1]) { dummy.position.set(m.x, m.y + .05, m.z); dummy.rotation.set(0, yaw + (s < 0 ? Math.PI : 0), fl, 'YXZ'); dummy.scale.setScalar(1.4); dummy.updateMatrix(); B.wing.setMatrixAt(nw++, dummy.matrix); }
+        dummy.position.set(m.x, m.y, m.z); dummy.rotation.set(0, yaw, 0, 'XYZ'); dummy.updateMatrix(); B.mbody.setMatrixAt(nb++, dummy.matrix); if (!sit) { v3.set(m.x, m.y, m.z); putShadow(v3, .16, .12); }
+        if (sit && beat && Math.random() < .25 * BCFG.moth.dust * BCFG.q) pe(C_DISC, m.x, m.y, m.z, rand(-.8, .8), rand(.8, 1.6), rand(-.8, .8), .4, .12, .05, LC.dust, 1, 8, 0, 0);
+      }
+      dummy.rotation.order = 'XYZ'; B.wing.count = B.wing.userData.hull.count = nw; B.mbody.count = B.mbody.userData.hull.count = nb; B.wing.instanceMatrix.needsUpdate = B.mbody.instanceMatrix.needsUpdate = true;
+    }
+  }
+  B.tag.visible = tag; B.ufo.visible = uf; B.beam.visible = B.spot.visible = bm; B.hole.visible = B.sw1.visible = B.sw2.visible = hl; if (B.wing.visible !== mo) B.wing.visible = B.wing.userData.hull.visible = B.mbody.visible = B.mbody.userData.hull.visible = mo;
+  const tt = simT - BST.tugT, fo = tt >= 0 && tt < BCFG.wakeup.pull * BST.tugK + .25; B.fold.visible = fo; if (fo) { const u = clamp((tt - BCFG.wakeup.pull * BST.tugK) / .25, 0, 1); B.fold.position.set(0, .45, bFoldZ(Math.min(tt, BCFG.wakeup.pull * BST.tugK))); B.fold.scale.set(1, 1 - .9 * u, 1 - .9 * u); if (beat) pe(C_PUFF, rand(-2.8, 2.8), .3, B.fold.position.z + .2, 0, rand(.5, 1.2), rand(.5, 1.2), .6, .4, .8, LC.dust, .9, 0, 1, 0); }
+}
+const BDBG = { BCFG, NK, RAIN, BST, MOTHS, BS, get mesh() { return bMesh; }, get bus() { return bBus; }, voices: bVoice, get ufoXY() { const ev = penOn('ufo'); return ev ? bXY(ev.x, ev.y, bUz(ev)).concat(ev.phase) : null; }, bGate, bRound };
+/* ==== STAGEB end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>

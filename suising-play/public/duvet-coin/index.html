@@ -312,6 +312,24 @@ h3.sec:first-child{margin-top:2px}
 /* 口袋的數字：一格一個字，變的那一格彈一下 */
 .coins .j-d{display:inline-block;transform-origin:50% 90%}
 .coins .j-d:empty{display:none}
+/* 連掉的火苗：3／8／16／30 枚各長大一級 */
+.combo[class*="j-f"]::before{content:"";align-self:center;flex:0 0 auto;width:12px;height:15px;margin-right:2px;transform-origin:50% 95%;animation:jflame .34s ease-in-out infinite alternate;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 30'%3E%3Cpath d='M13 1c1 6 9 9 9 17a10 10 0 0 1-20 0c0-4 2-6 4-9 0 3 1 4 3 4C8 8 10 4 13 1z' fill='%23F0703F' stroke='%235A3A2E' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12.500 14c1 4 4 4 4 8a4.500 4.500 0 0 1-9 0c0-4 4-4 5-8z' fill='%23F6CE6B'/%3E%3C/svg%3E")}
+.combo.j-f2::before{width:16px;height:19px}
+.combo.j-f3::before{width:19px;height:23px;animation-duration:.24s}
+.combo.j-f4::before{width:22px;height:26px;animation-duration:.17s;filter:drop-shadow(0 0 4px #F6CE6B)}
+@keyframes jflame{from{transform:scale(1,.92) rotate(-4deg)}to{transform:scale(.94,1.08) rotate(4deg)}}
+/* 只差一點：八成以上把「進度」換成「只差 N」，量表一亮一亮 */
+[data-jn]{font-size:0 !important}
+[data-jn]::after{content:attr(data-jn);font-size:12px;color:var(--mouth,#B94A63);font-family:var(--font-body);font-weight:900}
+.j-near .g-bar,.fz.j-near .fz-bar{animation:jnear .7s ease-in-out infinite alternate}
+@keyframes jnear{from{box-shadow:0 0 0 0 var(--yellow)}to{box-shadow:0 0 0 3px var(--yellow)}}
+.reel.j-miss{animation:jmiss .9s ease-in-out;background:var(--pink)}
+@keyframes jmiss{0%{transform:translateY(-7px)}18%{transform:translateY(3px)}32%{transform:translateY(-2px) rotate(-7deg)}48%{transform:rotate(7deg)}64%{transform:rotate(-5deg)}80%{transform:translateY(2px) rotate(3deg)}100%{transform:none}}
+.reel.j-slow{box-shadow:0 0 0 2.5px var(--pink-deep)}
+/* 六秒沒投：下一枚自己在那邊跳 */
+.queue.j-idle .q1{animation:jidle 1.2s cubic-bezier(.3,1.4,.5,1) infinite}
+@keyframes jidle{0%,55%,100%{transform:none}68%{transform:translateY(-4px) rotate(-2deg)}80%{transform:translateY(1px) scale(1.03,.96)}}
 /* ==== JUICE end ==== */
 /* ==== STAGEC begin ==== */
 .ctri{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}
@@ -488,6 +506,66 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .tag.xq{background:#C8364A;color:#FFF9EE}
 .tag.chess{background:#F6CE6B}
 /* ==== CHESS end ==== */
+/* ==== EQUIP begin ==== 裝備：操作列的六個小點、面板的六格、棉被上的暗袋鈕 */
+.bottom #openUp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1}
+.eq-dots{display:flex;gap:3px;height:7px}
+.eq-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.eq-dots i.op{background:var(--patch);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.eq-dots i.on{background:var(--pink-deep);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.eq-chip{position:absolute;top:-10px;left:50%;transform:translateX(-50%);height:18px;padding:0 8px;border-radius:999px;background:var(--yellow);border:1.5px solid var(--ink);font-style:normal;font-size:10.5px;line-height:15px;font-weight:900;white-space:nowrap}
+.eq-chip[hidden]{display:none}
+.bottom #openUp.eq-call{background:var(--yellow)}
+.eq-call .eq-chip{background:var(--pink);animation:eqcall .5s ease-in-out infinite alternate}
+@keyframes eqcall{to{transform:translateX(-50%) translateY(-4px) scale(1.12)}}
+.eq-i{display:block;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.buffs .eq-i{display:inline-block;width:15px;height:15px;vertical-align:-3px;margin-right:3px;background:var(--patch);border-radius:50%}
+.eq-bed{background:var(--patch);border-radius:18px;box-shadow:0 2px 0 var(--line);padding:10px 10px 9px;margin-bottom:10px}
+.eq-six{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.eq-six button{position:relative;min-width:0;min-height:62px;padding:3px 0;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10.5px;font-weight:900;border:2px dashed var(--soft);color:var(--soft)}
+.eq-six button.op{border-color:var(--ink);color:var(--ink);background:var(--cloth)}
+.eq-six button.has{background:#FBE0B0}
+.eq-six button.ex{background:var(--pink)}
+.eq-six .eq-i{width:34px;height:34px}
+.eq-six button:not(.op) .eq-i{opacity:.35}
+.eq-six em{position:absolute;top:-7px;right:-3px;font-style:normal;font-size:9.5px;line-height:14px;padding:0 5px;border-radius:999px;background:var(--yellow);border:1.5px solid var(--ink);color:var(--ink)}
+.eq-next{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:12px;font-weight:900}
+.eq-next .prog{flex:1;margin:0;height:9px}
+.eq-next span{font-family:var(--font-num);font-weight:800;color:var(--soft)}
+.eq-slot{background:var(--patch);border-radius:16px;box-shadow:0 2px 0 var(--line);scroll-margin-top:8px}
+.eq-slot .row{background:none;box-shadow:none;padding-bottom:6px}
+.eq-tag{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);min-height:44px;margin:0 10px 10px;padding:3px 12px 3px 8px;border-radius:13px;border:2px solid var(--ink);background:var(--cloth);font-weight:900;font-size:13px;text-align:left}
+.eq-tag .eq-i{width:32px;height:32px;flex:0 0 32px}
+.eq-tag b{flex:1;min-width:0;font-weight:900}
+.eq-tag small{display:block;font-size:11px;color:var(--soft);font-weight:700}
+.eq-tag em{font-style:normal;background:var(--yellow);border-radius:999px;padding:0 8px;font-size:11px;border:1.5px solid var(--ink)}
+.eq-tag>i{font-style:normal;transition:transform .15s}
+.eq-tag[aria-expanded="true"]>i{transform:rotate(180deg)}
+.eq-lock{display:flex;align-items:center;gap:8px;margin:0 12px 10px;min-height:28px;font-size:12px;font-weight:700;color:var(--soft)}
+.eq-lock .prog{flex:1;margin:0}
+.eq-cards{display:flex;flex-direction:column;gap:7px;padding:0 10px 10px}
+.eq-card{position:relative;display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:14px;background:var(--cloth);animation:eqin .32s cubic-bezier(.3,1.6,.5,1) backwards}
+.eq-card:nth-child(2){animation-delay:.05s}.eq-card:nth-child(3){animation-delay:.1s}.eq-card:nth-child(4){animation-delay:.15s}
+@keyframes eqin{from{transform:translateY(-26px) rotate(-3deg);opacity:0}}
+.eq-card.on{box-shadow:inset 0 0 0 2.5px var(--pink-deep)}
+.eq-card>.eq-i{width:44px;height:44px;flex:0 0 44px}
+.eq-card.no>.eq-i{opacity:.5}
+.eq-card .info b{font-size:13.5px}
+.eq-card .info b em{font-style:normal;font-size:10px;line-height:15px;padding:0 6px;margin-left:5px;border-radius:999px;background:var(--yellow);border:1.5px solid var(--ink);display:inline-block;vertical-align:1px}
+.eq-card .info b u{text-decoration:none;color:#E3B450;letter-spacing:1px;margin-left:4px}
+.eq-card small{color:var(--ink);line-height:1.38}
+.eq-card small.c{color:var(--soft)}
+.eq-card small.w{color:#B94A63;font-weight:700}
+.eq-card .buy{min-width:66px}
+.eq-pk{position:absolute;z-index:3;top:9px;right:9px;width:54px;height:56px;padding:4px 2px 2px;border-radius:12px 12px 22px 22px;border:2.5px dashed var(--ink);background:var(--pink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;line-height:12px;font-weight:900}
+.eq-pk[hidden]{display:none}
+.eq-pk img,.eq-pk svg{width:28px;height:28px;display:block}
+.eq-pk.full{background:var(--yellow)}
+.eq-pk.dim{opacity:.72}
+.eq-pk:active{transform:translateY(2px)}
+.q-label b.eq-peek{background:var(--line);color:var(--ink)}
+.q-label b.eq-peek.bad{background:#D8415C;color:var(--patch)}
+.q2 i.eq-lk{right:auto;left:-6px;top:-4px;bottom:auto;background:var(--soft)}
+/* ==== EQUIP end ==== */
 </style>
 <script type="importmap">
 {"imports":{
@@ -532,6 +610,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
       <div class="talk" id="talk" hidden></div>
     </div>
     <div class="pips" id="pips" aria-label="幸運洞"></div>
+    <!-- ==== EQUIP begin ==== --><button class="eq-pk" id="eqPk" type="button" hidden></button><!-- ==== EQUIP end ==== -->
   </div>
 
   <!-- 4. 結果列 -->
@@ -543,7 +622,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
   <!-- 5. 操作列 -->
   <nav class="bottom">
     <button class="shake" id="shake" aria-label="搖床"><span id="shakeTxt">搖床</span><span class="bar"><i id="shakeBar"></i></span><small id="shakeSub">床架</small></button>
-    <button id="openUp">升級</button>
+    <button id="openUp"><em class="eq-chip" id="eqChip" hidden></em><span>裝備</span><span class="eq-dots" id="eqDots"></span></button><!-- EQUIP -->
     <button id="openMs">任務</button>
     <button id="openCol">收藏冊</button>
   </nav>
@@ -557,7 +636,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
     <div class="sub">點檯面投幣，把打呼的人推下床。</div>
     <button class="big-btn" id="goTut"><i class="cd-clip"><i class="cd-fill"></i></i><span class="cd-t" id="goTutT">新手教學</span><span class="chip" id="tutChip" hidden>建議先玩</span></button>
     <button class="big-btn" id="goPlay"><i class="cd-clip"><i class="cd-fill"></i></i><span class="cd-t" id="goPlayT">直接開始玩</span></button>
-    <div class="title-row"><button id="tUp">升級</button><button id="tCol">收藏冊</button></div>
+    <div class="title-row"><button id="tUp">裝備</button><button id="tCol">收藏冊</button></div>
     <div class="cd-hint" id="cdHint">5 秒沒有選擇，就會直接開始。</div>
   </div>
 </div>
@@ -823,6 +902,7 @@ function fresh() {
     /* 12/27 之後加的欄位，舊存檔沒有就用這裡的預設值 */
     /* 惡夢：lv 難度走到第幾個人、n 投了幾枚、at 上一個惡夢是第幾枚、hot 佇列裡的電毯幣會不會燒、met / beat 遇過和擋下幾次、lost / lostV / tax 被毀掉的枚數、價值、繳過的稅 */
     pen: penFresh(),
+    eq: eqFresh(),   /* EQUIP 裝備：欄位說明在檔尾 EQUIP 那一段 */
     pc: xcFresh(),   /* CHESS 棋子：欄位說明在檔尾 xcFresh */
     dex: {}, seen: {}, sdex: {}, dry: 0, rdry: 0, newAt: -99, fz: 0, fzN: 0, best: 0, ms: [], msN: 0,
     /* 元素幣、搖床、貓狗加的欄位：eg 更新後第幾枚送第一枚元素幣（-1＝送過了）、edry 幾枚沒出元素幣、cdex 元素連鎖圖鑑、
@@ -836,9 +916,9 @@ function fresh() {
     q: [], gq: [], nkAt: -999 /* STAGEB 上一顆核彈是第幾枚 */ };
 }
 const cap = () => 40 + 10 * S.up.cap + (S.wins >= 5 ? 10 : 0);                      /* [pace] 30 → 40 */
-const regenEvery = () => 1.5 * Math.pow(.85, S.up.regen) * (S.wins >= 25 ? .9 : 1);  /* [pace] 4 秒 → 1.5 秒 */
+const regenEvery = () => 1.5 * Math.pow(.85, S.up.regen) * (S.wins >= 25 ? .9 : 1) * eqRegenK() /* EQUIP */;  /* [pace] 4 秒 → 1.5 秒 */
 const valueMult = () => 1 + .25 * S.up.value + (S.wins >= 10 ? .1 : 0) + (S.wins >= 100 ? .15 : 0);
-const specialChance = () => .16 + .03 * S.up.special + (S.wins >= 50 ? .03 : 0) + (roundDrops < 15 ? .12 : 0);   /* [pace] 每個人的前 15 枚特殊幣較多 */
+const specialChance = () => .16 + .03 * S.up.special + (S.wins >= 50 ? .03 : 0) + (roundDrops < 15 ? .12 : 0) + eqSpecial() /* EQUIP */;   /* [pace] 每個人的前 15 枚特殊幣較多 */
 const period = () => 3.2 / (1 + .1 * S.up.speed);
 const upCost = u => Math.ceil(u.base * Math.pow(1.7, S.up[u.id]));
 /* ---- 存檔消毒 ---- 存檔可能是別人給的（雲端、備份碼），所以不管從哪裡來，一律先過 cleanSave(d) 再變成 S：
@@ -869,11 +949,12 @@ function cleanSave(d) {
   R.seen = cleanMap(g('seen'), TYPE_IDS.concat('hot')); R.pseen = cleanMap(g('pseen'), ['cat', 'dog']);
   /* 舊存檔只有 next 一枚：拿它當第一枚，後面兩枚到 fillQueue() 才擲 */
   const list = (v, n) => Array.isArray(v) ? v.slice(0, 64).filter(okCoin).slice(0, n) : [];
-  R.next = okCoin(g('next')) ? g('next') : 'normal'; R.q = list(g('q'), QN); if (!R.q.length) R.q = [R.next]; R.next = R.q[0]; R.gq = list(g('gq'), 6);
+  R.next = okCoin(g('next')) ? g('next') : 'normal'; R.q = list(g('q'), QN + 2 /* EQUIP */); if (!R.q.length) R.q = [R.next]; R.next = R.q[0]; R.gq = list(g('gq'), 6);
   const ms = g('ms'); R.ms = [];
   if (Array.isArray(ms)) for (const m of ms.slice(0, 16)) { if (R.ms.length >= 3 || !isObj(m) || !Number.isInteger(m.i) || !own(MISSIONS, m.i) || R.ms.some(x => x.i === m.i)) continue; R.ms.push({ i: m.i, p: numIn(m.p, 0, MISSIONS[m.i].n, 0) }); }
   R.pen = penLoad(g('pen'), R.wins);
   R.pc = xcLoad(g('pc'));   /* CHESS */
+  R.eq = eqLoad(g('eq'), R);   /* EQUIP */
   R.nkAt = Math.min(R.pen.n, intIn(g('nkAt'), -999, 1e9, -999));   /* STAGEB */
   for (const k of Object.keys(d)) if ((OPAQUE.includes(k) || !own(F, k)) && !(k in Object.prototype) && d[k] && typeof d[k] === 'object') R[k] = d[k];      // 別人的欄位
   return R;
@@ -891,7 +972,7 @@ function load(data) {
   if (!TYPES[S.next] || TYPES[S.next].tier === 'child') S.next = 'normal';
   /* 舊存檔只有 next 一枚：拿它當第一枚，後面兩枚到最下面的 fillQueue() 才擲 */
   const okCoin = id => typeof id === 'string' && TYPES[id] && TYPES[id].tier !== 'child';
-  S.q = (Array.isArray(S.q) ? S.q.filter(okCoin) : []).slice(0, QN); if (!S.q.length) S.q = [S.next];
+  S.q = (Array.isArray(S.q) ? S.q.filter(okCoin) : []).slice(0, QN + 2 /* EQUIP */); if (!S.q.length) S.q = [S.next];
   S.gq = (Array.isArray(S.gq) ? S.gq.filter(okCoin) : []).slice(0, 6);
   for (const k of ['dex', 'seen', 'sdex', 'cdex', 'pseen']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
   for (const k of ['dry', 'rdry', 'fz', 'fzN', 'best', 'msN', 'edry', 'shakes', 'breaks', 'pet']) S[k] = Number(S[k]) || 0;
@@ -1786,6 +1867,7 @@ function initScene() {
   cBuild();   /* STAGEC */
   xcBuild();   /* CHESS */
   J.build();   /* JUICE */
+  eqBuild();   /* EQUIP */
 }
 
 /* ---- 鏡頭：俯角 56°，水平視野固定；左右貼齊床寬、下緣貼齊床腳，多出來的高度給棉被怪長高 ---- */
@@ -2171,6 +2253,7 @@ function placeSleeper(dropIn, x) {
   s.state = dropIn ? 'drop' : 'sleep'; s.bestZ = .45; s.zAt = simT + 1;
   roundState = 'play'; roundDrops = 0; roundLab = false; timeScale = 1; talkAt = realT + rand(10, 16);
   bRound();   /* STAGEB */
+  eqSleeper(dropIn);   /* EQUIP */
 }
 const nearSleeper = (x, z, r) => SL && (SL.state === 'sleep' || SL.state === 'drop') && Math.hypot(x - SL.body.position.x, z - SL.body.position.z) < r;
 const inLane = (s, x, w) => s && s.state === 'sleep' && Math.abs(s.body.position.x - x) < w + s.hx * .5;
@@ -2363,6 +2446,7 @@ function sleeperPushed() {
   say(def.bye, 3200);
   const mile = !lab && MILES.find(m => m[0] === S.wins);
   if (mile) notify({ k: 'good', p: 3, t: '推下 ' + S.wins + ' 個人的里程碑', s: mile[1] + '。' });
+  eqPushed(lab);   /* EQUIP */
   hudKey = ''; whoKey = ''; updateHud(); save();
   if (!$('sheet').hidden) renderSheet();
 }
@@ -2415,7 +2499,7 @@ function rollNext() {
   if (!TUTOR.on) {
     if (S.eg > 0 && --S.eg === 0) { S.eg = -1; return rollElem(); }
     if (EL.follow > 0 && --EL.follow === 0) { EL.skipFollow = true; return rollElem(EL.followEl); }
-    if (S.edry >= (S.eg < 0 && ELEM_IDS.some(id => !S.dex[id]) ? 22 : ELEM_PITY)) return rollElem();
+    if (S.edry >= (S.eg < 0 && ELEM_IDS.some(id => !S.dex[id]) ? 22 : eqElemPity() /* EQUIP */)) return rollElem();
   }
   { const b = penRoll(); if (b) return b; }              // 惡夢：來不來、來哪一種，都在「惡夢」那一段決定
   { const c = xcRoll(); if (c) return c; }   /* CHESS 棋子：來不來、來哪一種，都在檔尾 CHESS 那一段決定 */
@@ -2427,8 +2511,8 @@ function rollNext() {
   if (!(Math.random() < specialChance() || S.dry >= 10)) return 'normal';
   S.dry = 0;
   if (lastTier !== 'curse' && Math.random() < .08) { const c = rollTier(['curse']); if (c) return c; }
-  if (!TUTOR.on && Math.random() < .03) return rollElem();
-  const k = 1 + .15 * S.up.special;
+  if (!TUTOR.on && Math.random() < eqElemP() /* EQUIP */) return rollElem();
+  const k = (1 + .15 * S.up.special) * eqRareK() /* EQUIP */;
   let id = S.rdry >= 40 ? rollTier(['rare', 'epic'], { rare: 85, epic: 15 }) : null;
   if (!id) id = rollTier(['common', 'uncommon', 'rare', 'epic'], { common: 60, uncommon: 28, rare: 10 * k, epic: 2 * k }, !must);
   return id || 'normal';
@@ -2452,14 +2536,14 @@ function rollOne() {
 }
 function fillQueue() {
   let nu = null;
-  while (S.q.length < QN) { nu = rollOne(); S.q.push(nu); }
+  while (S.q.length < eqQN() /* EQUIP */) { nu = rollOne(); S.q.push(nu); }
   S.next = S.q[0];
   return nu;
 }
 function advanceQueue() {
   S.q.shift();
-  const nu = fillQueue(), tier = queueTier(TYPES[nu]), loud = isLoud(tier), grim = tier === 'curse' || tier === 'bad';
-  showQueue(true, loud ? QN - 1 : -1);
+  fillQueue(); const vi = Math.min(S.q.length, eqSee()) - 1, nu = S.q[vi], /* EQUIP 剛看得到的那一枚 */ tier = queueTier(TYPES[nu]), loud = isLoud(tier), grim = tier === 'curse' || tier === 'bad';
+  showQueue(true, loud ? vi /* EQUIP */ : -1);
   /* 稀有、詛咒、元素：一排進來就有反應（不用等它變成下一枚） */
   if (loud) { setExpr(grim ? 'frown' : 'joy', 1); jelly(); if (grim) FEEL.thump(3); else FEEL.cheer(tier === 'epic' || tier === 'elem' ? 5 : 3); }
   if (penLow()) penClearQueue('口袋快空了。惡夢先不來，你慢慢投。');
@@ -2485,10 +2569,10 @@ function showQueue(shift, hi) {
   const el = $('queue'), T0 = TYPES[S.q[0]];
   const hot = penHot(), qt0 = queueTier(T0);
   const attr = (T, i, base) => 'class="' + base + ' t-' + queueTier(T) + (isLoud(queueTier(T)) ? ' loud' : '') + (hot && T.id === 'fire' ? ' t-hot' : '') + (i === hi ? ' reveal' : '') + '"' + (T.el ? ' style="--el:' + ELEM[T.el].soft + '"' : '');
-  const aria = (T, i) => ' data-qi="' + i + '" aria-expanded="false" aria-controls="qpop" aria-label="' + ['下一枚', '第二枚', '第三枚'][i] + '：' + (T.alias || T.n) + '，看說明"';
+  const aria = (T, i) => ' data-qi="' + i + '" aria-expanded="false" aria-controls="qpop" aria-label="' + ['下一枚', '第二枚', '第三枚', '第四枚' /* EQUIP */][i] + '：' + (T.alias || T.n) + '，看說明"';
   const foc = el.contains(document.activeElement) ? document.activeElement.dataset.qi : null; qClose();      // 佇列一動（投幣、被換掉）說明就收起來
   let more = '';
-  for (let i = 1; i < S.q.length; i++) {
+  for (let i = 1; i < Math.min(S.q.length, eqSee()) /* EQUIP */; i++) {
     const T = TYPES[S.q[i]];
     more += '<button type="button" ' + attr(T, i, 'q2') + aria(T, i) + ' data-coin="' + S.q[i] + '" title="' + (T.alias || T.n) + '">' + coinIcon(S.q[i]) + (isLoud(queueTier(T)) ? '<i>' + (hot && T.id === 'fire' ? '！' : T.el ? ELEM[T.el].ch : TIER_BADGE[T.tier]) + '</i>' : '') + '</button>';
   }
@@ -2497,6 +2581,7 @@ function showQueue(shift, hi) {
     '<div class="q-col"><span class="q-label">再來</span><div class="q-more">' + more + '</div></div>';
   if (foc) { const b = el.querySelector('[data-qi="' + foc + '"]'); if (b) b.focus({ preventScroll: true }); }
   xcQueue(el);   /* CHESS */
+  eqQueue(el);   /* EQUIP */
   el.classList.remove('shift'); if (shift) { void el.offsetWidth; el.classList.add('shift'); }
 }
 /* ---- 點佇列裡的硬幣：旁邊跳一個小框說它是幹嘛的 ----
@@ -2564,6 +2649,7 @@ function drop(x, force) {
   if (o && T.mat === 'bouncy') o.body.velocity.y = -5;
   if (o && T.el) { ESFX.cue(T.el); bump('elem', 1); if (T.el === 'thunder') wash('#3B2F63', .5, .5, .7, .5); }      // 元素幣：一落下就開始預告
   penDrop(type);
+  eqDrop();   /* EQUIP */
   discover(type); bump('drop', 1); if (type !== 'normal') bump('special', 1);
   if (hintShown) { msgDrop('hint'); hintShown = false; }
   advanceQueue(); updateHud();
@@ -2581,26 +2667,28 @@ function collectCoin(o) {
   if (frenzyOn()) { v *= 2; tag = ' ×2'; }
   if (E.lamps > 0 && o.type !== 'lamp') v += Math.min(ECON.lampMax, E.lamps);
   if (!S.lab) { S.coins += v; S.total += v; TALLY.coin += v; TALLY.coinN++; }
+  eqBank(v);   /* EQUIP */
   S.sincePrize++; FEEL.pay(v, o.type, x);   /* [feel] */
   pop((T.v >= 4 || T.val ? T.n + ' ' : '') + '+' + (v % 1 ? v.toFixed(1) : v) + ' z' + tag, T.v >= 4 || !!T.val, x);
   if (T.collect) T.collect(o);
   /* 元素幣、搖床震下去的：連掉數字照跳，但不發連掉獎金、不算狂熱和幸運洞（不然每次特效都是一筆橫財） */
   const fxd = simT < EL.fxPay;
   bump('collect', 1); paidN++; if (!o.eased) { comboHit(x, fxd); if (!fxd) addFrenzy(1); } else if (!fxd) addFrenzy(.5);
-  if (Math.abs(x) < 1 && !T.noLucky && !fxd) { bump('lucky', 1); addLucky(1); }
+  if (Math.abs(x) < eqLuckW() /* EQUIP */ && !o.eqLeak && !T.noLucky && !fxd) { bump('lucky', 1); addLucky(1); }
 }
 function addLucky(n) {
   S.lucky += n; luckyFlashT = realT;
   while (S.lucky >= 5) { S.lucky -= 5; queueSpin(); }
 }
 function collectPrize(o) {
-  const d = o.def, v = d.reward * valueMult();
+  const d = o.def, v = d.reward * valueMult() * eqPrizeV(d) /* EQUIP */;
   if (!S.lab) { S.coins += v; S.total += v; TALLY.prize += v; }
   S.col[d.id] = (S.col[d.id] || 0) + 1; FEEL.pay(v, 'gold', o.body.position.x);   /* [feel] */                 // 無限模式也照樣收進收藏冊
   pop(d.n + ' +' + Math.floor(v), true, o.body.position.x); notify({ k: 'info', p: 2, t: d.n + ' +' + Math.floor(v), s: d.d });
   if (d.id === 'mini') queueSpin();
   if (d.pet) { FEEL.cheer(5); if (d.pet === 'cat') ESFX.meow(); else ESFX.woof(); setExpr('joy', 1.2); jelly(); }
   bump('prize', 1); addFrenzy(3);
+  eqGotPrize();   /* EQUIP */
   if (!$('sheet').hidden && sheetKind === 'col') renderSheet();
 }
 function pop(text, big, x) {
@@ -2616,12 +2704,13 @@ function pop(text, big, x) {
 /* ---- 連掉：1.3 秒內接連掉下去就累計，到 3／5／8／12／16／20／30 枚各加一次獎金 ---- */
 function comboHit(x, noBonus) {
   if (simT > comboUntil) comboN = 0;
-  comboN++; comboUntil = simT + 1.3;
+  comboN++; comboUntil = simT + eqComboSec() /* EQUIP */;
   if (comboN >= 3) {
     const el = $('combo'); el.innerHTML = '<b>×' + comboN + '</b>連掉'; el.hidden = false;
     el.classList.toggle('hot', comboN >= 8); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   }
-  const bonus = noBonus ? 0 : COMBO_BONUS[comboN];
+  J.flame(comboN);   /* JUICE */
+  const bonus = noBonus ? 0 : COMBO_BONUS[comboN] * eqComboK() /* EQUIP */;
   if (bonus) J.win(bonus, x);   /* JUICE */
   if (bonus) {
     if (!S.lab) { S.coins += bonus; S.total += bonus; TALLY.combo += bonus; }
@@ -2635,12 +2724,12 @@ function comboHit(x, noBonus) {
 /* ---- 賴床狂熱：掉下去的硬幣把量表集滿，接下來 FZ_SEC 秒全部兩倍，外加灑幾枚 ---- */
 function addFrenzy(n) {
   if (frenzyOn()) return;
-  S.fz += n; if (S.fz >= FZ_NEED) startFrenzy();
+  S.fz += n; if (S.fz >= eqFzNeed() /* EQUIP */) startFrenzy();
 }
 function startFrenzy() {
-  S.fz = 0; E.frenzy = simT + FZ_SEC; shower += ECON.frenzyShower; if (!S.lab) S.fzN++;
-  bump('frenzy', 1); setExpr('joy', 2); jelly(); FEEL.cheer(6); shakeScreen(5);
-  notify({ k: 'big', p: 4, bg: PINK, t: '賴床狂熱！', s: FZ_SEC + ' 秒內掉下去的全部兩倍，快投。', ms: 3000 });
+  S.fz = 0; E.frenzy = simT + eqFzSec() /* EQUIP */; shower += ECON.frenzyShower; if (!S.lab) S.fzN++;
+  bump('frenzy', 1); setExpr('joy', 2);  J.frenzy(); /* JUICE */ jelly(); FEEL.cheer(6); shakeScreen(5);
+  notify({ k: 'big', p: 4, bg: PINK, t: '賴床狂熱！', s: Math.round(eqFzSec()) /* EQUIP */ + ' 秒內掉下去的全部兩倍，快投。', ms: 3000 });
 }
 /* ---- 任務 ---- */
 function fillMissions() {
@@ -3183,7 +3272,7 @@ function elemBegin(o, el, combo, sub) {
   if (combo) comboFound(combo);
   else notify({ k: 'big', p: 4, icon: coinIcon(o.type), t: T.n, s: sub || ELEM[el].sub, bg: ELEM[el].soft, ms: 2400 });
   if (EL.skipFollow) EL.skipFollow = false;
-  else if (!EL.follow && !TUTOR.on && Math.random() < .4) { EL.follow = 3 + Math.floor(Math.random() * 4) - (QN - 1); EL.followEl = pick(PARTNER[el]); }   // 佇列已經先擲好兩枚，所以少數兩枚：後續還是在 3 到 6 枚之後投出來
+  else if (!EL.follow && !TUTOR.on && Math.random() < eqFollow() /* EQUIP */) { EL.follow = 3 + Math.floor(Math.random() * 4) - (QN - 1); EL.followEl = pick(PARTNER[el]); }   // 佇列已經先擲好兩枚，所以少數兩枚：後續還是在 3 到 6 枚之後投出來
   setExpr(el === 'thunder' || el === 'earth' ? 'poke' : 'roll', 1.4); jelly();
 }
 function comboFound(id) {
@@ -3202,7 +3291,7 @@ function comboFound(id) {
 function inPud(x, z) { const P = EL.pud, dx = (x - P.x) / P.rx, dz = (z - P.z) / P.rz; return dx * dx + dz * dz < 1; }
 function startPuddle(p) {
   const P = EL.pud;
-  P.on = true; P.mud = false; P.slide = 0; P.x0 = p.x; P.z0 = Math.max(p.z, -1.6); P.cx = clamp(p.x, -1.45, 1.45); P.cz = 1.3; P.born = simT; P.until = simT + 16; P.zapAt = 0; P.mudAt = 0; P.ripple = 0; P.drip = 0;
+  P.on = true; P.mud = false; P.slide = 0; P.x0 = p.x; P.z0 = Math.max(p.z, -1.6); P.cx = clamp(p.x, -1.45, 1.45); P.cz = 1.3; P.born = simT; P.until = simT + 16 * eqLastK() /* EQUIP */; P.zapAt = 0; P.mudAt = 0; P.ripple = 0; P.drip = 0;
   P.x = P.x0; P.z = P.z0; P.rx = .3; P.rz = .3;
   pudMesh.material.map = DTEX.puddle; pudSheen.material.map = DTEX.puddle;
 }
@@ -3235,7 +3324,7 @@ function elFire(o) {
   elemBegin(o, 'fire', combo ? 'firenado' : null, hot && '燒起來了！用水、搖床滅火');
   const fid = ++EL.fireId; let n = 0;
   o.fid = fid;
-  if (!hot) for (const c of coins) { if (c === o || n >= 12) continue; const q = c.body.position; if (onBed(q) && Math.hypot(q.x - p.x, q.z - p.z) < 1.35 && ignite(c, 1, fid)) n++; }
+  if (!hot) for (const c of coins) { if (c === o || n >= 12 * eqFireR()) continue; const q = c.body.position; if (onBed(q) && Math.hypot(q.x - p.x, q.z - p.z) < 1.35 * eqFireR() /* EQUIP */ && ignite(c, 1, fid)) n++; }
   EL.emberUntil = simT + 20; EL.emberX = p.x; EL.emberZ = Math.max(p.z, -.9);
   if (combo) { if (tw.on) tw.fire = true; else startTwister(p, true); }
   if (SL && SL.state === 'sleep' && Math.hypot(SL.body.position.x - p.x, SL.body.position.z - p.z) < 2.4) { EL.hotSl = simT + 1; slTalk('好燙……誰開的電毯……', 2); }
@@ -3269,7 +3358,7 @@ function elEarth(o) {
    人被掃到會被拖著往前一小段。 */
 function startTwister(p, fire) {
   const t = EL.tw;
-  t.on = true; t.x0 = clamp(p.x, -2.2, 2.2); t.z0 = Math.max(p.z, -1.6); t.x = t.x0; t.z = t.z0; t.t0 = simT; t.until = simT + (fire ? 5.4 : 4.4); t.fire = !!fire; t.said = false; t.R = fire ? 1.3 : 1.05; EL.heavyUntil = Math.max(EL.heavyUntil, t.until - simT > 0 ? t.until + .4 : 0);
+  t.on = true; t.x0 = clamp(p.x, -2.2, 2.2); t.z0 = Math.max(p.z, -1.6); t.x = t.x0; t.z = t.z0; t.t0 = simT; t.until = simT + (fire ? 5.4 : 4.4); t.fire = !!fire; t.said = false; t.R = fire ? 1.3 * eqFireR() /* EQUIP */ : 1.05; EL.heavyUntil = Math.max(EL.heavyUntil, t.until - simT > 0 ? t.until + .4 : 0);
   ESFX.wind();
 }
 function elWind(o) {
@@ -3561,6 +3650,7 @@ function coinTint(o, T, age) {
   if (o.burn > simT) { TINT.copy(LC.fire); return .42 + .22 * Math.sin(simT * 26 + o.born * 9); }
   if (o.wetM) { TINT.copy(EL.pud.mud ? LC.mud : LC.water); return EL.pud.mud ? .5 : .36; }
   if (T.el && !o.done) { TINT.copy(T.el === 'thunder' ? LC.bolt : LC.hot); return .3 + .3 * Math.sin(age * 22); }
+  if (o.jw > realT) return J.tint();   /* JUICE */
   return 0;
 }
 
@@ -3575,7 +3665,7 @@ function shakeBed() {
   if (!renderer || roundState !== 'play' || !$('title').hidden) return false;
   if (S.broke > 0) { if (realT - SHAKE.brokeReal > 2) payRepair(); return false; }      // 剛斷的兩秒內不收錢，免得連點的人不小心付了
   if (realT - SHAKE.lastReal < .45) return false;
-  const cost = (22 + (simT - SHAKE.last < 6 ? 14 : 0)) * frameK();
+  const cost = (22 + (simT - SHAKE.last < 6 ? 14 : 0)) * frameK() * eqShakeCost() /* EQUIP */;
   SHAKE.last = simT; SHAKE.lastReal = realT; lastDropT = realT;
   S.bed -= cost; S.shakes++; bump('shake', 1); penShake();
   xcShake();   /* CHESS */
@@ -3584,16 +3674,16 @@ function shakeBed() {
   for (const o of coins) {
     const b = o.body, p = b.position; if (!onBed(p)) continue;
     if (b.sleepState !== 0) b.wakeUp();
-    const v = b.velocity; v.y = Math.max(v.y, rand(1.3, 2)); v.z = Math.min(v.z + rand(.9, 1.5) + (p.z > FRONT - .5 ? .9 : 0), 3.2); v.x += rand(-.35, .35); capV(b, 5); p.z += .05;
+    const v = b.velocity; v.y = Math.max(v.y, rand(1.3, 2)); v.z = Math.min(v.z + (rand(.9, 1.5) + (p.z > FRONT - .5 ? .9 : 0)) * eqShakePush() /* EQUIP */, 3.2); v.x += rand(-.35, .35); capV(b, 5); p.z += .05;
   }
   for (const o of prizes) { const b = o.body; if (!onBed(b.position)) continue; b.wakeUp(); b.velocity.y = Math.max(b.velocity.y, 1.2); b.velocity.z = Math.min(b.velocity.z + .7, 2.5); if (o.pet && o.pet.kind === 'cat') catJump(o, true); }
   if (SL && SL.state === 'sleep') { EL.shakeSl = simT + .12; slTalk(pick(['誰在搖床……', '地震嗎……再睡一下……', '不要搖……會暈……']), 1.8); }
-  EL.fxPay = Math.max(EL.fxPay, simT + 2);
+  if (!eqOn('spring')) /* EQUIP 彈簧床墊：搖下去的算連掉 */ EL.fxPay = Math.max(EL.fxPay, simT + 2);
   CAM.bedJ = realT; CAM.punch = Math.max(CAM.punch, .8); shakeScreen(11); jelly(); setExpr('poke', .7); ESFX.shake();
   for (let i = 0; i < 12; i++) pe(C_PUFF, -2.9 + i * .53 + rand(-.1, .1), .15, FRONT + rand(-.1, .15), rand(-.3, .3), rand(1, 2.2), rand(.3, 1), rand(.5, .8), .4, .8, LC.dust, .9, 2, 1.5, 0);
   for (const sx of [-1, 1]) decal('ring', sx * 2.9, .3, FRONT - .2, .2, 1.2, .45, LC.dust, .9);
   /* 警告：床架開始叫、螺絲彈出來 */
-  const stage = S.bed < 30 ? 2 : S.bed < 60 ? 1 : 0;
+  const stage = eqBed() < 30 ? 2 : eqBed() < 60 ? 1 : 0;   /* EQUIP */
   if (stage >= 1) ESFX.creak();
   if (stage === 2) {
     const k = pe(C_DISC, -2.9, .1, FRONT, rand(.5, 1.5), rand(5, 7), rand(.5, 1.5), 1.2, .22, .22, LC.smoke, 1, 14, 0, P_FLOOR); PA.vrot[k] = 14;
@@ -3621,7 +3711,7 @@ function breakBed() {
   save();
 }
 function repairBed(paid) {
-  S.broke = 0; S.bed = paid ? 100 : 60; ESFX.fix(); jelly(); setExpr('joy', 1);
+  S.broke = 0; S.bed = Math.min(eqBedMax() /* EQUIP */, paid ? 100 : 60); ESFX.fix(); jelly(); setExpr('joy', 1);
   for (let i = 0; i < 8; i++) pe(C_TWINK, -2.7 + rand(-.5, .5), .3 + rand(0, .6), FRONT - .3 + rand(-.3, .3), 0, rand(.5, 1.5), 0, .7, .5, .1, LC.yel, 1, 0, 0, 0, i * .05);
   say(paid ? '修好了，收你 ' + BED_FIX_COST + ' 枚。下次輕一點。' : '床腳我用膠帶黏回去了。下次輕一點。', 3600, { p: 3 });
   updateShakeUI(); save();
@@ -3632,15 +3722,15 @@ function payRepair() {
 }
 function shakeTick(dt) {
   if (S.broke > 0) { S.broke -= dt * frameR(); if (S.broke <= 0) repairBed(false); }
-  else if (S.bed < 100) { S.bed = Math.min(100, S.bed + 2 * frameR() * dt); if (S.bed >= 60) SHAKE.stage = 0; else if (S.bed >= 30 && SHAKE.stage > 1) SHAKE.stage = 1; }
+  else if (S.bed !== eqBedMax()) { S.bed = Math.min(eqBedMax(), S.bed + eqBedRate() * frameR() * dt); if (eqBed() >= 60) SHAKE.stage = 0; else if (eqBed() >= 30 /* EQUIP */ && SHAKE.stage > 1) SHAKE.stage = 1; }
   /* 沒搖過的人：投了十幾枚之後提醒一次 */
   if (!S.sseen && !S.shint && !TUTOR.on && roundDrops >= 14 && !MSG.cur) { S.shint = 1; say('左下角可以「搖床」，把掛在床邊的硬幣震下去。別搖太兇。', 5200, { p: 3 }); }
 }
 let shakeKey = '';
 function updateShakeUI() {
-  const b = $('shake'), broke = S.broke > 0, cls = 'shake' + (broke ? ' broke' : S.bed < 30 ? ' danger' : S.bed < 60 ? ' warn' : '');
-  const txt = broke ? (S.lab ? '修理中' : '修床 ' + BED_FIX_COST + 'z') : '搖床', sub = broke ? '還要 ' + Math.ceil(S.broke / frameR()) + ' 秒' : S.bed < 30 ? '快垮了' : S.bed < 60 ? '床架在叫' : '床架';
-  const w = Math.round(broke ? (1 - S.broke / BED_FIX_SEC) * 100 : S.bed), key = cls + txt + sub + w;
+  const b = $('shake'), broke = S.broke > 0, cls = 'shake' + (broke ? ' broke' : eqBed() < 30 ? ' danger' : eqBed() < 60 ? ' warn' : '');   /* EQUIP */
+  const txt = broke ? (S.lab ? '修理中' : '修床 ' + BED_FIX_COST + 'z') : '搖床', sub = broke ? '還要 ' + Math.ceil(S.broke / frameR()) + ' 秒' : eqBed() < 30 ? '快垮了' : eqBed() < 60 ? '床架在叫' : '床架';   /* EQUIP */
+  const w = Math.round(broke ? (1 - S.broke / BED_FIX_SEC) * 100 : eqBed() /* EQUIP */), key = cls + txt + sub + w;
   if (key === shakeKey) return; shakeKey = key;
   b.className = cls; b.setAttribute('aria-label', broke ? (S.lab ? '床腳修理中' : '付 ' + BED_FIX_COST + ' 枚把床修好') : '搖床'); $('shakeTxt').textContent = txt; $('shakeSub').textContent = sub; $('shakeBar').style.width = w + '%';
 }
@@ -3727,7 +3817,7 @@ const penGapOK = at => at - S.pen.at >= PCFG.minGap;
 function penAllowed(at, rd) { return !PEN.off && !TUTOR.on && !penLow() && !frenzyOn() && !penFrozen() && rd >= PCFG.roundGrace && penGapOK(at); }
 const isBurning = o => o.burn > simT, isPinned = o => !!o.gum, isHeld = o => !!o.held;
 const hotCoins = () => coins.filter(o => o.hot);                 // 會燒成灰的（不含舊的「燙到跳起來」那種）
-const coinMat = o => o.gum ? PM.sticky : o.iceU > simT ? PM.ice /* STAGEC */ : o.wetM ? PM.wet : PM[TYPES[o.type].mat || 'coin'];
+const coinMat = o => o.gum ? PM.sticky : o.iceU > simT ? PM.cold /* STAGEC */ : o.wetM ? PM.wet : PM[TYPES[o.type].mat || 'coin'];
 const coinWorth = o => { const T = TYPES[o.type]; return (T.val ? T.val(o) : T.v) * valueMult(); };
 
 /* ---- 排進佇列 ---- rollNext() 每擲一枚會先問這裡；回傳硬幣 id 或 null */
@@ -3772,11 +3862,12 @@ function penStart(id, o) {
   if (D.start && D.start(ev, o) === false) return null;
   S.pen.met[id] = (S.pen.met[id] || 0) + 1; S.pen.at = Math.max(S.pen.at, S.pen.n);
   PEN.act.push(ev);
+  eqPenStart(ev);   /* EQUIP */
   if (DEBUG) { PEN.log.push([id, S.pen.n, +simT.toFixed(1)]); if (PEN.log.length > 200) PEN.log.shift(); }
   const m = D.msg && D.msg(ev); if (m) notify(Object.assign({ k: 'warn', p: 4, key: 'pen-' + id, ms: 3000, icon: TYPES[id] ? coinIcon(id) : '' }, m));
   return ev;
 }
-function penEnd(ev, why) { if (!ev.on) return; ev.on = false; if (ev.D.end) ev.D.end(ev, why || 'done'); }
+function penEnd(ev, why) { if (!ev.on) return; ev.on = false; eqPenEnd(ev, why); /* EQUIP */ if (ev.D.end) ev.D.end(ev, why || 'done'); }
 /* 毀掉一枚：先看上限、記帳。keep＝硬幣留在檯面上（變成灰），不然直接拿走。回傳 false＝到上限了，這枚不能動。 */
 function penDestroy(ev, o, keep) {
   if (ev.lost >= ev.max) return false;
@@ -3788,6 +3879,7 @@ function penDestroy(ev, o, keep) {
 /* 擋下來了：給獎勵、講一聲（同一次事件可以分好幾次給） */
 function penPay(n, x, label) { J.win(n, x); /* JUICE */ if (!S.lab) { S.coins += n; S.total += n; TALLY.beat += n; } pop((label || '擋下來了') + ' +' + n, true, x || 0); }
 function penBeat(ev, n, t, s, x) {
+  n = eqBeatN(ev, n);   /* EQUIP */
   S.pen.beat[ev.id] = (S.pen.beat[ev.id] || 0) + 1;
   if (n) penPay(n, x); FEEL.cheer(4); setExpr('joy', 1);
   notify({ k: 'good', p: 4, key: 'pen-' + ev.id, t, s: (n ? (S.lab ? '' : '賞你 ' + n + ' 枚。') : '') + (s || ''), ms: 2400 });
@@ -3813,7 +3905,7 @@ function penTick(sdt) {
     D.clock = 0; penStart(id, null);
   }
 }
-function penShake() { for (const ev of PEN.act) if (ev.on && ev.D.shake) ev.D.shake(ev); }
+function penShake() { const n0 = penBeatN(); for (const ev of PEN.act) if (ev.on && ev.D.shake) ev.D.shake(ev); eqShakeOut(n0); /* EQUIP */ }
 function penWater(x, z, r) { for (const ev of PEN.act) if (ev.on && ev.D.water) ev.D.water(ev, x, z, r); }
 function penTap(x, y) { if (PEN.stop) return false; for (const ev of PEN.act) if (ev.on && ev.D.tap && ev.D.tap(ev, x, y)) return true; return false; }
 function penReset() {
@@ -3842,6 +3934,7 @@ function douse(o, byWater) {
   const p = o.body.position; o.burn = 0; pe(C_SMOKE, p.x, p.y + .3, p.z, 0, 1.6, 0, .9, .4, .9, LC.white, .8, 0, .5, 0);
   if (!o.hot) return;
   o.hot = false; o.dryAt = simT + 10;
+  eqDouse();   /* EQUIP */
   const ev = penOn('fire'); if (ev) { ev.saved++; if (byWater) ev.wet++; ev.x = p.x; }
 }
 addPenalty('fire', {
@@ -3862,7 +3955,7 @@ addPenalty('fire', {
       n++; if (Math.random() * n < 1) src = c;
     }
     if (src && ev.t >= ev.next && ev.t < C.spreadSec * ev.k + .1) {
-      ev.next = ev.t + C.every; const p = src.body.position; let best = null, bd = C.reach;
+      ev.next = ev.t + C.every * eqSpreadK() /* EQUIP */; const p = src.body.position; let best = null, bd = C.reach;
       for (const c of coins) { const q = c.body.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && hotOK(c)) { bd = d; best = c; } }
       if (best && hotLight(ev, best)) n++;
     }
@@ -3954,7 +4047,7 @@ addPenalty('turn', {
   tick(ev, sdt) {
     const C = PCFG.turn, s = ev.sl; if (SL !== s || s.state !== 'sleep') { penEnd(ev); return; }
     const b = s.body;
-    if (!ev.roll) { b.angularVelocity.y = Math.sin(ev.t * 30) * 1.3; if (ev.t >= C.warn) { ev.roll = .001; FEEL.thump(5); jelly(); } return; }
+    if (!ev.roll) { b.angularVelocity.y = Math.sin(ev.t * 30) * 1.3; if (ev.t >= C.warn + eqWarn() /* EQUIP */) { ev.roll = .001; FEEL.thump(5); jelly(); } return; }
     ev.roll += sdt; const near = ev.k;
     for (const o of coins) {
       const p = o.body.position, dx = Math.abs(p.x - b.position.x), dz = p.z - b.position.z; if (!onBed(p) || o.held || dx > s.hx + C.side * near || dz < -.3 || dz > s.hz + C.front * near) continue;
@@ -4181,7 +4274,7 @@ function catJump(o, startled) {
   if (p.x > 2.2 && vx > 0 || p.x < -2.2 && vx < 0) vx = -vx;                         // 不往牆上撞
   p.y += .08;                                             // 先離地一點，不然起跳那一格水平速度會被檯面的摩擦吃掉
   b.wakeUp(); b.velocity.set(vx, vy, vz); b.angularVelocity.set(0, 0, 0); b.quaternion.setFromEuler(0, clamp(vx * .3, -.6, .6), 0);     // 臉大致朝著你，只往跳的方向偏一點
-  P.air = true; P.down = false; P.jumpT = simT; P.napUntil = 0; P.nextAt = simT + rand(2.6, 6); P.sqT = realT;
+  P.air = true; P.down = false; P.jumpT = simT; P.napUntil = 0; P.nextAt = simT + rand(2.6, 6) * eqCatK() /* EQUIP */; P.sqT = realT;
   if (startled || Math.random() < .5) ESFX.meow();
 }
 function petTick(o) {
@@ -4210,7 +4303,7 @@ function petTick(o) {
     P.nextAt = simT + rand(7, 10); P.barkT = realT; P.sqT = realT;
     const yaw = 2 * Math.atan2(b.quaternion.y, b.quaternion.w), fx = Math.sin(yaw), fz = Math.cos(yaw);
     b.quaternion.setFromEuler(0, yaw * .5, 0);              // 慢慢轉回來面向床邊
-    for (const c of coins) { const q = c.body.position, dx = q.x - p.x, dz = q.z - p.z, f = dx * fx + dz * fz, s = Math.abs(dx * fz - dz * fx); if (f > .2 && f < 2.3 && s < .8 + f * .25 && onBed(q)) { c.body.wakeUp(); const cv = c.body.velocity; cv.z = Math.max(cv.z, 2.4); cv.y = Math.max(cv.y, .9); } }
+    for (const c of coins) { const q = c.body.position, dx = q.x - p.x, dz = q.z - p.z, f = dx * fx + dz * fz, s = Math.abs(dx * fz - dz * fx); if (f > .2 && f < 2.3 && s < .8 + f * .25 && onBed(q)) { c.body.wakeUp(); const cv = c.body.velocity; cv.z = Math.max(cv.z, 2.4 * eqDogK() /* EQUIP */); cv.y = Math.max(cv.y, .9); } }
     E.haste = Math.max(E.haste, simT) + 2;
     if (p.z < FRONT - 1 && p.z > pusherBody.position.z + 2.3) { p.y += .06; v.y = 2.4; v.z += 1.1; }
     v3.copy(p); v3.y += .9; floatSprite('bang', v3.clone(), .5, 0); ESFX.woof(); setExpr('poke', .6); jelly();
@@ -4248,27 +4341,31 @@ function spin() {
   const els = REELS; els.forEach(e => e.classList.remove('hit'));
   if (DEBUG && window.__pusher.fast) { els.forEach((e, i) => { e.innerHTML = reelSvg(SYM[res[i]]); }); finishSpin(res, els); return; }
   const t0 = performance.now(); let flip = false;
+  const jx = J.reelX(res);   /* JUICE */
   const iv = setInterval(() => {
     const el = performance.now() - t0; flip = !flip;
     els.forEach((e, i) => {
-      const going = el < 700 + i * 350;
+      if (i === 2 && J.reelSkip(el, jx)) return;   /* JUICE */
+      const going = el < 700 + i * 350 + (i === 2 ? jx : 0);   /* JUICE */
       e.innerHTML = reelSvg(SYM[going ? Math.floor(Math.random() * N) : res[i]]);
       e.classList.toggle('rattle', going); e.classList.toggle('b', going && flip);
     });
-    if (el >= 1500) { clearInterval(iv); els.forEach(e => e.classList.remove('rattle', 'b')); finishSpin(res, els); }
+    if (el >= 1500 + jx) { clearInterval(iv); els.forEach(e => e.classList.remove('rattle', 'b')); finishSpin(res, els); }
   }, 70);
 }
 function finishSpin(res, els) {
   const three = res[0] === res[1] && res[1] === res[2], two = !three && (res[0] === res[1] || res[1] === res[2] || res[0] === res[2]);
   if (three) {
     els.forEach(e => e.classList.add('hit')); if (!S.lab) S.jack++;
+    J.jack(els);   /* JUICE */
     setExpr('joy', 1.4); jelly();
     if (SYM[res[0]] === 'seven') { shower += ECON.slot7; spawnPrizeTop(); slotMsg('７７７。灑 ' + ECON.slot7 + ' 枚再送一個獎品。今天不用起床了。', 4, 3600); SHARE.moment('seven', {}); }
     else { shower += ECON.slot3; slotMsg('三個' + SYM_NAME[SYM[res[0]]] + '。灑 ' + ECON.slot3 + ' 枚，拿去。', 3, 3000); }
   } else if (two) {
     const s = res[0] === res[1] || res[0] === res[2] ? res[0] : res[1];
     els.forEach((e, i) => { if (res[i] === s) e.classList.add('hit'); });
-    shower += ECON.slot2; slotMsg('兩個一樣。灑 ' + ECON.slot2 + ' 枚，聊勝於無。', 3);
+    J.soClose(res, els);   /* JUICE */
+    shower += eqSlot2(); slotMsg('兩個一樣。灑 ' + eqSlot2() /* EQUIP */ + ' 枚，聊勝於無。', 3);
   } else slotMsg(pick(['槓龜。我表示同情，大概。', '差一點。騙你的，差很多。', '沒中。但你有努力過，吧。']), 2, 2200);
   spinning = false; if (spinQ > 0) setTimeout(spin, 900);
 }
@@ -4276,6 +4373,7 @@ function spawnPrizeTop(id, force) {
   if (prizes.length >= (force ? 6 : 4)) return;
   let x = 0, z = 1;
   for (let i = 0; i < 8; i++) { x = rand(-1.8, 1.8); z = rand(.2, 1.6); if (!nearSleeper(x, z, 1.5)) break; }
+  id = eqPrizePick(id);   /* EQUIP */
   spawnPrize(x, 3.4, z, id); if (!force) toast('縫了一個新的給你推。不用謝。');
 }
 
@@ -4305,8 +4403,8 @@ function updateHud() {
   const fz = frenzyOn(), left = Math.max(0, E.frenzy - simT);
   $('fz').classList.toggle('on', fz); $('stage').classList.toggle('frenzy', fz);
   $('fzLabel').textContent = fz ? '狂熱中．全部兩倍' : '賴床狂熱';
-  $('fzFill').style.width = (fz ? left / FZ_SEC : Math.min(1, S.fz / FZ_NEED)) * 100 + '%';
-  $('fzN').textContent = fz ? Math.ceil(left) + ' 秒' : Math.floor(S.fz) + '/' + FZ_NEED;
+  $('fzFill').style.width = (fz ? left / eqFzSec() : Math.min(1, S.fz / eqFzNeed()) /* EQUIP */) * 100 + '%';
+  $('fzN').textContent = fz ? Math.ceil(left) + ' 秒' : Math.floor(S.fz) + '/' + eqFzNeed() /* EQUIP */;
   /* 進行中的效果：短短的籤，排在結果列左邊。照要緊的順序排，最多三個；放不下就從後面收起來，寫成「+N」。 */
   const sec = t => Math.ceil(t - simT) + '秒', bf = [];
   if (S.broke > 0) bf.push('推力減半');
@@ -4314,6 +4412,7 @@ function updateHud() {
   if (EL.pud.on) bf.push(EL.pud.mud ? '土石流' : '漏水 ' + sec(EL.pud.until));
   if (simT < EL.quake) bf.push('地震'); if (EL.tw.on) bf.push(EL.tw.fire ? '火龍捲' : '龍捲風'); if (EL.burnN > 0) bf.push('著火 ' + EL.burnN);
   cBuff(bf);   /* STAGEC */
+  eqBuff(bf); eqBtn();   /* EQUIP */
   if (simT < E.freeze) bf.push('冷到不動 ' + sec(E.freeze)); else if (simT < E.stretch) bf.push('伸懶腰');
   if (simT < E.haste) bf.push('咖啡 ' + sec(E.haste));
   if (simT < E.wake) bf.push('起床氣 ' + sec(E.wake));
@@ -4331,11 +4430,12 @@ function updateHud() {
 }
 let sheetKind = '', resetArmed = 0, sheetOpener = null;
 function openSheet(k) {
-  sheetKind = k; sheetOpener = document.activeElement; $('sheet').hidden = false; renderSheet(); $('sheetBody').scrollTop = 0;
+  sheetKind = k; sheetOpener = document.activeElement; $('sheet').hidden = false; if (k === 'up') eqOpened(); /* EQUIP */ renderSheet(); $('sheetBody').scrollTop = 0; if (k === 'up') eqScroll(true); /* EQUIP */
   $('closeSheet').focus({ preventScroll: true });
 }
 function closeSheet() { $('sheet').hidden = true; if (sheetOpener && sheetOpener.focus) sheetOpener.focus({ preventScroll: true }); }
 function renderSheet() {
+  if (sheetKind === 'up') { eqSheet(); return; }   /* EQUIP */
   if (sheetKind === 'up') {
     $('sheetTitle').textContent = '升級';
     let h = '<div class="list">';
@@ -4405,6 +4505,7 @@ function renderSheet() {
     cDexPage($('sheetBody'));   /* STAGEC */
     typeof DAILY !== 'undefined' && DAILY.onSheet();
     SHARE.sheet($('sheetBody'));
+    J.sheet($('sheetBody'));   /* JUICE */
   }
 }
 function updateMsButtons() {
@@ -4449,6 +4550,7 @@ function updateUpButtons() {
     if (b.disabled !== dis) b.disabled = dis;
     if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
   });
+  eqBtns();   /* EQUIP */
 }
 /* 無限模式是給登入的人的秘密：登入開放後，沒登入按下去會請你先登入。
    登入還沒開放的期間（loginOpen 不是 true）先讓大家直接開。 */
@@ -4960,6 +5062,7 @@ function tick(dt) {
     if (simT < E.wake) { spd *= 1.25; ampT = Math.max(ampT, 1.15); }
     if (frenzyOn()) spd *= 1.15;
   }
+  eqStroke(); ampT *= eqAmp(); spd *= eqSpd();   /* EQUIP */
   if (S.broke > 0) { ampT *= .42; spd *= .85; }          // 床腳斷了：我只出一半力
   E.amp += (ampT - E.amp) * Math.min(1, sdt * 3);
   const w = TAU / period() * spd; phase += w * sdt;
@@ -4989,6 +5092,7 @@ function tick(dt) {
   bTick(dt, sdt);   /* STAGEB */
   cTick(dt, sdt);   /* STAGEC */
   xcTick(dt, sdt);   /* CHESS */
+  eqTick(dt, sdt);   /* EQUIP */
   if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
   const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
@@ -5016,7 +5120,7 @@ function tick(dt) {
     }
   }
   makeRoom(); if (tips.length) tipStep();
-  if (S.sincePrize >= ECON.prizeEvery && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }   /* [pace] 25 → 12；檯面不重擺之後硬幣一直在流，12 枚一個獎品太多，改 30，後來再改 90（ECON） */
+  if (S.sincePrize >= eqPrizeEvery() /* EQUIP */ && prizes.length < 3) { S.sincePrize = 0; spawnPrizeTop(); }   /* [pace] 25 → 12；檯面不重擺之後硬幣一直在流，12 枚一個獎品太多，改 30，後來再改 90（ECON） */
   if (!S.lab && S.coins < cap()) { regenAcc += dt; if (regenAcc >= regenEvery()) { regenAcc = 0; S.coins = Math.min(cap(), S.coins + 1); } } else regenAcc = 0;
   updateExpr();
   hudAcc += dt; if (hudAcc > .2) { hudAcc = 0; updateHud(); }
@@ -5036,6 +5140,7 @@ function draw() {
     dummy.quaternion.setFromUnitVectors(UP, axis).multiply(o.yaw);
     const shake = o.type === 'bomb' && age > .45 ? Math.sin(age * 12 * TAU) * .03 : (o.type === 'alarm' || o.type === 'earth') && !o.done && age > (o.type === 'earth' ? .3 : .7) ? Math.sin(age * 16 * TAU) * .035 : 0;
     dummy.position.set(b.position.x + shake, b.position.y + .015, b.position.z);
+    if (o.jw > realT) J.wob();   /* JUICE */
     let s = (o.r || T.r) / CLS[T.cls].r;                          // 同一類幾何，等比例放大縮小
     if (o.type === 'piggy') s *= 1 + .16 * Math.min(1, age / 36);   // 撲滿越養越肥
     if (T.el && !o.done) s *= 1 + .2 * Math.abs(Math.sin(age * 10));  // 元素幣發動前一脹一縮
@@ -5078,6 +5183,7 @@ function draw() {
   }
   penDraw();
   xcDraw();   /* CHESS */
+  eqDraw();   /* EQUIP */
   shadows.count = nShadow; shadows.instanceMatrix.needsUpdate = true;
   /* 棉被怪：呼吸、被吵到時彈一下、呆毛晃、鼻涕泡、自己的 Z */
   {
@@ -5193,6 +5299,7 @@ function start(data) {
       C: CDBG,   /* STAGEC */
       J,   /* JUICE */
       XC: XDBG,   /* CHESS */
+      EQ: EQDBG,   /* EQUIP */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -5244,12 +5351,18 @@ const JCFG = {
   slowK: .35, flashGap: .5,
   patches: 96,                                                                // 碎布池子的大小
   fall: { zoom: 2.3, sec: 1.25, trail: .045, coin: 26, patch: 22, stamp: 1.15, next: 1.75 },      // 推下床：拉近、翻滾的軌跡、印章幾秒、預告下一個幾秒
-  vibGap: 55
+  vibGap: 55,
+  edge: { coin: .05, prize: .2, sleeper: .65, max: 2, breath: 7, lean: .55 },   // 離床邊多近算「快掉了」、同時最多幾枚在抖、憋氣聲隔幾秒、鏡頭湊近多少
+  reel: { slow: 1300 },                                                       // 前兩格真的一樣時，最後一格多轉幾毫秒
+  flame: [3, 8, 16, 30],
+  near: .8,                                                                   // 目標、狂熱量表做到幾成開始喊「只差 N」
+  tease: { sleeper: 4.2, chest: 1.6 },
+  idle: { sec: 6, every: .85, glint: 5 }
 };
 const J = (() => {
   const C = JCFG, N = n => Math.max(0, Math.round(n * C.scale)), PENTA = [0, 2, 4, 7, 9];
   const st = { step: 0, stepAt: -9, fresh: false, sumN: 0, sumX: 0, sumTxt: '', ready: false, tier: -1, tierAt: -99, coolTo: -99, pend: -1, pendAt: 0, banTo: 0, banSum: 0, banTxt: '', cardTo: 0, card: 0,
-    slowTo: -9, camZ: 0, camX: 0, trailAt: 0, lastT: 0, vibAt: -999, popI: 0, notes: 0, denied: 0, fired: [0, 0, 0, 0], stamps: 0 };
+    slowTo: -9, camZ: 0, camX: 0, trailAt: 0, lastT: 0, vibAt: -999, popI: 0, notes: 0, denied: 0, fired: [0, 0, 0, 0], stamps: 0, lean: false, breathAt: 0, breaths: 0, uiAt: 0, teaseAt: 0, teased: '', idle: 0, idling: false, idleAt: 0, idleN: 0, idleX: 0, dropT: 0, next: null };
   /* ---- 聲音：排進固定的小佇列，時間到才跟 SND 要名額 ---- */
   const NQ = []; for (let i = 0; i < 32; i++) NQ.push({ on: false, at: 0, f: 0, type: 'triangle', dur: 0, vol: 0, f2: 0, pri: 0 });
   function room(pri) {
@@ -5349,7 +5462,7 @@ const J = (() => {
     }
     const k = KP[st.popI]; st.popI = (st.popI + 1) % KP.length; let up = D.sum.classList.contains('on') ? 1 : 0;
     for (const q of KP) if (q !== k && q.to > realT + .35) up++;
-    const L = clamp(leftOf(x), 22, 78); k.to = realT + C.popSec; k.b.textContent = text; k.p.className = big ? 'j-pop' : 'j-pop s'; k.p.style.left = L + '%'; k.p.style.bottom = (Math.abs(L - 50) < 24 ? 15 : 1) + Math.min(3, up) * 19 + 'px'; go(k.a);
+    const L = clamp(leftOf(x), 22, 78); k.to = realT + C.popSec; k.b.textContent = text; k.p.className = big ? 'j-pop' : 'j-pop s'; k.p.style.left = L + '%'; k.p.style.bottom = (Math.abs(L - 50) < 24 ? 15 : 1) + Math.min(2, up) * 19 + 'px'; go(k.a);
     return true;
   }
   /* ---- 一枚進帳（FEEL.pay 呼叫）：往上一階的音、震一下、記進這一波 ---- */
@@ -5390,7 +5503,7 @@ const J = (() => {
     if (S.lab) { P.on = false; return false; }
     if (!P.on) {
       const box = $('coins'); box.textContent = ''; const w = el('j-n', box, 'span'); P.sp.length = P.an.length = 0;
-      for (let i = 0; i < 9; i++) { const d = el('j-d', w, 'span'); P.sp.push(d); P.an.push(anim(d, [{ transform: 'translateY(-20%) scaleY(1.12)' }, { transform: 'translateY(6%) scaleY(.9)', offset: .55 }, { transform: 'none' }], 200)); }
+      for (let i = 0; i < 9; i++) { const d = el('j-d', w, 'span'); P.sp.push(d); P.an.push(anim(d, [{ transform: 'scale(1.12,.72)' }, { transform: 'scale(.96,1.08)', offset: .5 }, { transform: 'none' }], 200)); }
       const a = el('', box, 'i'), b = el('', box, 'i'); a.textContent = 'z'; b.textContent = 'Z';
       P.on = true; P.txt = ''; P.shown = S.coins; purseShow(false);
     }
@@ -5414,7 +5527,7 @@ const J = (() => {
     D.card.className = 'j-card stamp'; go(AN.stamp); st.card = 1; st.cardTo = realT + C.fall.stamp + C.fall.next; st.next = next; st.banTo = 0; for (const a of AN.ban) a.cancel();
     note(.12, 130, 'sine', .22, .22, 60); note(.13, 330, 'square', .05, .05); note(.5, 784, 'triangle', .3, .07);
     vib(VSTAMP); if (!blown) burst(SL ? SL.body.position.x : 0, C.fall.coin, C.fall.patch, 8, 8.5);
-    CAM.punch = Math.max(CAM.punch, .5);
+    CAM.punch = Math.max(CAM.punch, .5); tease(C.tease.sleeper);
   }
   function cardTick() {
     if (st.card === 1 && realT > st.cardTo - C.fall.next) {
@@ -5428,6 +5541,7 @@ const J = (() => {
   function lens(dt) {
     let z = 0, x = 0;
     if (SL && SL.state === 'fall' && SL.fallT < C.fall.sec) { z = C.fall.zoom; x = SL.body.position.x; }
+    else if (st.lean) { z = C.edge.lean; x = SL.body.position.x; }
     st.camZ += (z - st.camZ) * Math.min(1, dt * (z > st.camZ ? 9 : 4.5)); if (z) st.camX += (x - st.camX) * Math.min(1, dt * 9);
     if (st.camZ < .01) { st.camZ = 0; st.camX = 0; return; }
     if (!CAM.dirty) { camera.position.copy(camBaseP); camera.quaternion.copy(camBaseQ); }
@@ -5440,20 +5554,109 @@ const J = (() => {
     pe(C_PUFF, p.x + rand(-h, h), p.y + .2, p.z - .1, rand(-.4, .4), rand(.4, 1.2), rand(-.8, 0), .55, .34, .7, LC.cream, .9, 0, 1, 0);
     if (Math.random() < .5) { const k = pe(Math.random() < .5 ? C_FEATHER : C_STAR, p.x + rand(-h, h), p.y + .4, p.z, rand(-1.8, 1.8), rand(1.5, 3.4), rand(-.6, .8), .8, .3, .16, LC.white, 1, 6, .6, 0); PA.vrot[k] = rand(-9, 9); }
   }
-  /* 掉出床邊的那一刻：亮一下（數字等真的收到才加） */
+  /* 掉出床邊的那一刻：亮一下（數字等真的收到才加）。還掛在邊上的：最靠外的兩枚抖一抖 */
+  const TE = [null, null], held = o => o.held || o.gum;
   function edge() {
+    const lim = FRONT - C.edge.coin; TE[0] = TE[1] = null;
     for (const o of coins) {
-      if (o.jf) continue; const p = o.body.position; if (p.z < FRONT + .05 || p.y > -.02) continue;
+      if (o.jf) continue; const p = o.body.position; if (p.z < lim) continue;
+      if (p.y > -.02) { if (p.y < .7 && o.landed && !held(o) && !TYPES[o.type].dud) { if (!TE[0] || p.z > TE[0].body.position.z) { TE[1] = TE[0]; TE[0] = o; } else if (!TE[1] || p.z > TE[1].body.position.z) TE[1] = o; } continue; }
+      if (p.z < FRONT + .05) continue;
       o.jf = 1; if (TYPES[o.type].dud) continue;
       for (let i = N(C.spark); i > 0; i--) pe(C_TWINK, p.x + rand(-.2, .2), .12, FRONT + .2, rand(-1.1, 1.1), rand(1.4, 2.8), rand(-.2, .4), .42, .34, .05, LC.white, 1, 5, 0, 0);
     }
+  }
+  const wob = () => { dummy.rotateZ(Math.sin(realT * 21) * .085); };
+  const tint = () => { TINT.copy(LC.hot); return .3 + .2 * Math.sin(realT * 9); };
+  /* 快掉了：硬幣、獎品、人。憋氣聲只給值錢的，而且要被角真的正在往前推 */
+  function tense() {
+    let hot = false; const fwd = pusherBody.velocity.z > .15;
+    for (let i = 0; i < Math.min(C.edge.max, 2); i++) { const o = TE[i]; if (!o) continue; o.jw = realT + .1; const T = TYPES[o.type]; if (T.v >= 2 || T.val) hot = true; }
+    for (const o of prizes) { const p = o.body.position; if (o.fell || p.z < FRONT - C.edge.prize || p.y < -.05 || p.y > 1.2) continue; o.mesh.rotateZ(Math.sin(realT * 17) * .07); hot = true; }
+    st.lean = !!SL && SL.state === 'sleep' && SL.body.position.z > FRONT - C.edge.sleeper;
+    if (st.lean) { const k = clamp((SL.body.position.z - FRONT + C.edge.sleeper) / .5, .3, 1); SL.g.rotateX(.05 * k * (1 + Math.sin(realT * 9))); SL.g.rotateZ(Math.sin(realT * 13) * .045 * k); hot = true; }
+    if (hot && fwd && realT > st.breathAt && $('title').hidden && $('sheet').hidden) { const t = room(0); if (t) { st.breathAt = realT + C.edge.breath; st.breaths++; noise(t, .85, .07, 'bandpass', 420, 1500, 1.6); SND.ri = (SND.ri + 1) & 15; SND.rt[SND.ri] = t; SND.re[SND.ri] = t + .4; SND.fN++; } }
+  }
+  /* ---- 拉霸 ---- 結果早就擲好了（res），這裡只決定「怎麼揭曉」：前兩格真的一樣，最後一格才慢慢停 */
+  let rNext = 0, rStep = 0;
+  function reelX(res) { for (const e of REELS) e.classList.remove('j-miss', 'j-slow'); rNext = 0; rStep = 0; return res[0] === res[1] ? C.reel.slow : 0; }
+  function reelSkip(el, jx) {
+    if (!jx || el < 1050 || el >= 1400 + jx) return false;
+    if (!rStep) { REELS[2].classList.add('j-slow'); slotMsg('前兩個一樣。先不要呼吸。', 3, 3200); }
+    if (el < rNext) return true;
+    rNext = el + 80 + rStep * 26; note(0, semi(294, rStep * 1.5), 'triangle', .1, .05, 0, 0); vib(8); rStep++; return false;
+  }
+  function soClose(res, els) {
+    const s = res[0] === res[1] || res[0] === res[2] ? res[0] : res[1];
+    for (let i = 0; i < 3; i++) { els[i].classList.remove('j-slow'); if (res[i] !== s) els[i].classList.add('j-miss'); }
+    note(.05, 440, 'triangle', .14, .06); note(.2, 370, 'triangle', .3, .06, 330); vib(VIB[0]);
+  }
+  function jack(els) { for (const e of els) e.classList.remove('j-slow'); burst(0, 16, 26, 10, 9.5); CAM.punch = Math.max(CAM.punch, .7); sting(1); vib(VIB[2]); }
+  function frenzy() { burst(0, 12, 24, 10, 9); CAM.punch = Math.max(CAM.punch, .6); D.glow.className = 'j-glow'; go(AN.glow); vib(VIB[2]); }
+  /* ---- 連掉的火苗、只差 N ---- */
+  function flame(n) { const c = $('combo').classList; let k = 0; for (let i = 0; i < 4; i++) if (n >= C.flame[i]) k = i + 1; for (let i = 1; i <= 4; i++) c.toggle('j-f' + i, i === k); if (k > 1 && C.flame.includes(n)) { note(.02, 196 * k, 'sawtooth', .16, .03, 330 * k, 0); vib(VIB[0]); } }
+  let gN = null;
+  function nearSet(box, e, p, need) {
+    const on = need > 1 && p < need && p / need >= C.near, t = on ? '只差 ' + Math.ceil(need - p) : '';
+    if ((e.dataset.jn || '') === t) return; if (on) e.dataset.jn = t; else delete e.dataset.jn; box.classList.toggle('j-near', on);
+  }
+  function uiTick() {
+    if (realT < st.uiAt) return; st.uiAt = realT + .25;
+    nearSet($('fz'), $('fzN'), frenzyOn() ? 0 : S.fz, FZ_NEED);
+    if (!gN) gN = document.querySelector('#gRow .g-n'); const g = S.goals;
+    if (gN && g) nearSet($('gRow'), gN, g.tpl ? g.p : 0, g.need || 0);
+  }
+  /* ---- 下一個快到的東西 ---- 有人下床、開完寶箱之後講一句。裝備那一組可以給 EQ.teaser()，回傳 { left: 還差幾個人, t: '一句話' } */
+  function nextUp() {
+    const L = [], w = S.wins;
+    for (const id of PEN_IDS) { const D = PENALTIES[id]; if (S.pen.lv === w && D.lv > w && TYPES[id]) { L.push([(D.lv - w) * 60, '再推 ' + (D.lv - w) + ' 個人，「' + TYPES[id].n + '」就會開始來煩你。']); } }
+    const m = MILES.find(x => x[0] > w); if (m) L.push([(m[0] - w) * 60 - 1, '再推 ' + (m[0] - w) + ' 個人：' + m[1] + '。']);
+    const kb = (Math.floor(w / BOSS_EVERY) + 1) * BOSS_EVERY, lb = kb - 1 - w; if (lb > 0) L.push([lb * 60 - 2, '再推 ' + lb + ' 個人，就輪到' + castAt(kb).def.n + '。他比較重，也付得比較多。']);
+    let u = null; for (const id of DROPPABLE) { const T = TYPES[id]; if (T.tier !== 'bad' && !T.xk && T.u > S.drops && !(T.uw > w) && (!u || T.u < u.u)) u = T; }
+    if (u) L.push([u.u - S.drops, '再投 ' + (u.u - S.drops) + ' 枚，「' + u.n + '」就會開始出現。']);
+    try { if (typeof EQ !== 'undefined' && EQ && typeof EQ.teaser === 'function') { const q = EQ.teaser(); if (q && q.t) L.push([(Number(q.left) || 1) * 60 - 3, String(q.t)]); } } catch (e) {}
+    L.sort((a, b) => a[0] - b[0]); const k = L.length > 1 && L[0][1] === st.teased ? 1 : 0; return L[k] ? L[k][1] : '';
+  }
+  const tease = d => { st.teaseAt = realT + (d === undefined ? C.tease.chest : d); };
+  function teaseTick() {
+    if (!st.teaseAt || realT < st.teaseAt) return; st.teaseAt = 0; if (S.lab || TUTOR.on) return;
+    const t = nextUp(); if (t) { st.teased = t; notify({ k: 'info', p: 3, key: 'j-next', s: t, ms: 2800 }); }
+  }
+  /* ---- 六秒沒投：最划算的那一排亮一下，下一枚自己跳 ---- 只是建議，看的是前排的硬幣和人躺在哪 */
+  function bestX() {
+    let bx = 0, bs = -1;
+    for (let x = -2.1; x < 2.2; x += .7) {
+      let s = 0; for (const o of coins) { const p = o.body.position; if (p.z > 2.4 && p.y > -.1 && Math.abs(p.x - x) < .45) s += .5 + (p.z - 2.4); }
+      if (SL && SL.state === 'sleep' && Math.abs(SL.body.position.x - x) < SL.hx * .7) s += 2 + SL.body.position.z * 1.4;
+      if (s > bs) { bs = s; bx = x; }
+    }
+    return bx;
+  }
+  function idleTick(dt) {
+    const on = $('title').hidden && $('sheet').hidden && $('shrView').hidden && !TUTOR.on && roundState === 'play' && (S.lab || S.coins >= 1);
+    if (!on || lastDropT !== st.dropT) { st.dropT = lastDropT; st.idle = 0; } else st.idle += dt;
+    const go2 = st.idle > C.idle.sec; if (go2 !== st.idling) { st.idling = go2; $('queue').classList.toggle('j-idle', go2); st.idleAt = 0; st.idleN = 0; }
+    if (!go2 || realT < st.idleAt) return;
+    st.idleAt = realT + C.idle.every; if (st.idleN++ % 5 === 0) st.idleX = bestX(); const x = st.idleX;
+    for (let i = 0; i < N(C.idle.glint); i++) pe(C_TWINK, x + rand(-.12, .12), 3 - i * .45, -1.1, 0, -1.6, 0, .6, .42, .1, i % 2 ? LC.yel : LC.white, 1, 0, 0, 0, i * .07);
+    decal('ring', x, PUSH_TOP + .03, -1.1, .15, .75, .7, LC.yel, .9);
+  }
+  /* ---- 震動開關 ---- 跟喇叭一樣記在這台裝置，不進存檔。不會震的裝置不顯示這一列 */
+  const VKEY = 'blanket-pusher-vib'; try { vibOn = localStorage.getItem(VKEY) !== '0'; } catch (e) {}
+  function sheet(body) {
+    if (!navigator.vibrate) return; const lab = body.querySelector('.lab-row'); if (!lab) return;
+    const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '8px';
+    r.innerHTML = '<div class="info"><b>震動</b><small>掉錢抖一下，有人下床抖大下。跟靜音分開管。</small></div><button class="switch" id="jVib" role="switch" aria-label="震動"><span class="track"></span><span class="knob"></span></button>';
+    const b = r.querySelector('button'); b.setAttribute('aria-checked', vibOn ? 'true' : 'false');
+    b.addEventListener('click', e => { e.stopPropagation(); vibOn = !vibOn; try { localStorage.setItem(VKEY, vibOn ? '1' : '0'); } catch (x) {} b.setAttribute('aria-checked', vibOn ? 'true' : 'false'); st.vibAt = -999; vib(30); });
+    lab.after(r);
   }
   /* 每格規則開始時：回傳慢動作的倍率（推人下床自己有一段慢動作，兩個不疊） */
   function tick() { return timeScale < 1 || realT >= st.slowTo ? 1 : C.slowK + (1 - C.slowK) * clamp(1 - (st.slowTo - realT) / .12, 0, 1); }
   /* 每格畫圖前 */
   function draw() {
     if (!st.ready) return; const dt = clamp(realT - st.lastT, 0, .05); st.lastT = realT;
-    edge(); trail(); patchTick(dt); lens(dt); winTick(); cardTick(); purseTick(); notesTick();
+    edge(); tense(); trail(); patchTick(dt); lens(dt); winTick(); cardTick(); purseTick(); uiTick(); teaseTick(); idleTick(dt); notesTick();
     if (st.sumN && realT > payUntil) { st.sumN = 0; D.sum.classList.remove('on'); }
   }
   /* 開場：建池子。要在 renderer.compile() 之前，shader 才會一起編好 */
@@ -5464,7 +5667,7 @@ const J = (() => {
     dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(0); dummy.updateMatrix(); for (let i = 0; i < PN; i++) { mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, PCOL[i % PCOL.length]); } dummy.scale.setScalar(1);
     mesh.visible = false; scene.add(mesh); dom(); st.ready = true;
   }
-  return { C, st, B, NQ, AN, build, tick, draw, pay, pop, win, purse, tip, stamp, vib, slow, burst, note, get tier() { return st.tier; }, get sum() { return winSum(); }, get shown() { return P.shown; },
+  return { C, st, B, NQ, AN, build, tick, draw, pay, pop, win, purse, tip, stamp, vib, slow, burst, note, wob, tint, reelX, reelSkip, soClose, jack, frenzy, flame, tease, nextUp, sheet, get vibOn() { return vibOn; }, get tier() { return st.tier; }, get sum() { return winSum(); }, get shown() { return P.shown; },
     /* 只給測試：直接放某一級的慶祝（數字用那一級的門檻，不加錢） */
     test(i) { winX = 0; fire(i, C.tiers[i].at); return st.fired.slice(); } };
 })();
@@ -5729,6 +5932,7 @@ var GOALS = (function () {
     }
     else if (id === 'x2') { E.mult += C.chestMult; notify({ k: 'good', p: 3, t: '寶箱．兩倍', s: '接下來 ' + C.chestMult + ' 枚兩倍。' }); }
     else return;
+    J.tease();   /* JUICE */
     g.chests--; live.rowKey = ''; save(); updateHud(); renderSheet();
   }
   /* 只讀：給自動測試看現在的狀態（回傳複本，改它不會動到遊戲） */
@@ -5792,7 +5996,7 @@ var DAILY = (function () {
     const o = S.daily && typeof S.daily === 'object' && !Array.isArray(S.daily) ? S.daily : {}, b = blank();
     S.daily = {
       max: int(o.max, b.max, -1, 1e7), n: int(o.n, 0, 0, 1e7), st: int(o.st, 0, 0, 1e7), best: int(o.best, 0, 0, 1e7),
-      mg: int(o.mg, 0, 0, 1e7), rest: int(o.rest, 0, 0, C.restMax), aw: int(o.aw, 0, 0, C.slotMin * C.slotMax)
+      mg: int(o.mg, 0, 0, 1e7), rest: int(o.rest, 0, 0, C.restMax * 2 /* EQUIP */), aw: int(o.aw, 0, 0, C.slotMin * C.slotMax)
     };
     if (S.daily.best < S.daily.st) S.daily.best = S.daily.st;
     mine = S.daily;
@@ -5801,9 +6005,10 @@ var DAILY = (function () {
   /* 離開了 ms 毫秒：存睡飽。負的（時鐘往回調）當 0；無限模式不加 */
   function credit(ms) {
     sane(); if (locked || !S || !S.daily || S.lab) return;
-    const away = Math.max(0, Number(ms) || 0), slots = Math.min(C.slotMax, Math.floor(away / (C.slotMin * 60e3)));
+    const away = Math.max(0, Number(ms) || 0), slots = Math.min(C.slotMax * eqRestK() /* EQUIP */, Math.floor(away / (C.slotMin * 60e3)));
     if (slots < 1) return;
-    const add = Math.min(C.restMax, Math.ceil(slots * C.restPerSlot - 1e-9));
+    const add = Math.min(C.restMax * eqRestK() /* EQUIP */, Math.ceil(slots * C.restPerSlot - 1e-9));
+    eqRested();   /* EQUIP */
     if (add > S.daily.rest) { S.daily.rest = add; S.daily.aw = Math.min(C.slotMin * C.slotMax, Math.floor(away / 60e3)); }
   }
   function goodCoin(tier) {
@@ -6427,6 +6632,7 @@ function bDetonate(ev) {
     if (fx++ < fxN) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1, s = rand(3, 7), j = pe(C_DISC, p.x, p.y + .2, p.z, dx / d * s, rand(6, 13), dz / d * s, rand(.8, 1.4), .46, .3, i % 3 ? LC.yel : LC.fire, 1, 17, .3, P_FLOOR); PA.vrot[j] = rand(-14, 14); }
   }
   bKill(o);
+  eqBoom();   /* EQUIP */
   /* 剩下的：往外掀飛 */
   for (const c of coins) {
     const b = c.body, p = b.position, v = b.velocity; if (!onBed(p) || c.held) continue; b.wakeUp();
@@ -6475,7 +6681,7 @@ addPenalty('ufo', {
   tick(ev, sdt) {
     const C = BCFG.ufo; ev.pt += sdt; ev.kick = Math.max(0, ev.kick - sdt * 2.2);
     if (ev.phase < 3 && ev.t >= ev.snd) { ev.snd = ev.t + .5; BS.hum(Math.min(1, ev.pt / ev.beam), ev.phase === 1); }
-    if (ev.phase === 0) { const u = Math.min(1, ev.pt / C.down), e = 1 - Math.pow(1 - u, 3); ev.y = 9 + (C.y - 9) * e; ev.x = ev.dir * 2.2 * e; if (u >= 1) { ev.phase = 1; ev.pt = 0; EL.heavyUntil = Math.max(EL.heavyUntil, simT + C.beam); } }
+    if (ev.phase === 0) { const u = Math.min(1, ev.pt / (C.down + eqWarn() /* EQUIP */)), e = 1 - Math.pow(1 - u, 3); ev.y = 9 + (C.y - 9) * e; ev.x = ev.dir * 2.2 * e; if (u >= 1) { ev.phase = 1; ev.pt = 0; EL.heavyUntil = Math.max(EL.heavyUntil, simT + C.beam); } }
     else if (ev.phase === 1) {
       const w = ev.pt / C.beam * TAU * 1.15; ev.x = ev.dir * 2.2 * Math.cos(w); ev.z = .6 + 1.9 * Math.min(1, ev.pt / (C.beam * .75)); ev.y = C.y + .1 * Math.sin(ev.t * 4);
       bBeam(ev, sdt); if (ev.pt >= ev.beam && !ev.air) { ev.phase = 2; ev.pt = 0; BS.bye(); if (ev.lost) { setExpr('cry', 1.6); notify({ k: 'warn', p: 4, key: 'pen-ufo', icon: coinIcon('alien'), t: '飛走了', s: '吸走 ' + ev.lost + ' 枚，嫌重又丟回 ' + bToss(ev) + ' 枚。', ms: 2800 }); } else notify({ k: 'info', p: 3, key: 'pen-ufo', icon: coinIcon('alien'), t: '飛走了', s: '什麼都沒吸到，還是揮了手。', ms: 2400 }); }
@@ -6493,7 +6699,7 @@ addPenalty('ufo', {
 /* 光束：每 grab 秒挑一枚照得到的吸上去；已經在半空中的繞著圈往上，到了就算被吸走 */
 /* 沒打下來：他揮揮手，把載不動的丟回來（單倍） */
 function bToss(ev) {
-  const n = Math.min(ev.bag.length, Math.round(ev.lost * BCFG.ufo.toss)); for (let i = 0; i < n; i++) RAIN.q.push(ev.bag[i]); RAIN.at = simT + .5;
+  const n = Math.min(ev.bag.length, Math.round(ev.lost * eqToss() /* EQUIP */)); for (let i = 0; i < n; i++) RAIN.q.push(ev.bag[i]); RAIN.at = simT + .5;
   if (n && !S.lab) { const v = ev.lostV * n / ev.lost; S.pen.lost = Math.max(0, S.pen.lost - n); S.pen.lostV = Math.max(0, S.pen.lostV - v); PEN.hurt = Math.max(0, PEN.hurt - v); } return n;
 }
 const bUz = ev => ev.z - BCFG.ufo.back;                                // 飛碟本體的 z（ev.x, ev.z 是光點）
@@ -6768,23 +6974,24 @@ const BDBG = { BCFG, NK, RAIN, BST, MOTHS, BS, get mesh() { return bMesh; }, get
    數量和秒數都在 CCFG；q 是畫面的份量（粒子數一律乘它），之後做省電模式只要改這裡。 */
 const CCFG = {
   q: 1, liveMax: 540,                                              // 粒子倍率、場上粒子超過這麼多就先不放新的
-  slots: 3,                                                        // 同時最多幾場連鎖
+  vol: { ice: 1.4, steam: 1.1, storm: 1.5, fuse: 4, lava: 1.3, sand: 1.5, rift: 2.4, spit: 3, dry: 3.5, crack: 1.8, melt: 2.2, shatter: 1.4, rink: 2.4, blizzard: 3.2, chink: 3.2 },      // 各種聲音的音量（照離線量到的峰值拉齊）
+  props: 26, slots: 3,                                                        // 同時最多幾場連鎖
   mark: { n: 3, sec: 12, fade: 3, r: 1.1, reach: 3.2, z: -.95 },   // 印子：幾塊、幾秒、最後幾秒開始閃、左右多遠算踩到、前後多遠算踩到、畫在哪
   newBias: .6,                                                     // 後續那枚元素幣，有幾成機會挑還沒找到的連鎖
   pay: { first: 5, all10: 30, all15: 50 },                         // 第一次找到、五行十種全滿、十五種全滿
-  ice: { sec: 8, r: 1.9, max: 22, z: .5, mouse: 2.5, sparks: 26 },
+  ice: { fr: .00015, sec: 8, r: 1.9, max: 22, z: .5, mouse: 2.5, sparks: 26 },
   steam: { sec: 2.6, r: 1.35, max: 14, go: 1.15, vz: 1.1, lift: 1, mass: 1.2, puffs: 3 },
-  storm: { sec: 2.4, w: .75, vz: 1.5, drops: 6 },
+  storm: { sec: 2.4, w: .75, vz: 1.5, drops: 12 },
   blast: { fuse: .45, sec: 1.4, r: 2.1, v: 4.2, up: 4.2, max: 30, embers: 34, smoke: 12 },
-  lava: { sec: 3.2, w: .62, vz: .85, z1: 2.5, rockSec: 40, rockPay: 2, flames: 3 },
+  lava: { sec: 3.2, w: .62, vz: .85, z1: 2.8, rockSec: 90, rockPay: 2, flames: 3 },
   sand: { sec: 3, r: 1.9, vx: 1.7, vz: .45, puffs: 5 },
   rift: { sec: 3, w: .42, max: 7, every: .22, sink: .36, rocks: 18 },
   dryzap: { sec: 2.8, n: 5, every: .45, pay: 1, smoke: 3 },
-  melt: { sec: 2, w: 1.7, band: .6, vz: 1.8, foam: 7 },
+  melt: { sec: 2, w: 1.7, band: .6, vz: 1.8, foam: 11 },
   shards: { at: .55, sec: 1.4, max: 5, bits: 5 },
-  rink: { sec: 1.8, z: 2.5, vz: 1.5, ice: 4, sparks: 4 },
+  rink: { sec: 1.8, z: 2.9, vz: 1.4, ice: 4, sparks: 4 },
   blizzard: { sec: 3, max: 26, vz: .6, vx: .8, flakes: 7 },
-  icechain: { gap: .13, max: 7, pay: 1, r: .85, sec: 2 }
+  icechain: { hop: 1.3, gap: .13, max: 7, pay: 1, r: .85, sec: 2 }
 };
 const cN = n => Math.max(1, Math.round(n * CCFG.q)), cRoom = () => FX.live < CCFG.liveMax;
 const C10 = COMBO_IDS.filter(id => COMBOS[id].a !== 'aircon' && COMBOS[id].b !== 'aircon');
@@ -6807,25 +7014,27 @@ for (const id of ELEM_IDS) { const base = TYPES[id].fire; TYPES[id].fire = o => 
 { const cue0 = ESFX.cue; ESFX.cue = el => { if (el !== 'aircon') { cue0(el); return; } if (!audio()) return; const t = AC.currentTime; tone(1500, 'sine', t, .5, .07, 2600); tone(2250, 'sine', t + .08, .4, .04, 3300); }; }
 
 /* ---- 聲音：每一種連鎖一個 ---- */
+let cV = 1; const cNz = (t, d, v, ...r) => noise(t, d, v * cV, ...r), cTn = (f, ty, t, d, v, f2) => tone(f, ty, t, d, v * cV, f2);
 const CS = {
-  ice() { if (!audio()) return; const t = AC.currentTime; noise(t, .7, .16, 'highpass', 3200, 5200, .8); [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 'sine', t + i * .07, .35, .06, f * 1.01)); tone(70, 'triangle', t, 1.1, .1, 58); },
-  steam() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.3, .28, 'highpass', 1500, 3800, .6); tone(900, 'sine', t + .3, 1.5, .06, 1900); tone(908, 'sine', t + .3, 1.5, .04, 1930); },
-  storm() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.6, .28, 'bandpass', 2600, 1500, .5); noise(t, 2.4, .22, 'bandpass', 300, 900, 1.8); for (let i = 0; i < 9; i++) tone(rand(700, 1300), 'sine', t + rand(0, 2.2), .05, .04, rand(1400, 2200)); },
-  fuse() { if (!audio()) return; const t = AC.currentTime; for (let i = 0; i < 6; i++) tone(rand(1600, 2600), 'square', t + i * .07, .03, .05, 700); },
-  blast() { if (!audio()) return; const t = AC.currentTime; noise(t, .5, .55, 'lowpass', 1800, 90, .8); tone(110, 'sine', t, .7, .4, 32); tone(220, 'square', t, .12, .14, 60); noise(t + .25, 1.1, .16, 'bandpass', 700, 250, 1); },
-  lava() { if (!audio()) return; const t = AC.currentTime; noise(t, 3.2, .3, 'lowpass', 180, 320, 1.4); for (let i = 0; i < 11; i++) { const f = rand(70, 130); tone(f, 'sine', t + .15 + i * .27, .2, .17, f * 1.9); } },
-  rock() { if (!audio()) return; const t = AC.currentTime; tone(150, 'triangle', t, .3, .3, 60); noise(t, .8, .2, 'highpass', 2200, 4200, .7); },
-  sand() { if (!audio()) return; const t = AC.currentTime; noise(t, 1.6, .26, 'bandpass', 1500, 3000, .9); noise(t + 1.3, 1.7, .24, 'bandpass', 2800, 1100, .9); tone(190, 'sine', t, 2.4, .05, 120); },
-  rift() { if (!audio()) return; const t = AC.currentTime; for (let i = 0; i < 5; i++) noise(t + i * .07, .06, .32, 'bandpass', 900 - i * 120, 0, 3); tone(48, 'sawtooth', t, 1.3, .16, 30); noise(t + .1, 1.4, .26, 'lowpass', 220, 70, 1); },
-  spit(i) { if (!audio()) return; tone(260 + i * 45, 'sine', AC.currentTime, .16, .15, 640 + i * 70); },
-  dry() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.8, .16, 'bandpass', 240, 520, 2); noise(t + .1, 1.6, .2, 'lowpass', 160, 70, .8); },
-  crack() { if (!audio()) return; const t = AC.currentTime; noise(t, .08, .34, 'highpass', 2400, 0, .7); tone(1500, 'sawtooth', t, .11, .1, 130); },
-  melt() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.1, .3, 'lowpass', 500, 1900, .7); noise(t + .5, 1.4, .14, 'bandpass', 2600, 1200, .8); [880, 740, 622, 523].forEach((f, i) => tone(f, 'sine', t + i * .12, .2, .06, f * .8)); },
-  shatter() { if (!audio()) return; const t = AC.currentTime; noise(t, .3, .3, 'highpass', 3000, 6000, .8); for (let i = 0; i < 10; i++) tone(rand(1800, 4000), 'sine', t + i * .035, .14, .05); tone(90, 'sine', t, .3, .2, 45); },
-  rink() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .45, .9]) noise(t + d, .4, .2, 'bandpass', 3400, 1700, 3); [1047, 1319, 1568, 1319, 1047].forEach((f, i) => tone(f, 'triangle', t + i * .2, .22, .06)); },
-  blizzard() { if (!audio()) return; const t = AC.currentTime; noise(t, 3.1, .24, 'bandpass', 700, 1500, 3); noise(t + .4, 2.6, .14, 'bandpass', 1900, 900, 5); tone(1200, 'sine', t + .2, 2.4, .025, 1700); },
-  chink(i) { if (!audio()) return; const t = AC.currentTime, f = 1400 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][i % 8] / 12); tone(f, 'triangle', t, .2, .11); noise(t, .06, .14, 'highpass', 3600, 0, .8); }
+  ice() { if (!audio()) return; const t = AC.currentTime; cNz(t, .7, .16, 'highpass', 3200, 5200, .8); [1568, 2093, 2637, 3136].forEach((f, i) => cTn(f, 'sine', t + i * .07, .35, .06, f * 1.01)); cTn(70, 'triangle', t, 1.1, .1, 58); },
+  steam() { if (!audio()) return; const t = AC.currentTime; cNz(t, 2.3, .28, 'highpass', 1500, 3800, .6); cTn(900, 'sine', t + .3, 1.5, .06, 1900); cTn(908, 'sine', t + .3, 1.5, .04, 1930); },
+  storm() { if (!audio()) return; const t = AC.currentTime; cNz(t, 2.6, .28, 'bandpass', 2600, 1500, .5); cNz(t, 2.4, .22, 'bandpass', 300, 900, 1.8); for (let i = 0; i < 9; i++) cTn(rand(700, 1300), 'sine', t + rand(0, 2.2), .05, .04, rand(1400, 2200)); },
+  fuse() { if (!audio()) return; const t = AC.currentTime; for (let i = 0; i < 6; i++) cTn(rand(1600, 2600), 'square', t + i * .07, .03, .05, 700); },
+  blast() { if (!audio()) return; const t = AC.currentTime; cNz(t, .5, .55, 'lowpass', 1800, 90, .8); cTn(110, 'sine', t, .7, .4, 32); cTn(220, 'square', t, .12, .14, 60); cNz(t + .25, 1.1, .16, 'bandpass', 700, 250, 1); for (const d of [.14, .26]) { cTn(140, 'sine', t + d, .3, .26, 45); cNz(t + d, .2, .26, 'lowpass', 1400, 200, .8); } },
+  lava() { if (!audio()) return; const t = AC.currentTime; cNz(t, 3.2, .3, 'lowpass', 180, 320, 1.4); for (let i = 0; i < 11; i++) { const f = rand(70, 130); cTn(f, 'sine', t + .15 + i * .27, .2, .17, f * 1.9); } },
+  rock() { if (!audio()) return; const t = AC.currentTime; cTn(150, 'triangle', t, .3, .3, 60); cNz(t, .8, .2, 'highpass', 2200, 4200, .7); },
+  sand() { if (!audio()) return; const t = AC.currentTime; cNz(t, 1.6, .26, 'bandpass', 1500, 3000, .9); cNz(t + 1.3, 1.7, .24, 'bandpass', 2800, 1100, .9); cTn(190, 'sine', t, 2.4, .05, 120); },
+  rift() { if (!audio()) return; const t = AC.currentTime; for (let i = 0; i < 5; i++) cNz(t + i * .07, .06, .32, 'bandpass', 900 - i * 120, 0, 3); cTn(48, 'sawtooth', t, 1.3, .16, 30); cNz(t + .1, 1.4, .26, 'lowpass', 220, 70, 1); },
+  spit(i) { if (!audio()) return; cTn(260 + i * 45, 'sine', AC.currentTime, .16, .15, 640 + i * 70); },
+  dry() { if (!audio()) return; const t = AC.currentTime; cNz(t, 2.8, .16, 'bandpass', 240, 520, 2); cNz(t + .1, 1.6, .2, 'lowpass', 160, 70, .8); },
+  crack() { if (!audio()) return; const t = AC.currentTime; cNz(t, .08, .34, 'highpass', 2400, 0, .7); cTn(1500, 'sawtooth', t, .11, .1, 130); },
+  melt() { if (!audio()) return; const t = AC.currentTime; cNz(t, 2.1, .3, 'lowpass', 500, 1900, .7); cNz(t + .5, 1.4, .14, 'bandpass', 2600, 1200, .8); [880, 740, 622, 523].forEach((f, i) => cTn(f, 'sine', t + i * .12, .2, .06, f * .8)); },
+  shatter() { if (!audio()) return; const t = AC.currentTime; cNz(t, .3, .3, 'highpass', 3000, 6000, .8); for (let i = 0; i < 10; i++) cTn(rand(1800, 4000), 'sine', t + i * .035, .14, .05); cTn(90, 'sine', t, .3, .2, 45); },
+  rink() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .45, .9]) cNz(t + d, .4, .2, 'bandpass', 3400, 1700, 3); [1047, 1319, 1568, 1319, 1047].forEach((f, i) => cTn(f, 'triangle', t + i * .2, .22, .06)); },
+  blizzard() { if (!audio()) return; const t = AC.currentTime; cNz(t, 3.1, .24, 'bandpass', 700, 1500, 3); cNz(t + .4, 2.6, .14, 'bandpass', 1900, 900, 5); cTn(1200, 'sine', t + .2, 2.4, .025, 1700); },
+  chink(i) { if (!audio()) return; const t = AC.currentTime, f = 1400 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][i % 8] / 12); cTn(f, 'triangle', t, .2, .11); cNz(t, .06, .14, 'highpass', 3600, 0, .8); }
 };
+for (const k in CS) { const fn = CS[k]; CS[k] = i => { cV = CCFG.vol[k] || 1; fn(i); cV = 1; }; }
 
 /* ---- 小工具 ---- */
 const cWake = b => { if (b.sleepState !== 0) b.wakeUp(); };
@@ -6836,14 +7045,14 @@ function cPay(n, x) { J.win(n, x); /* JUICE */ if (!S.lab) { S.coins += n; S.tot
 function cFreeze(c, sec) {
   if (!cOK(c)) return false;
   if (c.burn > simT) douse(c, false);
-  c.iceU = simT + sec; CST.iceN++; cWake(c.body); c.body.material = coinMat(c); return true;
+  c.iceU = simT + sec * eqLastK() /* EQUIP */; CST.iceN++; cWake(c.body); c.body.material = coinMat(c); return true;
 }
 function cThaw(c) { c.iceU = 0; c.body.material = coinMat(c); }
 function cFreezeNear(x, z, r, max, sec) {
   let n = 0;
   for (const c of coins) { if (n >= max) break; const q = c.body.position; if (Math.hypot(q.x - x, q.z - z) < r && cFreeze(c, sec)) n++; }
   const th = penOn('thief'); if (th && th.phase < 3 && Math.hypot(th.x - x, th.z - z) < r + .8) { th.frz = simT + CCFG.ice.mouse; fxBurst(C_TWINK, th.x, th.y + .2, th.z, cN(10), 1.6, 3, .8, .45, .1, LC.aircon, 2, 0); toast('老鼠凍住了。快點牠。', { k: 'warn', p: 3, key: 'pen-thief' }); }
-  CST.frostT = realT; CST.frostX = x; CST.frostZ = z; CST.frostR = r; CST.frostSec = sec;
+  CST.frostT = realT; CST.frostX = x; CST.frostZ = z; CST.frostR = r; CST.frostSec = sec * eqLastK() /* EQUIP */;
   return n;
 }
 
@@ -6896,6 +7105,27 @@ function elIce(o) {
   say('誰把冷氣開到十六度。我要縮起來了。', 2800, { p: 1 });
 }
 
+/* ---- 大道具：雲、雪花、浪、企鵝……固定 CCFG.props 張永遠面向鏡頭的大貼紙，用完回收 ----
+   cProp(貼圖, 秒數, 起始大小, 結束大小, 位置函式 (p, u) => 寫 p.x p.y p.z，可以改 p.rot p.sx p.a)；u 是 0 到 1 */
+const CPR = []; for (let i = 0; i < CCFG.props; i++) CPR.push({ on: false, m: null, t: 0, life: 1, s0: 1, s1: 1, x: 0, y: 0, z: 0, rot: 0, sx: 1, sy: 1, a: 1, k: 1, vx: 0, vy: 0, vz: 0, vr: 0, g: 0, f: null, ev: null });
+function cProp(tx, life, s0, s1, f, delay) {
+  let p = null; for (const q of CPR) { if (!q.on) { p = q; break; } if (!p || q.t / q.life > p.t / p.life) p = q; }
+  p.on = true; p.t = -(delay || 0); p.life = life; p.s0 = s0; p.s1 = s1; p.rot = 0; p.sx = p.sy = p.a = p.k = 1; p.f = f || null; p.ev = null; p.vx = p.vy = p.vz = p.vr = p.g = 0; p.x = 0; p.y = 1; p.z = 0; if (p.m) p.m.material.map = DTEX[tx]; return p;
+}
+function cFly(tx, x, y, z, vx, vy, vz, life, s0, s1, vr, g, delay) { const p = cProp(tx, life, s0, s1, null, delay); p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.vr = vr || 0; p.g = g || 0; p.rot = rand(-.4, .4); return p; }
+/* 從檯面冒出來的尖刺（冰、石頭）：彈出來、停一下、縮回去 */
+function cSpike(tx, x, z, size, life, delay) { const lean = rand(-.35, .35); return cProp(tx, life, size, size, (p, u) => { const g = u < .16 ? 1.25 * Math.sin(u / .16 * Math.PI / 2) : u < .28 ? 1.25 - .25 * (u - .16) / .12 : u > .8 ? (1 - u) / .2 : 1; p.sy = Math.max(.02, g); p.sx = .75 + .25 * g; p.rot = lean; p.x = x; p.y = .15 + size * .42 * g; p.z = z; }, delay); }
+const cBob = (r, k) => 1 + r * Math.sin(realT * k);
+function cPropDraw(dt) {
+  for (const p of CPR) {
+    if (!p.on) continue; p.t += dt; if (p.t < 0) { p.m.visible = false; continue; }
+    const u = p.t / p.life; if (u >= 1) { p.on = false; p.f = null; p.m.visible = false; continue; }
+    if (p.f) p.f(p, u); else { p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt; }
+    const s = (p.s0 + (p.s1 - p.s0) * (1 - (1 - u) * (1 - u))) * Math.min(1, .3 + p.t * 7);
+    p.m.visible = true; p.m.position.set(p.x, p.y, p.z); p.m.quaternion.copy(camera.quaternion); if (p.rot) p.m.rotateZ(p.rot); p.m.scale.set(s * p.sx, s * p.sy, 1); p.m.material.opacity = p.a * Math.min(1, (1 - u) * 5);
+  }
+}
+
 /* ---- 連鎖：開始 ---- */
 function cStart(id, x, z) {
   let ev = null; for (const e of CEV) { if (!e.on) { ev = e; break; } if (!ev || e.t > ev.t) ev = e; }
@@ -6911,7 +7141,10 @@ function cRelease(c) { c.held = false; c.body.collisionResponse = true; if (c.bo
 const CDEF = {
   /* 水＋火：蒸氣。托起輕的硬幣往前飄，飄過的火都熄 */
   steam: {
-    start(ev) { ev.z = Math.max(ev.z, .1); penWater(ev.x, ev.z + .8, 2.3); wash('#F3EEE8', .6, .15, 1.5, 1.2); CS.steam(); },
+    start(ev) { ev.z = Math.max(ev.z, .1); penWater(ev.x, ev.z + .8, 2.3); wash('#F3EEE8', .6, .15, 1.5, 1.2); CS.steam(); shakeScreen(8);
+      cProp('p_steam', 3, 1, 4, (p, u) => { p.x = ev.x + .25 * Math.sin(realT * 3); p.y = .9 + 1.7 * u; p.z = ev.z - .3; p.sx = cBob(.05, 9); p.sy = cBob(-.05, 9); });
+      for (const d of [-1, 1]) for (const k of [0, 1]) cProp('p_steam', 2, .4, 1.7, (p, u) => { p.x = ev.x + d * (1.1 + u); p.y = .5 + 2.4 * u; p.z = ev.z + .3 - k; p.rot = d * -.25; }, .25 + k * .55);
+      fxBurst(C_PUFF, ev.x, .5, ev.z + .5, cN(22), 4, 4, 1.1, .7, 1.6, LC.white, .5, 0); },
     tick(ev, C, sdt) {
       ev.z += C.go * sdt; let n = 0;
       if (ev.t >= ev.next) { ev.next = ev.t + .3; penWater(ev.x, ev.z, C.r + .5); }
@@ -6930,7 +7163,9 @@ const CDEF = {
   },
   /* 水＋風：暴風雨。一道雨從一邊掃到另一邊，掃到的往前推 */
   storm: {
-    start(ev) { wash('#4C6C93', .5, .15, 1.6, 1.1); CS.storm(); shakeScreen(6); },
+    start(ev) { wash('#4C6C93', .62, .15, 1.7, 1.1); CS.storm(); shakeScreen(9);
+      cProp('p_storm', 2.6, 2.6, 3.3, p => { p.x = ev.lx; p.y = 4.7; p.z = -.4; p.sy = cBob(.06, 14); p.rot = -ev.dir * .12; });
+      for (const k of [1, 2]) cProp('p_storm', 2.6, 1.2, 1.7, p => { p.x = ev.lx - ev.dir * k * 1.25; p.y = 4.9 + .3 * Math.sin(realT * 5 + k); p.z = -.9; p.rot = -ev.dir * .2; }); },
     tick(ev, C, sdt) {
       ev.lx = ev.dir * (-3.4 + 6.8 * ev.t / C.sec);
       if (ev.t >= ev.next) { ev.next = ev.t + .25; for (const z of [.4, 1.8, 3.2]) penWater(ev.lx, z, 1); }
@@ -6939,7 +7174,7 @@ const CDEF = {
     },
     draw(ev, C) {
       for (let i = 0, n = cN(C.drops); i < n; i++) { const k = pe(C_DROP, ev.lx - ev.dir * 1.6 + rand(-.8, .8), rand(5, 7), rand(-.6, 3.8) - .6, ev.dir * 4, -13, 1.4, .5, rand(.35, .6), .3, LC.white, 1, 0, 0, P_ORI); PA.str[k] = 1.8; }
-      pe(C_SMOKE, ev.lx + rand(-.7, .7), 4.6 + rand(-.3, .3), -.6 + rand(-.5, .5), ev.dir * 1.5, 0, 0, .7, 1.3, 1.8, LC.storm, .85, 0, 0, 0);
+      pe(C_SMOKE, ev.lx + rand(-.7, .7), 4.6 + rand(-.3, .3), -.6 + rand(-.5, .5), ev.dir * 1.5, 0, 0, .7, 1.3, 1.8, LC.water, .85, 0, 0, 0); shakeScreen(3); for (let i = 0; i < 2; i++) fxBurst(C_DROP, ev.lx + rand(-.7, .7), .3, rand(.2, 3.8), cN(2), 1.5, 3, .4, .3, .15, LC.white, 12, P_ORI);
       const z = rand(0, 3.8); decal('ring', ev.lx + rand(-.6, .6), .32, z, .08, .5, .35, LC.foam, .9);
       const k = pe(C_STREAK, ev.lx, rand(.4, 1.4), z, ev.dir * 6, 0, 1.5, .35, .7, .3, LC.white, .9, 0, 0, P_ORI); PA.str[k] = 1.6;
     }
@@ -6955,6 +7190,8 @@ const CDEF = {
         const k = 1 - .55 * d / C.r; cWake(b); b.velocity.set(dx / d * C.v * k, C.up * k * rand(.8, 1.1), dz / d * C.v * k + .5); capV(b, 7); c.zap = simT;
       }
       if (SL && SL.state === 'sleep' && Math.hypot(SL.body.position.x - x, SL.body.position.z - z) < 2.2) { EL.zapSl = simT + .3; slTalk('……電費單來了嗎……', 2); }
+      cProp('p_boom', .75, 2.6, 5.6, (p, u) => { p.x = x; p.y = .9; p.z = z; p.rot = u * .5; }); cProp('p_boom', .5, 1.4, 3, (p, u) => { p.x = x - 1.5; p.y = 1.8; p.z = z - .5; p.rot = -u; }, .14); cProp('p_boom', .5, 1.2, 2.7, (p, u) => { p.x = x + 1.5; p.y = 1.6; p.z = z - .3; p.rot = u; }, .26);
+      cProp('p_smoke', 1.9, 1.2, 3.6, (p, u) => { p.x = x + .1 * Math.sin(realT * 5); p.y = 1 + 3.2 * (1 - (1 - u) * (1 - u)); p.z = z - .6; }, .3);
       decal('burst', x, .35, z, .6, 2.8, .4, LC.hot, 1); decal('burst', x, .36, z, .3, 1.8, .3, LC.white, 1); decal('ring', x, .34, z, .4, 3.6, .6, LC.fire, 1); decal('ring', x, .34, z, .3, 5, .9, LC.bolt, .8, .08);
       fxBurst(C_EMBER, x, .4, z, cN(C.embers), 5, 8, 1.1, .3, .06, LC.white, 9, 0); fxBurst(C_FLAME, x, .4, z, cN(14), 3, 6, .7, 1.5, .4, LC.white, 1, 0); fxBurst(C_BOLT, x, .5, z, cN(8), 4, 7, .8, .7, .3, LC.white, 9, 0); fxLines(x, .5, z, cN(14), LC.white);
       for (let i = 0, m = cN(C.smoke); i < m; i++) pe(C_SMOKE, x + rand(-.6, .6), .5, z + rand(-.5, .5), rand(-.8, .8), rand(1.5, 3.4), 0, rand(1.2, 1.9), .8, 2, LC.white, .85, -.2, .6, 0, i * .04);
@@ -6964,7 +7201,9 @@ const CDEF = {
   },
   /* 火＋地：岩漿。慢慢往前流，把那一條的硬幣帶著走，冷掉變成一顆石頭擋在那裡 */
   lava: {
-    start(ev, C) { ev.z = 0; ev.lz = .2; wash('#EE6A4B', .4, .3, 2, 1.2); CS.lava(); shakeScreen(8); },
+    start(ev, C) { ev.z = 0; ev.lz = .2; wash('#EE6A4B', .4, .3, 2, 1.2); CS.lava(); shakeScreen(12);
+      cProp('p_flame', C.sec + .3, 1.5, 2.1, p => { p.x = ev.x; p.y = .85; p.z = ev.lz; p.sx = cBob(.1, 13); p.sy = cBob(-.12, 13); });
+      for (let i = 0; i < 6; i++) { const d = i % 2 ? 1 : -1; cProp('p_flame', .8, .3, 1.15, (p, u) => { p.x = ev.x + d * (.6 + .5 * u); p.y = .4 + 2.6 * u * (1 - u) * 1.6; p.z = Math.max(.2, ev.lz - .5); p.rot = -d * u; }, .3 + i * .42); } },
     tick(ev, C, sdt) {
       const u = Math.min(1, ev.t / C.sec); ev.lz = .2 + (C.z1 - .2) * u;
       for (const c of coins) { const b = c.body, p = b.position; if (Math.abs(p.x - ev.x) > C.w || p.z > ev.lz + .4 || p.z < -.4 || !cOK(c)) continue; cWake(b); b.velocity.z = Math.max(b.velocity.z, C.vz); b.velocity.x += clamp((ev.x - p.x) * .5, -.2, .2); }
@@ -6978,7 +7217,9 @@ const CDEF = {
   },
   /* 地＋風：沙塵暴。看不清楚，硬幣左右洗牌 */
   sand: {
-    start(ev, C) { ev.z = 1.6; ev.x = clamp(ev.x, -1.3, 1.3); wash('#C9A468', .7, .25, 1.9, 1.1); CS.sand(); },
+    start(ev, C) { ev.z = 1.6; ev.x = clamp(ev.x, -1.3, 1.3); wash('#C9A468', .7, .25, 1.9, 1.1); CS.sand(); shakeScreen(8);
+      cProp('p_dust', C.sec + .3, 2.8, 4.2, (p, u) => { p.x = ev.x + Math.sin(u * 9) * 1.5; p.y = 1.5; p.z = 1.2; p.rot = Math.cos(u * 9) * .25; p.sy = cBob(.05, 11); });
+      for (let i = 0; i < 6; i++) { const d = i % 2 ? 1 : -1; cProp('p_dust', 1.1, .9, 1.9, (p, u) => { p.x = d * (-3.4 + 6.8 * u); p.y = .7 + (i % 3) * .5; p.z = .2 + i * .55; p.rot = -d * u * 5; }, i * .38); } },
     tick(ev, C, sdt) {
       const w = Math.min(1, ev.t / .4) * Math.min(1, (C.sec - ev.t) / .4);
       for (const c of coins) { const b = c.body, p = b.position; if (Math.abs(p.x - ev.x) > C.r || p.z < -.1 || !cOK(c)) continue; cWake(b); const s = Math.sin(ev.t * 4.2 + p.z * 2.4) * C.vx * w; b.velocity.x += (s - b.velocity.x) * .25; b.velocity.z = Math.max(b.velocity.z, C.vz * w); if (p.y < .3 && Math.random() < .01) b.velocity.y = 1.6; }
@@ -6993,7 +7234,9 @@ const CDEF = {
   rift: {
     start(ev, C) {
       CS.rift(); shakeScreen(14); wash('#5B4B8A', .4, .05, .8, 1); flash('#FFFBE0', .5, .2);
-      bolt(ev.x + rand(-.6, .6), 8, -3, ev.x, .2, .6, .35, .18, 1);
+      for (const k of [-.5, .1, .6]) bolt(ev.x + k, 8, -3, ev.x, .2, 1.4 + k, .45, .22, 1.1);
+      for (let i = 0; i < 12; i++) cSpike('p_slab', ev.x + (i % 2 ? 1 : -1) * rand(.66, .95), .35 + i * .29, rand(1, 1.6), C.sec - .3 - i * .03, i * .035);
+      cProp('p_eyes', C.sec - .9, .75, .95, p => { p.x = ev.x + .1 * Math.sin(realT * 4); p.y = .3; p.z = 1.9; p.sy = realT % 1.1 < .1 ? .1 : 1; }, .5); CAM.punch = Math.max(CAM.punch, 1.3);
       for (let i = 0, n = cN(C.rocks); i < n; i++) { const k = pe(C_ROCK, ev.x + rand(-.4, .4), .2, rand(.2, 3.6), rand(-2, 2), rand(3, 7), rand(-.5, 1), rand(.8, 1.2), rand(.25, .55), .2, LC.white, 1, 16, .2, P_FLOOR); PA.vrot[k] = rand(-8, 8); }
     },
     tick(ev, C, sdt) {
@@ -7013,7 +7256,8 @@ const CDEF = {
   },
   /* 風＋雷：乾打雷。一朵雲飄過去，沿路劈幾下，劈到的賞 */
   dryzap: {
-    start(ev) { CS.dry(); wash('#3B2F63', .5, .2, 2, 1); },
+    start(ev, C) { CS.dry(); wash('#3B2F63', .62, .2, 2, 1); ev.ly = -9;
+      cProp('p_thunder', C.sec + .2, 2.9, 3.4, p => { const h = Math.max(0, 1 - (realT - ev.ly) * 5); p.x = ev.lx; p.y = 4.3 - .35 * h; p.z = .1; p.sx = 1 + .18 * h; p.sy = 1 - .16 * h + .03 * Math.sin(realT * 8); }); },
     tick(ev, C) {
       ev.lx = ev.dir * (-2.3 + 4.6 * ev.t / C.sec);
       if (ev.i >= C.n || ev.t < .35 + ev.i * C.every) return;
@@ -7021,7 +7265,7 @@ const CDEF = {
       for (const c of coins) { const p = c.body.position; if (p.z < .6 || Math.abs(p.x - ev.lx) > .9 || !cOK(c) || TYPES[c.type].tier === 'bad') continue; const s = Math.random() + p.z * .15; if (s > bs) { bs = s; best = c; } }
       if (!best) return;
       const b = best.body, p = b.position; cWake(b); b.velocity.y = Math.max(b.velocity.y, 3.8); b.velocity.z = Math.min(b.velocity.z + 2.8, 4); best.zap = simT;
-      bolt(ev.lx, 4, .2, p.x, p.y + .15, p.z, .3, .16, .7); bolt(ev.lx + .2, 4, .2, p.x, p.y + .15, p.z, .2, .07, 1.1);
+      bolt(ev.lx, 4, .2, p.x, p.y + .15, p.z, .3, .16, .7); bolt(ev.lx + .2, 4, .2, p.x, p.y + .15, p.z, .3, .09, 1.2); bolt(ev.lx, 4, .2, p.x - rand(.8, 1.5), .3, p.z + rand(-.6, .4), .22, .08, .9); bolt(ev.lx, 4, .2, p.x + rand(.8, 1.5), .3, p.z + rand(-.6, .4), .22, .08, .9); ev.ly = realT; cProp('p_boom', .4, .9, 2.1, q => { q.x = p.x; q.y = .8; q.z = p.z; }); CAM.punch = Math.max(CAM.punch, .7);
       decal('burst', p.x, .32, p.z, .3, 1.1, .25, LC.boltW, 1); fxBurst(C_STAR, p.x, p.y + .2, p.z, cN(6), 3, 4.5, .5, .42, .1, LC.bolt, 7, 0); flash('#FFFBE0', .35, .12); shakeScreen(6); CS.crack(); cPay(C.pay, p.x);
     },
     draw(ev, C) {
@@ -7031,13 +7275,14 @@ const CDEF = {
   },
   /* 冰＋火：融雪。一道水從後面沖到床邊，也算水（滅火） */
   melt: {
-    start(ev, C) { cThawAll(); wash('#7DBBE3', .45, .1, 1.2, 1); CS.melt(); },
+    start(ev, C) { cThawAll(); wash('#7DBBE3', .5, .1, 1.3, 1); CS.melt(); shakeScreen(8);
+      for (const k of [0, -1, 1]) cProp('p_wave', C.sec + .25, 1.9, k ? 2.2 : 3, p => { p.x = clamp(ev.x + k * 1.35, -2.4, 2.4); p.y = .75 + .16 * Math.sin(realT * 10 + k * 2); p.z = ev.lz - Math.abs(k) * .35; p.rot = .08 * Math.sin(realT * 7 + k); }); },
     tick(ev, C, sdt) {
       ev.lz = -.4 + 4.6 * ev.t / C.sec; if (ev.t >= ev.next) { ev.next = ev.t + .2; penWater(ev.x, ev.lz, C.w); }
       for (const c of coins) { const b = c.body, p = b.position; if (Math.abs(p.x - ev.x) > C.w || Math.abs(p.z - ev.lz) > C.band || !cOK(c)) continue; cWake(b); if (c.burn > simT) douse(c, true); b.velocity.z = Math.max(b.velocity.z, C.vz); if (p.y < .3 && b.velocity.y < .4) b.velocity.y = .9; }
       if (SL && Math.abs(SL.body.position.z - ev.lz) < 1) cSl(ev.x, C.w, .5 * sdt);
     },
-    draw(ev, C) { for (let i = 0, n = cN(C.foam); i < n; i++) { const x = ev.x + rand(-C.w, C.w); pe(i % 3 ? C_PUFF : C_DROP, x, .25, ev.lz + rand(-.2, .2), 0, rand(1, 2.6), 2, rand(.4, .6), rand(.4, .7), .8, i % 3 ? LC.foam : LC.white, .95, 5, 1, i % 3 ? 0 : P_ORI); } },
+    draw(ev, C) { for (let i = 0, n = cN(C.foam); i < n; i++) { const x = ev.x + rand(-C.w, C.w); pe(i % 3 ? C_PUFF : C_DROP, x, .25, ev.lz + rand(-.2, .2), 0, rand(1, 2.6), 2, rand(.4, .6), rand(.6, .95), 1, i % 3 ? LC.foam : LC.white, .95, 5, 1, i % 3 ? 0 : P_ORI); } },
     end(ev) { cMark('water', ev.x, -1); }
   },
   /* 冰＋地：碎冰。凍住的賴床幣震成兩片 */
@@ -7052,12 +7297,14 @@ const CDEF = {
         fxBurst(C_TWINK, x, y + .2, z, cN(C.bits), 2.4, 4, .7, .45, .1, LC.aircon, 5, 0); const k = pe(C_ROCK, x, y + .2, z, rand(-1, 1), 4, 1, .7, .3, .15, LC.aircon, 1, 13, 0, P_FLOOR); PA.vrot[k] = 6;
       }
       for (const c of coins) if (c.iceU > simT && cOK(c)) { cWake(c.body); c.body.velocity.y = Math.max(c.body.velocity.y, 2); }
-      if (n) discover('shard'); decal('ring', ev.x, .33, 1.4, .3, 3, .6, LC.aircon, 1); flash('#F4FBFF', .5, .2); shakeScreen(10); CS.shatter();
+      if (n) discover('shard'); for (let i = 0; i < 7; i++) cSpike('p_ice', ev.x + rand(-1.7, 1.7), rand(.5, 2.8), rand(1.1, 2), .85, i * .03); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; cFly('p_ice', ev.x, 1, 1.4, Math.cos(a) * 4.5, rand(3, 6), Math.sin(a) * 3, .95, .75, .5, rand(-9, 9), 11, .06); } CAM.punch = Math.max(CAM.punch, 1.5); decal('ring', ev.x, .33, 1.4, .3, 3, .6, LC.aircon, 1); flash('#F4FBFF', .5, .2); shakeScreen(10); CS.shatter();
     }
   },
   /* 冰＋水：溜冰場。前排整排結冰滑出去 */
   rink: {
-    start(ev, C) { for (const c of coins) if (c.body.position.z > C.z - .3) cFreeze(c, C.ice); CST.frostT = realT; CST.frostX = 0; CST.frostZ = 3.1; CST.frostR = 3; CST.frostSec = C.ice; wash('#CFE6F4', .45, .1, 1, 1); CS.rink(); },
+    start(ev, C) { for (const c of coins) if (c.body.position.z > C.z - .3) cFreeze(c, C.ice); CST.frostT = realT; CST.frostX = 0; CST.frostZ = 3.1; CST.frostR = 3; CST.frostSec = C.ice; wash('#CFE6F4', .45, .1, 1, 1); CS.rink();
+      for (const k of [0, 1, 2]) cProp('p_penguin', 1.9, 1.5 - k * .25, 1.5 - k * .25, (p, u) => { p.x = ev.dir * (-3.6 + 7.2 * u); p.y = .75 + (k === 1 ? .9 * Math.sin(u * Math.PI) : 0); p.z = 3.2 - k * .25; p.rot = -ev.dir * (.22 + .1 * Math.sin(realT * 9 + k)) + (k === 1 ? ev.dir * -TAU * clamp((u - .3) / .4, 0, 1) : 0); }, k * .28);
+      cProp('p_flake', 1.5, 1, 4.2, (p, u) => { p.x = 0; p.y = .5; p.z = 2.4; p.rot = u * 1.4; p.a = .7; }); shakeScreen(5); },
     tick(ev, C, sdt) {
       const k = Math.min(1, ev.t / .5) * (ev.t < C.sec - .3 ? 1 : 0);
       for (const c of coins) { const b = c.body, p = b.position; if (!(c.iceU > simT) || p.z < C.z || !cOK(c)) continue; cWake(b); b.velocity.z = Math.max(b.velocity.z, C.vz * k); b.velocity.x += Math.sin(ev.t * 6 + p.x) * .03; }
@@ -7067,7 +7314,10 @@ const CDEF = {
   },
   /* 冰＋風：暴風雪。一路吹一路結冰 */
   blizzard: {
-    start(ev, C) { wash('#EAF4FB', .65, .3, 1.9, 1.1); CS.blizzard(); const th = penOn('thief'); if (th && th.phase < 3) cFreezeNear(th.x, th.z, .5, 4, 3); },
+    start(ev, C) { wash('#EAF4FB', .65, .3, 1.9, 1.1); CS.blizzard(); shakeScreen(6);
+      cProp('p_snowcloud', C.sec + .2, 2.8, 3.4, p => { p.x = ev.lx; p.y = 4.3; p.z = 0; p.sx = cBob(.05, 6); p.rot = ev.dir * -.1; });
+      for (let i = 0; i < 18; i++) { const y = rand(.6, 3.6), z = rand(-.4, 3.4), b = rand(.6, 1.35); cProp('p_flake', 1.05, b, b, (p, u) => { p.x = ev.dir * (-3.8 + 7.6 * u); p.y = y + .3 * Math.sin(u * 8 + i) - u * .8; p.z = z; p.rot = u * 6 * (i % 2 ? 1 : -1); }, i * .13); }
+      const th = penOn('thief'); if (th && th.phase < 3) cFreezeNear(th.x, th.z, .5, 4, 3); },
     tick(ev, C, sdt) {
       ev.lx = ev.dir * (-3 + 6 * ev.t / C.sec);
       for (const c of coins) {
@@ -7082,17 +7332,18 @@ const CDEF = {
   /* 冰＋雷：冰裂連鎖。電一枚裂一枚，裂一枚賞一枚，旁邊的被彈開 */
   icechain: {
     start(ev, C) {
-      let n = 0; for (const c of coins) if (c.iceU > simT) n++; if (n < C.max) cFreezeNear(ev.x, 1.5, 1.8, C.max + 3, 3);
+      let n = 0; for (const c of coins) if (c.iceU > simT) n++; if (n < C.max) cFreezeNear(ev.x, 1.6, 2.3, 26, 3);
       ev.lx = ev.x; ev.ly = 1; ev.lz = ev.z; flash('#FFFBE0', .6, .25); wash('#5B4B8A', .4, .05, .7, .9); CS.crack(); ev.next = .25;
     },
     tick(ev, C) {
       if (ev.i >= C.max || ev.t < ev.next) return; ev.next = ev.t + C.gap;
-      let best = null, bd = 9; for (const c of coins) { if (!(c.iceU > simT) || !cOK(c) || TYPES[c.type].tier === 'bad') continue; const p = c.body.position, d = Math.hypot(p.x - ev.lx, p.z - ev.lz); if (d < bd) { bd = d; best = c; } }
+      let best = null, bd = 9; for (const c of coins) { if (!(c.iceU > simT) || !cOK(c) || TYPES[c.type].tier === 'bad') continue; const p = c.body.position, d = Math.abs(Math.hypot(p.x - ev.lx, p.z - ev.lz) - C.hop) + (p.z < ev.lz ? .3 : 0); if (d < bd) { bd = d; best = c; } }
       if (!best) { ev.i = C.max; return; }
       const b = best.body, p = b.position; cThaw(best); cWake(b); best.zap = simT; b.velocity.y = Math.max(b.velocity.y, 3.4); b.velocity.z = Math.min(b.velocity.z + 2.4, 4);
       for (const c of coins) { if (c === best || !cOK(c)) continue; const q = c.body.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || .01; if (d > C.r) continue; cWake(c.body); c.body.velocity.x += dx / d * 1.2; c.body.velocity.z += Math.max(0, dz / d) * 1.4; capV(c.body, 6); }
-      bolt(ev.lx, ev.ly, ev.lz, p.x, p.y + .25, p.z, .3, .12, .35); ev.lx = p.x; ev.ly = p.y + .25; ev.lz = p.z;
+      bolt(ev.lx, ev.ly, ev.lz, p.x, p.y + .25, p.z, .6, .2, .5); bolt(ev.lx, ev.ly, ev.lz, p.x, p.y + .25, p.z, .45, .08, .9); cSpike('p_ice', p.x, p.z, 1.7 + ev.i * .1, .8); for (const d of [-1, 1]) cFly('p_ice', p.x, .8, p.z, d * rand(1.5, 3), rand(3, 5), rand(0, 1.5), .7, .5, .35, d * 9, 11, .05); shakeScreen(6 + ev.i); CAM.punch = Math.max(CAM.punch, .5 + ev.i * .1); flash('#F4FBFF', .3, .12); ev.lx = p.x; ev.ly = p.y + .25; ev.lz = p.z;
       decal('burst', p.x, .32, p.z, .2, .9, .25, LC.aircon, 1); fxBurst(C_TWINK, p.x, p.y + .2, p.z, cN(6), 3, 4, .6, .5, .1, LC.white, 6, 0); CS.chink(ev.i); cPay(C.pay, p.x); ev.i++;
+      if (ev.i === C.max) { const x = p.x, z = p.z; cProp('p_flake', .8, 1.5, 5, (q, u) => { q.x = x; q.y = .9; q.z = z; q.rot = u * 2; }, .12); decal('ring', x, .33, z, .3, 4, .7, LC.aircon, 1, .1); CS.shatter(); }
     }
   }
 };
@@ -7115,11 +7366,11 @@ function cRockOff(crumble) {
 /* ---- 每格 ---- */
 function cTick(dt, sdt) {
   for (const m of CMK) if (m.on && simT >= m.until) m.on = false;
-  for (const ev of CEV) { if (!ev.on) continue; ev.t += sdt; const C = CCFG[ev.id]; if (ev.t >= C.sec) { cEnd(ev); continue; } CDEF[ev.id].tick(ev, C, sdt); }
+  for (const ev of CEV) { if (!ev.on) continue; ev.t += sdt; const C = eqCfg(ev.id) /* EQUIP */; if (ev.t >= C.sec) { cEnd(ev); continue; } CDEF[ev.id].tick(ev, C, sdt); }
   if (CST.iceN) { let n = 0; for (const c of coins) { if (!c.iceU) continue; if (c.iceU <= simT || c.burn > simT) cThaw(c); else n++; } CST.iceN = n; }
   const R = CROCK; if (R.on) { R.t += sdt; const p = R.body.position; if (p.y < -3.5) { cRockOff(false); cPay(CCFG.lava.rockPay, p.x); } else if (R.t > CCFG.lava.rockSec) cRockOff(true); }
 }
-function cReset() { for (const m of CMK) { m.on = false; if (m.m) m.m.visible = false; } for (const ev of CEV) cEnd2(ev); cRockOff(false); CST.iceN = 0; CST.frostSec = 0; }
+function cReset() { for (const m of CMK) { m.on = false; if (m.m) m.m.visible = false; } for (const ev of CEV) cEnd2(ev); cRockOff(false); CST.iceN = 0; CST.frostSec = 0; for (const p of CPR) { p.on = false; p.f = null; if (p.m) p.m.visible = false; } }
 function cEnd2(ev) { if (ev.on) for (const c of ev.list) if (c) cRelease(c); ev.on = false; ev.list.length = 0; }      // 換檯面：直接收，不留石頭和印子
 function cTint(o) { if (!(o.iceU > simT)) return 0; TINT.copy(LC.aircon); return .62 * Math.min(1, (o.iceU - simT) / .6) + .08 * Math.sin(simT * 5 + o.born * 7); }
 function cTrail(p) { pe(C_TWINK, p.x + rand(-.3, .3), p.y + .25, p.z + rand(-.2, .2), rand(-.8, .8), rand(1, 2.4), 0, .5, .4, .1, LC.white, 1, 2, 0, 0); pe(C_PUFF, p.x, p.y + .2, p.z, rand(-.6, .6), rand(.6, 1.2), 0, .5, .25, .5, LC.aircon, .8, 0, 0, 0); }
@@ -7128,6 +7379,8 @@ function cBuff(bf) { if (CST.iceN) bf.push('結冰 ' + CST.iceN); for (const ev 
 /* ---- 畫面 ---- */
 let cMesh = null;
 function cBuild() {
+  /* 結冰的材質自己一種：這個物理引擎的摩擦上限是「每一格」算的，.01（絲綢幣的 ice）還是一格就停；要小到這樣才真的會滑 */
+  PM.cold = new CANNON.Material('cold'); for (const m of Object.values(PM).concat(tableMat, wallMat, sleeperMat)) world.addContactMaterial(new CANNON.ContactMaterial(PM.cold, m, { friction: CCFG.ice.fr, restitution: .05 }));
   LC.aircon = new THREE.Color('#BFE6F8');
   for (const el of ELEM_IDS) DTEX['mark_' + el] = worldTex(256, 256, 2.2, 2.2, g => {
     const rnd = seeded(31 + el.length * 7), E0 = ELEM[el]; g.lineJoin = 'round';
@@ -7149,6 +7402,25 @@ function cBuild() {
     g.translate(s / 2, s / 2); g.scale(s / 2, s / 2); blobPath(g, 0, 0, 1, seeded(3)); g.fillStyle = 'rgba(214,240,252,.75)'; g.fill(); pen(g, '#FFFFFF', .04); g.stroke();
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, c = Math.cos(a), d = Math.sin(a); poly(g, [0, 0, c * .8, d * .8]); g.stroke(); for (const r of [.35, .58]) for (const k of [-.5, .5]) { poly(g, [c * r, d * r, c * r + Math.cos(a + k) * .18, d * r + Math.sin(a + k) * .18]); g.stroke(); } }
   });
+  /* 大道具的貼圖：粗墨線、有臉 */
+  const art = (k, fn) => { DTEX['p_' + k] = tex(256, 256, (g, s) => { g.translate(s / 2, s / 2); g.scale(s / 2, s / 2); g.lineJoin = g.lineCap = 'round'; fn(g); }); renderer.initTexture(DTEX['p_' + k]); };
+  const cloud = (g, fill, hi) => { const L = [[-.55, .16, .33], [-.24, -.14, .4], [.24, -.2, .42], [.58, .12, .34], [0, .22, .42], [-.32, .28, .3], [.34, .28, .3]]; for (const [x, y, r] of L) dot(g, x, y, r + .055, INK); for (const [x, y, r] of L) dot(g, x, y, r, fill); g.globalAlpha = .5; dot(g, -.3, -.24, .13, hi); dot(g, .2, -.34, .15, hi); g.globalAlpha = 1; };
+  const face = (g, k, x, y, z) => faceCanvas(g, k, x, y, z || .0088, { lw: 1.5 });
+  art('steam', g => { cloud(g, '#FFFFFF', '#CBE6F6'); face(g, 'joy', 0, .02); });
+  art('storm', g => { cloud(g, '#7C9DBF', '#CBE6F6'); face(g, 'cry', 0, .04); });
+  art('thunder', g => { cloud(g, '#8675B8', '#C9BEE8'); face(g, 'frown', 0, .04); });
+  art('smoke', g => { cloud(g, '#A8937F', '#DDD2C8'); face(g, 'cross', 0, 0); });
+  art('dust', g => { cloud(g, '#E2CDAA', '#FFF9EE'); face(g, 'poke', 0, .02); });
+  art('snowcloud', g => { cloud(g, '#DDF1FA', '#FFFFFF'); face(g, 'flat', 0, .04); });
+  art('boom', g => { starPath(g, 0, 0, .97, 11, .66); g.fillStyle = INK; g.fill(); starPath(g, 0, 0, .89, 11, .68); g.fillStyle = '#EE6A4B'; g.fill(); starPath(g, 0, 0, .68, 11, .68); g.fillStyle = YEL; g.fill(); starPath(g, 0, 0, .46, 11, .7); g.fillStyle = PATCH; g.fill(); });
+  art('flake', g => { for (const [w, c] of [[.3, '#5C8FB0'], [.17, '#FFFFFF']]) { pen(g, c, w); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, x = Math.cos(a), y = Math.sin(a); poly(g, [0, 0, x * .78, y * .78]); g.stroke(); for (const k of [-.75, .75]) { poly(g, [x * .44, y * .44, x * .44 + Math.cos(a + k) * .28, y * .44 + Math.sin(a + k) * .28]); g.stroke(); } } } });
+  art('ice', g => { const P = [-.38, .9, -.5, .1, -.1, -.92, .3, -.1, .46, .9]; poly(g, P, true); g.fillStyle = '#BFE6F8'; g.fill(); poly(g, [-.1, -.92, .3, -.1, .46, .9, .02, .9], true); g.fillStyle = '#8CC9E8'; g.fill(); pen(g, INK, .09); poly(g, P, true); g.stroke(); pen(g, '#FFFFFF', .08); poly(g, [-.3, .1, -.12, -.45]); g.stroke(); });
+  art('slab', g => { const P = [-.5, .9, -.42, -.2, -.02, -.88, .36, -.4, .52, .9]; poly(g, P, true); g.fillStyle = '#B98A62'; g.fill(); poly(g, [-.02, -.88, .36, -.4, .52, .9, .08, .9], true); g.fillStyle = '#8E6A4E'; g.fill(); pen(g, INK, .09); poly(g, P, true); g.stroke(); pen(g, INK, .06); poly(g, [-.3, .1, -.05, .3, -.2, .6]); g.stroke(); });
+  art('wave', g => { g.beginPath(); g.moveTo(-.95, .62); g.quadraticCurveTo(-.95, -.1, -.6, -.28); g.quadraticCurveTo(-.4, -.02, -.2, -.36); g.quadraticCurveTo(0, -.08, .2, -.36); g.quadraticCurveTo(.4, -.02, .6, -.28); g.quadraticCurveTo(.95, -.1, .95, .62); g.closePath(); g.fillStyle = '#8ECBF0'; g.fill(); pen(g, INK, .06); g.stroke(); pen(g, '#FFFFFF', .1); for (const x of [-.6, -.2, .2, .6]) { g.beginPath(); g.arc(x, -.12, .13, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } face(g, 'joy', 0, .2, .0075); });
+  art('flame', g => { g.beginPath(); g.moveTo(0, -.95); g.bezierCurveTo(.15, -.5, .75, -.2, .7, .35); g.bezierCurveTo(.62, .8, .25, .92, 0, .92); g.bezierCurveTo(-.3, .92, -.7, .75, -.7, .3); g.bezierCurveTo(-.7, -.05, -.42, -.2, -.38, -.5); g.bezierCurveTo(-.2, -.3, -.1, -.5, 0, -.95); g.closePath(); g.fillStyle = '#F0703F'; g.fill(); pen(g, INK, .07); g.stroke(); dot(g, 0, .42, .42, YEL); face(g, 'frown', 0, .36, .0066); });
+  art('eyes', g => { for (const x of [-.4, .4]) { g.beginPath(); g.ellipse(x, 0, .27, .36, 0, 0, TAU); g.fillStyle = '#FFE26B'; g.fill(); pen(g, INK, .07); g.stroke(); dot(g, x, .08, .12, INK); } });
+  art('penguin', g => { g.fillStyle = INK; g.beginPath(); g.ellipse(0, .05, .52, .78, 0, 0, TAU); g.fill(); for (const d of [-1, 1]) { g.save(); g.translate(d * .54, .02); g.rotate(-d * .9); g.beginPath(); g.ellipse(0, .1, .14, .36, 0, 0, TAU); g.fill(); g.restore(); g.fillStyle = '#F5A873'; g.beginPath(); g.ellipse(d * .24, .84, .2, .1, 0, 0, TAU); g.fill(); pen(g, INK, .05); g.stroke(); g.fillStyle = INK; } g.fillStyle = PATCH; g.beginPath(); g.ellipse(0, .2, .37, .54, 0, 0, TAU); g.fill(); face(g, 'sleep', 0, -.06, .0062); g.fillStyle = '#F5A873'; poly(g, [-.09, .06, .09, .06, 0, .17], true); g.fill(); g.fillStyle = '#EE6A4B'; g.fillRect(-.42, .3, .84, .13); });
+  const quad = new THREE.PlaneGeometry(1, 1); for (const p of CPR) { p.m = new THREE.Mesh(quad, new THREE.MeshBasicMaterial({ map: DTEX.p_flake, transparent: true, depthWrite: false, depthTest: false })); p.m.renderOrder = 22; p.m.visible = false; p.m.frustumCulled = false; scene.add(p.m); }
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const sheet = (t, order) => { const m = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); m.renderOrder = order; m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
   for (const m of CMK) m.m = sheet(DTEX.mark_water, 5);
@@ -7160,18 +7432,18 @@ function cBuild() {
   CROCK.body = new CANNON.Body({ mass: 5, shape: new CANNON.Box(new CANNON.Vec3(.4, .24, .3)), material: PM.coin, angularDamping: .6, linearDamping: .05 }); renderer.initTexture(top);
 }
 function cDraw() {
-  if (!cMesh) return; const dt = clamp(realT - CST.t, 0, .05); CST.t = realT; CST.acc += dt; const beat = CST.acc > .05; if (beat) CST.acc = 0;
+  if (!cMesh) return; const dt = clamp(realT - CST.t, 0, .05); CST.t = realT; cPropDraw(dt); CST.acc += dt; const beat = CST.acc > .05; if (beat) CST.acc = 0;
   const T0 = TYPES[S.q[0]], ne = T0 && T0.el;
   for (const m of CMK) {
     m.m.visible = m.on; if (!m.on) continue;
     const left = m.until - simT, hit = ne && ne !== m.el, g = Math.min(1, (simT - m.born) / .3);
     const s = 1.9 * g * (hit ? 1.08 + .08 * Math.sin(realT * 7) : 1); m.m.position.set(m.x, m.y, m.z); m.m.scale.set(s, 1, s * .82);
-    m.m.material.opacity = (hit ? .92 : .62) * (left < CCFG.mark.fade ? .45 + .55 * Math.abs(Math.sin(left * 4)) * Math.min(1, left) : 1);
+    m.m.material.opacity = (hit ? .95 : .76) * (left < CCFG.mark.fade ? .45 + .55 * Math.abs(Math.sin(left * 4)) * Math.min(1, left) : 1);
     if (beat && cRoom() && Math.random() < .12) pe(m.el === 'fire' ? C_EMBER : m.el === 'water' ? C_BUBBLE : m.el === 'wind' ? C_LEAF : m.el === 'earth' ? C_ROCK : C_TWINK, m.x + rand(-.7, .7), m.y + .1, m.z + rand(-.4, .4), 0, rand(.5, 1.2), 0, .8, .2, .08, m.el === 'thunder' ? LC.bolt : LC.white, 1, 0, 0, 0);
   }
   let lv = null, rf = null;
   for (const ev of CEV) { if (!ev.on) continue; if (ev.id === 'lava') lv = ev; else if (ev.id === 'rift') rf = ev; const D = CDEF[ev.id]; if (beat && D.draw && cRoom()) D.draw(ev, CCFG[ev.id]); }
-  cMesh.lava.visible = !!lv; if (lv) { const len = Math.max(.3, lv.lz + .6); cMesh.lava.position.set(lv.x, .3, len / 2 - .3); cMesh.lava.scale.set(CCFG.lava.w * 2.5 * (1 + .04 * Math.sin(realT * 6)), 1, len); cMesh.lava.material.opacity = .82; }
+  cMesh.lava.visible = !!lv; if (lv) { const len = Math.max(.3, lv.lz + .6); cMesh.lava.position.set(lv.x, .3, len / 2 - .3); cMesh.lava.scale.set(CCFG.lava.w * 3.1 * (1 + .04 * Math.sin(realT * 6)), 1, len); cMesh.lava.material.opacity = .92; }
   cMesh.rift.visible = !!rf; if (rf) { const g = Math.min(1, rf.t / .3), out = Math.min(1, (CCFG.rift.sec - rf.t) / .4); cMesh.rift.position.set(rf.x, .3, 4 * g / 2 + .05); cMesh.rift.scale.set(1.15 * out, 1, 4 * g); cMesh.rift.material.opacity = .9; }
   const ft = realT - CST.frostT, fv = ft >= 0 && ft < CST.frostSec; cMesh.frost.visible = fv;
   if (fv) { const e = Math.min(1, ft / .35), r = CST.frostR * 2.1 * e; cMesh.frost.position.set(CST.frostX, .29, CST.frostZ); cMesh.frost.scale.set(r, 1, Math.min(r, CST.frostZ > 2 ? 2 : 9)); cMesh.frost.material.opacity = .5 * Math.min(1, (CST.frostSec - ft) / 1.2); }
@@ -7204,7 +7476,7 @@ function cDexPage(el) {
   const tabs = el.querySelector('.tabs'), st = tabs && tabs.querySelector('[data-go="secStat"]');
   if (st && !tabs.querySelector('[data-go="secElem"]')) { const b = document.createElement('button'); b.dataset.go = 'secElem'; b.textContent = '元素'; tabs.insertBefore(b, st); }
 }
-const CDBG = { CCFG, CMK, CEV, CST, CROCK, CDEF, cStart, cMark, cFire, cFreeze, cFreezeNear, cPair, C10, CS, cReset };
+const CDBG = { CPR, cProp, CCFG, CMK, CEV, CST, CROCK, CDEF, cStart, cMark, cFire, cFreeze, cFreezeNear, cPair, C10, CS, cReset };
 /* ==== STAGEC end ==== */
 /* ==== CHESS begin ====
    象棋和玩具棋。檯面當成半張棋盤（9 條直線 × 6 排，格距 XCFG.cell）。棋子幣落地會「活過來」變成一個演員走一段棋，走完變回一枚棋子幣躺在原地，
@@ -7235,27 +7507,27 @@ const XCFG = {
   /* --- 各種棋 --- uw 推下幾個人之後開始出現｜w 權重｜tell 預告幾秒｜cap 推下幾枚就收力｜max 最多活幾秒｜top 模型的高度（牌子掛在上面）｜ms 模型放大
      滑的：hw hz hy 方塊半寬、半深、半高｜sp 速度　　跳的：hop 一跳幾秒、hopH 多高｜kick 落地往前頂多遠、kw 半寬、ksp 速度 */
   k: {
-    bing:   { fam: 'xq', uw: 1, w: 26, tell: .5, cap: 14, max: 26, top: .87, ms: 1.25, hw: .26, hz: .2, hy: .32, sp: 1.8, steps: 6, wait: 2.4, side: .4 },
+    bing:   { fam: 'xq', uw: 1, w: 26, tell: .5, cap: 14, max: 26, top: .87, ms: 1.4, hw: .26, hz: .2, hy: .32, sp: 1.8, steps: 6, wait: 2.4, side: .4 },
             // steps 最多走幾步｜wait 推板沒動的話最多等幾秒就自己走｜side 過河後橫著走的機會
-    ju:     { fam: 'xq', uw: 2, w: 17, tell: .9, cap: 18, max: 7, top: .78, ms: 1.3, hw: .3, hz: .36, hy: .34, sp: 4, fwd: .5 },
+    ju:     { fam: 'xq', uw: 2, w: 17, tell: .9, cap: 18, max: 7, top: .78, ms: 1.45, hw: .3, hz: .36, hy: .34, sp: 4, fwd: .5 },
             // fwd 往前衝的機會；其餘橫衝（哪邊長就比較常往哪邊），紅俥橫衝撞牆後沿牆再往前衝，額度剩一半
-    ma:     { fam: 'xq', uw: 4, w: 17, tell: .8, cap: 12, max: 7, top: 1.05, ms: 1.25, hop: .55, hopH: 1.5, hops: 3, kick: .75, kw: .42, ksp: 3.5 },
-    pao:    { fam: 'xq', uw: 7, w: 14, tell: .9, cap: 12, max: 7, top: .86, ms: 1.3, hw: .3, hz: .3, hy: .3, sp: 1.2, fly: .8, arc: 2.4, kick: 1.45, kw: .55, ksp: 4, far: 1.24, dud: 2 },
+    ma:     { fam: 'xq', uw: 4, w: 17, tell: .8, cap: 12, max: 7, top: 1.05, ms: 1.4, hop: .55, hopH: 1.5, hops: 3, kick: .75, kw: .42, ksp: 3.5 },
+    pao:    { fam: 'xq', uw: 7, w: 14, tell: .9, cap: 12, max: 7, top: .86, ms: 1.45, hw: .3, hz: .3, hy: .3, sp: 1.2, fly: .8, arc: 2.4, kick: 1.45, kw: .55, ksp: 4, far: 1.24, dud: 2 },
             // fly 炮彈飛幾秒、arc 多高｜far 炮架後面沒有目標時打多遠｜dud 沒有炮架：自己往前滾幾格
-    pawn:   { fam: 'ch', uw: 5, w: 34, tell: .5, cap: 12, max: 26, top: .8, ms: 1.3, hw: .24, hz: .2, hy: .32, sp: 1.8, steps: 6, wait: 2.4, side: 0 },
+    pawn:   { fam: 'ch', uw: 5, w: 34, tell: .5, cap: 12, max: 26, top: .8, ms: 1.4, hw: .24, hz: .2, hy: .32, sp: 1.8, steps: 6, wait: 2.4, side: 0 },
     rook:   { fam: 'ch', uw: 8, w: 17, tell: .8, cap: 20, max: 9, top: .92, ms: 1.5, hop: .7, hopH: 1.4, hw: .56, hz: .3, hy: .4, sp: 1, cells: 4, fall: .5, kick: 1.0, kw: .6, ksp: 3.2 },
             // cells 慢慢推幾格｜fall 倒下來幾秒
-    knight: { fam: 'ch', uw: 10, w: 20, tell: .9, cap: 14, max: 6, top: 1.07, ms: 1.25, hop: .8, hopH: 2.4, kick: 1.65, kw: .5, ksp: 4 },
-    xiang:  { fam: 'xq', uw: 11, w: 11, tell: .8, cap: 10, max: 8, top: .8, ms: 1.3, hop: .6, hopH: 1.3, kick: .3, kw: .5, ksp: 2.5, blow: 2.1, gap: .24, n: 8, nB: 6, reach: 1.25, fly: .7 },
+    knight: { fam: 'ch', uw: 10, w: 20, tell: .9, cap: 14, max: 6, top: 1.07, ms: 1.35, hop: .8, hopH: 2, kick: 1.65, kw: .5, ksp: 4 },
+    xiang:  { fam: 'xq', uw: 11, w: 11, tell: .8, cap: 10, max: 8, top: .8, ms: 1.4, hop: .6, hopH: 1.3, kick: .3, kw: .5, ksp: 2.5, blow: 2.1, gap: .24, n: 8, nB: 6, reach: 1.25, fly: .7 },
             // blow 吹幾秒、gap 每幾秒吹一枚、n 最多幾枚（黑象 nB）｜reach 吸得到多遠｜fly 一枚飛幾秒
-    shi:    { fam: 'xq', uw: 13, w: 10, tell: .6, cap: 8, max: 8, top: .78, ms: 1.3, sp: 1.5, sweep: 2.2, sw: 1.7, kick: .6, kw: .5, ksp: 3 },
+    shi:    { fam: 'xq', uw: 13, w: 10, tell: .6, cap: 8, max: 8, top: .78, ms: 1.45, sp: 1.5, sweep: 2.2, sw: 1.7, kick: .6, kw: .5, ksp: 3 },
             // sweep 掃的力道、sw 掃到離中線多遠｜最後一步往前推 kick
-    king:   { fam: 'xq', uw: 15, w: 5, tell: .7, cap: 10, max: 16, top: 1.05, ms: 1.3, hw: .32, hz: .3, hy: .34, sp: 2, hop: .5, hopH: .8, sit: 10, orders: 6, line: 2.8, bumps: 3 },
+    king:   { fam: 'xq', uw: 15, w: 5, tell: .7, cap: 10, max: 16, top: 1.05, ms: 1.4, hw: .32, hz: .3, hy: .34, sp: 2, hop: .5, hopH: .8, sit: 10, orders: 6, line: 2.8, bumps: 3 },
             // sit 坐幾秒｜orders 紅帥最多下幾次令、line 那條線被推的速度｜bumps 黑將被撞幾下就下床
-    bishop: { fam: 'ch', uw: 12, w: 17, tell: .8, cap: 14, max: 6, top: .8, ms: 1.3, hw: .28, hz: .28, hy: .3, sp: 2.4, dur: 2.4 },
-    cking:  { fam: 'ch', uw: 14, w: 8, tell: .6, cap: 8, max: 12, top: .95, ms: 1.3, hw: .26, hz: .24, hy: .32, sp: 1.4, walk: 8, rest: .45, aura: 1, auraMax: 10 },
+    bishop: { fam: 'ch', uw: 12, w: 17, tell: .8, cap: 14, max: 6, top: .8, ms: 1.45, hw: .28, hz: .28, hy: .3, sp: 2.4, dur: 2.4 },
+    cking:  { fam: 'ch', uw: 14, w: 8, tell: .6, cap: 8, max: 12, top: .95, ms: 1.4, hw: .26, hz: .24, hy: .32, sp: 1.4, walk: 8, rest: .45, aura: 1, auraMax: 10 },
             // walk 逛幾秒、rest 每一步之間停多久｜aura 他那一帶（左右各 1.0）掉下去的每枚多幾枚、最多幾枚
-    queen:  { fam: 'ch', uw: 16, w: 4, tell: 1, cap: 24, max: 8, top: 1.02, ms: 1.35, hw: .3, hz: .3, hy: .34, sp: 3, spin: 2.7, reach: [1, 1.7, 2.4], out: 2.6, up: 4, fwd: 1.4 }
+    queen:  { fam: 'ch', uw: 16, w: 4, tell: 1, cap: 24, max: 8, top: 1.02, ms: 1.45, hw: .3, hz: .3, hy: .34, sp: 3, spin: 2.7, reach: [1, 1.7, 2.4], out: 2.6, up: 4, fwd: 1.4 }
             // spin 轉三圈一共幾秒，每圈掃一次，範圍 reach 一圈比一圈大｜out up fwd 被掃到的硬幣往外、往上、往前的速度
   }
 };
@@ -7318,10 +7590,10 @@ const EV_KICK = 1, EV_CHECK = 2, EV_HALF = 4, EV_OFF = 8, EV_PROMO = 16, EV_CROS
 const XA = [0, 1].map(i => ({ i, on: false, kind: '', type: '', side: 0, fz: 1, x: 0, y: 0, z: 0, yaw: 0, ph: 0, t: 0, life: 0, seg: 1, st: 0, n: 0,
   px: new Float32Array(16), pz: new Float32Array(16), pd: new Float32Array(16), pv: new Float32Array(16), pm: new Uint8Array(16), pe: new Uint8Array(16),
   pushed: 0, cap: 0, steps: 0, promo: 0, gone: false, solid: false, bodyOn: false, body: null, G: null, M: null, L: null, ball: null,
-  kOn: false, kT: 0, kD: 0, kx: 0, kz: 0, kw: 0, ksp: 0, vx: 0, vz: 0, tilt: 0, sq: -9, big: 1, dud: false, stum: false, dir: 0, re: false, mode: X_WAIT, u: 0, lane: 1, cx: 0, bx: 0, by: -9, bz: 0, gz: 0, chk: false, crossed: false, scrX: 0, scrZ: 0, scrK: 0, pc: -9, pr: -9, orders: 0, bumpQ: 0, bumps: 0, sitT: 0, pulse: 0, blown: 0, blowT: 0, aura: 0, cast: false, race: false, mhp: false, stuck: false, faced: false }));
+  kOn: false, kT: 0, kD: 0, kx: 0, kz: 0, kw: 0, ksp: 0, vx: 0, vz: 0, tilt: 0, sq: -9, big: 1, dud: false, stum: false, dir: 0, re: false, mode: X_WAIT, u: 0, lane: 1, cx: 0, bx: 0, by: -9, bz: 0, gz: 0, fxT: 0, chk: false, crossed: false, scrX: 0, scrZ: 0, scrK: 0, pc: -9, pr: -9, orders: 0, bumpQ: 0, bumps: 0, sitT: 0, pulse: 0, blown: 0, blowT: 0, aura: 0, cast: false, race: false, mhp: false, stuck: false, faced: false, won: false }));
 /* off 測試用：不擲棋子｜wait 有幾枚落地的棋子在等位子｜lastQ 上一枚排進佇列的時間｜force 測試用：{ dir } 指定下一個演員的方向 */
 const XC = { off: false, wait: 0, lastQ: -99, pv: 0, stroke: false, nudgeUntil: 0, nudgeV: 0, checkAt: -99, checkMsg: -99, mateSL: null, boardA: 0, force: null, n: 0, lastDraw: 0, log: [], inQ: false,
-  faceAt: 0, faceX: 0, faceZ: 0, faceO: null, faceB: null, faceA: null };      // 王見王：什麼時候出手、哪一條線、帥的 z、將（躺著的硬幣 faceO 或演員 faceB）、帥的演員
+  faceAt: 0, faceX: 0, faceZ: 0, faceK: 0, faceO: null, faceB: null, faceA: null };      // 王見王：什麼時候出手、哪一條線、帥的 z、將（躺著的硬幣 faceO 或演員 faceB）、帥的演員
 const XR = { k: 0, o: null, x: 0, z: 0, hit: 0 };
 const XL = [[1, 2, 0, 1], [-1, 2, 0, 1], [2, 1, 1, 0], [-2, 1, -1, 0]], XW = [0, 0, 0, 0];      // 日字：[橫幾格, 直幾格, 馬腳的橫, 馬腳的直]
 /* 躺在檯面上、已經演完的棋子幣 */
@@ -7393,16 +7665,18 @@ function xcCheck(a, warnOnly) {
     XC.checkMsg = realT; xcAct('chk'); XS.check();
     notify({ k: 'big', p: 4, key: 'xc-chk', icon: coinIcon(a.type), t: '將軍！', s: xcName(a) + '盯上' + SL.def.n + '了。' + XCFG.checkSec + ' 秒內他掉下床就是將死。', ms: 2600 });
     slTalk('嗯……有人在瞪我……', 1.8);
-    if (FX.ready) { const p = SL.body.position; decal('ring', p.x, SL.hy * 2 + .1, p.z, .5, 1.1, .7, XCOL[1], .95); }
+    { const p = SL.body.position; if (FX.ready) { for (let k = 0; k < 3; k++) decal('ring', p.x, SL.hy * 2 + .1, p.z, 1.5, .5, .5, XCOL[1], .95, k * .22); bolt(a.x, .8, a.z, p.x, SL.hy * 2, p.z, .3, 1, .05); wash('#C8364A', .28, .05, .25, .5); CAM.punch = Math.max(CAM.punch, .7); } sleeperHead(v3); xcBang(v3.x, v3.y + .8, v3.z, .62); shakeScreen(6); setExpr('poke', .8); }
   }
   if (warnOnly) return;
+  xcDust(SL.body.position.x, SL.body.position.z - SL.hz, 6, 0, -1); xcImpact(SL.body.position.x, SL.body.position.z - SL.hz, .9, XCOL[1]);
   XC.checkAt = simT; XC.nudgeUntil = simT + XCFG.nudgeSec; XC.nudgeV = XCFG.nudge / XCFG.nudgeSec * (SL.def.boss ? .5 : 1);
   if (SL.body.sleepState !== 0) SL.body.wakeUp();
 }
 function xcMate() {
   xcAct('mate'); XS.mate(); FEEL.cheer(5); setExpr('joy', 1.4); jelly();
   const v = xcPay(XCFG.bonus.mate, SL.body.position.x, '將死');
-  if (FX.ready) { flash(YEL, .45, .3); CAM.punch = Math.max(CAM.punch, 1.2); }
+  if (FX.ready) { flash(YEL, .6, .4); wash('#F6CE6B', .4, .05, .5, .9); CAM.punch = Math.max(CAM.punch, 1.6); for (let k = 0; k < 3; k++) decal('ring', SL.body.position.x, .4, FRONT - .3, .3, 2.5 + k, .7 + k * .2, k === 1 ? LC.white : LC.yel, .95, k * .12); decal('burst', SL.body.position.x, .4, FRONT - .3, .5, 2.4, .35, LC.white, 1); }
+  xcStars(SL.body.position.x, .5, FRONT - .2, 22, LC.yel, 3.6); xcConfetti(SL.body.position.x, .8, FRONT - .4, 24); shakeScreen(14); ESFX.fanfare(); pop('將死！', true, SL.body.position.x);
   notify({ k: 'big', p: 5, key: 'xc-mate', t: '將死！', s: SL.def.n + '被棋子逼下床了。' + (S.lab ? '' : '多賞 ' + v + ' 枚。'), ms: 3000 });
 }
 /* 吃子：被吃的翻個筋斗飛出床邊（掉下去照價算）。紅吃黑另外有賞。 */
@@ -7410,8 +7684,8 @@ function xcEat(a, o) {
   const T = TYPES[o.type], b = o.body, p = b.position; o.eaten = true; o.xw = 0;
   if (b.sleepState !== 0) b.wakeUp();
   p.y += .3; b.velocity.set(rand(-.4, .4), 7.5, (FRONT + .75 - p.z) / .68); b.angularVelocity.set(9, 0, rand(-2, 2));
-  xcAct('eat'); XS.eat(); shakeScreen(7); setExpr('joy', .9); jelly();
-  if (FX.ready) { decal('burst', p.x, .4, p.z, .3, 1.2, .26, LC.white, .95); decal('ring', p.x, .4, p.z, .3, 1.7, .5, XCOL[a.side], 1); fxLines(p.x, .5, p.z, 8, LC.white); CAM.punch = Math.max(CAM.punch, .8); }
+  xcAct('eat'); XS.eat(); setExpr('joy', .9); jelly(); xcImpact(p.x, p.z, 1.5, XCOL[a.side]); xcStars(p.x, .5, p.z, 12, XCOL[T.xs], 3.2); xcBang(p.x, 1.2, p.z, .7); pop('吃！', true, p.x);
+  if (FX.ready) { bolt(a.x, .7, a.z, p.x, .5, p.z, .22, 1.2, .04); flash(a.side > 0 ? '#FFE3E8' : '#FFF9EE', .3, .2); for (let k = 0; k < 8; k++) pe(C_STAR, p.x, p.y + .2, p.z, rand(-.6, .6), rand(.5, 2), 3 + rand(0, 3), .7, .3, .08, LC.yel, 1, 2, .3, 0, k * .04); }
   const bonus = a.side > 0 && T.xs < 0, v = bonus ? xcPay(XCFG.bonus.eat, p.x, '吃子') : 0;
   notify({ k: 'good', p: 4, key: 'xc-eat', icon: coinIcon(a.type), t: '吃子！', s: xcName(a) + '吃掉' + T.n + '。' + (v && !S.lab ? '賞 ' + v + ' 枚。' : '牠飛下床，照價算你的。'), ms: 2400 });
 }
@@ -7487,7 +7761,7 @@ function xcMarch(a) {
   const over = fz > 0 ? r >= 3 : r <= 2;                          // 過河了沒
   if (toy) {
     if (a.steps === 0 && nr + 1 <= 5 && !xcSlBox(xcX(c), xcZ(nr + 1), .3, .3) && !xcSlBox(xcX(c), xcZ(nr), .3, .3)) nr++;      // 頭一步走兩格
-    else for (const s of [-1, 1]) {                               // 斜前方有別人的棋子：斜著撞過去
+    else for (let s = -1; s <= 1; s += 2) {                               // 斜前方有別人的棋子：斜著撞過去
       if (c + s < 0 || c + s > 8) continue;
       for (const o of coins) { if (!TYPES[o.type].xk || !xcPiece(o) || TYPES[o.type].xs === a.side) continue; const p = o.body.position; if (Math.hypot(p.x - xcX(c + s), p.z - xcZ(nr)) < .36) nc = c + s; }
     }
@@ -7589,7 +7863,7 @@ const XK = {
   xiang: { plan(a) {
     const K = XKIND.xiang, fz = a.fz, c = xcCol(a.x), r = xcRow(a.z); let n = 0, pc = 0;
     a.n = 0; a.stuck = false; xcPt(a, a.x, a.z, 0, 0);
-    for (const s of [-1, 1]) {
+    for (let s = -1; s <= 1; s += 2) {
       const nc = c + 2 * s, nr = r + 2 * fz; if (nc < 0 || nc > 8 || (fz > 0 ? nr > 2 : nr < 3) || nr < 0 || nr > 5) continue;
       if (xcTallAt(xcX(c + s), xcZ(r + fz), a) || xcTallAt(xcX(nc), xcZ(nr), a) || xcSlBox(xcX(nc), xcZ(nr), .3, .3)) continue;
       n++; if (Math.random() * n < 1) pc = s;
@@ -7683,7 +7957,7 @@ function xcSweep(a) {
     if (b.sleepState !== 0) b.wakeUp(); p.y += .1; if (b.velocity.y < 1.1) b.velocity.y = 1.1;
     b.velocity.x = (a.side > 0 ? -1 : 1) * (p.x >= 0 ? 1 : -1) * K.sweep;
   }
-  if (FX.ready) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) pe(C_PUFF, s * (.5 + i * .4), .15, a.z, -s * a.side * 1.5, .6, 0, .4, .25, .5, LC.dust, .8, 1, 2, 0);
+  if (FX.ready) { for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) { pe(C_PUFF, s * (.4 + i * .35), .15, a.z, -s * a.side * 1.8, .6, 0, .45, .25, .55, LC.dust, .85, 1, 2, 0, i * .03); const k = pe(C_STREAK, s * (.5 + i * .35), .22, a.z + rand(-.3, .3), -s * a.side * 3, .1, 0, .3, .4, .1, LC.white, .8, 0, 2, P_ORI); PA.str[k] = 1.6; } decal('ring', a.x, .3, a.z, .2, .8, .35, XCOL[a.side], .8); } a.sq = simT;
 }
 /* 皇后的一圈：八個方向上的硬幣往外、往上、稍微往前 */
 function xcStar(a, R) {
@@ -7694,7 +7968,8 @@ function xcStar(a, R) {
     const g = Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) * (Math.PI / 4), ux = Math.cos(g), uz = Math.sin(g); if (Math.abs(dx * uz - dz * ux) > .27) continue;
     if (b.sleepState !== 0) b.wakeUp(); p.y += .15; b.velocity.set(ux * K.out, K.up, uz * K.out + K.fwd); capV(b, 7);
   }
-  if (FX.ready) { fxLines(a.x, .5, a.z, 8, LC.yel); decal('ring', a.x, .3, a.z, .3, R, .5, LC.yel, .9); fxBurst(C_TWINK, a.x, 1, a.z, 6, 1.6, 2.4, .6, .25, .1, LC.white, 1, 0); }
+  if (FX.ready) { fxLines(a.x, .5, a.z, 8, LC.yel); decal('ring', a.x, .3, a.z, .3, R, .5, LC.yel, .9); decal('ring', a.x, .3, a.z, .2, R * .7, .4, LC.pink, .8, .08); fxBurst(C_TWINK, a.x, 1, a.z, 8, 1.6, 2.4, .6, .25, .1, LC.white, 1, 0); CAM.punch = Math.max(CAM.punch, .5 + .2 * a.pulse);
+    for (let d = 0; d < 8; d++) { const g = d * Math.PI / 4; for (let r = .5; r < R; r += .45) pe(C_TWINK, a.x + Math.cos(g) * r, .35, a.z + Math.sin(g) * r, Math.cos(g) * 1.5, 1.4, Math.sin(g) * 1.5, .5, .3, .05, d % 2 ? LC.yel : LC.pink, 1, 2, 1, 0, r * .05); } }
   XS.chime(a.pulse); shakeScreen(4); a.sq = simT; a.cx = a.x;
   EL.fxPay = Math.max(EL.fxPay, simT + XCFG.fxHold);
 }
@@ -7708,7 +7983,8 @@ function xcBlow(a) {
   if (!best) return false;
   const b = best.body, p = b.position, T = K.fly, tx = clamp(a.x + rand(-.8, .8), -2.4, 2.4), tz = a.stuck ? clamp(a.z + a.fz * 1.4, .3, 3.6) : a.side > 0 ? rand(3, 3.6) : rand(.5, 1.1);
   best.xb = 1; if (b.sleepState !== 0) b.wakeUp(); p.y += .35; b.velocity.set((tx - p.x) / T, 11 * T, (tz - p.z) / T); b.angularVelocity.set(rand(-3, 3), 0, rand(-3, 3));
-  XS.blow(); a.sq = simT; a.cx = tx; if (FX.ready) pe(C_PUFF, p.x, p.y + .2, p.z, 0, 1.5, 0, .4, .2, .5, LC.foam, .8, 0, 2, 0);
+  XS.blow(); a.sq = simT; a.cx = tx;
+  if (FX.ready) { pe(C_PUFF, p.x, p.y + .2, p.z, 0, 1.5, 0, .4, .2, .5, LC.foam, .8, 0, 2, 0); for (let k = 1; k <= 5; k++) { const u = k / 6; pe(C_DROP, p.x + (tx - p.x) * u, .5 + 5.4 * u * (1 - u), p.z + (tz - p.z) * u, 0, .2, 0, .35, .18, .06, LC.water, .9, 3, .5, 0, u * T); } pe(C_PUFF, tx, .2, tz, 0, 1, 0, .4, .2, .6, LC.foam, .9, 1, 2, 0, T); decal('ring', tx, .3, tz, .1, .45, .3, LC.water, .8, T); }
   EL.fxPay = Math.max(EL.fxPay, simT + XCFG.fxHold + T);
   return true;
 }
@@ -7723,7 +7999,8 @@ function xcFaceOff(a) {
   if (Math.abs(rx - kx) > .5 || kz - rz < .5) return;
   xcNextTall(rx, rz, 1, a.side > 0 ? a : bb); if (XR.k && XR.z < kz - .25 && XR.o !== o && XR.o !== bb && XR.o !== a) return;      // 中間隔著東西
   XC.faceAt = simT + XCFG.faceSec; XC.faceX = (rx + kx) / 2; XC.faceZ = rz; XC.faceO = a.side > 0 ? o : null; XC.faceB = a.side > 0 ? bb : a; XC.faceA = a.side > 0 ? a : bb;
-  XS.check(); if (FX.ready) { decal('ring', rx, .5, rz, .3, .8, XCFG.faceSec, XCOL[1], 1); decal('ring', kx, .5, kz, .3, .8, XCFG.faceSec, XCOL[-1], 1); }
+  XS.check(); xcBang(rx, 1.9, rz, .6); xcBang(kx, 1.9, kz, .6); XC.faceK = kz;
+  if (FX.ready) { for (let k = 0; k < 3; k++) { decal('ring', rx, .5, rz, 1.2, .4, XCFG.faceSec / 3, XCOL[1], 1, k * XCFG.faceSec / 3); decal('ring', kx, .5, kz, 1.2, .4, XCFG.faceSec / 3, XCOL[-1], 1, k * XCFG.faceSec / 3); } wash('#3B2F63', .45, .1, XCFG.faceSec, .5); CAM.punch = Math.max(CAM.punch, .6); }
   notify({ k: 'big', p: 4, key: 'xc-face', t: '王見王', s: '帥和將對上眼了。中間沒有東西擋著。', ms: 1200 });
 }
 function xcFaceHit() {
@@ -7731,7 +8008,8 @@ function xcFaceHit() {
   if (b && b.on && b.kind === 'king') { const x = b.x, z = b.z; b.gone = true; xcOff(b); o = spawnCoin(b.type, x, .3, z, true); if (o) o.done = true; }
   if (!o || !o.body.world) return;
   const p = o.body.position; o.eaten = true; if (o.body.sleepState !== 0) o.body.wakeUp();
-  if (FX.ready) { bolt(XC.faceX, .6, XC.faceZ, p.x, .6, p.z, .5, 1.8, .06); flash(YEL, .5, .35); CAM.punch = Math.max(CAM.punch, 1.3); decal('burst', p.x, .4, p.z, .4, 1.8, .3, LC.white, .95); }
+  if (FX.ready) { for (let k = 0; k < 3; k++) bolt(XC.faceX + (k - 1) * .12, .7, XC.faceZ, p.x, .6, p.z, .5, 2.2 - k * .5, .07); flash('#FFFBE0', .5, .35); CAM.punch = Math.max(CAM.punch, 1.6); for (let z = XC.faceZ; z < FRONT; z += .5) decal('ring', XC.faceX, .34, z, .2, .9, .5, LC.yel, .9, (z - XC.faceZ) * .06); }
+  xcImpact(p.x, p.z, 1.8, LC.yel); xcStars(p.x, .5, p.z, 20, LC.yel, 3.6); xcConfetti(p.x, .8, p.z, 20); pop('擒王！', true, p.x); ESFX.fanfare();
   xcLine(XC.faceX, XC.faceZ, FRONT, .42, 3.4);
   p.y += .3; o.body.velocity.set(rand(-.4, .4), 8, (FRONT + .9 - p.z) / .72); o.body.angularVelocity.set(10, 0, rand(-2, 2));
   xcAct('face'); XS.mate(); shakeScreen(10); setExpr('joy', 1.4); jelly(); FEEL.cheer(5);
@@ -7760,7 +8038,8 @@ function xcCombo(a) {
     rk.n = 0; xcPt(rk, rk.x, rk.z, 0, 0); xcPt(rk, rx, kg.z, X_HOP, XKIND.rook.hop, EV_KICK, .9); xcPt(rk, rx, kg.z, X_TOPPLE, XKIND.rook.fall, EV_KICK, XKIND.rook.kick);
     xcAct('castle'); const v = xcPay(XCFG.bonus.castle, kx, '易位'); XS.promo();
     notify({ k: 'good', p: 4, key: 'xc-pro', icon: coinIcon(rk.type), t: '王車易位！', s: '熊和城堡換位子，中間的硬幣被夾著往前送。' + (S.lab ? '' : '賞 ' + v + ' 枚。'), ms: 2800 });
-    for (const c of [kg, rk]) { c.cast = true; c.ph = 1; c.t = 0; xcTell(c); }
+    for (const c of [kg, rk]) { c.cast = true; c.ph = 1; c.t = 0; xcTell(c); xcStars(c.x, .6, c.z, 8, LC.yel); xcBang(c.x, 2, c.z, .55); if (FX.ready) decal('ring', c.x, .34, c.z, 1.2, .4, .6, LC.yel, 1); }
+    if (FX.ready) { bolt(kg.x, 1, kg.z, rk.x, 1, rk.z, .35, .8, .05); CAM.punch = Math.max(CAM.punch, .7); } pop('王車易位！', true, kx);
     return true;
   }
   if (a.kind === 'ma' || a.kind === 'knight') {                                    // 賽馬：兩匹馬沿著自己那條線往床邊跳，先到的多踢一腳
@@ -7770,9 +8049,9 @@ function xcCombo(a) {
       let r = xcRow(c.z); const x = c.x; c.n = 0; xcPt(c, c.x, c.z, 0, 0);
       while (r < 5 && c.n < 5) { const nr = Math.min(5, r + 2); if (xcSlBox(x, xcZ(nr), .3, .3)) break; r = nr; xcPt(c, x, xcZ(r), X_HOP, c === win ? .32 : .42, 0); }
       xcPt(c, x, xcZ(r), X_WAIT, .12, EV_KICK, c === win ? 1.3 : .5);
-      c.race = true; c.ph = 1; c.t = 0; xcTell(c);
+      c.race = true; c.ph = 1; c.t = 0; xcTell(c); xcBang(c.x, 2, c.z, .55); xcDust(c.x, c.z, 8, 0, -1.5); if (FX.ready) for (let k = 0; k < 4; k++) decal('ring', c.x, .34, FRONT - .45, .15, .5, .4, k % 2 ? LC.white : LC.ink, .9, k * .25);
     }
-    xcAct('race'); const v = xcPay(XCFG.bonus.race, a.x, '賽馬'); XS.race();
+    xcAct('race'); const v = xcPay(XCFG.bonus.race, a.x, '賽馬'); XS.race(); win.won = true; CAM.punch = Math.max(CAM.punch, .5);
     notify({ k: 'good', p: 4, key: 'xc-pro', icon: coinIcon(a.type), t: '賽馬！', s: '兩匹馬比誰先到床邊，先到的多踢一腳。' + (S.lab ? '' : '賞 ' + v + ' 枚。'), ms: 2600 });
     return true;
   }
@@ -7792,8 +8071,8 @@ function xcStart(type, x, z, promo) {
   const T = TYPES[type];
   a.on = true; a.type = type; a.side = T.xs; a.fz = T.xs < 0 ? -1 : 1;
   const c = xcCol(x); a.x = xcX(c); a.z = xcZ(xcFreeRow(c, xcRow(z), a.fz)); a.y = 0; a.yaw = a.fz > 0 ? 0 : Math.PI;
-  a.ph = 0; a.t = 0; a.life = 0; a.steps = 0; a.promo = promo | 0; a.gone = false; a.kOn = false; a.tilt = 0; a.big = 1; a.dud = a.stum = a.re = a.chk = a.crossed = a.cast = a.race = a.mhp = a.stuck = a.faced = false; a.orders = a.bumpQ = a.bumps = a.sitT = a.pulse = a.blown = a.blowT = a.aura = 0; a.dir = 0; a.n = 0; a.seg = 1; a.st = 0; a.sq = -9; a.by = -9; a.scrK = 0; a.pc = a.pr = -9; a.mode = X_WAIT; a.u = 0; a.vx = a.vz = 0; a.gz = 0;
-  xcSkin(a, T.xk); xcIntro(a); XS.morph(); xcPuff(a.x, .3, a.z, 7);
+  a.ph = 0; a.t = 0; a.life = 0; a.steps = 0; a.promo = promo | 0; a.gone = false; a.kOn = false; a.tilt = 0; a.big = 1; a.dud = a.stum = a.re = a.chk = a.crossed = a.cast = a.race = a.mhp = a.stuck = a.faced = a.won = false; a.orders = a.bumpQ = a.bumps = a.sitT = a.pulse = a.blown = a.blowT = a.aura = 0; a.dir = 0; a.n = 0; a.seg = 1; a.st = 0; a.sq = -9; a.by = -9; a.scrK = 0; a.pc = a.pr = -9; a.mode = X_WAIT; a.u = 0; a.vx = a.vz = 0; a.gz = 0; a.fxT = 0;
+  xcSkin(a, T.xk); xcIntro(a); XS.morph(); xcPuff(a.x, .3, a.z, 9); xcStars(a.x, .5, a.z, 6, XCOL[a.side], 2); if (FX.ready) { decal('burst', a.x, .3, a.z, .2, .8, .22, LC.white, .9); decal('ring', a.x, .3, a.z, .2, .9, .4, XCOL[a.side], .9); }
   if (DEBUG) { XC.log.push([type, +simT.toFixed(1), a.x, a.z]); if (XC.log.length > 200) XC.log.shift(); }
   return a;
 }
@@ -7818,29 +8097,59 @@ function xcTell(a) {
 }
 function xcArrows(a, on) { for (let k = 0; k < 3; k++) XSEG[a.i * 3 + k].visible = on; }
 function xcPuff(x, y, z, n) { if (!FX.ready) return; for (let i = 0; i < n; i++) { const g = rand(0, TAU), s = rand(.6, 1.6); pe(C_PUFF, x, y, z, Math.cos(g) * s, rand(.6, 1.8), Math.sin(g) * s, rand(.35, .6), .3, .7, LC.cream, .95, 1.5, 2, 0); } }
+/* ---- 特效 ---- 全部用現成的粒子池、貼花池、閃電池；只在事件發生時或照固定間隔噴，不配置新東西 */
+function xcDust(x, z, n, vx, vz, col) { if (!FX.ready) return; for (let i = 0; i < n; i++) pe(C_PUFF, x + rand(-.15, .15), .1, z + rand(-.15, .15), vx + rand(-.5, .5), rand(.5, 1.3), vz + rand(-.5, .5), rand(.35, .6), .22, .6, col || LC.dust, .85, 1.2, 2.2, 0); }
+function xcStars(x, y, z, n, col, sp) { if (!FX.ready) return; for (let i = 0; i < n; i++) { const g = rand(0, TAU), v = rand(.5, 1) * (sp || 2.6); pe(i % 2 ? C_STAR : C_TWINK, x, y, z, Math.cos(g) * v, rand(1.5, 3.6), Math.sin(g) * v, rand(.5, .9), .3, .08, col, 1, 5, .6, 0); } }
+function xcConfetti(x, y, z, n) { if (!FX.ready) return; for (let i = 0; i < n; i++) { const g = rand(0, TAU), v = rand(.6, 2.2); pe(C_DISC, x, y, z, Math.cos(g) * v, rand(2, 4.5), Math.sin(g) * v + .8, rand(.6, 1), .16, .12, i % 3 === 0 ? LC.yel : i % 3 === 1 ? LC.pink : LC.water, 1, 9, .4, P_FLOOR); } }
+/* 一下重擊：星爆、兩圈衝擊波、速度線、鏡頭一頓 */
+function xcImpact(x, z, big, col) {
+  shakeScreen(5 + 5 * big); if (!FX.ready) return;
+  decal('burst', x, .4, z, .3, 1.1 * big, .24, LC.white, .95); decal('ring', x, .34, z, .25, 1.5 * big, .45, col, 1); decal('ring', x, .34, z, .2, 2.3 * big, .7, LC.white, .7, .1);
+  fxLines(x, .45, z, big > 1 ? 10 : 7, LC.white); CAM.punch = Math.max(CAM.punch, .55 * big);
+}
+function xcBang(x, y, z, size) { v3.set(x, y, z); floatSprite('bang', v3.clone(), size || .6, 0); }
+/* 走棋時的尾巴：照固定間隔噴（a.fxT），滑的揚塵、跳的拖星星、炮彈拖煙 */
+function xcTrail(a, sdt, m, K) {
+  if (!FX.ready) return; a.fxT -= sdt; if (a.fxT > 0) return;
+  const k = a.kind, sp = Math.hypot(a.vx, a.vz), ux = sp > .01 ? a.vx / sp : 0, uz = sp > .01 ? a.vz / sp : 0;
+  if (m === X_SLIDE) {
+    if (sp > 2.8) { a.fxT = .035; xcDust(a.x - ux * .4, a.z - uz * .4, 2, -ux * 1.2, -uz * 1.2); for (let s = -1; s <= 1; s += 2) { const i = pe(C_STREAK, a.x - uz * s * .34, .25, a.z + ux * s * .34, -ux * 2.5, .1, -uz * 2.5, .28, .42, .1, XCOL[a.side], .9, 0, 1.5, P_ORI); PA.str[i] = 1.8; } }
+    else if (k === 'bishop') { a.fxT = .05; pe(C_TWINK, a.x - ux * .3 + rand(-.1, .1), .3, a.z - uz * .3, -ux, 1, -uz, .5, .28, .05, LC.white, 1, 2, 1, 0); xcDust(a.x - ux * .3, a.z - uz * .3, 1, -ux, -uz, LC.foam); }
+    else if (k === 'rook') { a.fxT = .12; for (let s = -1; s <= 1; s += 2) xcDust(a.x + s * .6, a.z + .3, 1, s * .8, .6); }
+    else if (k === 'queen') { a.fxT = .04; pe(C_TWINK, a.x + rand(-.25, .25), rand(.3, 1), a.z - .3, 0, 1.2, -1.5, .6, .3, .05, LC.yel, 1, 0, 1, 0); xcDust(a.x, a.z - .35, 1, 0, -1, LC.pink); }
+    else { a.fxT = .09; xcDust(a.x - ux * .25, a.z - uz * .25, 1, -ux * .6, -uz * .6); }
+  } else if (m === X_HOP) { a.fxT = .04; pe(a.race || k === 'knight' ? C_STAR : C_TWINK, a.x + rand(-.12, .12), a.y + .5, a.z + rand(-.12, .12), 0, .3, 0, .45, .26, .04, k === 'knight' || a.race ? LC.yel : XCOL[a.side], 1, 1.5, 1, 0); }
+  else if (m === X_SHOT) { a.fxT = .03; pe(C_SMOKE, a.bx + rand(-.06, .06), a.by, a.bz, rand(-.2, .2), .5, -a.fz * .6, .55, .22, .5, LC.smoke, .8, -.4, 1.5, 0); if (a.mhp) pe(C_EMBER, a.bx, a.by, a.bz, rand(-.5, .5), 1, rand(-.5, .5), .4, .16, .04, LC.fire, 1, 4, .5, P_ADD); }
+  else if (m === X_SPIN) { a.fxT = .05; const g = simT * 9; pe(C_TWINK, a.x + Math.cos(g) * .5, .5 + .5 * Math.sin(simT * 5) + .5, a.z + Math.sin(g) * .5, Math.cos(g), 1.2, Math.sin(g), .55, .3, .05, a.pulse % 2 ? LC.pink : LC.yel, 1, 0, 1, 0); }
+  else if (m === X_SIT) { a.fxT = .5; if (a.side > 0) pe(C_TWINK, a.x + rand(-.4, .4), 1.3, a.z, 0, .5, 0, .7, .22, .05, LC.yel, .9, 0, 1, 0); else pe(C_SMOKE, a.x + rand(-.3, .3), 1.2, a.z, 0, .5, 0, .8, .2, .45, LC.storm, .7, -.2, 1, 0); }
+  else a.fxT = .2;
+}
 function xcKickStart(a, kx, kz, dist) {
   const K = XKIND[a.kind];
   a.kOn = true; a.kT = 0; a.kD = dist; a.kx = kx; a.kz = kz; a.kw = K.kw || K.hw + .1; a.ksp = K.ksp || 3.5; a.cx = kx; a.sq = simT;
   EL.fxPay = Math.max(EL.fxPay, simT + XCFG.fxHold + dist / a.ksp);
-  xcBounce(kx, kz, a.kw + .7, 2.4); xcPuff(kx, .15, kz, 6); XS.land(); shakeScreen(dist > 1 ? 7 : 4); jelly();
-  if (FX.ready) decal('ring', kx, .3, kz + a.fz * .2, .25, a.kw + .7, .4, XCOL[a.side], .9);
+  const big = dist > 1.2 ? 1.5 : dist > .7 ? 1.1 : .8;
+  xcBounce(kx, kz, a.kw + .7, 2.4 + big); xcPuff(kx, .15, kz, 6); XS.land(); jelly(); xcImpact(kx, kz + a.fz * .15, big, XCOL[a.side]);
+  for (let i = -2; i <= 2; i++) xcDust(kx + i * a.kw * .5, kz + a.fz * .3, 1, i * .5, a.fz * 2.4);
+  if (a.won) { a.won = false; pop('第一名！', true, kx); xcConfetti(kx, .8, kz, 18); FEEL.cheer(3); }
+  if (a.kind === 'rook') xcConfetti(kx, .6, kz + .4, 14); if (a.kind === 'knight' || a.race) xcStars(kx, .4, kz, 8, LC.yel);
   xcEatNear(a, kx, kz + a.fz * .25, a.kw + .35);
   if (a.side >= 0 && SL && SL.state === 'sleep') { const p = SL.body.position, d = (p.z - kz) * a.fz; if (Math.abs(p.x - kx) < a.kw + SL.hx && d > -SL.hz - .1 && d < dist * .6 + SL.hz + .3) xcCheck(a); }
 }
 /* 到了第 i 點 */
 function xcArrive(a, i) {
   const ev = a.pe[i], K = XKIND[a.kind];
-  if (ev & EV_BOOM) { XS.puff(); if (FX.ready) { decal('burst', a.px[i], .4, a.pz[i], .3, 1.3, .25, LC.white, .9); CAM.punch = Math.max(CAM.punch, .6); } a.ball.visible = false; a.by = -9; }
+  if (ev & EV_BOOM) { XS.puff(); xcPuff(a.px[i], .3, a.pz[i], 10); if (FX.ready) { for (let k = 0; k < 10; k++) { const g = rand(0, TAU), v = rand(.8, 2.4); pe(C_FEATHER, a.px[i], .5, a.pz[i], Math.cos(g) * v, rand(2, 4.5), Math.sin(g) * v, rand(.8, 1.3), .3, .22, LC.white, 1, 3.5, 1.6, 0); } CAM.punch = Math.max(CAM.punch, .9); flash('#FFF9EE', .25, .2); } a.ball.visible = false; a.by = -9; }
   if (ev & EV_CHECK) xcCheck(a);
   if (ev & EV_HALF) { a.cap = a.pushed + Math.ceil(K.cap / 2); XS.land(); a.sq = simT; shakeScreen(4); }
-  if (ev & EV_CROSS) { a.big = 1.15; xcAct('cross'); XS.cross(); if (a.bodyOn) { xcBody(a, false); xcBody(a, true); } if ((S.pc.act.cross || 0) <= 3) notify({ k: 'good', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '過河了！', s: xcName(a) + '變大了，可以橫著走了。', ms: 2200 }); }
+  if (ev & EV_CROSS) { a.big = 1.15; xcAct('cross'); XS.cross(); xcStars(a.x, .6, a.z, 8, XCOL[a.side]); if (FX.ready) { decal('ring', a.x, .3, a.z, .2, 1.1, .5, XCOL[a.side], 1); for (let k = -4; k <= 4; k++) pe(C_DROP, a.x + k * .12, .2, 2 + rand(-.05, .05), rand(-.3, .3), rand(1.5, 2.8), rand(-.3, .3), .5, .2, .1, LC.water, .9, 7, .5, 0); } a.sq = simT; if (a.bodyOn) { xcBody(a, false); xcBody(a, true); } if ((S.pc.act.cross || 0) <= 3) notify({ k: 'good', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '過河了！', s: xcName(a) + '變大了，可以橫著走了。', ms: 2200 }); }
   if (ev & EV_SWEEP) xcSweep(a);
   if (ev & EV_KICK) xcKickStart(a, a.px[i], a.pz[i] - (a.pm[i] === X_SHOT ? a.fz * .35 : 0), a.pv[i]);
   if (ev & EV_OFF) {
     const kg = a.kind === 'king'; a.gone = true; xcAct(kg ? 'king' : 'edge'); if (kg) XS.mate(); else XS.cross();
     const v = Math.round((TYPES[a.type].v + (kg ? XCFG.bonus.king : XCFG.bonus.edge)) * valueMult()); if (!S.lab) { S.coins += v; S.total += v; TALLY.xc += v; }
     J.win(v, a.x);   /* JUICE */
-    pop(xcName(a) + (kg ? '下床了 +' : '跳下去了 +') + v, true, a.x);
+    pop(xcName(a) + (kg ? '下床了 +' : '跳下去了 +') + v, true, a.x); xcStars(a.x, .3, FRONT, kg ? 16 : 8, kg ? LC.yel : XCOL[a.side], 3); if (kg) { xcImpact(a.x, FRONT - .3, 1.6, LC.yel); xcConfetti(a.x, .5, FRONT - .3, 16); if (FX.ready) flash(YEL, .4, .3); }
     if (kg) { FEEL.cheer(5); setExpr('joy', 1.2); jelly(); notify({ k: 'big', p: 4, key: 'xc-face', icon: coinIcon(a.type), t: '擒王！', s: '黑將被你撞下床了。' + (S.lab ? '' : '連棋子一共 ' + v + ' 枚。'), ms: 2800 }); }
     xcOff(a);
   }
@@ -7851,7 +8160,7 @@ function xcArrive(a, i) {
     a.type = xcId(k2, 0); a.promo = 1; a.life = 0; a.steps = 0; xcBody(a, false); xcSkin(a, k2); a.ph = 1; a.t = 0; a.tilt = 0; a.big = 1; a.re = false; a.dir = 0; a.sq = simT;
     if (k2 === 'queen' || k2 === 'bishop') a.z = xcZ(5) - .02;
     xcAct('promo'); XS.promo(); discover(a.type); setExpr('joy', 1); jelly();
-    if (FX.ready) { decal('burst', a.x, .4, a.z, .3, 1.6, .35, LC.yel, .95); decal('ring', a.x, .4, a.z, .3, 2, .6, LC.white, .9); fxBurst(C_STAR, a.x, .8, a.z, 10, 2.4, 3.2, .7, .3, .1, LC.yel, 3, 0); }
+    if (FX.ready) { decal('burst', a.x, .4, a.z, .3, 1.6, .35, LC.yel, .95); decal('ring', a.x, .4, a.z, .3, 2, .6, LC.white, .9); decal('ring', a.x, .4, a.z, .2, 2.8, .9, LC.yel, .8, .15); fxBurst(C_STAR, a.x, .8, a.z, 14, 2.4, 3.6, .8, .32, .1, LC.yel, 3, 0); for (let k = 0; k < 10; k++) pe(C_TWINK, a.x + rand(-.25, .25), .2 + k * .28, a.z, 0, 2.2, 0, .6, .34, .05, LC.white, 1, 0, .5, P_ADD, k * .02); flash(YEL, .35, .3); CAM.punch = Math.max(CAM.punch, 1); } xcConfetti(a.x, .8, a.z, 12); xcBang(a.x, 1.9, a.z, .6); FEEL.cheer(4);
     notify({ k: 'good', p: 4, key: 'xc-pro', icon: coinIcon(a.type), t: '升變！', s: old + '走到底，變成' + xcName(a) + '了。', ms: 2600 });
     XK[k2].plan(a); xcTell(a);
   }
@@ -7859,15 +8168,20 @@ function xcArrive(a, i) {
 function xcGo(a, sdt) {
   const K = XKIND[a.kind];
   if (a.kOn) { a.kT += sdt; const f = Math.min(a.kD, a.ksp * a.kT); xcShove(a.kx, a.kz, a.fz, a.kw, f, a.ksp); if (f >= a.kD) a.kOn = false; return; }
-  if (a.pushed >= a.cap) { xcEnd(a); return; }                      // 額度用完：收力
+  if (a.pushed >= a.cap && (a.st === 0 || (a.mode !== X_HOP && a.mode !== X_SHOT && a.mode !== X_TOPPLE))) { xcEnd(a); return; }      // 額度用完：收力（跳到一半、炮彈還在飛的先等它落地）
   if (a.seg >= a.n) { const N = XK[a.kind].next; if (N && N(a)) { a.seg = 1; a.st = 0; } else xcEnd(a); return; }
   const i = a.seg, m = a.pm[i], x0 = a.px[i - 1], z0 = a.pz[i - 1], x1 = a.px[i], z1 = a.pz[i], dur = a.pd[i];
   if (a.st === 0) {                                                 // 這一段開始
     a.mode = m;
-    if (m === X_SLIDE) { a.vx = (x1 - x0) / dur; a.vz = (z1 - z0) / dur; const k = a.kind; if (k === 'bishop') { if (i > 1) XS.boing(); else XS.wind(); } else if (k === 'cking' && a.steps === 1) XS.horn(); else if (K.sp > 2.5) XS.roll(dur); else if (k === 'rook') XS.build(1); else XS.step(K.fam === 'ch'); }
+    if (m === X_SLIDE) { a.vx = (x1 - x0) / dur; a.vz = (z1 - z0) / dur; const k = a.kind; if (K.sp > 2.8) { xcDust(a.x, a.z, 6, -a.vx * .3, -a.vz * .3); if (FX.ready) decal('ring', a.x, .3, a.z, .2, .9, .3, XCOL[a.side], .8); CAM.punch = Math.max(CAM.punch, .35); } if (k === 'bishop') { if (i > 1) XS.boing(); else XS.wind(); } else if (k === 'cking' && a.steps === 1) XS.horn(); else if (K.sp > 2.5) XS.roll(dur); else if (k === 'rook') XS.build(1); else XS.step(K.fam === 'ch'); }
     else {
       a.vx = a.vz = 0;
-      if (m === X_HOP) XS.hop(i); else if (m === X_SHOT) { XS.shot(); a.sq = simT; shakeScreen(5); xcPuff(a.x, .7, a.z + a.fz * .4, 5); } else if (m === X_TOPPLE) XS.topple();
+      if (m === X_HOP) { XS.hop(i); xcDust(a.x, a.z, 5, 0, 0); if (FX.ready) decal('ring', a.x, .3, a.z, .2, .7, .3, LC.white, .8); }
+      else if (m === X_SHOT) {                                      // 開炮：炮口的火光、煙、後座力
+        XS.shot(); a.sq = simT; shakeScreen(8); xcPuff(a.x, .8, a.z + a.fz * .45, 7);
+        if (FX.ready) { decal('burst', a.x, .9, a.z + a.fz * .5, .2, .9, .16, LC.hot, 1); CAM.punch = Math.max(CAM.punch, .7); for (let k = 0; k < 6; k++) pe(C_EMBER, a.x, .9, a.z + a.fz * .5, rand(-1, 1), rand(1, 3), a.fz * rand(1, 3), .4, .2, .05, LC.fire, 1, 5, .5, P_ADD); flash('#FFF3C4', a.mhp ? .35 : .22, .18); }
+        if (a.mhp && a.seg === 1) pop('馬後炮！', true, a.x);
+      } else if (m === X_TOPPLE) XS.topple();
       else if (m === X_BLOW) { a.blown = 0; a.blowT = .25; XS.trunk(); } else if (m === X_SPIN) { a.pulse = 0; XS.wind(); }
       else if (m === X_SIT && !a.faced) { a.faced = true; XS.drum(); xcFaceOff(a); }
     }
@@ -7884,9 +8198,10 @@ function xcGo(a, sdt) {
   else if (m === X_SHOT) { a.bx = a.x + (x1 - a.x) * u; a.bz = a.z + (z1 - a.z) * u; a.by = .7 + 4 * K.arc * u * (1 - u) - .5 * u; }
   else if (m === X_TOPPLE) a.tilt = u * u * Math.PI / 2;
   if (m === X_SLIDE || m === X_HOP) { const ty = Math.atan2(x1 - x0, z1 - z0); let dy = ty - a.yaw; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU; a.yaw += dy * Math.min(1, sdt * 14); }
+  xcTrail(a, sdt, m, K);
   if (a.bodyOn) { a.body.position.set(a.x, K.hy + .02, a.z); a.body.velocity.set(u < 1 ? a.vx : 0, 0, u < 1 ? a.vz : 0); }
   if (m === X_SLIDE) { xcEatNear(a, a.x, a.z, (K.hw || .3) + .5); if (a.solid) EL.fxPay = Math.max(EL.fxPay, simT + XCFG.fxHold); }
-  if (u >= 1) { if (m !== X_SHOT) { a.x = x1; a.z = z1; } a.y = 0; a.vx = a.vz = 0; a.seg++; a.st = 0; if (m === X_HOP || (m === X_SLIDE && K.sp > 2)) a.sq = simT; xcArrive(a, i); }
+  if (u >= 1) { if (m !== X_SHOT) { a.x = x1; a.z = z1; } a.y = 0; a.vx = a.vz = 0; a.seg++; a.st = 0; if (m === X_HOP || (m === X_SLIDE && K.sp > 2)) a.sq = simT; if (m === X_SLIDE && K.sp > 2.8) { XS.land(); xcImpact(x1, z1, .7, XCOL[a.side]); xcDust(x1, z1, 5, 0, 0); } xcArrive(a, i); }
 }
 function xcTick(dt, sdt) {
   const pv = pusherBody.velocity.z; XC.stroke = XC.pv <= 0 && pv > 0; XC.pv = pv;
@@ -7907,7 +8222,7 @@ function xcTick(dt, sdt) {
     if (simT < XC.nudgeUntil && SL.state === 'sleep') SL.body.position.z += XC.nudgeV * sdt;
     if (SL.state === 'fall' && XC.mateSL !== SL) { XC.mateSL = SL; if (simT - XC.checkAt < XCFG.checkSec) xcMate(); }
   }
-  if (XC.faceAt && simT >= XC.faceAt) xcFaceHit();
+  if (XC.faceAt) { if (simT >= XC.faceAt) xcFaceHit(); else if (FX.ready && Math.random() < .25) bolt(XC.faceX, .9, XC.faceZ, XC.faceX, .9, XC.faceK, .08, .5, .03); }      // 互瞪：兩個人之間的火花
   let any = false;
   for (const a of XA) {
     if (!a.on) continue;
@@ -7921,14 +8236,16 @@ function xcTick(dt, sdt) {
       if (a.solid) xcClear(a.x, a.z, K.hw, K.hz);
       if (a.t >= K.tell + (simT < EL.heavyUntil ? .3 : 0)) {
         a.ph = 2; a.t = 0; a.seg = 1; a.st = 0; xcArrows(a, false);
+        if (a.stum) { xcBang(a.x, 1.8, a.z, .55); xcDust(a.x, a.z, 6, 0, 0); }
+        if (a.dud && FX.ready) for (let k = 0; k < 5; k++) pe(C_SMOKE, a.x, .9, a.z + a.fz * .4, rand(-.3, .3), rand(.6, 1.2), 0, .9, .2, .6, LC.smoke, .8, -.3, 1, 0, k * .08);
         if (a.stum) notify({ k: 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '拐馬腳', s: '四個方向都被擋住。牠只好原地踢一腳。', ms: 2200 });
         if (a.dud) { XS.dud(); notify({ k: 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '啞火', s: '沒有炮架，打不出去。下次投在人或獎品的那條線上。', ms: 2600 }); }
-        if (a.mhp) { xcAct('mhp'); notify({ k: 'good', p: 4, key: 'xc-pro', icon: coinIcon(a.type), t: '馬後炮！', s: '馬在前面當炮架，連打兩發。', ms: 2400 }); }
+        if (a.mhp) { xcAct('mhp'); xcBang(a.scrX, 1.6, a.scrZ, .6); xcStars(a.scrX, .5, a.scrZ, 8, XCOL[a.side]); if (FX.ready) { decal('ring', a.scrX, .4, a.scrZ, 1.1, .35, .5, LC.yel, 1); bolt(a.x, .8, a.z, a.scrX, .6, a.scrZ, .3, .7, .04); } notify({ k: 'good', p: 4, key: 'xc-pro', icon: coinIcon(a.type), t: '馬後炮！', s: '馬在前面當炮架，連打兩發。', ms: 2400 }); }
         if (a.stuck) notify({ k: 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '塞象眼', s: '田字中間被擋住，跳不過去。牠坐在原地吹。', ms: 2200 });
       }
     } else if (a.ph === 2) { xcGo(a, sdt); EL.heavyUntil = Math.max(EL.heavyUntil, simT + .6); }
     else if (a.t >= XCFG.back) {                                    // 變回棋子幣
-      if (!a.gone) { const o = spawnCoin(a.type, a.x, .16, clamp(a.z + (a.tilt > 1 ? .3 * a.fz : 0), .2, FRONT - .2), true); if (o) { o.done = true; o.sq = simT; } xcPuff(a.x, .3, a.z, 5); XS.morph(); }
+      if (!a.gone) { const o = spawnCoin(a.type, a.x, .16, clamp(a.z + (a.tilt > 1 ? .3 * a.fz : 0), .2, FRONT - .2), true); if (o) { o.done = true; o.sq = simT; } xcPuff(a.x, .3, a.z, 7); xcStars(a.x, .4, a.z, 4, LC.white, 1.6); if (FX.ready) decal('ring', a.x, .3, a.z, .2, .7, .35, XCOL[a.side], .8); XS.morph(); }
       xcOff(a);
     }
   }
@@ -7962,8 +8279,8 @@ function xcDrop(o, type) {
   if (o) for (const a of XA) {
     if (!a.on || a.kind !== 'king' || a.ph !== 2 || a.mode !== X_SIT) continue;
     const x = o.body.position.x, K = XKIND.king; if (Math.abs(x) > XCFG.cell * 1.5) continue;
-    if (a.side > 0) { if (a.orders >= K.orders) continue; a.orders++; a.sq = simT; a.cx = xcX(xcCol(x)); XS.flag(); xcLine(a.cx, 1.9, FRONT, .34, K.line); pop('帥：推！', false, a.cx); }
-    else if (a.bumps + a.bumpQ < K.bumps) { a.bumpQ++; XS.land(); }
+    if (a.side > 0) { if (a.orders >= K.orders) continue; a.orders++; a.sq = simT; a.cx = xcX(xcCol(x)); XS.flag(); xcLine(a.cx, 1.9, FRONT, .34, K.line); pop('帥：推！', false, a.cx); xcStars(a.x, 1.2, a.z, 5, LC.yel, 1.5); if (FX.ready) { for (let z = 2; z < FRONT; z += .5) decal('ring', a.cx, .34, z, .15, .5, .35, XCOL[1], .85, (z - 2) * .07); CAM.punch = Math.max(CAM.punch, .35); } }
+    else if (a.bumps + a.bumpQ < K.bumps) { a.bumpQ++; XS.land(); a.sq = simT; xcImpact(a.x, a.z - .3, 1, LC.yel); xcBang(a.x, 1.9, a.z, .55); pop('撞！' + (a.bumps + a.bumpQ) + ' / ' + K.bumps, true, a.x); }
   }
   const T = TYPES[type]; if (!o || !T.xk) return;
   const fz = T.xs < 0 ? -1 : 1, c = xcCol(o.body.position.x), r = xcFreeRow(c, fz > 0 ? 0 : 5, fz), b = o.body;
@@ -8077,25 +8394,25 @@ function xcBuild() {
   /* 俥：兩輪小馬車，被子當車篷 */
   XGEO.ju = xcGeo(A => {
     A(RB(.6, .2, .8, .07), XQ_WOOD, 0, .3, 0); A(SP(.36), PINK, 0, .44, -.04, 0, 0, 0, .9, .8, 1.05); A(RB(.3, .05, .5, .02), PATCH, 0, .735, -.04);
-    for (const s of [-1, 1]) { A(CY(.21, .21, .09, 16), XQ_DARK, s * .37, .21, -.05, 0, 0, H); A(SP(.07), PATCH, s * .42, .21, -.05); }
+    for (let s = -1; s <= 1; s += 2) { A(CY(.21, .21, .09, 16), XQ_DARK, s * .37, .21, -.05, 0, 0, H); A(SP(.07), PATCH, s * .42, .21, -.05); }
     A(RB(.07, .07, .42, .03), XQ_DARK, 0, .26, .56); A(SP(.08), XQ_RED, 0, .28, .78);
   });
   /* 傌：布偶馬 */
   XGEO.ma = xcGeo(A => {
     A(CP(.2, .34), PEACH, 0, .44, -.04, H); for (const sx of [-1, 1]) for (const sz of [-1, 1]) A(CP(.065, .2), XQ_WOOD, sx * .13, .17, sz * .2 - .04);
     A(CP(.13, .2), PEACH, 0, .66, .26, .5); A(SP(.19), PEACH, 0, .8, .36); A(SP(.12), PATCH, 0, .74, .52);
-    for (const s of [-1, 1]) A(CN(.06, .15, 8), PEACH, s * .1, .98, .32);
+    for (let s = -1; s <= 1; s += 2) A(CN(.06, .15, 8), PEACH, s * .1, .98, .32);
     A(RB(.08, .3, .2, .035), PINKD, 0, .82, .17, .3); A(SP(.1), PINKD, 0, .52, -.44); eyes(A, .1, .85, .52); A(RB(.24, .05, .22, .02), XQ_RED, 0, .65, -.05);
   });
   /* 炮：木架小炮，炮口塞著枕頭 */
   XGEO.pao = xcGeo(A => {
-    A(RB(.48, .16, .6, .06), XQ_WOOD, 0, .25, -.02); for (const s of [-1, 1]) { A(CY(.2, .2, .09, 16), XQ_DARK, s * .31, .2, -.02, 0, 0, H); A(SP(.07), PATCH, s * .36, .2, -.02); }
+    A(RB(.48, .16, .6, .06), XQ_WOOD, 0, .25, -.02); for (let s = -1; s <= 1; s += 2) { A(CY(.2, .2, .09, 16), XQ_DARK, s * .31, .2, -.02, 0, 0, H); A(SP(.07), PATCH, s * .36, .2, -.02); }
     A(CY(.14, .18, .62, 14), CATD, 0, .52, .1, .95); A(CY(.19, .19, .08, 14), INK, 0, .37, -.1, .95); A(SP(.16), PATCH, 0, .7, .35); A(RB(.1, .05, .12, .02), XQ_RED, 0, .62, 0, .95);
   });
   /* 兵：戴尖帽的枕頭小人，扛一根棉花棒 */
   XGEO.bing = xcGeo(A => {
     A(RB(.42, .44, .3, .13), PATCH, 0, .3, 0); A(CN(.21, .32, 12), XQ_RED, 0, .67, 0); A(SP(.055), PATCH, 0, .84, 0); eyes(A, .09, .36, .15);
-    for (const s of [-1, 1]) A(SP(.08), PINKD, s * .1, .07, .06);
+    for (let s = -1; s <= 1; s += 2) A(SP(.08), PINKD, s * .1, .07, .06);
     A(CY(.022, .022, .62, 6), XQ_DARK, .27, .44, .05, 0, 0, -.18); A(SP(.065), PATCH, .325, .74, .05); A(SP(.035), BLUSH, -.15, .29, .14); A(SP(.035), BLUSH, .15, .29, .14);
   });
   /* 小木兵：圓頭小木人 */
@@ -8109,7 +8426,7 @@ function xcBuild() {
   });
   /* 騎士：搖搖馬 */
   XGEO.knight = xcGeo(A => {
-    for (const s of [-1, 1]) A(new THREE.TorusGeometry(.52, .045, 6, 14, 1.3), XQ_RED, s * .17, .52, 0, 0, H, -(H + .65));
+    for (let s = -1; s <= 1; s += 2) A(new THREE.TorusGeometry(.52, .045, 6, 14, 1.3), XQ_RED, s * .17, .52, 0, 0, H, -(H + .65));
     A(RB(.26, .26, .6, .1), '#F3E3C2', 0, .52, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) A(RB(.07, .3, .07, .03), XQ_WOOD, sx * .12, .28, sz * .2);
     A(RB(.16, .38, .18, .06), '#F3E3C2', 0, .78, .27, .4); A(RB(.17, .18, .32, .07), '#F3E3C2', 0, .95, .42, .2); A(RB(.06, .36, .1, .03), PINKD, 0, .88, .15, .4);
     A(RB(.3, .08, .24, .03), YEL, 0, .67, -.04); A(SP(.09), PINKD, 0, .56, -.34); eyes(A, .09, .98, .46);
@@ -8117,7 +8434,7 @@ function xcBuild() {
   /* 相：圓滾滾的抱枕象 */
   XGEO.xiang = xcGeo(A => {
     A(SP(.34), '#BDB8C9', 0, .33, -.05, 0, 0, 0, 1, .88, 1.1); A(SP(.24), '#BDB8C9', 0, .52, .3); A(CP(.075, .2), '#BDB8C9', 0, .38, .56, .6); A(SP(.08), '#BDB8C9', 0, .27, .66);
-    for (const s of [-1, 1]) { A(SP(.18), '#A49DB3', s * .28, .56, .2, 0, 0, 0, 1, 1.1, .3); A(SP(.09), '#A49DB3', s * .2, .08, .16); A(SP(.09), '#A49DB3', s * .2, .08, -.26); }
+    for (let s = -1; s <= 1; s += 2) { A(SP(.18), '#A49DB3', s * .28, .56, .2, 0, 0, 0, 1, 1.1, .3); A(SP(.09), '#A49DB3', s * .2, .08, .16); A(SP(.09), '#A49DB3', s * .2, .08, -.26); }
     A(RB(.4, .06, .36, .03), XQ_RED, 0, .62, -.1); eyes(A, .11, .58, .5);
   });
   /* 仕：拿掃把的小書僮 */
@@ -8129,18 +8446,18 @@ function xcBuild() {
   XGEO.king = xcGeo(A => {
     A(RB(.72, .2, .62, .09), PINK, 0, .1, 0); A(CY(.19, .26, .36, 14), XQ_RED, 0, .38, 0); A(SP(.18), PEACH, 0, .68, 0); A(CN(.19, .2, 10), YEL, 0, .88, 0); A(SP(.045), XQ_RED, 0, 1, 0); eyes(A, .08, .7, .16);
     A(RB(.2, .04, .05, .02), INK, 0, .62, .17);
-    for (const s of [-1, 1]) { A(CY(.016, .016, .62, 6), XQ_DARK, s * .2, .72, -.2, 0, 0, -s * .2); A(RB(.2, .15, .03, .012), s > 0 ? YEL : PATCH, s * .36, .95, -.2); }
+    for (let s = -1; s <= 1; s += 2) { A(CY(.016, .016, .62, 6), XQ_DARK, s * .2, .72, -.2, 0, 0, -s * .2); A(RB(.2, .15, .03, .012), s > 0 ? YEL : PATCH, s * .36, .95, -.2); }
   });
   /* 主教：發條企鵝 */
   XGEO.bishop = xcGeo(A => {
     A(CP(.2, .22), '#4F4A63', 0, .34, 0); A(SP(.17), PATCH, 0, .3, .09, 0, 0, 0, 1, 1.25, .7); A(CN(.06, .15, 8), YEL, 0, .5, .24, H); A(CN(.07, .18, 8), PATCH, 0, .72, 0);
-    for (const s of [-1, 1]) { A(SP(.08), YEL, s * .1, .05, .1, 0, 0, 0, 1, .5, 1.3); A(SP(.04), PATCH, s * .08, .55, .17); A(SP(.11), '#4F4A63', s * .22, .34, 0, 0, 0, 0, .4, 1.3, .8); }
+    for (let s = -1; s <= 1; s += 2) { A(SP(.08), YEL, s * .1, .05, .1, 0, 0, 0, 1, .5, 1.3); A(SP(.04), PATCH, s * .08, .55, .17); A(SP(.11), '#4F4A63', s * .22, .34, 0, 0, 0, 0, .4, 1.3, .8); }
     A(CY(.02, .02, .14, 6), YEL_SH, 0, .4, -.26, H); A(new THREE.TorusGeometry(.08, .025, 6, 12), YEL_SH, 0, .4, -.36, 0, H);
   });
   /* 國王：戴紙皇冠的熊 */
   XGEO.cking = xcGeo(A => {
     A(SP(.26), '#C99A6B', 0, .28, 0, 0, 0, 0, 1, 1.05, .95); A(SP(.22), '#C99A6B', 0, .62, .02); A(SP(.1), PATCH, 0, .57, .2); A(SP(.035), INK, 0, .61, .29); eyes(A, .09, .68, .2);
-    for (const s of [-1, 1]) { A(SP(.08), '#C99A6B', s * .18, .8, 0); A(SP(.09), '#C99A6B', s * .25, .3, .1); A(SP(.1), '#C99A6B', s * .14, .07, .12); }
+    for (let s = -1; s <= 1; s += 2) { A(SP(.08), '#C99A6B', s * .18, .8, 0); A(SP(.09), '#C99A6B', s * .25, .3, .1); A(SP(.1), '#C99A6B', s * .14, .07, .12); }
     A(CY(.15, .13, .11, 10), YEL, 0, .86, .02); for (let i = 0; i < 5; i++) A(CN(.04, .1, 4), YEL, Math.cos(i * 1.257) * .12, .95, .02 + Math.sin(i * 1.257) * .12);
   });
   /* 皇后：音樂盒上的女伶 */
@@ -8234,6 +8551,492 @@ const XDBG = { XCFG, XA, XC, XK, XIDS, XKINDS, xcRoll, xcStart, xcTallAt, xcNext
   drop(id, x) { forceNext(id); return drop(x || 0, true); },
   get active() { return XA.filter(a => a.on).map(a => ({ i: a.i, kind: a.kind, type: a.type, ph: a.ph, x: a.x, y: a.y, z: a.z, pushed: a.pushed, cap: a.cap, life: a.life, seg: a.seg, n: a.n, body: a.bodyOn })); } };
 /* ==== CHESS end ==== */
+/* ==== EQUIP begin ====
+   裝備：六個部位（原本的六項升級就是部位等級，S.up 完全不動），推下 3／6／10／15／20／30 個人各開一格，每格裝一件。
+   效果都在「用到那個數字的地方」乘上這裡的係數；沒裝的時候係數是 1、加的是 0，所以沒裝任何東西＝跟以前一模一樣。
+   換裝：空格當場裝上，其他的等下一個人上床才換（不然會變成看到核彈才換的開關）。
+   存檔 S.eq：on 裝著的、next 等著換的、own 擁有的、nw 還沒看過的、pick 哪幾格用掉免費挑、op 講過開了幾格、use 陪你推下幾個人、
+     cnt 取得條件的計數（douse 滅掉的火、shk 搖床擋下的、boom 被炸過）、hold 暗袋裡的硬幣、bank 撲滿、lk 破洞口袋數到第幾枚、rr 零錢盒數到第幾枚、cv 剛從舊升級轉換過來。全部在 eqLoad() 檢查。
+   要加一件：EQ_ITEMS 加一列、EQ_ART 加圖、ECFG 加數字，再到用到的地方接 eqOn('id')。 */
+const ECFG = {
+  open: { quilt: 3, frame: 6, pocket: 10, pillow: 15, charm: 20, side: 30 },     // 推下幾個人開哪一格
+  stars: [10, 30, 60],                                                       // 同一件陪你推下幾個人得一顆星（只是好看）
+  winter: { n: 5, amp: 1.4, slow: .9 },                                      // 每 n 下一次大推、行程、其他幾下的速度
+  cool: { push: .9, last: 1.5, puddle: 16 },                                 // 推力、水和冰的效果久多少（puddle 是水窪原本的秒數）
+  wire: { range: 1.25, spread: 1.25 },                                       // 火系範圍、火的惡夢蔓延快多少
+  spring: { sec: 3, gap: 2, bonus: 2, cost: 1.25 },                          // 搖完幾秒內、連掉間隔放寬到幾秒、獎金倍率、損耗
+  pads: { push: .7 },                                                        // 搖床推硬幣的力
+  camp: { max: 60, rate: 4 },                                                // 床架上限、每秒回多少（原本 100、2）
+  leak: { every: 8, see: 2, chance: .03, sure: 40 },                         // 幾枚漏一枚、佇列看得到幾枚、獎品附贈的機率、第幾個獎品保底
+  drawer: { every: 20, cost: 5 },                                            // 幾枚充一次、重抽一次多少錢
+  memory: { rest: 2, fz: .5, regen: 1.3 },                                   // 睡飽上限倍率、回來時狂熱量表、回復間隔
+  hug: { lost: 15, mult: 12, need: 1.2 },                                    // 一次少幾枚以上、接下來幾枚兩倍、狂熱要多集
+  nap: { need: .75, sec: .7 },
+  dream: { chance: 2, pity: 40, follow: .6, rare: .7 },
+  doll: { warn: 2, beat: 1.5, special: -.03 },
+  lucky: { w: 1.3, slot2: 1.5, combo: .5 },
+  piggy: { cut: .15, back: 1.5, fat: 200 },                                  // 存幾成、領回幾倍、存到多少最胖
+  post: { catK: 1 / 3, jump: .7, more: .3, wait: .8 },                       // 貓的價值、跳的間隔、獎品是貓的額外機率、追上去要幾秒
+  bone: { push: 1.5, back: .3, prize: 4 / 3 }                                // 狗的力道、叼回幾成、狗在場時獎品隔多久
+};
+const EQ_SLOTS = [
+  { id: 'quilt',  n: '被子', up: 'speed',   t: lv => '推板 +' + lv * 10 + '%' },
+  { id: 'frame',  n: '床架', up: 'frame',   t: lv => '損耗 −' + lv * 5 + '%．修復 +' + lv * 10 + '%' },
+  { id: 'pocket', n: '口袋', up: 'cap',     t: lv => '回復上限 +' + lv * 10 },
+  { id: 'pillow', n: '枕頭', up: 'regen',   t: () => '每 ' + regenEvery().toFixed(2) + ' 秒 +1' },
+  { id: 'charm',  n: '吊飾', up: 'special', t: lv => '特殊硬幣 +' + lv * 3 + '%' },
+  { id: 'side',   n: '床邊', up: 'value',   t: lv => '硬幣價值 +' + lv * 25 + '%' }
+];
+/* p 價格（沒有＝買不到）；how 不花錢的那條路：[說明, 目標, 目前進度]。bad：有明顯代價的那種 */
+const EQ_ITEMS = {
+  winter: { s: 'quilt', n: '厚冬被', e: '每推五下，第五下是大推。', c: '其他四下慢一成。', p: 400 },
+  cool:   { s: 'quilt', n: '涼感被', e: '被推板碰到的火會熄。水和冰久一半。', c: '推的距離少一成。', p: 900, how: ['澆熄 30 枚著火的硬幣', 30, () => S.eq.cnt.douse] },
+  wire:   { s: 'quilt', n: '電熱毯', e: '推板碰到冰和口香糖直接融掉。火系範圍大四分之一。', c: '火的惡夢也燒得更快。', bad: 1, p: 1500, how: ['找到 5 種元素連鎖', 5, () => COMBO_IDS.filter(id => S.cdex[id]).length] },
+  spring: { s: 'frame', n: '彈簧床墊', e: '搖完床三秒內，連掉好接很多，獎金兩倍。', c: '搖床更傷床架。', p: 500 },
+  pads:   { s: 'frame', n: '防滑腳墊', e: '搖床對惡夢兩倍有效。飛碟一次就下來，冰也會碎。', c: '搖床推硬幣的力少三成。', p: 900, how: ['用搖床解掉 5 次惡夢', 5, () => S.eq.cnt.shk] },
+  camp:   { s: 'frame', n: '行軍床', e: '床架回得快一倍，可以常常搖。', c: '床架上限只剩六成。連搖三下就垮。', p: 1200, how: ['把床搖垮 3 次', 3, () => S.breaks] },
+  stash:  { s: 'pocket', n: '睡衣暗袋', e: '把下一枚收進暗袋，想投的時候再拿出來。', c: '收著的時候少看一枚。惡夢和詛咒收不進去。', p: 600 },
+  leak:   { s: 'pocket', n: '破洞口袋', e: '每投八枚，自己漏一枚免費的。', c: '接下來的硬幣只看得到兩枚。', bad: 1, how: ['推獎品下床，運氣好會附贈，最晚第 40 個', 40, () => PRIZES.reduce((a, p) => a + count(S.col[p.id]), 0)] },
+  drawer: { s: 'pocket', n: '抽屜零錢盒', e: '每投 20 枚，可以把接下來的硬幣重抽一次。', c: '每次 5 枚。惡夢和詛咒鎖著，換不掉。', p: 1800 },
+  memory: { s: 'pillow', n: '記憶枕', e: '睡飽可以存兩倍。睡回來狂熱先有一半。', c: '口袋回復慢三成。', p: 1000, how: ['第 3 個早上', 3, () => S.daily && S.daily.n || 0] },
+  hug:    { s: 'pillow', n: '抱枕', e: '一次少掉 15 枚以上，接下來 12 枚兩倍。', c: '狂熱要多集兩成。', p: 800, how: ['被核彈炸到一次', 1, () => S.eq.cnt.boom] },
+  nap:    { s: 'pillow', n: '午睡枕', e: '狂熱只要集四分之三。', c: '狂熱短三成。', p: 1500, how: ['進入狂熱 20 次', 20, () => S.fzN] },
+  dream:  { s: 'charm', n: '捕夢網', e: '元素幣多一倍，也更常接著來下一枚。', c: '稀有幣少三成。', p: 2000, how: ['看過全部元素，再找到 3 種連鎖', () => ELEM_IDS.length + 3, () => ELEM_IDS.filter(id => S.dex[id]).length + Math.min(3, COMBO_IDS.filter(id => S.cdex[id]).length)] },
+  doll:   { s: 'charm', n: '晴天娃娃', e: '翻身和飛碟早兩秒講。先說第四枚是不是惡夢。擋下的獎勵多一半。', c: '特殊幣少一點。', p: 1200, how: ['做完 3 個夜晚', 3, () => S.goals && S.goals.night || 0] },
+  lucky:  { s: 'charm', n: '幸運襪', e: '幸運洞寬三成。拉霸兩個一樣多灑一點。', c: '連掉獎金減半。', p: 1000, how: ['拉霸三連線 10 次', 10, () => S.jack] },
+  piggy:  { s: 'side', n: '床頭撲滿', e: '掉下去的硬幣存一成五。每推下一個人，連本帶利領一倍半。', c: '存著的不能花。', p: 2500 },
+  post:   { s: 'side', n: '貓抓板', e: '貓在床上的時候，會幫你趕一次老鼠、一次蛀蟲。貓更常來。', c: '貓變便宜，而且更會跳。', p: 1500, how: ['推下貓奴 3 次', 3, () => S.sdex.catfan || 0] },
+  bone:   { s: 'side', n: '狗骨頭', e: '狗趕硬幣的力多一半。飛碟吸走的會叼一些回來。', c: '狗在的時候，獎品來得慢。', p: 1500, how: ['收藏 10 隻狗', 10, () => S.col.dog || 0] }
+};
+const EQ_IDS = Object.keys(EQ_ITEMS), eqSlot = id => EQ_SLOTS.find(s => s.id === id), eqOf = s => EQ_IDS.filter(id => EQ_ITEMS[id].s === s);
+const eqNum = v => typeof v === 'function' ? v() : v;
+
+/* ---- 圖示 ---- 36×36，一份線條同時畫成 SVG 和 canvas。每一筆：[填色或 null, 路徑, 線色] */
+const eqC = (x, y, r) => 'M' + (x - r) + ',' + y + 'a' + r + ',' + r + ' 0 1 0 ' + 2 * r + ',0a' + r + ',' + r + ' 0 1 0 ' + -2 * r + ',0z';
+const EQ_POCKET = 'M7,11h22v10a11,10 0 0 1 -22,0z', EQ_QUILT = 'M6,8q12,-4 24,0v20q-12,4 -24,0z', EQ_WOOD = '#D9A066';
+const EQ_ART = {
+  quilt:  [[null, EQ_QUILT], [null, 'M13,7v22M23,7v22M6,18h24']],
+  frame:  [[null, 'M6,9v21M30,17v13M6,20h24M6,25h24M10,20v-4h9v4']],
+  pocket: [[null, EQ_POCKET], [null, 'M11,15h14']],
+  pillow: [[null, 'M5,13q13,-5 26,0q3,7 0,14q-13,4 -26,0q-3,-7 0,-14z']],
+  charm:  [[null, 'M18,3v8M18,11a7,7 0 1 0 .1,0M14,25v6M22,25v6']],
+  side:   [[null, 'M8,14h20v16h-20zM8,21h20M16,25h4M13,14l2,-8h6l2,8']],
+  winter: [['#D99AC0', EQ_QUILT], [null, 'M6.5,13q11.500,4 23,0M6.500,18.500q11.500,4 23,0M6.500,24q11.500,4 23,0']],
+  cool:   [['#B9D8F2', EQ_QUILT], [null, 'M18,11v14M12,14.500l12,7M24,14.500l-12,7M16,11.500l2,2l2,-2M16,24.500l2,-2l2,2']],
+  wire:   [[YEL, EQ_QUILT], [null, 'M10,13h13q3,0 3,2.500t-3,2.500h-10q-3,0 -3,2.500t3,2.500h13', '#D8415C'], [PATCH, 'M25,23h6v6h-6zM31,24.500h3M31,27.500h3']],
+  spring: [[TEAR, 'M4,8q14,-3 28,0v7q-14,3 -28,0z'], [null, 'M8,17l5,2.500l-5,2.500l5,2.500l-5,2.500M16,17l5,2.500l-5,2.500l5,2.500l-5,2.500M24,17l5,2.500l-5,2.500l5,2.500l-5,2.500M4,30h28']],
+  pads:   [[EQ_WOOD, 'M13,4h10l-1.500,19h-7z'], [PINKD, 'M7,24q11,-5 22,0v5q-11,5 -22,0z'], [null, 'M12,28v.1M18,29v.1M24,28v.1']],
+  camp:   [[null, 'M8,14L27,31M28,14L9,31'], ['#9FD9BC', 'M3,9q15,5 30,0v5q-15,5 -30,0z']],
+  stash:  [[YEL, eqC(18, 10, 7)], [PINK, EQ_POCKET], [PATCH, eqC(18, 18, 3)]],
+  leak:   [['#A9CDE3', EQ_POCKET], [INK, eqC(20, 23, 4)], [YEL, eqC(24, 30, 4)]],
+  drawer: [[YEL, eqC(13, 11, 5)], [YEL, eqC(22, 10, 5)], [EQ_WOOD, 'M4,14h28v17h-28z'], [PATCH, 'M9,18h18v9h-18z'], [null, 'M14,22a4,3 0 0 1 7,-1M22,23a4,3 0 0 1 -7,1M21,19v2h-2M15,26v-2h2']],
+  memory: [[PATCH, 'M4,13q14,-6 28,0q3,8 0,15q-14,5 -28,0q-3,-7 0,-15z'], [CLOTH_SH, 'M11,17q7,-3 14,0q2,7 -7,8q-9,-1 -7,-8z']],
+  hug:    [[PEACH, 'M12,4q6,-3 12,0q4,14 0,28q-6,3 -12,0q-4,-14 0,-28z'], [PATCH, eqC(9, 20, 4)], [PATCH, eqC(27, 20, 4)], [null, 'M14,12q1.500,1.500 3,0M20,12q1.500,1.500 3,0']],
+  nap:    [[YEL, 'M6,14q12,-5 24,0q3,6 0,13q-12,4 -24,0q-3,-7 0,-13z'], [null, 'M14,16h8l-8,8h8']],
+  dream:  [['#9FD9BC', 'M12,21q-5,6 -1,12q5,-5 1,-12z'], [PINK, 'M24,21q5,6 1,12q-5,-5 -1,-12z'], [PATCH, eqC(18, 13, 10)], [null, 'M18,3l5,14L9,9h18L13,20z', PINKD]],
+  doll:   [[null, 'M18,1v4'], [PATCH, 'M18,17q-9,5 -11,14q3,2 5.500,-.5q2.500,2 5.500,0q3,2 5.500,0q2.500,2.500 5.500,.5q-2,-9 -11,-14z'], [PATCH, eqC(18, 12, 7.5)], [null, 'M13.500,11.500q1.500,1.500 3,0M19.500,11.500q1.500,1.500 3,0M16.500,15q1.500,1.500 3,0'], [PINKD, 'M13,19h10v2.500h-10z']],
+  lucky:  [[YEL, eqC(19, 6, 5)], [PINKD, 'M13,9h12v11q0,3 -3,5l-6,5q-5,3 -8,-1q-2,-4 2,-7l3,-3z'], [PATCH, 'M11.500,8h15v5h-15z'], [null, 'M17,20q-1,4 3,5']],
+  piggy:  [[PINKD, 'M10,25v6h5v-4M21,27v4h5v-6'], [PINK, 'M4,18q3,-10 15,-10q12,0 12,10q0,10 -13,10q-10,0 -12,-5h-3z'], [null, 'M17,11h7M31,17q4,0 3,-4'], [INK, eqC(10.5, 16, 1)], [PINK, 'M12,10l-1,-5l6,3.500z']],
+  post:   [[EQ_WOOD, 'M13,9h10v18h-10z'], [CAT, 'M7,4h22v6h-22z'], [CAT, 'M5,26h26v5h-26z'], [null, 'M15.500,13l2,7M18.500,12.500l2,7M16,21l1.500,3']],
+  bone:   [[PATCH, 'M11,15q0,-6 -5,-4.500q-4,2 -1.500,6q-3.500,3.500 .5,6.500q5,1.500 6,-3h14q1,4.500 6,3q4,-3 .5,-6.500q2.500,-4 -1.500,-6q-5,-1.500 -5,4.500z']]
+};
+const eqSvg = id => '<svg class="eq-i" viewBox="0 0 36 36" aria-hidden="true">' + EQ_ART[id].map(a => '<path d="' + a[1] + '"' + (a[0] ? ' fill="' + a[0] + '"' : '') + (a[2] ? ' stroke="' + a[2] + '"' : '') + '/>').join('') + '</svg>';
+/* 在 g 上以 (x, y) 為中心、寬 w 畫一個圖示（畫布目前的單位） */
+function eqPaint(g, id, x, y, w, lw) {
+  g.save(); g.translate(x - w / 2, y - w / 2); g.scale(w / 36, w / 36); g.lineCap = g.lineJoin = 'round'; g.setLineDash([]);
+  for (const a of EQ_ART[id]) { const p = new Path2D(a[1]); if (a[0]) { g.fillStyle = a[0]; g.fill(p); } g.strokeStyle = a[2] || INK; g.lineWidth = lw || 2; g.stroke(p); }
+  g.restore();
+}
+
+/* ---- 狀態 ---- */
+const EQ = { s: null, on: Object.create(null), dirty: true, spring: -9, stroke: -1, big: false, hop: {}, flash: null, flashT: -9, acc: 0, scan: 0, open: '', focus: false, hello: 0, drop: null, key: '', fired: {}, puffT: 0 };
+const eqFresh = () => ({ on: {}, next: {}, own: {}, nw: {}, pick: {}, op: 0, use: {}, cnt: { douse: 0, shk: 0, boom: 0 }, hold: '', bank: 0, lk: 0, rr: 0, cv: 0 });
+const eqOpenAt = (s, wins) => wins >= ECFG.open[s];
+const eqOpenN = wins => EQ_SLOTS.filter(s => eqOpenAt(s.id, wins)).length;
+const eqStashOK = id => okCoin(id) && !/^(bad|curse)$/.test(TYPES[id].tier);
+/* 讀檔：R 是已經洗乾淨的存檔（人數、惡夢統計拿來算開了幾格）。沒有 eq 的舊存檔＝第一次轉換，等級照舊、該開的格子全開 */
+function eqLoad(raw, R) {
+  const E0 = eqFresh(), n = eqOpenN(R.wins), sub = k => isObj(raw) && own(raw, k) && isObj(raw[k]) ? raw[k] : {};
+  if (!isObj(raw)) {
+    E0.op = n; E0.cv = R.wins || R.drops ? 1 : 0; const p = R.pen;
+    E0.cnt.boom = Math.max(0, (own(p.met, 'nuke') ? p.met.nuke : 0) - (own(p.beat, 'nuke') ? p.beat.nuke : 0)); return E0;
+  }
+  const flags = (k, ids) => { const o = {}, v = sub(k); for (const id of ids) if (own(v, id) && v[id] === 1) o[id] = 1; return o; };
+  E0.own = flags('own', EQ_IDS); E0.nw = flags('nw', Object.keys(E0.own)); E0.pick = flags('pick', EQ_SLOTS.map(s => s.id)); E0.use = cleanMap(sub('use'), EQ_IDS);
+  const on = sub('on'), nx = sub('next');
+  for (const s of EQ_SLOTS) for (const [v, o] of [[on, E0.on], [nx, E0.next]]) {
+    const id = own(v, s.id) ? v[s.id] : ''; if (typeof id === 'string' && own(EQ_ITEMS, id) && EQ_ITEMS[id].s === s.id && own(E0.own, id) && eqOpenAt(s.id, R.wins)) o[s.id] = id;
+  }
+  const c = sub('cnt'); for (const k of ['douse', 'shk', 'boom']) E0.cnt[k] = own(c, k) ? count(c[k]) : 0;
+  const g = k => own(raw, k) ? raw[k] : undefined;
+  E0.op = intIn(g('op'), 0, n, 0); E0.cv = g('cv') === 1 ? 1 : 0; E0.hold = eqStashOK(g('hold')) ? g('hold') : ''; E0.bank = numIn(g('bank'), 0, 1e12, 0);
+  E0.lk = intIn(g('lk'), 0, ECFG.leak.every - 1, 0); E0.rr = intIn(g('rr'), 0, ECFG.drawer.every, 0);
+  return E0;
+}
+/* S 整份換掉（讀檔、還原、歸零）的時候自己會重新對一次 */
+function eqSync() { EQ.s = S; EQ.on = Object.create(null); if (S && S.eq) for (const s in S.eq.on) EQ.on[S.eq.on[s]] = 1; EQ.dirty = true; EQ.key = ''; }
+function eqOn(id) { if (EQ.s !== S) eqSync(); return EQ.on[id] === 1; }
+const eqIn = s => S.eq.on[s] || '';
+const eqPick = s => eqOpenAt(s, S.wins) && !S.eq.pick[s] && eqOf(s).some(id => !S.eq.own[id]);
+
+/* ---- 係數 ---- 各處直接呼叫；沒裝＝1（或原本的數字） */
+const eqRegenK = () => (eqOn('memory') ? ECFG.memory.regen : 1);
+const eqFzNeed = () => Math.round(FZ_NEED * (eqOn('nap') ? ECFG.nap.need : eqOn('hug') ? ECFG.hug.need : 1));
+const eqFzSec = () => FZ_SEC * (eqOn('nap') ? ECFG.nap.sec : 1);
+const eqBedMax = () => eqOn('camp') ? ECFG.camp.max : 100;
+const eqBedRate = () => eqOn('camp') ? ECFG.camp.rate : 2;
+const eqBed = () => S.bed / eqBedMax() * 100;
+const eqShakeCost = () => eqOn('spring') ? ECFG.spring.cost : 1;
+const eqShakePush = () => eqOn('pads') ? ECFG.pads.push : 1;
+const eqSpring = () => eqOn('spring') && simT < EQ.spring;
+const eqComboSec = () => eqSpring() ? ECFG.spring.gap : 1.3;
+const eqComboK = () => (eqSpring() ? ECFG.spring.bonus : 1) * (eqOn('lucky') ? ECFG.lucky.combo : 1);
+const eqLastK = () => eqOn('cool') ? ECFG.cool.last : 1;
+const eqFireR = () => eqOn('wire') ? ECFG.wire.range : 1;
+const eqSpreadK = () => (eqOn('wire') ? 1 / ECFG.wire.spread : 1);
+const eqLuckW = () => eqOn('lucky') ? ECFG.lucky.w : 1;
+const eqSlot2 = () => Math.round(ECON.slot2 * (eqOn('lucky') ? ECFG.lucky.slot2 : 1));
+const eqWarn = () => eqOn('doll') ? ECFG.doll.warn : 0;
+const eqElemP = () => .03 * (eqOn('dream') ? ECFG.dream.chance : 1);
+const eqElemPity = () => eqOn('dream') ? ECFG.dream.pity : ELEM_PITY;
+const eqFollow = () => eqOn('dream') ? ECFG.dream.follow : .4;
+const eqRareK = () => eqOn('dream') ? ECFG.dream.rare : 1;
+const eqSpecial = () => eqOn('doll') ? ECFG.doll.special : 0;
+const eqRestK = () => eqOn('memory') ? ECFG.memory.rest : 1;
+const eqPet = kind => prizes.find(o => o.pet && o.pet.kind === kind && !o.fell);
+const eqPrizeEvery = () => ECON.prizeEvery * (eqOn('bone') && eqPet('dog') ? ECFG.bone.prize : 1);
+const eqPrizeV = d => eqOn('post') && d.id === 'cat' ? ECFG.post.catK : 1;
+const eqCatK = () => eqOn('post') ? ECFG.post.jump : 1;
+const eqDogK = () => eqOn('bone') ? ECFG.bone.push : 1;
+function eqToss() { const t = BCFG.ufo.toss; if (!eqOn('bone') || !eqPet('dog')) return t; eqFire('bone'); ESFX.woof(); return t + (1 - t) * ECFG.bone.back; }
+const eqPrizePick = id => id || (eqOn('post') && S.pet >= 2 && !eqPet('cat') && Math.random() < ECFG.post.more ? 'cat' : id);
+/* 佇列：實際排幾枚、看得到幾枚。晴天娃娃多排一枚，只透露是不是惡夢 */
+const eqQN = () => QN + (eqOn('doll') ? 1 : 0);
+const eqSee = () => eqOn('leak') ? ECFG.leak.see : QN - (eqOn('stash') && S.eq.hold ? 1 : 0);
+/* 火系連鎖的範圍：回傳放大過的那一份設定（事先算好，不改 CCFG） */
+const EQ_WIDE = {};
+function eqCfg(id) {
+  const C = CCFG[id]; if (!C || !eqOn('wire') || (COMBOS[id].a !== 'fire' && COMBOS[id].b !== 'fire')) return C;
+  if (!EQ_WIDE[id]) { const W = EQ_WIDE[id] = Object.assign({}, C); for (const k of ['r', 'w']) if (W[k]) W[k] *= ECFG.wire.range; }
+  return EQ_WIDE[id];
+}
+
+/* ---- 發動的那一下 ---- 結果列閃一下圖示、床上那件跳一下、一聲布料的「啵」 */
+function eqFire(id, loud) {
+  EQ.hop[EQ_ITEMS[id].s] = realT; EQ.fired[id] = (EQ.fired[id] || 0) + 1; EQ.flash = id; EQ.flashT = realT;
+  if (loud !== false && audio()) { const t = AC.currentTime; tone(420, 'triangle', t, .09, .08, 640); tone(840, 'sine', t + .07, .12, .05, 1100); }
+}
+function eqBuff(bf) { if (EQ.flash && realT - EQ.flashT < 1.6) bf.unshift(eqSvg(EQ.flash) + EQ_ITEMS[EQ.flash].n); }
+
+/* ---- 接在各處的事件 ---- */
+/* 推板：每五下一次大推。一下＝從縮到底開始算 */
+function eqStroke() {
+  if (!eqOn('winter')) { EQ.big = false; return; }
+  const k = Math.floor((phase + Math.PI / 2) / TAU); if (k === EQ.stroke) return;
+  EQ.stroke = k; const was = EQ.big; EQ.big = ((k % ECFG.winter.n) + ECFG.winter.n) % ECFG.winter.n === ECFG.winter.n - 1;
+  if (EQ.big && !was && roundState === 'play' && $('title').hidden) { eqFire('winter', false); if (audio()) { const t = AC.currentTime; tone(90, 'sine', t, .3, .22, 160); noise(t, .35, .12, 'lowpass', 300, 900, .7); } setExpr('poke', .8); jelly(); }
+}
+const eqAmp = () => (eqOn('winter') && EQ.big ? ECFG.winter.amp : 1) * (eqOn('cool') ? ECFG.cool.push : 1);
+const eqSpd = () => eqOn('winter') && !EQ.big ? ECFG.winter.slow : 1;
+/* 投出一枚之後 */
+function eqDrop() {
+  if (TUTOR.on) return; const q = S.eq;
+  if (eqOn('leak') && ++q.lk >= ECFG.leak.every) {
+    q.lk = 0; let x = 0; for (let i = 0; i < 6; i++) { x = rand(-2.4, 2.4); if (!nearSleeper(x, -1, 1)) break; }
+    const c = spawnCoin('normal', x, 3.2, rand(-1.3, -1)); if (c) { c.eqLeak = true; eqFire('leak'); for (let i = 0; i < 5; i++) pe(C_TWINK, x + rand(-.3, .3), 3, -1, 0, rand(-2, -.5), 0, .6, .4, .1, LC.yel, 1, 0, 0, P_ADD); }
+  }
+  if (eqOn('drawer') && q.rr < ECFG.drawer.every && ++q.rr >= ECFG.drawer.every) { eqFire('drawer'); }
+}
+/* 收入存一成五 */
+function eqBank(v) { if (!eqOn('piggy') || S.lab) return; const c = v * ECFG.piggy.cut; S.coins -= c; S.eq.bank += c; EQ.hop.side = realT; }
+function eqBankPay(k) {
+  const b = S.eq.bank; if (b < .01) { S.eq.bank = 0; return; } const v = b * k; S.eq.bank = 0; S.coins += v; S.total += v - b; TALLY.beat += v - b;
+  notify({ k: 'good', p: 4, icon: eqSvg('piggy'), t: '撲滿開了 +' + fmt(v), s: '存了 ' + fmt(b) + ' 枚，利息 ' + fmt(v - b) + ' 枚。', ms: 2800 }); eqFire('piggy'); FEEL.cheer(5);
+  if (EQM) { v3.copy(EQM.side.position); fxBurst(C_DISC, v3.x - .3, v3.y, v3.z + .3, 12, 3, 6, .9, .34, .2, LC.yel, 12, 0); }
+}
+/* 惡夢：開始、結束、擋下的獎勵、搖床 */
+function eqPenStart(ev) { if (eqOn('post') && (ev.id === 'thief' || ev.id === 'moth')) { const c = eqPet('cat'); if (c && !(c.eqG && c.eqG[ev.id])) { (c.eqG = c.eqG || {})[ev.id] = 1; ev.eqCat = c; } } }
+function eqPenEnd(ev, why) {
+  if (why === 'reset' || !eqOn('hug') || ev.lost < ECFG.hug.lost) return;
+  E.mult += ECFG.hug.mult; eqFire('hug'); notify({ k: 'good', p: 4, icon: eqSvg('hug'), t: '抱一下', s: '少了 ' + ev.lost + ' 枚。接下來 ' + ECFG.hug.mult + ' 枚兩倍。', ms: 2600 });
+}
+function eqBeatN(ev, n) { if (!n) return n; if (eqOn('doll')) { n = Math.round(n * ECFG.doll.beat); eqFire('doll'); } return n; }
+function eqShakeOut(n0) {
+  if (eqOn('pads')) {
+    let k = 0; for (const c of coins) if (c.iceU > simT) { cThaw(c); k++; }
+    for (const ev of PEN.act.slice()) if (ev.on && ev.D.shake) { ev.D.shake(ev); if (ev.id === 'nuke') ev.slide *= 2; k++; }
+    if (k || penBeatN() > n0) eqFire('pads');
+  }
+  const d = penBeatN() - n0; if (d > 0 && !S.lab) S.eq.cnt.shk += d;
+  if (eqOn('spring')) { EQ.spring = simT + ECFG.spring.sec; eqFire('spring'); }
+}
+function eqDouse() { if (!S.lab) S.eq.cnt.douse++; }
+function eqBoom() { if (!S.lab) S.eq.cnt.boom++; }
+/* 睡飽回來：狂熱量表先有一半 */
+function eqRested() { if (eqOn('memory')) S.fz = Math.max(S.fz, Math.floor(eqFzNeed() * ECFG.memory.fz)); }
+function eqGotPrize() { if (S.lab || S.eq.own.leak) return; if (Math.random() < ECFG.leak.chance) eqGrant('leak'); }
+
+/* ---- 每格 ---- */
+function eqTick(dt, sdt) {
+  if (EQ.s !== S) eqSync();
+  if (!PEN.stop) {
+    EQ.scan += sdt;
+    if (EQ.scan >= .1) {
+      EQ.scan = 0; const cool = eqOn('cool'), wire = eqOn('wire');
+      if (cool || wire) {
+        const edge = pusherBody.position.z + 2.5; let hit = false;
+        for (const c of coins) {
+          if (!(c.hot || c.gum || c.iceU > simT) || c.held) continue; const p = c.body.position; if (p.y < 0 || p.y > 1.6 || p.z > edge + TYPES[c.type].r + .08) continue;
+          if (cool && c.hot) { douse(c, false); hit = true; pe(C_TWINK, p.x, p.y + .3, p.z, 0, 1.2, 0, .6, .5, .1, LC.aircon, 1, 0, 0, 0); }
+          if (wire) { if (c.iceU > simT) cThaw(c); else if (c.gum) unpin(c); else continue; hit = true; pe(C_PUFF, p.x, p.y + .2, p.z, 0, 1.6, 0, .6, .3, .6, LC.white, .8, 0, .5, 0); }
+        }
+        if (hit) eqFire(cool ? 'cool' : 'wire', realT - EQ.puffT > 1); if (hit) EQ.puffT = realT;
+      }
+    }
+    for (const ev of PEN.act) if (ev.on && ev.eqCat) {
+      const c = ev.eqCat; if (c.fell || !prizes.includes(c)) { ev.eqCat = null; continue; }
+      if (!ev.eqJ && ev.t > .25) { ev.eqJ = 1; catJump(c, true); const b = c.body, x = ev.id === 'thief' ? ev.x : (MOTHS.find(m => m.on) || c.body.position).x; b.velocity.x = clamp((x - b.position.x) * 1.6, -3, 3); }
+      if (ev.t > ECFG.post.wait) {
+        ev.eqCat = null; ev.D.shake(ev); eqFire('post', false); ESFX.meow();
+        notify({ k: 'good', p: 4, key: 'pen-' + ev.id, icon: eqSvg('post'), t: ev.id === 'thief' ? '貓把老鼠趕跑了' : '貓把蛀蟲吃了', s: '牠只幫這一次。', ms: 2600 });
+      }
+    }
+  }
+  EQ.acc += dt; if (EQ.acc < .5) return; EQ.acc = 0;
+  if (!$('title').hidden) return;
+  eqCheck();
+}
+/* 有沒有哪一件的條件達成了 */
+function eqCheck() {
+  if (S.lab || TUTOR.on) return; const q = S.eq, got = [];
+  for (const id of EQ_IDS) { const I = EQ_ITEMS[id]; if (!q.own[id] && I.how && I.how[2]() >= eqNum(I.how[1])) got.push(id); }
+  if (q.cv) {                                    // 從舊的升級轉過來：一次講完，不要一件一件跳
+    q.cv = 0; for (const id of got) { q.own[id] = 1; q.nw[id] = 1; }
+    notify({ k: 'big', p: 4, icon: eqSvg('winter'), t: '升級變成裝備了', s: '等級都還在。' + (q.op ? '開了 ' + q.op + ' 格，每格免費挑一件。' : '推下 ' + ECFG.open.quilt + ' 個人開第一格。'), ms: 5200 });
+    if (q.op) eqShow(got.concat(eqOf('quilt')).slice(0, 3)); save(); EQ.key = ''; eqBtn(); return;
+  }
+  for (const id of got) eqGrant(id);
+}
+function eqGrant(id) {
+  const q = S.eq, I = EQ_ITEMS[id]; if (q.own[id]) return; q.own[id] = 1; q.nw[id] = 1; EQ.key = '';
+  const s = eqSlot(I.s), op = eqOpenAt(I.s, S.wins);
+  notify({ k: 'big', p: 4, icon: eqSvg(id), t: '新裝備．' + I.n, s: op ? I.e : '先幫你收著。' + s.n + '那格開了就能裝。', ms: 4200 });
+  eqShow([id]); ESFX.fanfare(); save(); eqBtn(); if (!$('sheet').hidden && sheetKind === 'up') renderSheet();
+}
+/* 推下一個人：撲滿、熟練、開格 */
+function eqPushed(lab) {
+  if (lab) return; const q = S.eq; if (EQ.s !== S) eqSync();
+  if (eqOn('piggy')) eqBankPay(ECFG.piggy.back);
+  for (const s in q.on) { const id = q.on[s], n = q.use[id] = (q.use[id] || 0) + 1; if (ECFG.stars.includes(n)) notify({ k: 'good', p: 3, icon: eqSvg(id), t: EQ_ITEMS[id].n + ' ' + '★'.repeat(ECFG.stars.indexOf(n) + 1), s: '陪你推下 ' + n + ' 個人了。', ms: 2600 }); }
+  const n = eqOpenN(S.wins);
+  if (n > q.op) {
+    const s = EQ_SLOTS[q.op]; q.op = n; EQ.key = ''; EQ.open = s.id;
+    notify({ k: 'big', p: 5, icon: eqSvg(s.id), t: '開了一格．' + s.n, s: '三件裡免費挑一件。按「裝備」。', ms: 5200 });
+    eqShow(eqOf(s.id).slice(0, 3), .9); setTimeout(() => ESFX.fanfare(), 900);
+  } else if (n < EQ_SLOTS.length) { const s = EQ_SLOTS[n]; notify({ k: 'info', p: 2, icon: eqSvg(s.id), s: '再推 ' + (ECFG.open[s.id] - S.wins) + ' 個人，開「' + s.n + '」那一格。', ms: 2600 }); }
+  eqBtn();
+}
+/* 下一個人上床：換上選好的 */
+function eqSleeper(dropIn) {
+  if (!dropIn || !S.eq) return; const q = S.eq, l = [];
+  for (const s in q.next) { if (q.on[s] === 'piggy') eqBankPay(1); eqPut(s, q.next[s]); l.push(EQ_ITEMS[q.next[s]].n); EQ.hop[s] = realT; } q.next = {};
+  if (l.length) { eqSync(); notify({ k: 'good', p: 3, t: '換上了', s: l.join('、') + '。', ms: 2400 }); fillQueue(); showQueue(); if (!$('sheet').hidden && sheetKind === 'up') renderSheet(); }
+}
+/* 換掉暗袋的時候，裡面那枚排回佇列 */
+function eqPut(s, id) { const q = S.eq; if (q.on[s] === 'stash' && id !== 'stash' && q.hold) { S.gq.unshift(q.hold); q.hold = ''; } if (id) q.on[s] = id; else delete q.on[s]; }
+function eqWear(id) {
+  const q = S.eq, I = EQ_ITEMS[id], s = I && I.s; if (!I || !q.own[id] || !eqOpenAt(s, S.wins)) return false;
+  if (q.on[s] === id) { delete q.next[s]; }
+  else if (!q.on[s]) { eqPut(s, id); delete q.next[s]; eqSync(); EQ.hop[s] = realT; if (audio()) { const t = AC.currentTime; noise(t, .18, .2, 'bandpass', 900, 2400, 1); tone(523, 'triangle', t + .1, .16, .1); tone(784, 'triangle', t + .2, .24, .1); } setExpr('joy', 1.2); jelly(); fillQueue(); showQueue(); updateHud(); }
+  else { q.next[s] = id; if (audio()) tone(520, 'triangle', AC.currentTime, .1, .08, 700); }
+  delete q.nw[id]; save(); EQ.key = ''; eqBtn(); return true;
+}
+function eqBuy(id, free) {
+  const q = S.eq, I = EQ_ITEMS[id]; if (!I || q.own[id] || !eqOpenAt(I.s, S.wins)) return false;
+  if (free) { if (!eqPick(I.s)) return false; q.pick[I.s] = 1; }
+  else { if (S.lab || !I.p || S.coins < I.p) return false; S.coins -= I.p; hudKey = ''; }
+  q.own[id] = 1; FEEL.cheer(6); eqWear(id); eqShow([id]);
+  notify({ k: 'good', p: 3, icon: eqSvg(id), t: '拿到了．' + I.n, s: q.next[I.s] === id ? '下一個人上床就換上。' : '裝上了。' + I.e, ms: 3000 }); updateHud(); return true;
+}
+
+/* ---- 棉被右上角的小口袋：暗袋／零錢盒 ---- */
+function eqPocket() {
+  const b = $('eqPk'), st = eqOn('stash'), dr = eqOn('drawer'), q = S.eq, show = (st || dr) && !TUTOR.on; if (b.hidden === show) b.hidden = !show; if (!show) return;
+  const ok = st ? !!q.hold || (eqStashOK(S.q[0]) && !(S.q[0] === 'fire' && penHot())) : q.rr >= ECFG.drawer.every && (S.lab || S.coins >= ECFG.drawer.cost);
+  const h = st ? (q.hold ? coinIcon(q.hold) + '拿出來' : eqSvg('stash') + (ok ? '收起來' : '收不了')) : eqSvg('drawer') + (q.rr >= ECFG.drawer.every ? '重抽 ' + ECFG.drawer.cost + 'z' : q.rr + ' / ' + ECFG.drawer.every);
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.setAttribute('aria-label', st ? (q.hold ? '把暗袋裡的「' + TYPES[q.hold].n + '」拿出來投' : '把下一枚收進暗袋') : '重抽接下來的硬幣'); }
+  b.classList.toggle('full', st ? !!q.hold : q.rr >= ECFG.drawer.every); b.classList.toggle('dim', !ok);
+}
+function eqPocketTap() {
+  const q = S.eq; if (TUTOR.on || roundState !== 'play' && !eqOn('stash')) return;
+  if (eqOn('stash')) {
+    if (q.hold) { S.q.unshift(q.hold); q.hold = ''; S.next = S.q[0]; }
+    else {
+      const id = S.q[0]; if (!eqStashOK(id) || (id === 'fire' && penHot())) { toast('這枚收不進去。它知道你在想什麼。', { k: 'warn', p: 3, key: 'eq-no', ms: 1800 }); return; }
+      q.hold = id; S.q.shift(); fillQueue();
+    }
+    eqFire('stash'); showQueue(false, 0); explainFront(); save(); eqPocket(); return;
+  }
+  if (!eqOn('drawer') || q.rr < ECFG.drawer.every) return;
+  if (!S.lab) { if (S.coins < ECFG.drawer.cost) { toast('重抽要 ' + ECFG.drawer.cost + ' 枚。你沒有。', { k: 'warn', p: 3, key: 'eq-no', ms: 1800 }); return; } S.coins -= ECFG.drawer.cost; hudKey = ''; }
+  /* 重抽的不會抽到惡夢和棋子（那兩種有自己的節奏），鎖住的不動 */
+  const po = PEN.off, xo = XC.off; PEN.off = XC.off = true; let n = 0;
+  try { for (let i = 0; i < Math.min(S.q.length, eqSee()); i++) if (!eqLocked(S.q[i])) { S.q[i] = rollNext(); lastTier = TYPES[S.q[i]].tier; n++; } } finally { PEN.off = po; XC.off = xo; }
+  q.rr = 0; S.next = S.q[0]; eqFire('drawer'); FEEL.cheer(3); showQueue(true, -1); explainFront(); updateHud(); save(); eqPocket();
+  if (!n) toast('全部鎖著。錢還是要收。', { p: 3 });
+}
+const eqLocked = id => /^(bad|curse)$/.test(TYPES[id].tier) || (id === 'fire' && penHot());
+/* 佇列畫好之後：零錢盒的鎖、晴天娃娃的第四枚 */
+function eqQueue(el) {
+  if (!S.eq) return;
+  if (eqOn('drawer')) el.querySelectorAll('.q2[data-coin]').forEach(b => { if (eqLocked(b.dataset.coin)) { const i = document.createElement('i'); i.className = 'eq-lk'; i.textContent = '鎖'; b.appendChild(i); } });
+  if (eqOn('doll') && S.q.length > eqSee()) {
+    const id = S.q[eqSee()], bad = TYPES[id].tier === 'bad' && !TYPES[id].sly || (id === 'fire' && penHot()), lb = el.querySelectorAll('.q-label')[1];
+    if (lb) { const t = document.createElement('b'); t.className = 'eq-peek' + (bad ? ' bad' : ''); t.textContent = bad ? '後面！' : '後面沒事'; lb.appendChild(t); }
+  }
+  eqPocket();
+}
+
+/* ---- 操作列的按鈕 ---- */
+function eqBtn() {
+  if (!S || !S.eq) return; if (EQ.s !== S) eqSync();
+  const pk = EQ_SLOTS.some(s => eqPick(s.id)), nw = Object.keys(S.eq.nw).length, k = EQ_SLOTS.map(s => eqIn(s.id) ? 2 : eqOpenAt(s.id, S.wins) ? 1 : 0).join('') + pk + nw; eqPocket();
+  if (k === EQ.key) return; EQ.key = k;
+  $('eqDots').innerHTML = EQ_SLOTS.map(s => '<i class="' + (eqIn(s.id) ? 'on' : eqOpenAt(s.id, S.wins) ? 'op' : '') + '"></i>').join('');
+  const c = $('eqChip'); c.hidden = !pk && !nw; c.textContent = pk ? '挑一件' : '新裝備'; $('openUp').classList.toggle('eq-call', pk);
+  $('openUp').setAttribute('aria-label', '裝備' + (pk ? '，可以免費挑一件' : nw ? '，有新裝備' : ''));
+}
+
+/* ---- 面板 ---- */
+const eqStars = id => { const n = S.eq.use[id] || 0; return '★'.repeat(ECFG.stars.filter(x => n >= x).length); };
+function eqCard(id) {
+  const q = S.eq, I = EQ_ITEMS[id], has = !!q.own[id], on = q.on[I.s] === id, nx = q.next[I.s] === id, free = !has && eqPick(I.s);
+  let btn, st = '';
+  if (on && !q.next[I.s]) btn = '<button class="buy" disabled>裝著</button>';
+  else if (nx) btn = '<button class="buy" disabled>下一個人<br>換上</button>';
+  else if (has) btn = '<button class="buy go" data-eqwear="' + id + '">' + (on ? '不換了' : '裝上') + '</button>';
+  else if (free) btn = '<button class="buy go" data-eqfree="' + id + '">免費<br>挑這件</button>';
+  else btn = I.p ? '<button class="buy" data-eqbuy="' + id + '">買<em>' + fmt(I.p) + ' z</em></button>' : '';
+  if (!has && I.how) { const m = eqNum(I.how[1]), v = Math.min(m, count(Math.floor(I.how[2]()))); st = '<small class="c">' + (I.p ? '或' : '') + I.how[0] + '（' + v + ' / ' + m + '）</small>'; }
+  if (id === 'piggy' && on && q.bank >= 1) st = '<small class="c">裡面有 ' + fmt(q.bank) + ' 枚。</small>';
+  return '<div class="eq-card' + (on ? ' on' : '') + (has || free ? '' : ' no') + '">' + eqSvg(id) + '<div class="info"><b>' + I.n + (q.nw[id] ? '<em>新</em>' : '') + '<u>' + eqStars(id) + '</u></b><small>' + I.e + '</small><small class="' + (I.bad ? 'w' : 'c') + '">代價：' + I.c + '</small>' + st + '</div>' + btn + '</div>';
+}
+function eqSheet() {
+  const q = S.eq, n = eqOpenN(S.wins), nx = EQ_SLOTS[n], body = $('sheetBody'), top = body.scrollTop;
+  $('sheetTitle').textContent = '裝備';
+  let h = '<div class="eq-bed"><div class="eq-six">' + EQ_SLOTS.map(s => {
+    const op = eqOpenAt(s.id, S.wins), id = eqIn(s.id), tag = !op ? '' : eqPick(s.id) ? '挑' : eqOf(s.id).some(x => q.nw[x]) ? '新' : '';
+    return '<button data-eqopen="' + s.id + '" class="' + (op ? 'op' : '') + (id ? ' has' : '') + (EQ.open === s.id ? ' ex' : '') + '" aria-label="' + s.n + '：' + (id ? EQ_ITEMS[id].n : op ? '空的' : '還沒開') + '">' + eqSvg(id || s.id) + (op ? s.n : count(ECFG.open[s.id]) + ' 人') + (tag ? '<em>' + tag + '</em>' : '') + '</button>';
+  }).join('') + '</div>';
+  const own1 = EQ_IDS.filter(id => q.own[id]).length;
+  if (nx) { const a = n ? ECFG.open[EQ_SLOTS[n - 1].id] : 0, b = ECFG.open[nx.id]; h += '<div class="eq-next">再推 ' + (b - count(S.wins)) + ' 個人開「' + nx.n + '」<div class="prog"><i style="width:' + Math.round((S.wins - a) / (b - a) * 100) + '%"></i></div><span>' + count(S.wins) + ' / ' + b + '</span></div>'; }
+  h += '<div class="eq-next">收集 <div class="prog"><i style="width:' + Math.round(own1 / EQ_IDS.length * 100) + '%"></i></div><span>' + own1 + ' / ' + EQ_IDS.length + '</span></div></div><div class="list">';
+  for (const s of EQ_SLOTS) {
+    const op = eqOpenAt(s.id, S.wins), id = eqIn(s.id), nt = q.next[s.id], ex = op && EQ.open === s.id, U = UPS.find(u => u.id === s.up);
+    h += '<div class="eq-slot" id="eq-' + s.id + '"><div class="row">' + upBadge(s.up) + '<div class="info"><b>' + s.n + '<span id="lv-' + s.up + '"></span></b><small>' + U.n + '<br><i id="eqfx-' + s.up + '" style="font-style:normal"></i></small></div><button class="buy" id="up-' + s.up + '" data-up="' + s.up + '"></button></div>';
+    if (op) {
+      const pk = eqPick(s.id), nw = eqOf(s.id).some(x => q.nw[x]);
+      h += '<button class="eq-tag" data-eqopen="' + s.id + '" aria-expanded="' + ex + '">' + eqSvg(id || s.id) + '<b>' + (id ? EQ_ITEMS[id].n : '還沒裝') + (nt ? '<small>下一個人換上：' + EQ_ITEMS[nt].n + '</small>' : '') + '</b>' + (pk ? '<em>免費挑一件</em>' : nw ? '<em>新</em>' : '') + '<i>▾</i></button>';
+      if (ex) h += '<div class="eq-cards">' + eqOf(s.id).map(eqCard).join('') + '</div>';
+    } else h += '<div class="eq-lock">再推 ' + (ECFG.open[s.id] - count(S.wins)) + ' 個人開格<div class="prog"><i style="width:' + Math.round(S.wins / ECFG.open[s.id] * 100) + '%"></i></div></div>';
+    h += '</div>';
+    if (ex) for (const x of eqOf(s.id)) delete q.nw[x];
+  }
+  h += '</div><div class="foot"><span>' + (S.lab ? '無限模式不能買也不能升級。已經有的可以換。' : '空的格子當場裝上，要換的等下一個人上床。沒登入的話，進度只在這台手機的瀏覽器裡。') + '</span><button id="reset">重新開始</button></div>';
+  body.innerHTML = h; body.scrollTop = top; updateUpButtons(); eqBtn();
+}
+/* 開面板的時候：有得挑、有新的，就直接翻開那一格 */
+function eqOpened() {
+  const s = EQ_SLOTS.find(s => eqPick(s.id)) || EQ_SLOTS.find(s => eqOpenAt(s.id, S.wins) && eqOf(s.id).some(x => S.eq.nw[x])); EQ.open = s ? s.id : '';
+}
+function eqScroll(first) { if (first && EQ.open === 'quilt') return; const e = EQ.open && $('eq-' + EQ.open); if (e) $('sheetBody').scrollTop = Math.max(0, e.offsetTop - $('sheetBody').offsetTop - 8); }
+/* updateUpButtons() 之後：買得起嗎、部位等級的數字 */
+function eqBtns() {
+  for (const s of EQ_SLOTS) { const e = $('eqfx-' + s.up); if (e) { const t = s.t(S.up[s.up]); if (e.textContent !== t) e.textContent = t; } }
+  $('sheetBody').querySelectorAll('[data-eqbuy]').forEach(b => { const d = S.lab || S.coins < EQ_ITEMS[b.dataset.eqbuy].p; if (b.disabled !== d) b.disabled = d; });
+}
+$('sheet').addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-eqopen],[data-eqwear],[data-eqfree],[data-eqbuy]'); if (!t) return; const d = t.dataset;
+  if (d.eqopen) { const top = !!t.closest('.eq-six'); if (!eqOpenAt(d.eqopen, S.wins)) { if (top) { const r = $('eq-' + d.eqopen); $('sheetBody').scrollTop = r.offsetTop - $('sheetBody').offsetTop - 8; } return; } EQ.open = EQ.open === d.eqopen && !top ? '' : d.eqopen; renderSheet(); if (top) eqScroll(); return; }
+  if (d.eqwear) eqWear(d.eqwear); else if (d.eqfree) eqBuy(d.eqfree, true); else eqBuy(d.eqbuy, false);
+  renderSheet(); const f = $('eq-' + EQ.open); if (f) { const b = f.querySelector('.eq-tag'); if (b) b.focus({ preventScroll: true }); }
+});
+$('eqPk').addEventListener('click', e => { e.stopPropagation(); eqPocketTap(); });
+
+/* ---- 場景 ---- 全部開場做好：棉被的花色（一片蓋在被角上的布）、五顆數大推的釦子、床前的兩塊補丁、枕頭、吊飾、床邊、掉下來的新裝備三張。只換貼圖和顏色，不換材質種類。 */
+let EQM = null;
+const EQ_TINT = { winter: '#D99AC0', cool: '#A9CDF0', wire: '#F5BE86' };
+function eqBuild() {
+  const M = EQM = { look: {}, tint: [] };
+  const spr = (k, size, ro) => {
+    M.look[k] = ''; const t = tex(160, 160, g => { if (M.look[k]) eqPaint(g, M.look[k], 80, 80, 138, 2.1); }), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: ro > 9 ? false : true, depthWrite: false }));
+    s.userData.s = size; s.scale.setScalar(size); s.renderOrder = ro; s.visible = false; scene.add(s); return s;
+  };
+  M.pillow = spr('pillow', 1.3, 3); M.side = spr('side', 1.3, 3); M.charm = spr('charm', 1.35, 3); M.fly = [0, 1, 2].map(i => spr('fly' + i, 1.5, 12));
+  /* 被角上的布 */
+  M.cloth = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: worldTex(768, 256, 5.4, 1.8, eqCloth), transparent: true, depthWrite: false }));
+  M.cloth.position.set(0, .357, 1.38); M.cloth.visible = false; pusherMesh.add(M.cloth);
+  M.btn = []; const bg = new THREE.CylinderGeometry(.13, .13, .06, 16); M.bOn = basic(YEL); M.bOff = basic(PATCH);
+  for (let i = 0; i < ECFG.winter.n; i++) { const b = withOutline(new THREE.Mesh(bg, M.bOff)); b.position.set((i - 2) * .55, .37, 2.16); b.visible = false; pusherMesh.add(b); M.btn.push(b); }
+  /* 床架、口袋：縫在兩條抱枕前端的補丁 */
+  for (const k of ['frame', 'pocket']) {
+    M.look[k] = ''; const p = M[k] = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false, map: tex(160, 160, g => { if (!M.look[k]) return; g.fillStyle = PATCH; rr(g, 6, 6, 148, 148, 40); g.fill(); g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round'; g.setLineDash([12, 13]); rr(g, 10, 10, 140, 140, 36); g.stroke(); eqPaint(g, M.look[k], 80, 80, 112, 2.2); }) }));
+    p.position.set(k === 'frame' ? -3.02 : 3.02, .75, 3.15); p.renderOrder = 3; p.visible = false; scene.add(p);
+  }
+  /* 幸運襪：洞的兩邊各多縫一條 */
+  M.luck = [-1, 1].map(s => { const w = ECFG.lucky.w - 1, m = new THREE.Mesh(new THREE.PlaneGeometry(w, .84).rotateX(-Math.PI / 2), basic(YEL)); m.position.set(s * (1 + w / 2 - .01), .005, 3.55); m.visible = false; scene.add(m); return m; });
+  /* 棉被怪和被角的顏色 */
+  const add = m => { if (m && m.color) M.tint.push({ m, c: m.color.clone() }); };
+  add(mound.userData.pm); add(mound.userData.fm); ahoge.children.forEach(o => add(o.material)); [...new Set(pusherMesh.material)].forEach(add);
+}
+function eqCloth(g) {
+  const k = S && S.eq ? eqIn('quilt') : ''; if (!k) return; g.lineCap = g.lineJoin = 'round';
+  if (k === 'winter') { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? 'rgba(255,249,238,.22)' : 'rgba(90,58,46,.08)'; g.fillRect(-2.7, -.9 + i * .45, 5.4, .45); } for (let i = 1; i < 4; i++) { stitch(g, .055, INK, .16, .13); g.beginPath(); g.moveTo(-2.7, -.9 + i * .45); g.lineTo(2.7, -.9 + i * .45); g.stroke(); } }
+  else if (k === 'cool') {
+    g.setLineDash([]); g.strokeStyle = PATCH; g.lineWidth = .06;
+    for (const [x, y, r] of [[-2.1, .35, .26], [-1, .1, .2], [0, .42, .27], [1.05, .08, .2], [2.1, .38, .26], [-1.6, -.4, .17], [1.6, -.4, .17], [0, -.35, .18]]) for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + .5, c = Math.cos(a) * r, s = Math.sin(a) * r; g.beginPath(); g.moveTo(x - c, y - s); g.lineTo(x + c, y + s); g.stroke(); }
+  } else if (k === 'wire') {
+    g.setLineDash([]); g.strokeStyle = '#D8415C'; g.lineWidth = .075; g.beginPath(); let x = -2.5; g.moveTo(x, .55); for (let i = 0; i < 10; i++) { const y = i % 2 ? .55 : -.3; g.lineTo(x, y); g.arcTo(x, y + (i % 2 ? .22 : -.22), x + .25, y + (i % 2 ? .22 : -.22), .12); g.arcTo(x + .5, y + (i % 2 ? .22 : -.22), x + .5, y, .12); x += .5; g.lineTo(x, y); } g.stroke();
+  }
+}
+/* 換裝之後重畫一次（只在真的有換的時候） */
+function eqDress() {
+  EQ.dirty = false; const M = EQM, q = S.eq, T = EQ_TINT[q.on.quilt]; const P = new THREE.Color(PINK), t = T && new THREE.Color(T);
+  for (const o of M.tint) { o.m.color.copy(o.c); if (t) { o.m.color.r *= t.r / P.r; o.m.color.g *= t.g / P.g; o.m.color.b *= t.b / P.b; } }
+  M.cloth.visible = !!q.on.quilt; M.cloth.material.map.userData.redraw(); for (const b of M.btn) b.visible = q.on.quilt === 'winter';
+  for (const k of ['pillow', 'side', 'charm', 'frame', 'pocket']) { const id = q.on[k] || ''; M[k].visible = !!id; if (M.look[k] !== id) { M.look[k] = id; M[k].material.map.userData.redraw(); } }
+  for (const m of M.luck) m.visible = q.on.charm === 'lucky';
+}
+const eqHop = k => { const u = (realT - (EQ.hop[k] === undefined ? -9 : EQ.hop[k])) / .55; return u >= 0 && u < 1 ? Math.sin(u * Math.PI * 2) * (1 - u) : 0; };
+function eqDraw() {
+  const M = EQM; if (!M || !S.eq) return; if (EQ.s !== S) eqSync(); if (EQ.dirty) eqDress();
+  /* 枕頭靠在左邊牆角、床邊那件在右邊牆角、吊飾掛在棉被左上 */
+  const put = (k, x, y, z, k2) => { const s = M[k]; if (!s.visible) return; const h = eqHop(k), z0 = s.userData.s * (k2 || 1); s.position.set(x, y + Math.max(0, h) * .5, z); s.scale.set(z0 * (1 - h * .22), z0 * (1 + h * .3), 1); };
+  put('pillow', -2.8, 1.45, -1.3); put('side', 2.8, 1.45, -1.3, S.eq.on.side === 'piggy' ? 1 + .35 * Math.min(1, S.eq.bank / ECFG.piggy.fat) : 1);
+  if (M.charm.visible) { v3.set(-2.55, Math.min(moundL - .9, 2.5), .3); mound.localToWorld(v3); const h = eqHop('charm'); M.charm.position.copy(v3); M.charm.material.rotation = Math.sin(realT * 1.7) * .13 + h * .5; M.charm.scale.setScalar(M.charm.userData.s * (1 + Math.abs(h) * .25)); }
+  for (const k of ['frame', 'pocket']) if (M[k].visible) { const h = eqHop(k); M[k].scale.setScalar(.8 * (1 + Math.abs(h) * .5)); M[k].material.rotation = h * .5; }
+  if (S.eq.on.quilt === 'winter') { const n = ECFG.winter.n, k = ((EQ.stroke % n) + n) % n; for (let i = 0; i < n; i++) { const on = i <= k; M.btn[i].material = on ? M.bOn : M.bOff; M.btn[i].scale.setScalar(EQ.big ? 1.25 + .2 * Math.sin(realT * 14) : i === k ? 1.15 : 1); } }
+  /* 新裝備掉下來：落下、彈兩下、亮一會，往下縮進「裝備」鈕 */
+  const D = EQ.drop; if (!D) return; const t = realT - D.t; let live = false;
+  for (let i = 0; i < 3; i++) {
+    const s = M.fly[i], id = D.ids[i], u = t - i * .16; if (!id || u < 0) { s.visible = false; live = live || !!id; continue; }
+    const x = (i - (D.ids.length - 1) / 2) * 1.75; if (u > 3.1) { s.visible = false; continue; } live = true; s.visible = true;
+    const y = u < .5 ? 7 - 5.4 * (u / .5) * (u / .5) : 1.6 + Math.abs(Math.sin((u - .5) * 7)) * .9 * Math.exp(-(u - .5) * 3), out = clamp((u - 2.6) / .5, 0, 1), e = out * out;
+    s.position.set(x * (1 - e) - .8 * e, y - 3 * e, 1.6 + 2.6 * e); s.scale.setScalar(s.userData.s * (1 - .75 * e) * (u < .5 ? 1 : 1 + .08 * Math.sin(u * 6))); s.material.rotation = u < .5 ? (i - 1) * .3 * (1 - u * 2) : Math.sin(u * 5 + i) * .07;
+    if (!D.hit[i] && u >= .5) { D.hit[i] = 1; decal('burst', x, .34, 1.7, .4, 1.9, .4, LC.yel, 1); decal('ring', x, .34, 1.7, .3, 2.4, .7, LC.pink, 1); fxBurst(C_STAR, x, .9, 1.7, 9, 3, 5, .8, .5, .12, LC.yel, 8, 0); shakeScreen(5); jelly(); if (audio()) { const c = AC.currentTime; tone(150, 'sine', c, .2, .2, 60); tone(784 * Math.pow(1.122, i * 2), 'triangle', c + .03, .25, .1); } }
+    if (Math.random() < .12) pe(C_TWINK, s.position.x + rand(-.8, .8), s.position.y + rand(-.6, .7), s.position.z, 0, .6, 0, .6, .5, .1, LC.yel, 1, 0, 0, P_ADD);
+  }
+  if (!live) EQ.drop = null;
+}
+function eqShow(ids, delay) {
+  if (!EQM || !ids.length) return; for (let i = 0; i < 3; i++) { const id = ids[i] || ''; if (EQM.look['fly' + i] !== id) { EQM.look['fly' + i] = id; EQM.fly[i].material.map.userData.redraw(); } EQM.fly[i].visible = false; }
+  EQ.drop = { ids: ids.slice(0, 3), t: realT + (delay || .15), hit: [0, 0, 0] }; setExpr('joy', 2);
+}
+const EQDBG = { ECFG, EQ, EQ_ITEMS, EQ_IDS, EQ_SLOTS, eqOn, eqLoad, eqFresh, eqWear, eqBuy, eqGrant, eqCheck, eqQN, eqSee, eqBtn, eqShow, eqPocketTap, eqPushed, eqSvg, eqLocked, nums: () => [cap(), regenEvery(), valueMult(), specialChance(), period(), frameK(), frameR()], get M() { return EQM; },
+  /* 測試用：當場裝上（不管有沒有、開格沒） */
+  wear(id) { const I = EQ_ITEMS[id]; S.eq.own[id] = 1; S.wins = Math.max(S.wins, ECFG.open[I.s]); S.eq.op = eqOpenN(S.wins); eqPut(I.s, id); eqSync(); fillQueue(); showQueue(); eqBtn(); updateHud(); return eqOn(id); },
+  bare() { for (const s of EQ_SLOTS) eqPut(s.id, ''); S.eq.next = {}; eqSync(); showQueue(); eqBtn(); } };
+/* ==== EQUIP end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>

@@ -122,7 +122,8 @@ T('登入面板：順序、勾選框預設不勾、禮物標籤、可展開的�
   const state = () => db.prepare("SELECT marketing, marketing_ver FROM users WHERE id='ui1'").get();
   const logN = () => db.prepare("SELECT COUNT(*) n FROM consent_log WHERE user_id='ui1'").get().n;
   assert.equal(state().marketing, 'notice'); assert.equal(state().marketing_ver, '4'); assert.equal(logN(), 1);
-  assert.match(await p.textContent('[data-sa-slot]'), /已保存 · 小安/);
+  assert.match(await p.getAttribute('[data-sa-slot] button.sa-acct', 'aria-label'), /^帳號：小安（已/, '圓形帳號按鈕：登入後的說明文字');
+  assert.equal(await p.textContent('[data-sa-slot] button.sa-acct .sa-av b'), '小', '沒有大頭貼：名字的第一個字'); assert.equal(await p.locator('[data-sa-slot] button.sa-acct .sa-dot').count(), 1, '有狀態點');
   await p.click('[data-sa-slot] button');
   assert.equal(await p.isChecked('#sa-mkt'), true); assert.equal(await p.textContent('#sa-mkt-status'), '依登入說明接收，可隨時關閉');
   assert.equal((await p.textContent('.sa-check:has(#sa-mkt)')).trim(), '接收遊戲與活動消息');
@@ -166,12 +167,18 @@ T('名額滿了：面板和首頁卡片都寫清楚；Google 用戶端 ID 沒設
   await ctx.close(); await full.close();
 
   const off = await startServer({ root: site, port: 8790, vars: { GOOGLE_CLIENT_ID: '' } });
-  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 780 } }); await wire(ctx2);
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 780 } }); const seenOff = await wire(ctx2);
   const q = await ctx2.newPage(); await q.goto(off.url + '/', { waitUntil: 'domcontentloaded' });
   assert.equal(await q.evaluate(() => SuisingAccount.ready), false); assert.equal(await q.locator('[data-sa-card]').isVisible(), false);
+  // 登入功能關閉：圓形帳號按鈕照樣在（首頁：頁面右上角），按了是「進度存在這台裝置」的說明，沒有 Google 按鈕
+  assert.equal(await q.locator('button.sa-acct').count(), 1); assert.equal(await q.getAttribute('button.sa-acct', 'data-state'), 'off');
+  await q.click('button.sa-acct'); assert.equal(await q.textContent('#sa-title'), '進度會自動存在這台裝置'); assert.match(await q.textContent('#sa-local-note'), /還沒開放/);
+  assert.equal(await q.locator('#sa-google').count(), 0); assert.equal(seenOff.gsi || 0, 0, '沒有載入 Google 登入元件');
+  await q.click('#sa-local-close'); assert.equal(await q.locator('#sa-back').isVisible(), false);
   await q.goto(off.url + '/duvet?start=play', { waitUntil: 'domcontentloaded' }); await q.waitForFunction(() => window.SuisingAccount); await q.evaluate(() => SuisingAccount.ready);
-  assert.equal(await q.locator('[data-sa-slot] button').count(), 0, '登入功能關閉時沒有登入按鈕'); assert.equal(await q.locator('#sa-home').count(), 1);
-  await q.click('#sa-home'); await q.waitForURL(off.url + '/'); assert.equal(await q.locator('#sa-back').count(), 0, '直接回首頁，不問');
+  await q.waitForSelector('[data-sa-slot] button.sa-acct[data-state="off"]');   // 登入功能關閉時帳號按鈕還在（按了是說明）；沒有導覽列時要等它挑好角落
+  assert.equal(await q.locator('[data-sa-slot] button.sa-acct[data-state="off"]').count(), 1); assert.equal(await q.locator('button.sa-acct.can').count(), 0); assert.equal(await q.locator('#sa-home').count(), 1);
+  await q.click('#sa-home'); await q.waitForURL(off.url + '/'); assert.equal(await q.locator('#sa-back').isVisible(), false, '直接回首頁，不問');
   await ctx2.close(); await off.close();
 });
 
@@ -430,7 +437,14 @@ T('管理頁：只有遊樂場的登入狀態（cookie）看不到任何東西�
   await until(() => p.locator('#fake-google').count(), 'admin login button');
   assert.match(await p.textContent('#state'), /這一頁只有管理者看得到/); assert.equal(await p.locator('#board').isVisible(), false);
   assert.equal(await p.evaluate(() => fetch('/api/admin/users', { credentials: 'same-origin' }).then((r) => r.status)), 401, '帶著管理者的 cookie 直接打 API 也是 401');
-  assert.equal(await p.evaluate(() => typeof window.SuisingAccount), 'undefined', '管理頁不載入 account.js');
+  // 管理頁也有右上角的圓形帳號按鈕（account.js），但它不會在這一頁放第二顆 Google 登入按鈕，也不碰 Google 登入元件的設定
+  await p.waitForSelector('header [data-sa-slot] button.sa-acct.in'); assert.equal(await p.locator('button.sa-acct').count(), 1, '管理頁：帳號按鈕在頁首留的位置裡，只有一顆'); assert.equal(await p.locator('.sa-float').count(), 0);
+  assert.equal(await p.locator('button.sa-acct img').count(), 0, '管理頁的 CSP 不開外面的圖：用名字的第一個字');
+  assert.equal(await p.evaluate(() => window.__gsiInits), 1, 'Google 登入元件只被管理頁自己設定一次'); assert.equal(await p.locator('#fake-google').count(), 1, '只有管理頁自己的那一顆 Google 按鈕');
+  await p.click('button.sa-acct'); assert.match(await p.textContent('#sa-title'), /^嗨，/, '已經在遊樂場登入：帳號面板'); assert.equal(await p.locator('#sa-google').count(), 0);
+  await p.click('#sa-logout'); await until(() => p.locator('button.sa-acct[data-state="on"]').count(), 'signed out on admin');
+  await p.click('button.sa-acct'); assert.equal(await p.textContent('#sa-title'), '這顆是遊樂場的玩家帳號'); assert.equal(await p.locator('#sa-google').count(), 0, '沒登入：只有說明，沒有第二顆 Google 按鈕'); assert.equal(await p.locator('#fake-google').count(), 1);
+  await p.click('#sa-local-close'); assert.equal(await p.locator('#sa-back').isVisible(), false); assert.equal(await p.evaluate(() => window.__gsiInits), 1);
   const headers = (await p.request.get(B + '/admin')).headers();
   assert.doesNotMatch(headers['content-security-policy'], /unsafe-inline'[^;]*;?\s*style-src|script-src[^;]*unsafe-inline/); assert.doesNotMatch(headers['content-security-policy'], /jsdelivr/); assert.equal(headers['content-security-policy'].includes(','), false, '只有一份政策');
   await p.evaluate((c) => { window.__cred = c; }, await fakeCredential({ sub: 'ad2', email: 'ad2@example.com' }));
@@ -513,7 +527,7 @@ for (const g of AUTO) T('自動接上 × 線上的 ' + g.slug + '（沒有人改
     await pa.click('#ss-play'); await sleep(350);
     assert.deepEqual(await pa.evaluate(() => [!!document.getElementById('ss-screen'), SuisingStart.mode]), [false, 'play']);
   }
-  if (BAR) { assert.equal(await pa.locator('#sa-home').count(), 1, '首頁只有導覽列那一顆'); assert.equal(await pa.locator('#sn-bar #sa-home').count(), 1); assert.equal(await pa.locator('#sn-bar .sa-chip').count(), 1); assert.equal(await pa.locator('#sn-bar .sx-btn').count(), 1); assert.equal(await pa.locator('.sa-float').count(), 0); }
+  if (BAR) { assert.equal(await pa.locator('#sa-home').count(), 1, '首頁只有導覽列那一顆'); assert.equal(await pa.locator('#sn-bar #sa-home').count(), 1); assert.equal(await pa.locator('#sn-bar button.sa-acct').count(), 1); assert.equal(await pa.locator('#sn-bar .sx-btn').count(), 1); assert.equal(await pa.locator('.sa-float').count(), 0); }
   else assert.equal(await pa.locator('#sa-home').count(), 0, '遊戲自己有回首頁連結：不再多加一顆');
   assert.ok(await pa.locator('a[href="/"]').count() >= 1);
   await g.play(pa);
@@ -632,7 +646,7 @@ for (const [w, h, rotated] of [[844, 390, false], [390, 844, true]]) T('橫式�
   await sleep(350); assert.deepEqual(await inRoot(pa), want); assert.deepEqual(await usable(pa, ['sa-home-login', 'sa-home-go', 'sa-home-stay']), [], '回首頁面板'); await shot(pa, 'maple-home');
   await pa.click('#sa-home-login'); await sleep(300); assert.deepEqual(await usable(pa, ['fake-google', 'sa-home-go', 'sa-later']), [], '「登入並保存」那一張'); await shot(pa, 'maple-home-signin');
   await pa.click('#sa-later');
-  const chip = await pa.locator(BAR ? '#sn-bar .sa-chip' : '.sa-float [data-sa-slot] button').boundingBox();
+  const chip = await pa.locator(BAR ? '#sn-bar button.sa-acct' : '.sa-float [data-sa-slot] button').boundingBox();
   if (chip) assert.ok(chip.x >= 0 && chip.y >= 0 && chip.x + chip.width <= w && chip.y + chip.height <= h, '帳號按鈕在螢幕內');
   await signIn(pa, me); await until(async () => cloud(me.sub, 'd-maple'), 'A uploaded');
   const Bd = await device({ viewport: { width: w, height: h } }); const pb = await Bd.open('/d-maple'); await mapleSave(pb);

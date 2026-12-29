@@ -8,7 +8,11 @@
    0. 什麼都不做也可以：伺服器會自動在每個遊戲頁的 <head> 插入 <script src="/account.js" data-game="slug" data-auto="1">。
       自動模式沒有 data-keys：這支程式會記下「這一頁寫過哪些 localStorage key」（存在 suising-keys:<slug>），下次開頁面就照這份清單同步。
    B. 進階：載入前先設定 window.SuisingGame = { game, get, set, score }，雲端進度會直接套用、不用重新整理。
-   頁面上有 [data-sa-slot] 會放進一顆帳號按鈕（沒有就自動浮在角落）；[data-sa-card] 會放進首頁用的帳號卡片。
+   帳號按鈕（圓形，每一頁都有）：有導覽列（nav.js）就放在導覽列的 [data-sa-slot]；沒有導覽列的頁面放進頁面自己的 [data-sa-slot]；
+   都沒有時自己放：遊戲頁挑一個空的角落浮著，其他頁面（首頁、隱私頁、管理頁…）放在頁面最上面的右上角（跟著頁面捲走，不蓋內容）。
+   按鈕一載入就出現，不等伺服器：還沒登入＝人形圖示；登入後＝Google 大頭貼（沒有就用名字第一個字）加一顆狀態點（已保存／保存中／有狀況）。
+   登入功能沒開、連不上伺服器、沒有網路時按鈕照樣在，按了會說明「進度已經自動存在這台裝置」。
+   [data-sa-card] 會放進首頁用的帳號卡片。
 
    行銷同意的文字版本（MKT_VER）。畫面上的字只要改了就加一版，舊版留在這裡當紀錄：
      1、2（沒有上線過）：只寄信的版本；單一勾選框加長說明的版本。
@@ -240,7 +244,7 @@
   // 這支程式自己和其他共用程式（start.js、sound.js、nav.js、離線版）的 key，永遠不當成遊戲存檔、自動模式也不會學進清單：
   //   suising-sound-v1（全站共用的聲音設定）、suising-nav-*（導覽列）、suising-offline*／suising-sw*（離線版）、
   //   suising-<slug>-mute（各款遊戲自己的靜音鍵：是這台裝置的偏好，不是進度；sound.js 會改寫它）
-  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait|toast)$|^suising-(sound|nav|offline|sw)(-|$)|^suising-[a-z0-9-]+-mute(-v\d+)?$/;
+  var OWN_KEYS = /^suising-(sync|pending|backup|rl|keys|start):|^suising-(remind-at|age-wait|toast|avatar)$|^suising-(sound|nav|offline|sw)(-|$)|^suising-[a-z0-9-]+-mute(-v\d+)?$/;
 
   var LS = null, SS = null;
   try { LS = window.localStorage; SS = window.sessionStorage; LS.getItem('suising-x'); } catch (e) { LS = null; SS = null; }
@@ -363,6 +367,9 @@
 
   /* ================= 3. 和伺服器說話 ================= */
   var st = { info: null, user: null, gsi: null, busy: false };
+  // 登入功能現在的狀況：loading 還在問伺服器｜on 可以登入｜off 伺服器沒有設定 Google 用戶端 ID｜error 伺服器沒有回應｜offline 沒有網路
+  var phase = 'loading', netBusy = 0;
+  var ADMIN = /^\/admin(\/|$)/.test(location.pathname);     // 管理頁有自己的 Google 登入：這支程式在那一頁不載入 Google 登入元件、不出現第二顆登入按鈕
   var clockOffset = 0, lastInput = 0, inputSinceUp = false, sinceUp = 0, listeners = [], rewardFns = [], rewardBusy = false;
   function offline() { try { return navigator.onLine === false; } catch (e) { return false; } }
   function req(path, body) {
@@ -381,13 +388,17 @@
     });
   }
   var retryT = 0;
+  function track(p) {   // 正在和伺服器同步的時候，帳號按鈕的狀態點顯示「保存中」（至少亮 0.6 秒，才看得到）
+    var done = function () { setTimeout(function () { netBusy--; paintAll(); }, 600); };
+    netBusy++; paintAll(); p.then(done, done); return p;
+  }
   var env = {
     ls: ls, ss: ss,
     now: function () { return Date.now() + clockOffset; },    // 用伺服器的時鐘，不同裝置才比得準
     uid: function () { return st.user ? st.user.uid : null; },
     net: {
-      pull: function (g, have) { return req('/api/save/' + g + '?have=' + have); },
-      push: function (g, body) { return req('/api/save/' + g, body); }
+      pull: function (g, have) { return track(req('/api/save/' + g + '?have=' + have)); },
+      push: function (g, body) { return track(req('/api/save/' + g, body)); }
     },
     reload: function () { freeze(); location.reload(); },
     ask: function (info) { return askFork(info); },
@@ -419,20 +430,51 @@
   function onReady(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); }
   var css = document.createElement('style');
   css.textContent = [
-    '.sa-chip{font:inherit;font-weight:900;font-size:12px;line-height:1.3;padding:4px 12px;border-radius:999px;border:2px solid #5A3A2E;background:#F6CE6B;color:#5A3A2E;cursor:pointer;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
-    '.sa-chip.in{background:#FFF9EE;border-color:transparent;box-shadow:0 2px 0 rgba(90,58,46,.14)}',
-    '.sa-chip:focus-visible,.sa-btn:focus-visible,.sa-link:focus-visible{outline:3px solid #5A3A2E;outline-offset:2px}',
+    /* 帳號按鈕：一顆圓的（2px 實線＋平的底影），和導覽列的喇叭同一個樣子。樣式全部寫在這裡（導覽列裡的大小也是），
+       寫得比較重（button.sa-acct、!important）是因為有些遊戲對整頁的 button 下了樣式。點擊範圍用 ::after 撐到 44px 以上（::after 的位置從邊框內側算起，所以要多寫 2px）。 */
+    'button.sa-acct{position:relative!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;float:none!important;display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto!important;box-sizing:border-box!important;width:36px!important;height:36px!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0 0 2px!important;padding:0!important;border:2px solid #5A3A2E!important;border-radius:50%!important;background:#FFF9EE!important;color:#5A3A2E!important;box-shadow:0 2px 0 rgba(90,58,46,.28)!important;font:900 15px/1 "Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif!important;letter-spacing:0!important;text-shadow:none!important;text-transform:none!important;cursor:pointer;overflow:visible!important;opacity:1!important;visibility:visible!important;transform:none;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .08s,box-shadow .08s;vertical-align:middle;pointer-events:auto!important}',
+    'button.sa-acct::before{content:none!important}',
+    'button.sa-acct::after{content:""!important;position:absolute!important;top:-7px;right:-7px;bottom:-9px;left:-7px;border:0!important;background:none!important;border-radius:0!important;width:auto!important;height:auto!important;transform:none!important;opacity:1!important}',
+    'button.sa-acct.can{background:#F6CE6B!important;box-shadow:0 2px 0 #5A3A2E!important}',          /* 可以登入、還沒登入：黃色，請你按 */
+    'button.sa-acct:active{transform:translateY(2px);box-shadow:0 0 0 #5A3A2E!important}',
+    'button.sa-acct:focus-visible,.sa-btn:focus-visible,.sa-link:focus-visible{outline:3px solid #5A3A2E;outline-offset:2px}',
+    '.sa-acct .sa-av{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;pointer-events:none;margin:0;padding:0;border:0;background:none}',
+    '.sa-acct .sa-av svg{display:block;width:64%;height:64%;fill:none;stroke:#5A3A2E;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}',
+    '.sa-acct .sa-av img{display:block;width:100%;height:100%;max-width:none;object-fit:cover;border:0;border-radius:0;margin:0;padding:0}',
+    '.sa-acct .sa-av b{display:block;font:inherit;font-weight:900;line-height:1;color:#5A3A2E;margin:0;padding:0;writing-mode:horizontal-tb;-webkit-writing-mode:horizontal-tb}',
+    '.sa-acct .sa-av.c0{background:#F6A6B5}.sa-acct .sa-av.c1{background:#F6CE6B}.sa-acct .sa-av.c2{background:#E8869B}',
+    /* 狀態點：綠＝已保存、黃（會跳）＝保存中、粉紅加驚嘆號＝有狀況 */
+    '.sa-acct .sa-dot{position:absolute;right:-4px;bottom:-4px;width:12px;height:12px;box-sizing:border-box;border:2px solid #5A3A2E;border-radius:50%;background:#3E8E6B;pointer-events:none;margin:0;padding:0;display:flex;align-items:center;justify-content:center;font:900 8px/1 system-ui,sans-serif;color:#5A3A2E}',
+    '.sa-acct .sa-dot.busy{background:#F6CE6B;animation:sa-pulse .8s ease-in-out infinite}',
+    '.sa-acct .sa-dot.bad{background:#E8869B;width:14px;height:14px;right:-5px;bottom:-5px}',
+    '.sa-acct .sa-dot.bad::before{content:"!"}',
+    '@keyframes sa-pulse{50%{transform:scale(1.4)}}',
+    /* 在導覽列裡：和喇叭一樣大（30px；橫拿的細列 26px），兩顆是一對。直條（橫式遊戲）時底影在右邊，和喇叭一樣 */
+    '#sn-bar button.sa-acct{width:30px!important;height:30px!important;margin:0 0 2px 2px!important;font-size:13px!important}',
+    '#sn-bar button.sa-acct::after{top:-10px;bottom:-12px;left:-8px;right:-10px}',
+    '#sn-bar .sa-acct .sa-dot{width:11px;height:11px;right:-3px;bottom:-3px}',
+    '#sn-bar .sa-acct .sa-dot.bad{width:13px;height:13px;right:-4px;bottom:-4px}',
+    'html.sn-thin #sn-bar button.sa-acct{width:26px!important;height:26px!important;margin-left:6px!important;font-size:12px!important}',
+    'html.sn-thin #sn-bar button.sa-acct::after{left:-12px}',
+    'html.sn-col #sn-bar button.sa-acct{width:30px!important;height:30px!important;margin:2px 2px 0 0!important;box-shadow:2px 0 0 rgba(90,58,46,.28)!important}',
+    'html.sn-col #sn-bar button.sa-acct.can{box-shadow:2px 0 0 #5A3A2E!important}',
+    'html.sn-col #sn-bar button.sa-acct::after{top:-8px;bottom:-10px;left:-10px;right:-12px}',
+    'html.sn-col #sn-bar button.sa-acct:active{transform:translateX(2px);box-shadow:0 0 0 #5A3A2E!important}',
     '.sa-float{position:fixed;z-index:40;max-width:60%;font-family:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}',
     '.sa-float.top-right{top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}',
     '.sa-float.top-left{top:calc(6px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}',
     '.sa-float.bottom-right{bottom:calc(6px + env(safe-area-inset-bottom,0px));right:calc(8px + env(safe-area-inset-right,0px))}',
     '.sa-float.bottom-left{bottom:calc(6px + env(safe-area-inset-bottom,0px));left:calc(8px + env(safe-area-inset-left,0px))}',
-    '.sa-float .sa-chip{font-size:11px;padding:3px 10px;opacity:.94}',
+    /* 沒有導覽列、也不是遊戲的頁面（首頁、隱私頁、管理頁…）：放在「頁面」的右上角，跟著頁面捲走，不會蓋住捲上來的內容。
+       z-index 比首頁的說明卡（20）低。想要固定在螢幕右上角：<script src="/account.js" data-chip="fixed">。 */
+    '.sa-float.sa-page{position:absolute;z-index:5;max-width:none;line-height:0;top:calc(8px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px))}',
+    '.sa-float.sa-page.sa-fixed{position:fixed;z-index:19}',
+    '.sa-float [data-sa-slot]{display:inline-flex}',
     '.sa-home{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 13px 0 10px;border-radius:999px;border:2px solid #5A3A2E;background:rgba(255,249,238,.92);color:#5A3A2E;font:inherit;font-weight:900;font-size:13px;line-height:1;text-decoration:none;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}',
     '.sa-home svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:#5A3A2E;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
     '.sa-home:focus-visible{outline:3px solid #5A3A2E;outline-offset:2px}',
-    '.sa-back{position:fixed;inset:0;z-index:50;background:rgba(60,36,26,.45);display:flex;flex-direction:column;justify-content:flex-end;font-family:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#5A3A2E;line-height:1.55;text-align:left}',
-    '.sa-back[hidden]{display:none}',
+    '.sa-back{position:fixed;inset:0;z-index:2147483100;background:rgba(60,36,26,.45);display:flex;flex-direction:column;justify-content:flex-end;font-family:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#5A3A2E;line-height:1.55;text-align:left}',
+    '.sa-back[hidden]{display:none}',   // z-index：面板是玩家自己按出來的，要在遊戲自己的開始卡片、暫停卡片（線上最高 990）上面；帳號按鈕在導覽列上隨時按得到
     '.sa-back,.sa-back *,.sa-float,.sa-float *,.sa-toast{box-sizing:border-box}',   // 有些遊戲沒有設 border-box：面板自己管好，不然會比螢幕寬
     // 面板：高度不超過畫面（含瀏海、底部橫條）；上半部（說明）自己捲，下半部（按鈕）永遠看得到
     '.sa-sheet{background:#F8EFDF;border-radius:24px 24px 0 0;width:100%;max-width:520px;margin:0 auto;padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:88%;max-height:min(88dvh,calc(100% - env(safe-area-inset-top,0px) - 8px));overflow:hidden;display:flex;flex-direction:column;gap:12px;animation:sa-up .22s ease-out;outline:none}',
@@ -478,7 +520,7 @@
     '.sa-card h3{font-size:16px;font-weight:900;margin:0}',
     '.sa-card p{font-size:13px;color:#A08876;margin:2px 0 0}',
     '.sa-card .sa-btn{flex:0 0 auto;position:relative;z-index:1}',
-    '.sa-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;background:#5A3A2E;color:#FFF9EE;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;border:0;max-width:calc(100% - 32px);text-align:center;pointer-events:none;font-family:"Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif}',
+    '.sa-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483200;background:#5A3A2E;color:#FFF9EE;font-weight:700;font-size:13px;padding:8px 16px;border-radius:999px;border:0;max-width:calc(100% - 32px);text-align:center;pointer-events:none;font-family:"Chiron GoRound TC","Noto Sans TC",system-ui,sans-serif}',
     '.sa-toast.act{pointer-events:auto;cursor:pointer;text-decoration:underline;border:2px solid #F6CE6B}',
     '.sa-toast[hidden]{display:none}',
     '@media not all{.sa-sheet{animation:none}}'
@@ -516,6 +558,7 @@
     var list = document.querySelectorAll('.sa-float,.sa-toast');
     for (var i = 0; i < list.length; i++) place(list[i]);
     if (back.parentNode) fitSheet();
+    avoidContent();
   }
   var replaceT = 0;
   ['resize', 'orientationchange'].forEach(function (t) { window.addEventListener(t, function () { clearTimeout(replaceT); replaceT = setTimeout(replaceAll, 400); }); });
@@ -700,7 +743,7 @@
         afterSync();
       });
     }));
-    row.appendChild(button('登出', null, 'sa-logout', function () { req('/api/logout', {}).then(function () { st.user = null; changed(); close(); toast('已登出。進度還留在這台裝置上。'); }); }));
+    row.appendChild(button('登出', null, 'sa-logout', function () { req('/api/logout', {}).then(function () { st.user = null; setAvatar(null); changed(); close(); toast('已登出。進度還留在這台裝置上。'); }); }));
     row.appendChild(button('關閉', null, null, close));
     sheet.appendChild(row);
     // 還原上一份：本機備份（選了雲端時被換掉的）或伺服器上的上一份（選了這台裝置、或重置時被換掉的），取比較新的那個
@@ -719,12 +762,38 @@
     }
     var dl = el('a', 'sa-link', '下載我的資料'); dl.href = '/api/me/export'; dl.id = 'sa-export'; dl.setAttribute('download', ''); sheet.appendChild(dl);
     var armed = 0, del = link('刪除帳號和伺服器上的進度', 'sa-delete', function () {
-      if (Date.now() - armed < 5000) { req('/api/delete', {}).then(function () { st.user = null; forgetAll(); changed(); refreshInfo(); close(); toast('帳號已刪除。這台裝置上的進度還在。'); }); }
+      if (Date.now() - armed < 5000) { req('/api/delete', {}).then(function () { st.user = null; setAvatar(null); forgetAll(); changed(); refreshInfo(); close(); toast('帳號已刪除。這台裝置上的進度還在。'); }); }
       else { armed = Date.now(); del.textContent = '再按一次確認刪除（刪了就救不回來）'; }
     });
     sheet.appendChild(del);
   }
-  function open(reason) { onDismiss = null; mount(); render(reason); show(); }
+  /* ---- 不能登入時的面板：登入功能沒開、還在問伺服器、伺服器沒回應、沒有網路；管理頁上還沒登入時也用這張（不放第二顆 Google 按鈕） ---- */
+  function renderLocal() {
+    sheet.textContent = '';
+    var kind = localKind();
+    var t = el('h2', null, kind === 'admin' ? '這顆是遊樂場的玩家帳號' : '進度會自動存在這台裝置'); t.id = 'sa-title'; sheet.appendChild(t);
+    var p1 = el('p', null, kind === 'admin' ? '管理頁的登入是分開的：請用這一頁中間的 Google 按鈕登入管理頁。' : '不用登入就能玩。遊戲進度會自動存在這台裝置的這個瀏覽器裡，下次打開可以接著玩。'); p1.id = 'sa-local'; p1.setAttribute('data-kind', kind); sheet.appendChild(p1);
+    var box = el('div', 'sa-box'), note = el('p', null,
+      kind === 'admin' ? '想把遊戲進度保存到帳號，請回遊樂場首頁，按右上角的圓形按鈕登入。' :
+      kind === 'off' ? '用 Google 登入、換裝置也能接著玩的功能還沒開放。開放之後，按這顆圓形按鈕就能登入。' :
+      kind === 'offline' ? '現在沒有網路，暫時不能登入。連上網路之後再按一次這顆按鈕。' :
+      kind === 'error' ? '現在連不上帳號服務，暫時不能登入。等一下再試。' : '正在確認登入功能有沒有開放……');
+    note.id = 'sa-local-note'; box.appendChild(note);
+    if (kind !== 'admin') box.appendChild(el('p', 'sa-soft sa-small', '清除瀏覽資料、換瀏覽器或用無痕模式，進度不會跟著過去。'));
+    sheet.appendChild(box);
+    if (kind === 'error') sheet.appendChild(act(button('再試一次', 'main', 'sa-retry', function () { phase = 'loading'; changed(); loadMe(); })));
+    if (kind === 'admin') sheet.appendChild(act(button('回遊樂場首頁', null, 'sa-local-home', goHome)));
+    sheet.appendChild(act(button('知道了', kind === 'error' ? null : 'main', 'sa-local-close', close)));
+    arrange();
+  }
+  function localKind() { return ADMIN && phase === 'on' ? 'admin' : phase; }
+  function localOpen() { return !back.hidden && !!document.getElementById('sa-local'); }
+  // 按帳號按鈕（或遊戲呼叫 SuisingAccount.open()）：已登入＝帳號面板；可以登入＝登入面板；其他＝上面那張說明
+  function open(reason) {
+    onDismiss = null; mount();
+    if (st.user || (phase === 'on' && !ADMIN)) render(reason); else renderLocal();
+    show();
+  }
 
   /* ---------- 「首頁」按鈕：每個遊戲都有；按了先問要不要把進度存起來 ---------- */
   // 這一段不依賴伺服器：登入功能沒開、或連不上 /api 時，按鈕照樣在，按了就直接回首頁。
@@ -801,13 +870,13 @@
     return out;
   }
   // 先試四個角落；都被佔住就沿著邊往畫面裡面推（每次 52px，最多推到畫面高度的四成）。都不行回傳 null。
-  function pickCorner(order) {
+  function pickCorner(order, pw, ph) {
     var probe = null;
     try {
       var boxes = visibleBoxes(), m = mountEl(), w = window.innerWidth, h = window.innerHeight;
       var mh = m === document.body ? h : m.clientHeight;
       // 用一顆看不見的假按鈕實際擺上去量位置：容器被轉了 90 度時，角落對應到螢幕上的哪裡也跟著對
-      probe = floater('top-left', 'top-left'); probe.className += ' sa-probe'; probe.style.cssText = 'visibility:hidden;width:100px;height:48px;max-width:none'; place(probe);
+      probe = floater('top-left', 'top-left'); probe.className += ' sa-probe'; probe.style.cssText = 'visibility:hidden;width:' + (pw || 100) + 'px;height:' + (ph || 48) + 'px;max-width:none'; place(probe);
       for (var off = 0; off <= mh * 0.4; off += 52) {
         for (var i = 0; i < order.length; i++) {
           var c = order[i], top = c.indexOf('top') === 0;
@@ -890,6 +959,7 @@
     if (st.busy) return Promise.resolve(); st.busy = true;
     var cb = document.getElementById('sa-mkt-new'), msg = document.getElementById('sa-msg');
     if (msg) msg.textContent = '登入中……';
+    var pic = pictureOf(credential);
     var body = { credential: credential, marketing: !!(cb && cb.checked && !back.hidden), ver: MKT_VER, game: GAME };
     if (st.info && st.info.ageGate && (ageBand === 'teen' || ageBand === 'adult')) body.ageBand = ageBand;   // 只送分類，不送出生年
     return req('/api/login', body).then(function (r) {
@@ -897,7 +967,7 @@
       if (!r) { if (msg) msg.textContent = '連不上伺服器，晚點再試。'; return; }
       if (!r.ok) { if (msg) msg.textContent = r.message || '登入沒有成功。'; if (r.error === 'full') refreshInfo(); return; }
       var thenHome = homeAfterLogin;                             // 從「首頁」按鈕進來的：登入並存好之後就回首頁
-      st.info = r; st.user = r.user; changed(); close();
+      st.info = r; st.user = r.user; phase = 'on'; setAvatar(r.user && r.user.uid, pic); changed(); close();
       if (!engine) { toast('登入了。'); return; }
       engine.resume();
       return engine.sync('full', r).then(function () {
@@ -911,22 +981,146 @@
   }
 
   /* ---------- 頁面上的按鈕和卡片 ---------- */
-  function changed() {
-    placed.then(function () {
-      if (!st.info || !st.info.clientId) return;   // 登入功能沒開：什麼都不顯示
-      if (GAME && ds.chip !== 'none' && !document.querySelector('[data-sa-slot]')) {   // 遊戲沒有留位置：浮在角落
-        var spot = CORNER.test(ds.chip || '') ? ds.chip : pickCorner(['top-right', 'top-left', 'bottom-right', 'bottom-left']);
-        // 整個畫面都找不到空位就不放浮動的帳號按鈕（登入仍可從「回首頁」的詢問和遊玩中的提醒進去）
-        if (spot) { var f = floater(spot, 'top-right'); f.appendChild(el('span')).setAttribute('data-sa-slot', ''); place(f); }
+  var acctBtns = [], AVATAR_KEY = 'suising-avatar';
+  function svgIcon(d) {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', d); svg.appendChild(path); return svg;
+  }
+  // Google 大頭貼的網址：登入當下從 Google 給的憑證裡讀出來，只記在這台裝置（localStorage），伺服器不保存。只接受 lh3.googleusercontent.com（CSP 的 img-src 也只開這一個）。
+  function pictureOf(credential) {
+    try {
+      var b = String(credential).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+      var pic = JSON.parse(decodeURIComponent(escape(atob(b)))).picture;
+      return typeof pic === 'string' && pic.length < 600 && /^https:\/\/lh3\.googleusercontent\.com\/[^\s"'<>\\]+$/.test(pic) ? pic : '';
+    } catch (e) { return ''; }
+  }
+  function setAvatar(uid, pic) { try { if (uid && pic) ls.setItem(AVATAR_KEY, JSON.stringify({ u: uid, p: pic })); else ls.removeItem(AVATAR_KEY); } catch (e) {} }
+  function avatarUrl() {
+    if (!st.user || ADMIN) return '';                          // 管理頁的 CSP 不開外面的圖：那一頁用名字的第一個字
+    try { var a = JSON.parse(lsGet(AVATAR_KEY) || 'null'); return a && a.u === st.user.uid && /^https:\/\/lh3\.googleusercontent\.com\//.test(a.p) ? a.p : ''; } catch (e) { return ''; }
+  }
+  // 狀態點：[種類, 說明]。ok 已保存｜busy 保存中｜bad 有狀況
+  function saveStatus() {
+    if (!engine) return ['ok', '已登入'];
+    var s = engine.state, l = engine.last || '';
+    if (s === 'broken') return ['bad', '這台裝置無法同步'];
+    if (s === 'toobig') return ['bad', '存檔太大，無法同步'];
+    if (s === 'off') return ['bad', '這個遊戲不會同步'];
+    if (s === 'asking' || s === 'paused') return ['bad', '要選哪一份進度要留'];
+    if (s === 'offer') return ['bad', '帳號裡有比較新的進度'];
+    if (netBusy > 0 || s === 'reloading') return ['busy', '保存中'];
+    if (l === 'push-lost' || l === 'pull-err' || l === 'error' || (l.indexOf('push-err:') === 0 && l !== 'push-err:too_soon' && l !== 'push-err:conflict')) return ['bad', offline() ? '沒有網路，進度先留在這台裝置' : '上次沒有存成功，會再試'];
+    return ['ok', '已保存'];
+  }
+  function initialOf(name) { var m = /[^\s]/.exec(String(name || '')); try { return m ? Array.from(String(name).trim())[0].toUpperCase() : '被'; } catch (e) { return m ? m[0] : '被'; } }
+  // 把一顆按鈕畫成現在的狀態（只在真的變了的時候動 DOM：同步時每幾秒會叫一次）
+  function paint(b) {
+    var u = st.user, can = !u && phase === 'on' && !ADMIN, pic = avatarUrl(), stt = u ? saveStatus() : null;
+    var look = u ? 'in|' + (b.__noPic === pic ? '' : pic) + '|' + (u.name || '') : 'out';
+    if (b.__look !== look) {
+      b.__look = look;
+      var av = el('span', 'sa-av');
+      if (!u) av.appendChild(svgIcon('M12 12.2a4.1 4.1 0 1 0 0-8.2 4.1 4.1 0 0 0 0 8.2ZM4.6 20.2c.7-3.5 3.6-5.6 7.4-5.6s6.7 2.1 7.4 5.6'));
+      else {
+        var ini = function () { var n = u.name || u.email || '', h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; av.textContent = ''; av.className = 'sa-av c' + (h % 3); av.appendChild(el('b', null, initialOf(u.name || u.email))); };
+        if (pic && b.__noPic !== pic) {
+          var im = el('img'); im.alt = ''; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; im.draggable = false;
+          im.onerror = function () { b.__noPic = pic; ini(); };         // 圖載不到（沒有網路、網址過期）：改用名字的第一個字
+          im.src = pic; av.appendChild(im);
+        } else ini();
       }
-      var bad = engine && st.user ? (engine.state === 'broken' ? '這台裝置無法同步' : engine.state === 'toobig' ? '存檔太大，無法同步' : '') : '';
-      Array.prototype.forEach.call(slots('data-sa-slot'), function (slot) {
-        slot.textContent = '';
-        var b = el('button', 'sa-chip' + (st.user ? ' in' : ''), bad || (st.user ? '已保存 · ' + (st.user.name || '帳號') : '登入保存進度'));
-        b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); open(); });
-        ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) { b.addEventListener(t, function (e) { e.stopPropagation(); }); });
-        slot.appendChild(b);
-      });
+      var old = b.querySelector('.sa-av'); if (old) b.replaceChild(av, old); else b.insertBefore(av, b.firstChild);
+    }
+    var dot = b.querySelector('.sa-dot');
+    if (stt) { if (!dot) { dot = el('i', 'sa-dot'); dot.setAttribute('aria-hidden', 'true'); b.appendChild(dot); } var dc = 'sa-dot ' + stt[0]; if (dot.className !== dc) dot.className = dc; }
+    else if (dot) dot.remove();
+    var cls = 'sa-acct' + (u ? ' in' : can ? ' can' : ''); if (b.className !== cls) b.className = cls;
+    var label = u ? '帳號：' + (u.name || '已登入') + '（' + stt[1] + '）' : can ? '登入保存進度' : '帳號與進度';
+    if (b.getAttribute('aria-label') !== label) { b.setAttribute('aria-label', label); b.title = label; }
+    var state = u ? 'in' : phase; if (b.getAttribute('data-state') !== state) b.setAttribute('data-state', state);
+    var sv = stt ? stt[0] : ''; if ((b.getAttribute('data-save') || '') !== sv) { if (sv) b.setAttribute('data-save', sv); else b.removeAttribute('data-save'); }
+  }
+  function paintAll() { if (acctBtns) for (var i = 0; i < acctBtns.length; i++) paint(acctBtns[i]); }
+  function makeBtn() {
+    var b = el('button', 'sa-acct'); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
+    b.addEventListener('click', function (e) { e.stopPropagation(); open(); });
+    ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) { b.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    paint(b); return b;
+  }
+  // 每個位置放一顆（已經有就只更新樣子）。回傳畫面上有沒有位置。
+  function drawButtons() {
+    var list = slots('data-sa-slot'), keep = [];
+    for (var i = 0; i < list.length; i++) {
+      var slot = list[i], b = slot.querySelector('button.sa-acct');
+      if (!b || slot.children.length !== 1) { slot.textContent = ''; b = makeBtn(); slot.appendChild(b); } else paint(b);
+      keep.push(b);
+    }
+    acctBtns = keep;
+    var bar = document.getElementById('sn-bar');
+    if (bar && !bar.__saEdge) { bar.__saEdge = 1; bar.addEventListener('click', barEdgeTap); }
+    return keep.length > 0;
+  }
+  // 導覽列內側只有 42px 高（下緣有一條 2px 的線）：按在那條線上、或瀏海旁邊的留白上，只要緊鄰帳號按鈕也算按到，點擊範圍才有完整的 44px
+  function barEdgeTap(e) {
+    var bar = e.currentTarget, b = e.target === bar ? bar.querySelector('button.sa-acct') : null; if (!b) return;
+    var r = b.getBoundingClientRect();
+    if (e.clientX >= r.left - 9 && e.clientX <= r.right + 9 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12) { e.stopPropagation(); open(); }
+  }
+  // 頁面沒有留位置：自己放。有導覽列的頁面不會走到這裡（導覽列一定有位置）。
+  var selfPlaced = false, placeTries = 0;
+  function selfPlace() {
+    if (selfPlaced || ds.chip === 'none' || !document.body || document.querySelector('[data-sa-slot]')) return;
+    var f;
+    if (GAME) {                                                // 沒有導覽列的遊戲頁：挑一個沒有被遊戲介面佔住的角落浮著
+      var spot = CORNER.test(ds.chip || '') ? ds.chip : pickCorner(['top-right', 'top-left', 'bottom-right', 'bottom-left'], 48, 50);
+      if (!spot) {                                             // 整個畫面都沒有空位（例如遊戲的開始卡片佔滿了）：不硬蓋在遊戲的按鈕上，等一下再找（最多一分鐘）
+        if (placeTries++ < 24) setTimeout(function () { selfPlace(); drawButtons(); }, 2500);
+        return;
+      }
+      f = floater(spot, 'top-right'); f.style.maxWidth = 'none';
+      f.appendChild(el('span')).setAttribute('data-sa-slot', ''); place(f);
+    } else {                                                   // 首頁、隱私頁、管理頁…：頁面最上面的右上角
+      f = el('div', 'sa-float sa-page' + (ds.chip === 'fixed' ? ' sa-fixed' : ''));
+      f.appendChild(el('span')).setAttribute('data-sa-slot', ''); document.body.appendChild(f);
+      pageFloat = f; avoidContent();
+      window.addEventListener('load', avoidContent);
+      try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(avoidContent); } catch (e) {}   // 網頁字型到了，標題可能換行
+    }
+    selfPlaced = true;
+  }
+  // 頁面右上角那顆如果壓到頁面最上面的字或圖（例如 360px 寬的首頁標題），把整頁往下推到剛好不壓到；沒壓到就什麼都不動。
+  var pageFloat = null, pushed = 0, basePad = null;
+  function avoidContent() {
+    var f = pageFloat, body = document.body;
+    if (!f || !body || f.classList.contains('sa-fixed')) return;
+    try {
+      var b = (f.querySelector('button') || f).getBoundingClientRect(), need = 0, n, count = 0, rg = document.createRange(), i, list;
+      var hit = function (r) {   // r 是現在的位置；原本的位置要扣掉已經推下去的量
+        var top = r.top - pushed, bottom = r.bottom - pushed;
+        if (r.width > 1 && r.height > 1 && r.left < b.right + 6 && r.right > b.left - 6 && top < b.bottom + 4 && bottom > b.top) need = Math.max(need, b.bottom + 6 - top);
+      };
+      var tw = document.createTreeWalker(body, 5, null);       // 5＝元素＋文字
+      while ((n = tw.nextNode()) && count++ < 2000) {
+        var e = n.nodeType === 3 ? n.parentElement : n;
+        if (!e || f.contains(e) || (e.closest && e.closest('.sa-back,.sa-toast,script,style,noscript,template'))) continue;
+        if (n.nodeType === 3) {
+          if (!n.nodeValue.trim()) continue;
+          rg.selectNodeContents(n); list = rg.getClientRects();
+          for (i = 0; i < list.length; i++) hit(list[i]);
+        } else if (/^(IMG|svg|CANVAS|VIDEO|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) hit(n.getBoundingClientRect());
+      }
+      need = Math.ceil(Math.min(need, 80));
+      if (need === pushed) return;
+      if (basePad == null) basePad = parseFloat(getComputedStyle(body).paddingTop) || 0;
+      pushed = need; body.style.paddingTop = need ? (basePad + need) + 'px' : '';
+    } catch (x) {}
+  }
+  function changed() {
+    drawButtons();                                             // 位置已經在（導覽列、頁面自己留的）：馬上畫，不等別的
+    placed.then(function () {
+      selfPlace(); drawButtons();
+      if (localOpen() && (st.user || localKind() !== document.getElementById('sa-local').getAttribute('data-kind'))) open();   // 說明那張面板開著的時候狀況變了（例如問到伺服器了）：換成對的內容
+      if (!st.info || !st.info.clientId) return;               // 登入功能沒開：首頁的帳號卡片不顯示，也不通知遊戲
       document.querySelectorAll('[data-sa-card]').forEach(function (card) {
         card.textContent = ''; card.className = 'sa-card';
         var d = el('div'), s = st.info;
@@ -1018,17 +1212,33 @@
   }
   onReady(function () { var t = ss.getItem('suising-toast'); if (t) { try { ss.removeItem('suising-toast'); } catch (e) {} toast(t); } });
 
+  // 帳號按鈕一載入就出現（導覽列的位置這時已經在了；其他頁面等 <body> 出來），不等伺服器
+  if (offline()) phase = 'offline';
+  changed(); onReady(changed);
+  // 問伺服器：登入功能有沒有開、現在是誰。可以再問一次（連不上之後按「再試一次」、或網路回來時）。
+  var booted = false, asking = null;
+  function loadMe() {
+    if (asking) return asking;                                 // 已經在問了：等同一次的結果
+    return asking = req('/api/me?game=' + encodeURIComponent(GAME) + '&have=' + (engine ? engine.have() : -1)).then(function (me) {
+      asking = null;
+      if (!me || !me.ok) { phase = offline() ? 'offline' : 'error'; changed(); return false; }   // 後端沒有回應（例如預覽頁沒有後端）
+      if (!me.clientId) { phase = 'off'; changed(); return false; }                              // Google 用戶端 ID 還沒設定：登入功能沒開
+      st.info = me; st.user = me.user || null; phase = 'on';
+      if (me.gameUnknown && window.console) console.warn('[account.js] games.json 裡沒有「' + GAME + '」，這個遊戲不會同步。');
+      changed();
+      if (!booted) {
+        booted = true;
+        onReady(function () { if (st.user && engine) engine.sync('load', me).then(afterSync); });   // 等頁面讀完：自動模式要先確定遊戲有沒有設定 SuisingGame
+        scheduleRemind();
+      }
+      return true;
+    });
+  }
   // 開頁面時沒有網路：先不問伺服器（按鈕照常出現、遊戲照常玩），等 online 事件再問第一次
   var online = offline() ? new Promise(function (res) { window.addEventListener('online', function on() { window.removeEventListener('online', on); res(); }); }) : Promise.resolve();
-  var ready = online.then(function () { return req('/api/me?game=' + encodeURIComponent(GAME) + '&have=' + (engine ? engine.have() : -1)); }).then(function (me) {
-    if (!me || !me.ok || !me.clientId) throw new Error('no api');   // 後端或 Google 用戶端 ID 還沒設定好，就不顯示登入
-    st.info = me; st.user = me.user || null;
-    if (me.gameUnknown && window.console) console.warn('[account.js] games.json 裡沒有「' + GAME + '」，這個遊戲不會同步。');
-    changed();
-    onReady(function () { if (st.user && engine) engine.sync('load', me).then(afterSync); });   // 等頁面讀完：自動模式要先確定遊戲有沒有設定 SuisingGame
-    scheduleRemind();
-    return true;
-  }).catch(function () { return false; });   // 沒有後端（例如預覽頁）就當作沒這個功能
+  var ready = online.then(function () { if (phase === 'offline') { phase = 'loading'; changed(); } return loadMe(); }).catch(function () { return false; });   // 沒有後端就當作沒這個功能（resolve false）
+  window.addEventListener('online', function () { if (phase === 'error' || phase === 'offline') { phase = 'loading'; changed(); loadMe(); } });
+  window.addEventListener('offline', function () { if (phase === 'error') { phase = 'offline'; changed(); } });
 
   window.SuisingAccount = {
     ready: ready, open: open, close: close,

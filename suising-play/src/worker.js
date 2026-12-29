@@ -538,13 +538,15 @@ async function handleApi(request, env, url) {
 //   "sound": false（不要 sound.js）或 { "music": false|"off"|"calm"|"puzzle"|"bouncy"|"action"|"party"|"auto", "intensity": 0..1,
 //             "autoUi": "on|off", "adopt": false, "button": "none|top-right:44…", "idle": "snore:20", "muteKey": "…"|false, "sfxMap": { "選擇器": "音效" } }
 //   沒寫的時候：data-title 用 "short"，"hold" 是「橫式」就加 data-nav="side"，音樂是 data-music="auto"。
-// 首頁、/admin、/privacy、其他路徑一律不動（回傳 null，交給原本的程式）。
+// 首頁、/privacy、/admin、/downloads 不是遊戲頁，只插 account.js 一支（圓形的帳號按鈕每一頁都要有），見 PAGES_WITH_ACCOUNT；
+// 頁面已經自己接了 account.js（例如首頁最下面那一行）就原樣送出。其他路徑一律不動（回傳 null，交給原本的程式）。
+// img-src 的 https://lh3.googleusercontent.com 是帳號按鈕上的 Google 大頭貼（管理頁的 CSP 不開，那一頁用名字的第一個字）。
 // 為了判斷「頁面是不是已經自己接了」，一定要先讀完整頁，所以這裡用字串處理而不是 HTMLRewriter；
 // Workers 和本機測試跑的是同一段程式。遊戲頁最大約 210 KB，處理時間約 1 毫秒。
 // 插入點固定在 <head…> 的正後面，所以不會落在別的工具用註解標出來的區塊（例如 <!-- seo:start --> … <!-- seo:end -->）裡面。
 const SECURITY_HEADERS = {
   // 和 public/_headers 的 /* 規則同一份（測試會比對兩邊是否一致）。只有在 ASSETS 的回應沒有帶 CSP 時才補上。
-  'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
 };
@@ -617,9 +619,38 @@ export function tagsFor(game, html) {
   if (game.start) want.push(['/start.js', startTag(game)]);
   return want.filter((w) => !hasScript(html, w[0])).map((w) => w[1]);
 }
+// 不是遊戲、但也要有帳號按鈕的頁面。account.js 沒有 data-game：不同步任何存檔，只有按鈕和面板。
+const PAGES_WITH_ACCOUNT = /^\/(?:index\.html|privacy\/?|admin\/?|downloads\/?)?$/;
+const PAGE_ACCOUNT_TAG = '<script src="/account.js"></script>';
+// If-None-Match 有沒有對到（可以是一串、可以帶 W/）
+function etagMatches(request, etag) {
+  const inm = request.headers.get('if-none-match');
+  if (!inm || !etag) return false;
+  const bare = (t) => t.trim().replace(/^W\//, '');
+  return inm.trim() === '*' || inm.split(',').some((t) => bare(t) === bare(etag));
+}
+async function servePageWithAccount(request, env, url) {
+  // 和遊戲頁一樣：不把瀏覽器的 If-None-Match 轉給靜態檔（要先讀到內容才知道要不要插），304 由這裡自己回
+  const res = await env.ASSETS.fetch(new Request(url.toString(), { headers: { accept: request.headers.get('accept') || '*/*' } }));
+  if (res.status !== 200 || !/text\/html/i.test(res.headers.get('content-type') || '')) return res;   // 轉址、404 等照原樣回
+  const html = await res.text();
+  const headers = new Headers(res.headers);
+  headers.delete('content-length'); headers.delete('content-encoding');
+  if (hasScript(html, '/account.js')) {                             // 頁面自己接了：內容不動，ETag 也用原本的
+    if (etagMatches(request, res.headers.get('etag'))) return new Response(null, { status: 304, headers });
+    return new Response(html, { status: 200, headers });
+  }
+  headers.set('content-type', 'text/html; charset=utf-8');
+  if (!headers.has('cache-control')) headers.set('cache-control', 'public, max-age=0, must-revalidate');
+  const etag = '"sa-' + (await sha256((res.headers.get('etag') || String(html.length)) + PAGE_ACCOUNT_TAG)).slice(0, 20) + '"';
+  headers.set('etag', etag);
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers });
+  return new Response(injectHead(html, PAGE_ACCOUNT_TAG), { status: 200, headers });
+}
 export async function serveWithAccount(request, env) {
   if (request.method !== 'GET') return null;
   const url = new URL(request.url);
+  if (PAGES_WITH_ACCOUNT.test(url.pathname)) return servePageWithAccount(request, env, url);
   const m = /^\/([a-z0-9][a-z0-9-]{1,23})\/?$/.exec(url.pathname);
   if (!m) return null;
   const game = (await gameList(env, url)).find((g) => g.slug === m[1]);

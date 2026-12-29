@@ -67,7 +67,7 @@ export async function launch() {
   return chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' }).catch(() => chromium.launch());
 }
 // 測試環境沒有外網：字型直接放掉；Google 登入元件換成假的（按鈕按下去會把 window.__cred 交給 callback）；jsDelivr 只記錄有沒有被請求
-export const FAKE_GSI = "window.google={accounts:{id:{initialize:function(c){window.__gsi=c},renderButton:function(box){var b=document.createElement('button');b.type='button';b.id='fake-google';b.textContent='Google 登入（測試）';b.onclick=function(){window.__gsi.callback({credential:window.__cred})};box.appendChild(b)},prompt:function(){}}}};";
+export const FAKE_GSI = "window.google={accounts:{id:{initialize:function(c){window.__gsi=c;window.__gsiInits=(window.__gsiInits||0)+1},renderButton:function(box){var b=document.createElement('button');b.type='button';b.id='fake-google';b.textContent='Google 登入（測試）';b.onclick=function(){window.__gsi.callback({credential:window.__cred})};box.appendChild(b)},prompt:function(){}}}};";
 export async function wire(ctx, seen = {}) {
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await ctx.route(/accounts\.google\.com\/gsi\/client/, (r) => { seen.gsi = (seen.gsi || 0) + 1; r.fulfill({ contentType: 'text/javascript', body: FAKE_GSI }); });

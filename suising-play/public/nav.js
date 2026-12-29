@@ -5,7 +5,7 @@
    伺服器自動注入時只有 data-game 也可以：名稱會從 /games.json 查（這個分頁查過一次就記著）。
 
    它做三件事：
-   1. 在畫面最上面放一條導覽列：左邊「‹ 首頁」、中間遊戲短名、右邊喇叭和登入按鈕。
+   1. 在畫面最上面放一條導覽列：左邊「‹ 首頁」、中間遊戲短名、右邊喇叭和圓形的帳號按鈕（兩顆一樣大，是一對）。
       導覽列「佔位置」，不蓋遊戲：<html> 多一圈 padding，遊戲整個往下排。
    2. 導覽列裡有 [data-sa-home]、[data-sa-slot]、[data-sound-slot] 三個位置，
       account.js 和 sound.js 會把自己的按鈕放進來，不再浮在遊戲上面。
@@ -353,8 +353,8 @@
     if (!from || !from.querySelector) return;
     var h = from.querySelector('#sa-home');
     if (h && !bar.contains(h)) { homeSlot.textContent = ''; homeSlot.appendChild(h); }
-    var chips = from.querySelectorAll('.sa-chip');
-    for (var i = 0; i < chips.length; i++) { if (bar.contains(chips[i])) continue; if (!chipSlot.querySelector('.sa-chip')) chipSlot.appendChild(chips[i]); else chips[i].remove(); }
+    var chips = from.querySelectorAll('.sa-acct,.sa-chip');   // 帳號按鈕（圓的那顆；.sa-chip 是舊版 account.js 的文字按鈕）
+    for (var i = 0; i < chips.length; i++) { if (bar.contains(chips[i])) continue; if (!chipSlot.querySelector('.sa-acct,.sa-chip')) chipSlot.appendChild(chips[i]); else chips[i].remove(); }
     var s = from.querySelector('.sx-btn');
     if (s && !bar.contains(s)) { if (soundSlot.querySelector('.sx-btn')) s.remove(); else { s.classList.add('sx-in'); s.style.left = ''; s.style.top = ''; s.style.right = ''; s.style.bottom = ''; soundSlot.appendChild(s); } }
   }

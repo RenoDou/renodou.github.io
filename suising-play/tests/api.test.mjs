@@ -491,8 +491,26 @@ T('自動插入 account.js：只有 games.json 裡的遊戲頁會被插入、只
   assert.equal(r.text.includes('/start.js'), false); assert.equal((r.text.match(/<title>/g) || []).length, 1); assert.ok(r.text.includes('<body><noscript><p>介紹</p></noscript>'));
   r = await get('/g-hasstart'); assert.equal((r.text.match(/\/start\.js/g) || []).length, 1, '頁面自己已經有 start.js：不重複'); assert.equal(count(r.text), 1);
   assert.equal((await get('/g-missing')).status, 404, '清單裡有、但檔案不存在：照原樣回 404');
-  // 不是遊戲頁的一律不動
-  for (const p of ['/', '/admin', '/privacy', '/about', '/g-plain/extra', '/account.js', '/games.json', '/g-data.json']) {
+  // 首頁、管理頁、隱私頁、下載頁：只插 account.js 一支（圓形帳號按鈕每一頁都有），沒有 data-game、沒有 nav.js／sound.js／start.js；其餘內容不變；ETag 是我們自己的
+  put('downloads/index.html', page('downloads')); put('home2/index.html', page('x'));
+  for (const p of ['/', '/admin', '/privacy', '/downloads']) {
+    r = await get(p); const own = fs.readFileSync(path.join(root, p === '/' ? 'index.html' : p.slice(1) + '/index.html'), 'utf8');
+    assert.equal(r.status, 200, p); assert.equal(count(r.text), 1, p + '：插一次'); assert.ok(r.text.includes('<head>\n<script src="/account.js"></script>\n<meta charset="utf-8">'), p + '：緊接在 <head> 後面');
+    assert.equal(r.text.replace('\n<script src="/account.js"></script>', ''), own, p + '：其餘內容一個字都沒變'); assert.equal(/data-auto|data-game|\/(nav|sound|start)\.js/.test(r.text), false, p + '：只有 account.js');
+    assert.match(r.h.get('etag'), /^"sa-[a-f0-9]{20}"$/, p); assert.ok(!r.h.get('content-length') || Number(r.h.get('content-length')) === Buffer.byteLength(r.text));
+    const d0 = await env.ASSETS.fetch(new Request(ORIGIN + p)); assert.equal(r.h.get('content-security-policy'), d0.headers.get('content-security-policy'), p + '：CSP 還是 _headers 那一份'); assert.equal(r.h.get('cache-control'), d0.headers.get('cache-control'), p + '：快取設定保留');
+    const nm = await get(p, { 'if-none-match': r.h.get('etag') }); assert.equal(nm.status, 304, p); assert.equal(nm.text, '');
+    assert.equal((await get(p, { 'if-none-match': 'W/' + r.h.get('etag') + ', "x"' })).status, 304, p + '：If-None-Match 是一串、帶 W/ 也認得'); assert.equal((await get(p, { 'if-none-match': '"something-else"' })).status, 200);
+    assert.equal(count((await get(p)).text), 1);
+  }
+  assert.match((await get('/admin')).h.get('content-security-policy'), /^default-src 'none'/, '管理頁還是比較嚴的那一份 CSP'); assert.equal((await get('/admin')).h.get('cache-control'), 'no-store');
+  assert.equal(await serveWithAccount(new Request(ORIGIN + '/', { method: 'POST' }), env), null);
+  // 頁面自己已經接了 account.js（線上的首頁最下面有那一行）：原樣送出，不重複；304 照樣會回
+  const ownHome = page('home <script src="/account.js"></script>'); put('index.html', ownHome);
+  r = await get('/'); assert.equal(r.text, ownHome, '首頁自己接了：一個字都不動'); assert.equal(count(r.text), 1);
+  put('index.html', page('home <a href="/g-plain">go</a>'));
+  // 其他不是遊戲頁的一律不動
+  for (const p of ['/about', '/home2', '/g-plain/extra', '/account.js', '/games.json', '/g-data.json']) {
     r = await get(p); assert.equal(r.status, 200, p); assert.equal(r.text.includes('data-auto'), false, p + ' 不該被插入'); assert.equal(/\/(nav|sound)\.js/.test(r.text), false, p + ' 不該被插入 nav.js／sound.js');
     assert.equal(await serveWithAccount(new Request(ORIGIN + p), env), null, p + '：serveWithAccount 要回傳 null，讓原本的路由處理');
   }

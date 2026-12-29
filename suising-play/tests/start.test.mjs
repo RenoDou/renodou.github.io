@@ -281,12 +281,14 @@ await test('SuisingStart.show()：再叫一次開始畫面（玩過的版本）�
 });
 
 /* ---------- 5. 和 account.js 共存 ---------- */
-const CHIP = BAR ? '#sn-bar .sa-chip' : '#ss-chip:not([hidden])';   // 登入按鈕：有導覽列時在導覽列上，沒有時在開始畫面自己那一排
+const CHIP = BAR ? '#sn-bar button.sa-acct' : '#ss-chip:not([hidden])';   // 有導覽列：圓形帳號按鈕（字在 aria-label）；沒有：開始畫面自己的文字按鈕
+const chipText = (page) => BAR ? page.locator(CHIP).getAttribute('aria-label') : page.locator(CHIP).innerText();   // 登入按鈕：有導覽列時在導覽列上，沒有時在開始畫面自己那一排
 await test('和 account.js：登入按鈕出現在開始畫面，面板疊在開始畫面上面，Esc 只關面板，登入後按鈕更新', async () => {
   const { page, ctx, errors } = await open('zz-slides', 390, 780);
   await page.waitForSelector(CHIP);
-  assert.equal(await page.locator(CHIP).innerText(), '登入保存進度');
-  if (BAR) { assert.equal(await page.locator('.sa-float').count(), 0, '沒有浮動的按鈕'); assert.equal(await page.locator('#ss-chip').count(), 0, '開始畫面自己不放登入按鈕'); assert.equal(await page.locator('.sa-chip').count(), 1); }
+  if (BAR) await page.waitForSelector(CHIP + '.can');
+  assert.equal(await chipText(page), '登入保存進度');
+  if (BAR) { assert.equal(await page.locator('.sa-float').count(), 0, '沒有浮動的按鈕'); assert.equal(await page.locator('#ss-chip').count(), 0, '開始畫面自己不放登入按鈕'); assert.equal(await page.locator('button.sa-acct').count(), 1); }
   else assert.equal(await page.evaluate(() => [...document.querySelectorAll('.sa-float')].every((f) => getComputedStyle(f).visibility === 'hidden')), true, '浮動的首頁／帳號按鈕在開始畫面時藏起來');
   await tapSel(page, CHIP); await settle(page, 500);
   assert.equal(await page.locator('.sa-back').isVisible(), true);
@@ -301,11 +303,11 @@ await test('和 account.js：登入按鈕出現在開始畫面，面板疊在開
   await page.locator('#fake-google').click(); await page.waitForFunction(() => SuisingAccount.user());
   await settle(page, 600);
   assert.equal(await page.locator('#ss-screen').isVisible(), true, '登入完還在開始畫面');
-  assert.equal(await page.locator(CHIP).innerText(), '已保存 · 阿被');
+  if (BAR) assert.match(await chipText(page), /^帳號：阿被（/); else assert.equal(await chipText(page), '已保存 · 阿被');
   await shot(page, '31-start-signed-in');
   await tapSel(page, '#ss-play'); await settle(page, 400);
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('sa-home')).visibility), 'visible');
-  assert.equal(await page.locator('.sa-chip').first().isVisible(), true);
+  assert.equal(await page.locator('button.sa-acct').first().isVisible(), true);
   await shot(page, '32-slides-play-signed-in');
   // 首頁按鈕的確認面板也是新樣式
   await page.locator('#sa-home').click(); await settle(page, 500);

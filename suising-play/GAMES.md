@@ -28,7 +28,7 @@
 
 - `data-title` 來自 `games.json` 的 `short`；`hold` 是 `橫式` 時 `nav.js` 那一行會多一個 `data-nav="side"`（直條放在玩家右手邊，第 10 節）。
 - **每一支各自判斷要不要插**：頁面裡已經有真的 `<script … src="/那一支.js">` 標籤、或有程式動態載入它（`x.src = '/那一支.js'`、`setAttribute('src', '/那一支.js')`）就不插那一支。只出現在註解裡的字（`<!-- … -->`、`// …`、`/* … */`）不算。四支程式自己也擋得住被載入第二次。
-- 首頁、`/admin`、`/privacy`、`/downloads`、`/<slug>/其他檔案` 都不會被插入。
+- 首頁、`/privacy`、`/admin`、`/downloads` 不是遊戲頁，伺服器只插 `account.js` 一支（`<script src="/account.js"></script>`，沒有 `data-game`：不同步任何存檔，只有右上角的圓形帳號按鈕和面板）；頁面已經自己接了（線上首頁最下面那一行）就原樣送出。`/<slug>/其他檔案` 和其他路徑都不會被插入。
 - 自己寫其中一行的話：放在 `<head>` 裡、遊戲的 script 之前，不要加 `async`／`defer`。`nav.js` 一定要是第一支。
 
 ### `games.json` 裡跟這四支有關的欄位（都選填）
@@ -37,7 +37,7 @@
 |---|---|---|
 | `short` | 2～4 個字 | 導覽列中間的名稱（也是首頁圖示下面的短名）。 |
 | `hold` | `直式`／`橫式` | `橫式` → 導覽列改成玩家右手邊的直條（`data-nav="side"`）。 |
-| `nav` | `false` | 這款不要導覽列（也就沒有共用的防放大；「首頁」和登入按鈕回到 `account.js` 自己挑角落浮著的舊做法）。 |
+| `nav` | `false` | 這款不要導覽列（也就沒有共用的防放大；「首頁」和圓形帳號按鈕回到 `account.js` 自己挑角落浮著的舊做法）。 |
 | `nav` | `{ "mode": "top"\|"side"\|"left"\|"off", "height": 28～72, "links": "keep", "topbar": "keep", "zoom": "keep", "title": "…" }` | 見第 10 節的屬性表（`data-nav`、`data-nav-height`、`data-nav-links`、`data-nav-topbar`、`data-nav-zoom`、`data-title`）。 |
 | `sound` | `false` | 這款不要 `sound.js`（沒有共用音樂、音效、喇叭）。 |
 | `sound` | `{ "music": false\|"calm"\|"puzzle"\|"bouncy"\|"action"\|"party"\|"auto", "intensity": 0～1, "autoUi": "on"\|"off", "adopt": false, "button": "none"\|"top-right:44"…, "idle": "snore:20", "muteKey": "…"\|false, "sfxMap": { "選擇器": "音效" } }` | 見第 11 節的屬性表。**自己有音樂的遊戲請寫 `"sound": { "music": false }`**。 |
@@ -163,14 +163,14 @@ html,body{height:100%;touch-action:none}      /* 整頁不捲動、不縮放 */
 
 - **回首頁先問要不要存**：導覽列的「首頁」和遊戲自己的「回遊樂場」連結（`<a href="/">`，之後才加進頁面的也算）都會被接管。已登入：先上傳再回首頁；沒登入而且有進度：跳出「要回首頁了，進度要存起來嗎？」；沒有登入功能或還沒有進度：直接回首頁。（沒有導覽列的頁面：頁面裡完全沒有回首頁連結時，才會自動加一顆浮動的「首頁」按鈕。）
 - **登入與雲端存檔，不用告訴它存檔的 key**：它會記下「這一頁寫過哪些 `localStorage` key」，之後就同步那些 key。登入後自動上傳（切到背景時、有人在玩每 2 分鐘、放置遊戲每 10 分鐘）；換裝置登入時自動載回，**必要時頁面會重新整理一次**。舊分頁蓋不掉新進度；重置會照樣同步，伺服器會留著重置前那一份。
-- **帳號按鈕**（「登入保存進度」／「已保存 · 名字」）：在導覽列最右邊。（沒有導覽列的頁面：頁面沒有留位置時，自動找一個沒有被遊戲介面佔住的角落放；整個畫面都沒有空位就不放。）
-- **沒有網路時不吵**：`navigator.onLine` 是 `false` 時完全不對伺服器發請求（離線版在玩的時候主控台不會一排紅字），「首頁」照樣在；回到線上（`online` 事件）才問伺服器、登入按鈕才出現、該上傳的才上傳。
+- **帳號按鈕**（圓形，和喇叭一樣大）：在導覽列最右邊，每一款、每一頁都有，一載入就出現（不等伺服器）。細節見下面「帳號按鈕」。（沒有導覽列的遊戲頁：頁面沒有留位置時，自動找一個沒有被遊戲介面佔住的角落放；整個畫面都沒有空位就先不放，每 2.5 秒再找一次。）
+- **沒有網路時不吵**：`navigator.onLine` 是 `false` 時完全不對伺服器發請求（離線版在玩的時候主控台不會一排紅字），「首頁」和帳號按鈕照樣在（按了是「進度存在這台裝置，現在沒有網路」的說明）；回到線上（`online` 事件）才問伺服器、才能登入、該上傳的才上傳。
 - **玩到一半的登入提醒、100 人名額、通知同意**：都由 `account.js` 處理。
 - **橫式遊戲**：面板在又矮又寬的畫面會改成兩欄；遊戲把根節點轉 90 度（手機直拿時）的話，面板和按鈕會跟著放進那個根節點、跟遊戲同一個方向。
 
 自動模式要知道的幾件事：
 
-- **這些 key 永遠不會被當成存檔**（不會學進清單、不會同步）：`suising-sync:`／`suising-pending:`／`suising-backup:`／`suising-rl:`／`suising-keys:`／`suising-start:` 開頭的、`suising-sound-v1`（全站聲音設定）、`suising-nav…`、`suising-offline…`／`suising-sw…`（離線版）、以及 `suising-<slug>-mute`（各款自己的靜音鍵：是這台裝置的偏好，不是進度）。
+- **這些 key 永遠不會被當成存檔**（不會學進清單、不會同步）：`suising-sync:`／`suising-pending:`／`suising-backup:`／`suising-rl:`／`suising-keys:`／`suising-start:` 開頭的、`suising-avatar`（帳號按鈕上的大頭貼網址）、`suising-sound-v1`（全站聲音設定）、`suising-nav…`、`suising-offline…`／`suising-sw…`（離線版）、以及 `suising-<slug>-mute`（各款自己的靜音鍵：是這台裝置的偏好，不是進度）。
 - 只認得「用 `localStorage.setItem()` 寫」的 key。用 `localStorage.foo = ...` 這種寫法寫的不會被記到。key 請用 `suising-<slug>-save-v1` 這種不會撞名的名字；不要把跟進度無關、每次開頁面都會變的東西（例如連線用的暫時代碼）放在 `localStorage`，放 `sessionStorage`。
 - 玩家第一次開這個遊戲時還不知道 key，要等遊戲第一次存檔才開始同步（回首頁和登入不受影響）。換到新裝置登入時，會從帳號裡那一份知道 key，所以新裝置第一次來就拿得到進度。
 - 新裝置上本來就有進度（以前沒登入玩的）而帳號裡也有：不會默默蓋掉，會問玩家「哪一份要留？」，沒被選的那份可以還原。
@@ -197,7 +197,7 @@ html,body{height:100%;touch-action:none}      /* 整頁不捲動、不縮放 */
 | `keys`／`data-keys` | 明確指定要同步的 localStorage key（逗號分隔，或 JSON 陣列）；結尾加 `*` 表示開頭相同的全部。合計 32 KB 以內。寫了就不再自動記 key。 |
 | `score`／`data-score` | 存檔 JSON 裡「越大代表玩越多」的欄位，可以寫多個（前面的先比）：`total,drops`。欄位是物件時會把裡面的數字加起來（例如 `cleared` 是 `{關卡: 星星數}`）。巢狀用點：`stats.total`。兩台裝置各自玩出不同進度時用它決定留哪份（不問玩家）；管理頁也顯示第一個欄位。 |
 | `home`／`data-home` | （只有沒有導覽列的頁面用得到）浮動「首頁」按鈕的位置（只有頁面沒有自己的回首頁連結時才會出現）：`top-left`、`top-right`、`bottom-left`、`bottom-right`，後面可以加 `:數字` 再往畫面裡推幾 px，例如 `top-left:46`。沒寫會自動挑空的角落。 |
-| `chip`／`data-chip` | （只有沒有導覽列的頁面用得到）浮動帳號按鈕的位置，寫法同上；`none` 表示不要。沒寫會自動挑。 |
+| `chip`／`data-chip` | （只有沒有導覽列的頁面用得到）浮動帳號按鈕的位置，寫法同上；`none` 表示不要。沒寫會自動挑。不是遊戲的頁面（首頁、隱私頁…）另外認得 `fixed`：按鈕固定在螢幕右上角（預設是放在頁面最上面、跟著頁面捲走）。 |
 | `reward`／`data-reward` | 這個遊戲送給「勾選通知」的人什麼禮物（一句話，會顯示在帳號面板）。見下面「禮物」。 |
 | `mount`／`data-mount` | 面板和浮動按鈕要放進哪個容器（CSS 選擇器），例如遊戲自己會縮放或旋轉的根節點 `#app`。也可以直接在那個元素上加 `data-sa-mount`。沒寫的話：一般放在 `<body>`；偵測到佔滿畫面、被轉了 90 度的根節點時會自動放進去。 |
 
@@ -243,7 +243,23 @@ const sc = document.createElement('script'); sc.src = '/account.js'; document.bo
 - `SuisingGame` 要在載入 `account.js` **之前**就設定好；有它的時候 `data-keys` 會被忽略。（頁面沒有自己載入 `account.js`、靠伺服器自動插入時，只要在頁面讀完之前設定好 `window.SuisingGame`，也會改用進階接法，不會變成兩種接法並存。）
 - `set` 裡面**不要**呼叫 `location.reload()`。需要重新整理才能套用的遊戲，請直接用自動模式或一行接法，它有完整的保護（不會重複重新整理、關頁時的舊存檔蓋不掉新進度）。
 - 一定要給 `score`。沒有 `score` 的話，每台新裝置第一次登入都會被問「哪一份要留？」。
-- `SuisingAccount.ready`（Promise，登入功能可用時是 `true`）、`SuisingAccount.user()`、`SuisingAccount.onChange(fn)`、`SuisingAccount.onReward(fn)`、`SuisingAccount.open()` 可以用。
+- `SuisingAccount.ready`（Promise，登入功能可用時是 `true`）、`SuisingAccount.user()`、`SuisingAccount.onChange(fn)`、`SuisingAccount.onReward(fn)`、`SuisingAccount.open()` 可以用。`open()` 和按帳號按鈕一樣：已登入開帳號面板、可以登入開登入面板、其他情況開「進度存在這台裝置」的說明。
+
+### 帳號按鈕（圓形，每一頁都有）
+
+`account.js` 在每一頁放一顆圓形按鈕：`<button class="sa-acct" data-state="…">`。**遊戲不用做任何事，也不要自己再做登入按鈕。**
+
+| 狀況（`data-state`） | 長相 | 按了之後 |
+|---|---|---|
+| `loading`（還在問伺服器）、`off`（伺服器沒有設定 Google 用戶端 ID）、`error`（伺服器沒回應）、`offline`（沒有網路） | 奶油色底、人形圖示 | 一張說明：「進度會自動存在這台裝置」，加上現在為什麼不能登入（`off`：功能還沒開放；`error`：有「再試一次」）。沒有 Google 按鈕、不載入 Google 的程式。問到伺服器之後說明會自動換成對的面板。 |
+| `on`（可以登入、還沒登入） | 黃色底、人形圖示（class 多一個 `can`） | 登入面板（Google 按鈕、名額、通知勾選）。 |
+| `in`（已登入） | Google 大頭貼；沒有就用名字的第一個字（粉紅／黃色底）。右下角一顆狀態點（`data-save`）：`ok` 綠＝已保存、`busy` 黃色會跳＝保存中、`bad` 粉紅驚嘆號＝有狀況（無法同步、存檔太大、上次沒存成功、要選哪一份）。說明文字在 `aria-label`。 | 帳號面板（名字、通知開關、現在存一次、登出、還原、下載資料、刪除帳號）。 |
+
+- **位置**：有導覽列（`nav.js`）→ 導覽列的 `[data-sa-slot]`，在喇叭右邊，和喇叭一樣大（30px；橫拿的細列 26px；橫式遊戲的直條裡也是 30px），點擊範圍 44px。沒有導覽列 → 頁面自己的 `[data-sa-slot]`；都沒有 → 遊戲頁挑空的角落浮著（36px），其他頁面（首頁、隱私頁、下載頁）放在頁面最上面的右上角、跟著頁面捲走；如果會壓到頁面最上面的字或圖（360px 寬的首頁標題），`account.js` 會把整頁往下推幾 px 到剛好不壓到。
+- 管理頁（`/admin`）在頁首留了 `<span data-sa-slot></span>`。那一頁有自己的 Google 登入（管理者用），所以帳號按鈕在那一頁**不會**出現第二顆 Google 按鈕、也不碰 Google 登入元件：還沒在遊樂場登入時按了只有一段說明；已經登入時是帳號面板。
+- **大頭貼**：登入當下從 Google 的憑證裡讀出 `picture`（只接受 `https://lh3.googleusercontent.com/…`），記在這台裝置的 `localStorage`（`suising-avatar`，登出或刪除帳號時清掉）。伺服器不保存、`/api/me` 也不回傳。CSP 的 `img-src` 因此多了 `https://lh3.googleusercontent.com`（`public/_headers` 和 `src/worker.js` 兩處要一樣）；管理頁的 CSP 不開，那一頁用名字的第一個字。圖載不到（沒有網路、網址過期）就改用第一個字。
+- 面板（`.sa-back`）的 `z-index` 是 2147483100：帳號按鈕在導覽列上隨時按得到，面板要蓋在遊戲自己的開始卡片、暫停卡片上面。遊戲不要做比這個更高的東西。
+- 樣式全部在 `account.js` 裡（包含在導覽列裡的大小）；選擇器是 `button.sa-acct` 加 `!important`，遊戲對整頁 `button` 下的樣式影響不到它。遊戲請不要針對 `.sa-acct` 寫樣式。舊的文字按鈕 `.sa-chip`（「登入保存進度」／「已保存 · 名字」）已經沒有了。
 
 ## 6. 安全規則
 
@@ -453,7 +469,7 @@ SuisingStart.done();     // 收起說明卡、記下「教過了」、發出 sui
 
 ## 10. 上方導覽列：`/nav.js`
 
-每個遊戲頁最上面有一條共用的導覽列：左邊「‹ 首頁」、中間遊戲短名、右邊喇叭和登入按鈕。它**佔位置**（遊戲整個排在它下面），不會浮在遊戲上面蓋到東西。首頁、`/admin`、`/privacy`、`/downloads` 沒有。
+每個遊戲頁最上面有一條共用的導覽列：左邊「‹ 首頁」、中間遊戲短名、右邊喇叭和圓形的帳號按鈕（兩顆一樣大）。它**佔位置**（遊戲整個排在它下面），不會浮在遊戲上面蓋到東西。首頁、`/admin`、`/privacy`、`/downloads` 沒有導覽列（這幾頁的帳號按鈕由 `account.js` 自己放在右上角，見第 5 節）。
 
 ### 一行（伺服器會自動加，遊戲作者通常什麼都不用做）
 
@@ -484,7 +500,7 @@ SuisingStart.done();     // 收起說明卡、記下「教過了」、發出 sui
 | `[data-sa-home]` | `account.js` 的「首頁」按鈕（會先問要不要存進度）。`account.js` 還沒載入、或這一頁沒有它時，這裡是一條普通的回首頁連結，長得一樣。 |
 | `[data-nav-extra]` | 其他共用程式的小按鈕（例如之後的「下載離線版」）。平常是空的、不佔寬度。規則：每顆最寬 44px、最高 44px，自己帶 `aria-label`；直接 `document.querySelector('[data-nav-extra]').appendChild(按鈕)`（也可以用 `SuisingNav.extra`）。放了東西之後中間的名稱會自動變窄、縮成「…」；整格最多 96px，超過會被切掉，所以最多放兩顆。 |
 | `[data-sound-slot]` | `sound.js` 的喇叭按鈕。永遠住在這裡（開始畫面開著時也是），不會浮在遊戲上。 |
-| `[data-sa-slot]` | `account.js` 的登入按鈕（「登入保存進度」／「已保存 · 名字」）。 |
+| `[data-sa-slot]` | `account.js` 的圓形帳號按鈕（`button.sa-acct`，見第 5 節「帳號按鈕」）。一載入就有，所以這一格不會是空的。 |
 
 這四個位置在 `nav.js` 執行的當下就建好，而且排在 `<body>` 前面，所以其他程式不管什麼時候用 `document.querySelector('[data-sa-home]')` 找，第一個找到的都是導覽列。萬一順序放錯（`account.js` 先跑、已經做出浮動按鈕），`nav.js` 會把它們搬進來，不會有兩顆。
 
@@ -552,7 +568,7 @@ CSS 變數（在 `<html>` 上）：`--sn-t`、`--sn-r`、`--sn-b`、`--sn-l`（�
   <h1>遊戲名</h1>
   <span data-nav-extra></span>               <!-- 選填：其他共用小按鈕 -->
   <span data-sound-slot></span>              <!-- 喇叭 -->
-  <span data-sa-slot></span>                 <!-- 登入 -->
+  <span data-sa-slot></span>                 <!-- 圓形帳號按鈕（36px） -->
 </header>
 ```
 
@@ -566,7 +582,7 @@ CSS 變數（在 `<html>` 上）：`--sn-t`、`--sn-r`、`--sn-b`、`--sn-l`（�
 
 ### 和其他共用程式的關係
 
-- **`account.js`**：「首頁」和登入按鈕只放在導覽列的 `[data-sa-home]`、`[data-sa-slot]` 裡，不浮動、不用挑角落。`account.js` 還沒載入（17 款是動態載入的）或這一頁沒有它時，「首頁」是導覽列自己的普通連結；載入後換成會先問存檔的那顆。面板（登入、要不要存進度、哪一份要留）排在導覽列下面；橫拿（又矮又寬）時改兩欄、不壓直條；橫式遊戲直拿時面板放進轉過的遊戲根節點、蓋滿它。
+- **`account.js`**：「首頁」和圓形帳號按鈕只放在導覽列的 `[data-sa-home]`、`[data-sa-slot]` 裡，不浮動、不用挑角落。帳號按鈕的樣式（含在導覽列裡的大小）由 `account.js` 自己帶，所以新舊版本的 `nav.js`／`account.js` 混著（快取還沒換）也不會壞。`account.js` 還沒載入（17 款是動態載入的）或這一頁沒有它時，「首頁」是導覽列自己的普通連結；載入後換成會先問存檔的那顆。面板（登入、要不要存進度、哪一份要留）排在導覽列下面；橫拿（又矮又寬）時改兩欄、不壓直條；橫式遊戲直拿時面板放進轉過的遊戲根節點、蓋滿它。
 - **`start.js`**：開始畫面蓋滿遊戲區，導覽列留在上面、照樣能按。有導覽列時開始畫面不放自己那一排「回首頁／登入」。Tab：導覽列 → 開始畫面的按鈕。
 - **`sound.js`**：喇叭永遠在導覽列的 `[data-sound-slot]` 裡（上列 30×30、橫拿的上列 26×26）。聲音面板排在導覽列下面；橫式遊戲直拿時放進轉過的根節點。Esc 關面板（開始畫面開著時也是，而且不會關掉開始畫面）。
 - **離線版**：`[data-nav-extra]` 留給「離線版」之類的小按鈕（`/offline.js` 會用）。

@@ -44,7 +44,8 @@ tr:last-child td{border-bottom:0}
 .pill.explicit{background:var(--yellow)}.pill.notice,.pill.none{background:var(--patch)}.pill.none{border-color:var(--soft)}.pill.off{border-style:dashed;color:var(--soft);border-color:var(--soft)}
 button.small{font-size:12px;padding:3px 10px}
 button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;color:var(--soft);text-decoration:underline}
-.who{font-size:13px;color:var(--soft);font-weight:700}
+.who{font-size:13px;color:var(--soft);font-weight:700;margin-left:auto;min-width:0;overflow-wrap:anywhere}
+header [data-sa-slot]{flex:0 0 auto;display:inline-flex}   /* 右上角的圓形帳號按鈕（/account.js 放進來；是遊樂場的玩家帳號，和這一頁的管理登入分開） */
 .state{background:var(--patch);border:2px dashed var(--ink);border-radius:18px;padding:22px;text-align:center;font-weight:700;display:flex;flex-direction:column;gap:12px;align-items:center}
 .note{font-size:13px;color:var(--soft)}
 [hidden]{display:none!important}
@@ -57,6 +58,7 @@ button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;c
   <header>
     <h1>遊樂場管理頁</h1>
     <span class="who" id="who"></span>
+    <span data-sa-slot></span>
   </header>
 
   <div class="state" id="state">讀取中……</div>

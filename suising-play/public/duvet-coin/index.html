@@ -402,6 +402,18 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .g-panel .g-step.cur{box-shadow:0 0 0 2px var(--pink-deep),0 2px 0 var(--line)}
 .g-note{font-size:12px;color:var(--soft);margin:0 0 8px}
 @media (min-height:760px){.g-row{font-size:13px;height:17px;line-height:17px}}
+/* 有訊息的時候：訊息縮成下半格，目標列留在上面看得到（寶箱先收起來，位置讓給分享鈕）。話框帶高度不變；教學中、面板開著時照舊 */
+.band.has:not(.tut):not(.lift) .band-idle{visibility:visible;align-self:start}
+.band.has:not(.tut) .fz,.band.has:not(.tut) .g-chest{visibility:hidden}
+.band.has:not(.tut) .band-msg{align-self:end;max-height:calc(100% - 16px);padding:1px 12px;gap:7px;border-radius:12px}
+.band.has:not(.tut) .b-ico img,.band.has:not(.tut) .b-ico svg{width:24px;height:24px}
+.band.has:not(.tut) .reel,.band.has:not(.tut) .reel svg{width:26px;height:26px}
+.band.has:not(.tut) .b-txt b{font-size:12.5px;line-height:14px;letter-spacing:0}
+.band.has:not(.tut) .b-txt>span{font-size:11.5px;line-height:14px}
+.band.has:not(.tut) .band-msg.shr{overflow:visible}
+.band.has:not(.tut) .shr-btn{height:26px}
+.band.has:not(.tut) .shr-btn::before{inset:-18px -6px -4px}   /* 看起來 26px，可以按的範圍往上長到 44px 以上 */
+@media (min-height:760px){.band.has:not(.tut) .band-msg{max-height:calc(100% - 18px);padding:4px 14px}.band.has:not(.tut) .b-txt b{font-size:13.5px;line-height:16px}.band.has:not(.tut) .b-txt>span{font-size:12px;line-height:15px}}
 /* ==== GOALS end ==== */
 /* ==== DAILY begin ==== */
 /* 收藏冊最下面的備份／還原 */
@@ -419,6 +431,8 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .shr-btn::before{content:"";position:absolute;inset:-7px -6px}
 .shr-btn:active{transform:translateY(2px);box-shadow:0 0 0 rgba(90,58,46,.22)}
 .shr-btn[hidden]{display:none}
+/* 窄螢幕：多了小鈕的那則訊息，標題縮一級、左邊的圖收起來，字才不會被裁掉 */
+@media (max-width:479px){.band-msg.shr{padding-left:14px;padding-right:10px}.band-msg.shr .b-ico{display:none}.band-msg.shr .b-txt b{font-size:14px;letter-spacing:0}}
 .shr-view{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;padding:calc(54px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:rgba(90,58,46,.55)}
 .shr-view[hidden]{display:none}
 .shr-box{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:420px;max-height:100%;min-height:0;animation:up .22s ease-out}
@@ -4233,7 +4247,7 @@ function updateHud() {
   const lab = S.lab, key = (lab ? 'L' : fmt(S.coins));
   if (key !== hudKey) { hudKey = key; $('coins').innerHTML = (lab ? '∞' : fmt(S.coins)) + ' <i>z</i><i>Z</i>'; }
   $('labChip').hidden = !lab; $('stage').classList.toggle('lab', lab);
-  $('regen').textContent = lab ? '硬幣無限．不算戰績' : S.coins >= cap() ? '口袋滿了（上限 ' + cap() + '）' : Math.max(1, Math.ceil(regenEvery() - regenAcc)) + ' 秒後 +1';
+  $('regen').textContent = lab ? '硬幣無限．不算戰績' : S.coins >= cap() ? '有 ' + cap() + ' 枚就不補了' : Math.max(1, Math.ceil(regenEvery() - regenAcc)) + ' 秒後 +1';
   const p = $('pips');
   if (p.dataset.n !== String(S.lucky)) {
     p.dataset.n = S.lucky; let h = '';
@@ -5191,6 +5205,7 @@ var GOALS_CFG = {
   chestMult: 10,                   // 寶箱選「兩倍」：接下來幾枚兩倍（審查建議 20 → 10）
   stuckDrops: 400,                 // 同一步投了這麼多枚還沒做完，就換同一步的另一個目標（不發獎勵），整串不會卡住
   prizeRoom: 6,                    // 檯面最多幾個獎品（跟 spawnPrizeTop 強制放的上限一樣）：滿了寶箱的「獎品」不能選
+  fzReady: 0.5,                    // 狂熱量表至少滿幾成，才會抽到跟狂熱有關的目標（量表要 240 枚，從零開始會超過 stuckDrops）
   nudgeUnit: 0.05                  // 「往床邊挪」一格等於多少距離
 };
 var GOALS_STEP_NAME = ['暖身', '手感', '系統', '主線', '收尾'];
@@ -5209,8 +5224,9 @@ var GOALS_TPL = [
   [ { id: 'm_nudge', t: '把{who}往床邊推 {n} 格', ev: 'nudge', n: 24, max: 40 },
     { id: 'm_sleepc', t: '趁{who}睡著推下 {n} 枚', ev: 'sleepc', n: 120, max: 200 },
     { id: 'm_spec', t: '丟 {n} 枚特殊幣吵{who}', ev: 'special', n: 16, max: 25 } ],
-  [ { id: 'f_fzc', t: '一次狂熱裡收 {n} 枚', ev: 'fzc', n: 15, top: true, max: 20 },
-    { id: 'f_frenzy', t: '進入 {n} 次賴床狂熱', ev: 'frenzy', n: 2, max: 3 },
+  [ { id: 'f_fzc', t: '一次狂熱裡收 {n} 枚', ev: 'fzc', n: 6, top: true, max: 8, cond: () => S.fz >= FZ_NEED * GOALS_CFG.fzReady },
+    { id: 'f_frenzy', t: '進入 {n} 次賴床狂熱', ev: 'frenzy', n: 1, max: 1, cond: () => S.fz >= FZ_NEED * GOALS_CFG.fzReady },
+    { id: 'f_spin', t: '拉霸 {n} 次', ev: 'spin', n: 4, max: 6 },
     { id: 'f_combo', t: '一口氣連掉 {n} 枚', ev: 'combo', n: 9, top: true, max: 12 } ]
 ];
 function goalsFresh() { return { v: 1, night: 0, step: 0, tpl: '', p: 0, need: 0, prev: ['', '', '', '', ''], chests: 0, g0: 0, gd: 0, gat: 0 }; }
@@ -5225,19 +5241,22 @@ var GOALS = (function () {
   const textOf = (T, need) => T.t.replace('{n}', need).replace('{who}', shortWho() || '他');
   function repair() {
     if (!S) return;
-    const g = S.goals && typeof S.goals === 'object' && !Array.isArray(S.goals) ? S.goals : goalsFresh(), F = goalsFresh();
+    /* 存檔可能是別人給的：從 goalsFresh() 開始只抄認得的欄位，其他的（怪字串、超大的東西）不帶進來 */
+    const F = goalsFresh(), g = goalsFresh(), raw = isObj(S.goals) ? S.goals : F;
+    for (const k of Object.keys(F)) if (own(raw, k)) g[k] = raw[k];
     g.v = 1;
     g.night = Math.floor(num(g.night, 0, 1e6, 0));
     g.step = Math.floor(num(g.step, 0, C.steps - 1, 0));
     g.chests = Math.floor(num(g.chests, 0, C.chestMax, 0));
-    g.prev = Array.isArray(g.prev) ? g.prev.slice(0, C.steps).map(x => (typeof x === 'string' ? x.slice(0, 40) : '')) : F.prev;
+    g.prev = Array.isArray(g.prev) ? g.prev.slice(0, C.steps).map((x, i) => (typeof x === 'string' && tplOf(i, x) ? x : '')) : F.prev;
     while (g.prev.length < C.steps) g.prev.push('');
-    g.g0 = num(g.g0, 0, 1e9, 0); g.gd = Math.floor(num(g.gd, 0, 9, 0)); g.gat = num(g.gat, 0, 1e9, 0);
-    if (typeof g.tpl !== 'string' || !tplOf(g.step, g.tpl)) { g.tpl = ''; g.p = 0; g.need = 0; }
-    g.need = Math.floor(num(g.need, 0, 1e6, 0));
+    g.g0 = Math.min(num(g.g0, 0, 1e9, 0), S.drops); g.gd = Math.floor(num(g.gd, 0, 9, 0)); g.gat = num(g.gat, 0, 1e9, 0);
+    const T = typeof g.tpl === 'string' ? tplOf(g.step, g.tpl) : null;
+    if (!T) { g.tpl = ''; g.p = 0; g.need = 0; }
+    g.need = Math.floor(num(g.need, 0, 1e6, 0)); if (T && typeof T.max === 'number') g.need = Math.min(g.need, T.max);
     g.p = num(g.p, 0, g.need || 0, 0);
     if (g.tpl && g.need < 1) g.tpl = '';
-    S.goals = g;
+    S.goals = live.g = g;
   }
   function choose(step) {
     const g = G(), all = GOALS_TPL[step].filter(t => { try { return !t.cond || t.cond(); } catch (e) { return false; } });
@@ -5254,7 +5273,7 @@ var GOALS = (function () {
     g.g0 = S.drops; g.gd = 0; g.gat = 0; live.fzc = 0; live.sl = null;
     live.slide = true;
   }
-  function ensure() { if (!S) return null; if (!S.goals || typeof S.goals !== 'object') repair(); const g = G(); if (!g.tpl) begin(); return tplOf(g.step, g.tpl); }
+  function ensure() { if (!S) return null; if (S.goals !== live.g) repair(); const g = G(); if (!g.tpl) begin(); return tplOf(g.step, g.tpl); }
   function add(ev, n, isMax) {
     if (off()) return;
     const T = ensure(); if (!T || T.ev !== ev) return;
@@ -5285,7 +5304,7 @@ var GOALS = (function () {
         ids.filter(id => Object.prototype.hasOwnProperty.call(TYPES, id)).forEach(id => S.gq.push(id)); g.gd++; g.gat = S.drops;
       }
       if (S.drops - g.g0 >= C.stuckDrops) {
-        g.prev[g.step] = g.tpl; begin();   // 抽籤會避開 prev，所以一定換成另一個 live.rowKey = ''; live.panelKey = '';
+        g.prev[g.step] = g.tpl; begin(); live.rowKey = ''; live.panelKey = '';   // 抽籤會避開 prev，所以一定換成另一個
         const T2 = ensure();
         if (T2) notify({ k: 'info', p: 2, s: '這個目標有點難，換一個：' + textOf(T2, g.need) + '。', key: 'g-swap' });
         save(); return;
@@ -5475,6 +5494,8 @@ var DAILY = (function () {
   const blank = () => ({ max: -1, n: 0, st: 0, best: 0, mg: 0, rest: 0, aw: 0 });
   /* max 看過的最大日序（-1＝還沒有）、n 第幾個早上、st 現在連續幾天、best 最長連續、mg 送到第幾個早上的禮物、
      rest 還沒套上去的兩倍枚數、aw 那次離開幾分鐘（只拿來講話） */
+  let mine = null;     // fix() 修好的那一份；S 整份換掉（雲端套用、重新開始）到重開之間，用之前先再修一次
+  const sane = () => { if (S && S.daily !== mine) fix(false); };
   function fix(had) {
     const o = S.daily && typeof S.daily === 'object' && !Array.isArray(S.daily) ? S.daily : {}, b = blank();
     S.daily = {
@@ -5482,11 +5503,12 @@ var DAILY = (function () {
       mg: int(o.mg, 0, 0, 1e7), rest: int(o.rest, 0, 0, C.restMax), aw: int(o.aw, 0, 0, C.slotMin * C.slotMax)
     };
     if (S.daily.best < S.daily.st) S.daily.best = S.daily.st;
+    mine = S.daily;
     if (had && typeof S.ts === 'number' && isFinite(S.ts)) credit(Date.now() - S.ts);
   }
   /* 離開了 ms 毫秒：存睡飽。負的（時鐘往回調）當 0；無限模式不加 */
   function credit(ms) {
-    if (locked || !S || !S.daily || S.lab) return;
+    sane(); if (locked || !S || !S.daily || S.lab) return;
     const away = Math.max(0, Number(ms) || 0), slots = Math.min(C.slotMax, Math.floor(away / (C.slotMin * 60e3)));
     if (slots < 1) return;
     const add = Math.min(C.restMax, Math.ceil(slots * C.restPerSlot - 1e-9));
@@ -5518,7 +5540,7 @@ var DAILY = (function () {
   }
   /* 投出一枚之後（佇列已經往前推了）：當天第一枚就送早安禮 */
   function onDrop() {
-    if (locked || !S.daily || S.lab || TUTOR.on) return;
+    sane(); if (locked || !S.daily || S.lab || TUTOR.on) return;
     if (S.daily.rest > 0) applyRest();
     const d = S.daily, today = dayOf(Date.now());
     if (today <= d.max) return;                      // 今天已經送過，或時鐘被調回去：不重發
@@ -5535,7 +5557,7 @@ var DAILY = (function () {
   /* 收藏冊畫完之後：戰績加兩格、最下面接上備份／還原 */
   let box = null;
   function onSheet() {
-    if (sheetKind !== 'col' || !S.daily) return;
+    sane(); if (sheetKind !== 'col' || !S.daily) return;
     const body = $('sheetBody'), lr = body.querySelector('.lab-row'), grid = lr && lr.previousElementSibling;
     const card = (v, n) => { const c = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'); c.className = 'card stat'; b.textContent = v; s.textContent = n; c.append(b, s); return c; };
     if (grid) grid.append(card('第 ' + S.daily.n + ' 個', '早上'), card(S.daily.best + ' 天', '最長連續天數'));
@@ -5582,7 +5604,7 @@ var DAILY = (function () {
     const prizeIds = new Set(PRIZES.map(p => p.id)), castIds = new Set(ALL_CAST.map(c => c.id)), upIds = new Set(UPS.map(u => u.id));
     if (!coinId(s.next) || !Array.isArray(s.q) || !s.q.every(coinId) || !Array.isArray(s.gq) || !s.gq.every(coinId)) return false;
     if (!tallyOk(s.col, k => prizeIds.has(k)) || !tallyOk(s.sdex, k => castIds.has(k)) || !tallyOk(s.cdex, k => own(COMBOS, k))) return false;
-    if (!tallyOk(s.dex, coinId) || !tallyOk(s.seen, coinId) || !tallyOk(s.pseen, k => own(PET_HINT, k))) return false;
+    if (!tallyOk(s.dex, coinId) || !tallyOk(s.seen, k => k === 'hot' || coinId(k)) || !tallyOk(s.pseen, k => own(PET_HINT, k))) return false;
     if (!tallyOk(s.up, k => upIds.has(k)) || !Object.keys(s.up).every(k => s.up[k] <= MAXLV)) return false;
     if (!Array.isArray(s.ms) || !s.ms.every(m => plain(m) && cnt(m.i) && m.i < MISSIONS.length && cnt(m.p))) return false;
     /* 頂層的數字欄位都要在範圍裡（load() 只看「是不是數字」，不看大小）：例如幸運洞的格數大到減不動、推下床人數是小數或負的，遊戲會卡住或開不起來 */
@@ -5647,7 +5669,7 @@ var DAILY = (function () {
   let hidAt = 0;
   document.addEventListener('visibilitychange', () => { if (!S) return; if (document.hidden) hidAt = Date.now(); else if (hidAt) { credit(Date.now() - hidAt); hidAt = 0; } });
   setInterval(() => {
-    if (locked || !S || !S.daily || S.daily.rest < 1 || S.lab || TUTOR.on || roundState !== 'play') return;
+    sane(); if (locked || !S || !S.daily || S.daily.rest < 1 || S.lab || TUTOR.on || roundState !== 'play') return;
     const t = $('title'); if (t && !t.hidden) return;
     applyRest();
   }, C.pollMs);
@@ -5676,7 +5698,7 @@ var DAILY = (function () {
    懲罰那邊做好之後各加一行 SHARE.moment(...) 就會動。
    存檔：S.share = { v: 1, rec: [最近三張的種類、數字、時間] }，只存字不存圖。 */
 const SHARE = (() => {
-  const CW = 1080, CH = 1350, KEEP = 3, HOLD = 4200, SHOT_W = 540;
+  const CW = 1080, CH = 1350, KEEP = 3, HOLD = 4200, WAIT = 2600, SHOT_W = 540;
   const SITE = 'play.suising.com/duvet-coin', NAME = '棉被推幣機';
   const FB = '"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif', FN = '"Baloo 2",' + FB;
   const KINDS = {}, mem = [];
@@ -5695,20 +5717,23 @@ const SHARE = (() => {
   register('ufo', { big: d => '打下來了。還我 ' + d.n + ' 枚。', line: () => '擊落飛碟', delay: .3 });
 
   /* ---- 存檔：只留字。壞資料整個回預設。 ---- */
+  let mine = null;      // load() 修好的那一份；S 整份換掉（重新開始、雲端套用、試讀備份碼）之後，用之前先再修一次
+  const sane = () => { if (S.share !== mine) load(); };
   function cleanD(d) {
     const o = {}; let n = 0;
-    if (d && typeof d === 'object') for (const k in d) {
-      const v = d[k];
-      if (n < 6 && k.length <= 8 && ((typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 24))) { o[k] = v; n++; }
+    if (isObj(d)) for (const k of Object.keys(d)) {
+      const v = typeof d[k] === 'number' ? numIn(d[k], 0, 1e9, 0) : d[k]; if (n >= 6) break;
+      if (k.length <= 8 && ((typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 24))) { o[k] = v; n++; }
     }
     return o;
   }
   function load() {
     const x = S.share, rec = [];
-    if (x && typeof x === 'object' && Array.isArray(x.rec)) for (const r of x.rec) {
-      if (rec.length < KEEP && r && typeof r === 'object' && typeof r.k === 'string' && KINDS[r.k] && typeof r.t === 'number' && isFinite(r.t)) rec.push({ k: r.k, d: cleanD(r.d), t: r.t });
+    if (isObj(x) && Array.isArray(x.rec)) for (const r of x.rec.slice(0, 16)) {
+      if (rec.length >= KEEP || !isObj(r) || typeof r.k !== 'string' || !own(KINDS, r.k) || typeof r.t !== 'number' || !isFinite(r.t) || r.t < 0 || r.t > 4e12) continue;
+      const d = cleanD(r.d); if (!/undefined|NaN/.test(texts(r.k, d).join(''))) rec.push({ k: r.k, d, t: r.t });      // 少了數字、字會變成 undefined 的也不要
     }
-    S.share = { v: 1, rec };
+    S.share = mine = { v: 1, rec };
     bestBase = Number(S.best) || 0; bestTop = null;
   }
   const texts = (k, d) => {
@@ -5733,7 +5758,7 @@ const SHARE = (() => {
     if (armed && !armed.shot && now >= armed.due) armed.shot = grab();
     if (waiting.length) {
       const rest = [];
-      for (const w of waiting) { if (now >= w.due) { w.e.shot = grab(); build(w.e); } else rest.push(w); }
+      for (const w of waiting) { if (now >= w.due) { w.e.shot = grab(); later(w.e); } else rest.push(w); }
       waiting = rest;
     }
     if (bestTop) {
@@ -5742,7 +5767,7 @@ const SHARE = (() => {
     }
   }
   function best(n) {
-    if (S.lab || TUTOR.on || n < 8 || n <= bestBase) return;
+    sane(); if (S.lab || TUTOR.on || n < 8 || n <= bestBase) return;
     if (!bestTop) bestTop = { n, shot: null, fresh: true }; else if (n > bestTop.n) { bestTop.n = n; bestTop.fresh = true; }
   }
   function bestDone(b) {
@@ -5753,6 +5778,7 @@ const SHARE = (() => {
   /* ---- 那一刻 ---- */
   function moment(kind, d, shot, key) {
     const K = KINDS[kind]; if (!K || S.lab) return null;
+    sane();
     d = cleanD(d);
     if (kind === 'combo') { d.i = COMBO_IDS.filter(id => S.cdex[id]).length; d.of = COMBO_IDS.length; }
     const e = { id: ++uid, k: kind, d, t: Date.now(), shot: shot || null, blob: null, file: null, url: '', ready: false, wait: null, btn: null };
@@ -5763,10 +5789,10 @@ const SHARE = (() => {
     if (!e.shot && armed && armed.kind === kind && armed.shot && performance.now() - armed.at < 9000) e.shot = armed.shot;
     if (armed && armed.kind === kind) armed = null;
     if (!TUTOR.on) hang(e, key || K.key);
-    if (e.shot) build(e); else waiting.push({ e, due: performance.now() + (K.delay || 0) * 1000 });
+    if (e.shot) later(e); else waiting.push({ e, due: performance.now() + (K.delay || 0) * 1000 });
     return e;
   }
-  function drop(e) { if (e === showing) return; if (e.url) { try { URL.revokeObjectURL(e.url); } catch (x) {} } e.url = ''; e.blob = e.file = e.shot = null; e.ready = false; }
+  function drop(e) { if (e === showing) return; e.dead = true; if (e.btn) e.btn.hidden = true; if (e.url) { try { URL.revokeObjectURL(e.url); } catch (x) {} } e.url = ''; e.blob = e.file = e.shot = null; e.ready = false; }
 
   /* 把小鈕掛到剛剛那則訊息上：有 key 的找那個 key，沒有的找最後排進去的那一則（剛剛才排的才算） */
   function hang(e, key) {
@@ -5778,15 +5804,15 @@ const SHARE = (() => {
     }
     if (!m) return;
     const old = m.mount;
-    m.mount = el => { if (old) old(el); el.appendChild(button(e, m)); };
-    if (MSG.cur === m) $('bandMsg').appendChild(button(e, m));
+    m.mount = el => { if (old) old(el); el.classList.add('shr'); el.appendChild(button(e, m)); };
+    if (MSG.cur === m) { $('bandMsg').classList.add('shr'); $('bandMsg').appendChild(button(e, m)); }
   }
   function button(e, m) {
     const b = document.createElement('button');
     b.className = 'shr-btn'; b.type = 'button'; b.textContent = '分享'; b.setAttribute('aria-label', '分享這一刻的卡片');
     b.hidden = !e.ready; e.btn = b; e.msg = m;
     b.addEventListener('click', ev => { ev.stopPropagation(); send(e); });
-    if (e.ready) stay(m);
+    if (e.ready) stay(m); else if (MSG.cur === m) m.until = Math.max(m.until, performance.now() + WAIT);      // 圖還在壓：先不要收掉這則，不然小鈕沒機會露臉
     return b;
   }
   /* 小鈕露臉之後，這則訊息至少再留 HOLD 毫秒，不然來不及按 */
@@ -5835,12 +5861,14 @@ const SHARE = (() => {
     g.textAlign = 'right'; g.font = '800 38px ' + FN; g.fillText(day(e.t), CW - 96, 1290);
     return c;
   }
+  /* 截圖一定要在那一格做；畫卡片和壓成 JPEG 可以等：排到瀏覽器有空的時候，不跟遊戲搶同一格 */
+  function later(e) { const go = () => { if (!e.dead) build(e); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 60); }
   function build(e) {
     if (e.wait) return e.wait;
     e.wait = new Promise(done => {
       let c; try { c = paint(e); } catch (x) { done(false); return; }
       const got = b => {
-        if (!b) { done(false); return; }
+        if (!b || e.dead) { done(false); return; }
         e.blob = b; e.shot = null;
         try { e.file = new File([b], 'duvet-coin.jpg', { type: 'image/jpeg' }); } catch (x) { e.file = null; }
         try { e.url = URL.createObjectURL(b); } catch (x) { e.url = ''; }
@@ -5849,7 +5877,7 @@ const SHARE = (() => {
         done(e.ready);
       };
       try { c.toBlob(got, 'image/jpeg', .9); } catch (x) { done(false); }
-    });
+    }).then(ok => { if (!ok) e.wait = null; return ok; });      // 沒做成：下次可以再試。做到一半的不重做（不然同一張會多一個網址沒人收）
     return e.wait;
   }
 
@@ -5862,7 +5890,7 @@ const SHARE = (() => {
     if (p && p.catch) p.catch(x => { if (!x || x.name !== 'AbortError') view(e, true); });
   }
   function view(e, failed) {
-    showing = e;
+    const old = showing; showing = e; if (old && old !== e && mem.indexOf(old) < 0) drop(old);
     $('shrImg').src = e.url;
     const can = canFile(e.file);
     $('shrGo').hidden = !can || !!failed;
@@ -5876,7 +5904,7 @@ const SHARE = (() => {
 
   /* ---- 收藏冊最上面（獎品那一段之前）：最近的精彩時刻。沒有卡片時整段不出現。 ---- */
   function sheet(body) {
-    if (!body || !S.share || !S.share.rec.length) return;
+    sane(); if (!body || !S.share || !S.share.rec.length) return;
     let h = '<h3 class="sec" id="secShr">最近的精彩時刻</h3><div class="list">';
     S.share.rec.forEach((r, i) => {
       const [big, line] = texts(r.k, r.d);
@@ -5891,7 +5919,6 @@ const SHARE = (() => {
     const r = S.share.rec[i]; if (!r) return;
     let e = mem.find(x => x.t === r.t && x.k === r.k);
     if (!e) e = { id: ++uid, k: r.k, d: r.d, t: r.t, shot: null, blob: null, file: null, url: '', ready: false, wait: null, btn: null };
-    if (!e.url) e.wait = null;
     const go = () => build(e).then(ok => { if (ok) view(e, false); else toast('這張卡片做不出來。這台裝置不讓我畫。', { k: 'warn', p: 3 }); });
     if (e.url) view(e, false);
     else if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();

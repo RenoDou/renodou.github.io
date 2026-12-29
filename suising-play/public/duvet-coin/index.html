@@ -431,6 +431,16 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .shr-row button:active,.shr-row a:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.22)}
 .shr-row [hidden]{display:none}
 /* ==== SHARE end ==== */
+/* ==== CHESS begin ==== 佇列裡的棋子：紅棋雙圈紅框、黑棋深色框、玩具黃框；圖鑑的小籤 */
+.q1.t-xq,.q2.t-xq,.q1.t-chess,.q2.t-chess{background:#F3E3C2}
+.q1.xc-r,.q2.xc-r{box-shadow:0 0 0 2.5px #C8364A !important}
+.q1.xc-b,.q2.xc-b{box-shadow:0 0 0 2.5px #5A3A2E !important}
+.q1.xc-t,.q2.xc-t{box-shadow:0 0 0 2.5px #E3B450 !important}
+.q2.xc-r i{background:#C8364A}
+.q2.xc-t i{background:#E3B450;color:#5A3A2E}
+.tag.xq{background:#C8364A;color:#FFF9EE}
+.tag.chess{background:#F6CE6B}
+/* ==== CHESS end ==== */
 </style>
 <script type="importmap">
 {"imports":{
@@ -609,6 +619,20 @@ const TYPES = {
   /* ==== STAGEC begin ==== 冷氣幣（aircon）改成冰元素，寫在檔尾的 STAGEC */
   shard:    { n: '碎冰幣',   d: '凍住的硬幣震碎的。一枚變兩枚，會溜，每枚值 1 枚。', c: '#BFE6F8', cls: 'S', m: .5, mat: 'ice', tier: 'child', noLucky: true },
   /* ==== STAGEC end ==== */
+  /* ==== CHESS begin ==== 象棋和玩具棋。落地會活過來走一段棋，走完變回一枚棋子幣。數字在 XCFG，行為在檔尾那一大段 CHESS。
+     xk 是哪一種棋、xs 陣營（1 紅：往你這邊推／-1 黑：往回推／0 玩具）。u 寫成無限大：不走一般的抽法和「新硬幣保底」，什麼時候出只由 xcRoll 決定（uw＝推下幾個人之後）。 */
+  xbR:      { n: '紅兵',     d: '我推一下，他走一步，不後退。過了河什麼都敢，走到床邊自己跳下去，多 2 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 1, tier: 'xq', xk: 'bing', xs: 1, u: 1 / 0, uw: 1, at: .6, fire: xcLand },
+  xbB:      { n: '黑卒',     d: '一步一步把硬幣頂回來。小小的，很煩。留下來的棋子值 2 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 2, tier: 'xq', xk: 'bing', xs: -1, u: 1 / 0, uw: 6, at: .6, fire: xcLand },
+  xjR:      { n: '紅俥',     d: '變成一台馬車，一路衝到底。往哪邊衝，馬說了算。值 2 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 2, tier: 'xq', xk: 'ju', xs: 1, u: 1 / 0, uw: 2, at: .6, fire: xcLand },
+  xjB:      { n: '黑車',     d: '也是馬車，只是方向反了，往我這邊衝。留下來的棋子值 3 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 3, tier: 'xq', xk: 'ju', xs: -1, u: 1 / 0, uw: 6, at: .6, fire: xcLand },
+  xmR:      { n: '紅傌',     d: '斜著跳，跳三下，每下踩一腳。有東西擋腳就跌倒。值 2 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 2, tier: 'xq', xk: 'ma', xs: 1, u: 1 / 0, uw: 4, at: .6, fire: xcLand },
+  xmB:      { n: '黑馬',     d: '斜著往回跳。牠很開心，我不開心。留下來的棋子值 3 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 3, tier: 'xq', xk: 'ma', xs: -1, u: 1 / 0, uw: 6, at: .6, fire: xcLand },
+  xpR:      { n: '紅炮',     d: '要隔一個東西才打得到後面。床上那個人剛好可以當炮架。值 2 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 2, tier: 'xq', xk: 'pao', xs: 1, u: 1 / 0, uw: 7, at: .6, fire: xcLand },
+  xpB:      { n: '黑砲',     d: '從前面往回打。前面沒東西隔著，它就啞火。留下來的棋子值 3 枚。', c: '#F3E3C2', r: .38, h: .13, m: 1.6, v: 3, tier: 'xq', xk: 'pao', xs: -1, u: 1 / 0, uw: 7, at: .6, fire: xcLand },
+  cPawn:    { n: '小木兵',   d: '小小的，只會往前，我推一下他走一步。走到床邊會變成別的東西。', c: '#FFF3D6', r: .33, h: .12, m: 1.2, v: 1, tier: 'chess', xk: 'pawn', xs: 0, u: 1 / 0, uw: 5, at: .6, fire: xcLand },
+  cRook:    { n: '積木城堡', d: '積木疊的。慢慢往前推，推到底就倒給你看。值 3 枚。', c: '#FFF3D6', r: .33, h: .12, m: 1.2, v: 3, tier: 'chess', xk: 'rook', xs: 0, u: 1 / 0, uw: 8, at: .6, fire: xcLand },
+  cKnight:  { n: '搖搖馬',   d: '木頭搖搖馬。只跳一次，跳很高，落地用力踢一腳。值 2 枚。', c: '#FFF3D6', r: .33, h: .12, m: 1.2, v: 2, tier: 'chess', xk: 'knight', xs: 0, u: 1 / 0, uw: 10, at: .6, fire: xcLand },
+  /* ==== CHESS end ==== */
   /* --- 元素幣：水火地風雷。el 是哪一種元素；行為在「元素幣」那一段 --- */
   water:    { n: '漏水幣',   d: '天花板漏水。床單濕一大片，上面的硬幣和人都滑得跟泥鰍一樣。', c: '#7DBBE3', tier: 'elem', el: 'water', at: .62, fire: elWater },
   fire:     { n: '電毯幣',   d: '電毯開到最強。燙到的自己跳下床，跳太慢的會燒成灰。漏水可以救。', c: '#EE6A4B', tier: 'elem', el: 'fire', at: .62, fire: elFire },
@@ -743,6 +767,7 @@ function fresh() {
     /* 12/27 之後加的欄位，舊存檔沒有就用這裡的預設值 */
     /* 惡夢：lv 難度走到第幾個人、n 投了幾枚、at 上一個惡夢是第幾枚、hot 佇列裡的電毯幣會不會燒、met / beat 遇過和擋下幾次、lost / lostV / tax 被毀掉的枚數、價值、繳過的稅 */
     pen: penFresh(),
+    pc: xcFresh(),   /* CHESS 棋子：欄位說明在檔尾 xcFresh */
     dex: {}, seen: {}, sdex: {}, dry: 0, rdry: 0, newAt: -99, fz: 0, fzN: 0, best: 0, ms: [], msN: 0,
     /* 元素幣、搖床、貓狗加的欄位：eg 更新後第幾枚送第一枚元素幣（-1＝送過了）、edry 幾枚沒出元素幣、cdex 元素連鎖圖鑑、
        bed 床架（0 到 100）、broke 床腳還要修幾秒、shakes / breaks 搖床和搖垮的次數、sseen / shint 搖床的說明講過沒、
@@ -792,6 +817,7 @@ function cleanSave(d) {
   const ms = g('ms'); R.ms = [];
   if (Array.isArray(ms)) for (const m of ms.slice(0, 16)) { if (R.ms.length >= 3 || !isObj(m) || !Number.isInteger(m.i) || !own(MISSIONS, m.i) || R.ms.some(x => x.i === m.i)) continue; R.ms.push({ i: m.i, p: numIn(m.p, 0, MISSIONS[m.i].n, 0) }); }
   R.pen = penLoad(g('pen'), R.wins);
+  R.pc = xcLoad(g('pc'));   /* CHESS */
   R.nkAt = Math.min(R.pen.n, intIn(g('nkAt'), -999, 1e9, -999));   /* STAGEB */
   for (const k of Object.keys(d)) if ((OPAQUE.includes(k) || !own(F, k)) && !(k in Object.prototype) && d[k] && typeof d[k] === 'object') R[k] = d[k];      // 別人的欄位
   return R;
@@ -1198,7 +1224,7 @@ function domeGeo(R, H, seg = 28) {
 /* ---- 硬幣面 ----
    全部硬幣畫在同一張貼圖上（7×7 格，最多 49 種），每枚硬幣用自己的 aCell 去取其中一格。
    每種的畫法都以「半徑 = 1」為單位，y 向下（俯視時朝玩家）。 */
-const GRID = 7, CELL_M = .035;
+const GRID = 9, CELL_M = .035;   /* CHESS 7 → 9：多了 20 種棋子幣，一共 65 種，8×8 差一格 */
 function ringU(g, rad, color, R) {                    // 一圈針腳；R 是這種硬幣的實際半徑，針腳粗細在檯面上才會一致
   const k = .36 / R, per = TAU * rad, n = Math.max(6, Math.round(per / (.5 * k))), u = per / n, w = .097 * k;
   g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.setLineDash([Math.max(.001, u * .5 - w), u * .5 + w]);
@@ -1702,6 +1728,7 @@ function initScene() {
   buildElemFx();
   bBuild();   /* STAGEB */
   cBuild();   /* STAGEC */
+  xcBuild();   /* CHESS */
 }
 
 /* ---- 鏡頭：俯角 56°，水平視野固定；左右貼齊床寬、下緣貼齊床腳，多出來的高度給棉被怪長高 ---- */
@@ -2332,6 +2359,7 @@ function rollNext() {
     if (S.edry >= (S.eg < 0 && ELEM_IDS.some(id => !S.dex[id]) ? 22 : ELEM_PITY)) return rollElem();
   }
   { const b = penRoll(); if (b) return b; }              // 惡夢：來不來、來哪一種，都在「惡夢」那一段決定
+  { const c = xcRoll(); if (c) return c; }   /* CHESS 棋子：來不來、來哪一種，都在檔尾 CHESS 那一段決定 */
   if (!S.lab && S.drops - S.newAt >= 6) {
     const nu = DROPPABLE.find(id => id !== 'normal' && TYPES[id].tier !== 'elem' && TYPES[id].tier !== 'bad' && isOpen(id) && !S.dex[id] && !S.q.includes(id));
     if (nu) { S.newAt = S.drops; S.dry = 0; return nu; }
@@ -2409,6 +2437,7 @@ function showQueue(shift, hi) {
     '<button type="button" ' + attr(T0, 0, 'q1') + aria(T0, 0) + ' data-coin="' + S.q[0] + '">' + coinIcon(S.q[0]) + '<b id="nextName">' + (T0.alias || T0.n) + '</b></button></div>' +
     '<div class="q-col"><span class="q-label">再來</span><div class="q-more">' + more + '</div></div>';
   if (foc) { const b = el.querySelector('[data-qi="' + foc + '"]'); if (b) b.focus({ preventScroll: true }); }
+  xcQueue(el);   /* CHESS */
   el.classList.remove('shift'); if (shift) { void el.offsetWidth; el.classList.add('shift'); }
 }
 /* ---- 點佇列裡的硬幣：旁邊跳一個小框說它是幹嘛的 ----
@@ -2472,6 +2501,7 @@ function drop(x, force) {
   const type = S.q[0], T = TYPES[type], lim = BED_W / 2 - T.r - .08; lastType = type;
   const dz = penDz(type), o = spawnCoin(type, clamp(x, -lim, lim), 3.2, dz); FEEL.drop(clamp(x, -lim, lim), dz);   /* [feel] */
   if (o) o.dropped = true;
+  xcDrop(o, type);   /* CHESS */
   if (o && T.mat === 'bouncy') o.body.velocity.y = -5;
   if (o && T.el) { ESFX.cue(T.el); bump('elem', 1); if (T.el === 'thunder') wash('#3B2F63', .5, .5, .7, .5); }      // 元素幣：一落下就開始預告
   penDrop(type);
@@ -3487,6 +3517,7 @@ function shakeBed() {
   const cost = (22 + (simT - SHAKE.last < 6 ? 14 : 0)) * frameK();
   SHAKE.last = simT; SHAKE.lastReal = realT; lastDropT = realT;
   S.bed -= cost; S.shakes++; bump('shake', 1); penShake();
+  xcShake();   /* CHESS */
   if (S.bed <= 0) { breakBed(); updateShakeUI(); return true; }
   /* 真的晃：每枚硬幣一個小小的、有上限的速度 */
   for (const o of coins) {
@@ -4809,6 +4840,7 @@ function clearBoard() {
   coins.forEach(o => world.removeBody(o.body)); prizes.forEach(removePrize);
   coins.length = 0; prizes.length = 0; shower = 0; penReset(); resetEffects(); elemReset(); $('combo').hidden = true;
   popSprites();
+  xcReset();   /* CHESS */
 }
 /* 開局的檯面是「熟」的：硬幣一排一排靠緊，最前排的圓心停在床緣內 0.1，已經探出去一截。
    玩家頭一兩枚投下去，被角一推，整排往前擠，前排就掉。不用等。 */
@@ -4893,6 +4925,7 @@ function tick(dt) {
   penTick(sdt);
   bTick(dt, sdt);   /* STAGEB */
   cTick(dt, sdt);   /* STAGEC */
+  xcTick(dt, sdt);   /* CHESS */
   if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
   const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
@@ -4981,6 +5014,7 @@ function draw() {
     }
   }
   penDraw();
+  xcDraw();   /* CHESS */
   shadows.count = nShadow; shadows.instanceMatrix.needsUpdate = true;
   /* 棉被怪：呼吸、被吵到時彈一下、呆毛晃、鼻涕泡、自己的 Z */
   {
@@ -5093,6 +5127,7 @@ function start(data) {
       },
       get mouseXY() { const ev = penOn('thief'); if (!ev) return null; const st = $('stage').getBoundingClientRect(); v3.set(ev.x, ev.y + .15, ev.z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height, ev.phase]; },
       C: CDBG,   /* STAGEC */
+      XC: XDBG,   /* CHESS */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -6843,6 +6878,734 @@ function cDexPage(el) {
 }
 const CDBG = { CCFG, CMK, CEV, CST, CROCK, CDEF, cStart, cMark, cFire, cFreeze, cFreezeNear, cPair, C10, CS, cReset };
 /* ==== STAGEC end ==== */
+/* ==== CHESS begin ====
+   象棋和玩具棋。檯面當成半張棋盤（9 條直線 × 6 排，格距 XCFG.cell）。棋子幣落地會「活過來」變成一個演員走一段棋，走完變回一枚棋子幣躺在原地，
+   之後可以被別的棋子吃、當炮架、拐馬腳。紅棋（xs 1）和玩具（xs 0）往床邊推，黑棋（xs -1）往棉被怪這邊推，但不毀掉任何硬幣。
+   睡著的人就是「將」：棋子頂到他喊「將軍」、往前頂一段；幾秒內他掉下床就是「將死」。
+   ・演員固定兩個位子（XA），每個位子一個身體、一個牌子、一塊運動學方塊，開場做好藏著；不在每一格配置東西。
+   ・一個演員：變身（morph）→ 預告（tell，畫出整條路線）→ 走棋（go，照同一條路線）→ 變回棋子幣（back）。
+     路線是一串點（px / pz），走到第 i 點的方式是 pm[i]（滑、跳、等、等推板、開炮、倒下），花 pd[i] 秒，到了之後發生 pe[i]（踢一腳、將軍、升變……）。
+   ・推硬幣兩種：滑的用運動學方塊真的頂（俥、兵、城堡）；跳的落地後用 xcShove 往前頂一段（傌、炮彈、搖搖馬）——只給速度會被摩擦吃掉。
+   ・每個演員有「推下幾枚就收力」的額度（cap）。演員走棋的時候掉下去的硬幣照價算，但不發連掉獎金、不加狂熱（跟元素幣一樣，走 EL.fxPay）。
+   ・什麼時候出：xcRoll（rollNext 會先問）。平均 XCFG.every 枚一枚，佇列裡最多 maxQ 枚，教學中不出；黑棋另外有條件。
+   全部數字在 XCFG。存檔欄位 S.pc 由 xcFresh / xcLoad 管（cleanSave 會呼叫）。測試：?debug → __pusher.XC。 */
+const XCFG = {
+  on: true,
+  cell: .62, z0: .45,                           // 格距、第一排的 z（直線 x＝(c−4)×cell，c 0～8；橫排 z＝z0＋r×cell，r 0～5；河在第 2、3 排中間）
+  /* --- 節奏 --- */
+  every: 16, minGap: 6, minSec: 6, pity: 30,    // 平均幾枚投幣一枚棋子｜最少隔幾枚、而且離上一枚排進佇列至少幾秒（按住連發用）｜最多隔幾枚
+  maxQ: 2, maxAct: 2, lowLimit: 110, waitSec: 4,// 佇列裡最多幾枚｜同時活著的演員｜檯面上限低於這個數的裝置只放 1 個｜位子滿了，落地的棋子最多等幾秒
+  xqShare: .65, blackP: .2, blackWins: 6, blackSeen: 3,   // 象棋佔幾成｜黑棋佔幾成、推下幾個人之後才來、同一種紅棋要先看過幾次
+  newGap: 12, followP: .35, tellMsgN: 2,        // 每幾枚投幣最多介紹一種新棋子｜排進一枚之後，幾成機會 2～4 枚內再來一枚配得上的｜每種棋子頭幾次登場講一句
+  lowPurse: 15,                                 // 口袋少於這麼多不出黑棋
+  /* --- 演出 --- */
+  morph: .32, back: .3, fxHold: 1.2,            // 變身、變回來各幾秒｜演員推過之後幾秒內掉的不發連掉獎金
+  nudge: .4, nudgeSec: .55, checkSec: 5, checkGap: 20,    // 將軍：把人往前頂多遠、花幾秒｜幾秒內掉下床算將死｜「將軍！」的訊息最少隔幾秒
+  bonus: { eat: 3, mate: 5, edge: 2 },          // 紅吃黑、將死、紅兵走到底跳下去（都會乘上硬幣價值的倍率）
+  /* --- 各種棋 --- uw 推下幾個人之後開始出現｜w 權重｜tell 預告幾秒｜cap 推下幾枚就收力｜max 最多活幾秒｜top 模型的高度（牌子掛在上面）｜ms 模型放大
+     滑的：hw hz hy 方塊半寬、半深、半高｜sp 速度　　跳的：hop 一跳幾秒、hopH 多高｜kick 落地往前頂多遠、kw 半寬、ksp 速度 */
+  k: {
+    bing:   { fam: 'xq', uw: 1, w: 26, tell: .5, cap: 14, max: 26, top: .87, ms: 1.25, hw: .26, hz: .2, hy: .32, sp: 1.8, steps: 6, wait: 2.4, side: .4 },
+            // steps 最多走幾步｜wait 推板沒動的話最多等幾秒就自己走｜side 過河後橫著走的機會
+    ju:     { fam: 'xq', uw: 2, w: 17, tell: .9, cap: 18, max: 7, top: .78, ms: 1.3, hw: .3, hz: .36, hy: .34, sp: 4, fwd: .5 },
+            // fwd 往前衝的機會；其餘橫衝（哪邊長就比較常往哪邊），紅俥橫衝撞牆後沿牆再往前衝，額度剩一半
+    ma:     { fam: 'xq', uw: 4, w: 17, tell: .8, cap: 12, max: 7, top: 1.05, ms: 1.25, hop: .55, hopH: 1.5, hops: 3, kick: .75, kw: .42, ksp: 3.5 },
+    pao:    { fam: 'xq', uw: 7, w: 14, tell: .9, cap: 12, max: 7, top: .86, ms: 1.3, hw: .3, hz: .3, hy: .3, sp: 1.2, fly: .8, arc: 2.4, kick: 1.45, kw: .55, ksp: 4, far: 1.24, dud: 2 },
+            // fly 炮彈飛幾秒、arc 多高｜far 炮架後面沒有目標時打多遠｜dud 沒有炮架：自己往前滾幾格
+    pawn:   { fam: 'ch', uw: 5, w: 34, tell: .5, cap: 12, max: 26, top: .8, ms: 1.3, hw: .24, hz: .2, hy: .32, sp: 1.8, steps: 6, wait: 2.4, side: 0 },
+    rook:   { fam: 'ch', uw: 8, w: 17, tell: .8, cap: 20, max: 9, top: .92, ms: 1.5, hw: .56, hz: .3, hy: .4, sp: 1, cells: 4, fall: .5, kick: 1.0, kw: .6, ksp: 3.2 },
+            // cells 慢慢推幾格｜fall 倒下來幾秒
+    knight: { fam: 'ch', uw: 10, w: 20, tell: .9, cap: 14, max: 6, top: 1.07, ms: 1.25, hop: .8, hopH: 2.4, kick: 1.65, kw: .5, ksp: 4 }
+  }
+};
+const XKIND = XCFG.k, XKINDS = Object.keys(XKIND), XIDS = TYPE_IDS.filter(id => TYPES[id].xk);
+const XQ_RED = '#C8364A', XQ_WOOD = '#D9A066', XQ_DARK = '#8B5A3C';
+const xcId = (kind, side) => XIDS.find(id => TYPES[id].xk === kind && TYPES[id].xs === (XKIND[kind].fam === 'ch' ? 0 : side));
+TIER_NAME.xq = '象棋'; TIER_NAME.chess = '玩具';
+for (const id of XIDS) SMAT[id] = 'wood';
+TALLY.xc = 0;
+Object.assign(QTIP, {
+  xbR: '推板推一下，他往前一步。過河後會橫著走，走到床邊自己跳下去多 2 枚。', xbB: '從床邊一步一步把硬幣頂回來。棋子本身值 2 枚。',
+  xjR: '直直衝到底，方向是牠決定的：往前或橫衝。預告時搖床可以叫牠改道。', xjB: '馬車往我這邊衝，硬幣被推回來。棋子本身值 3 枚。',
+  xmR: '走日字跳三下，每下落地往前踩一腳。腳被擋住就跳不過去。', xmB: '往回跳三下。棋子本身值 3 枚。',
+  xpR: '隔著一個高的東西（人、獎品、棋子、大硬幣）打它後面。沒東西隔就啞火。', xpB: '從床邊往回打。前面沒東西隔著就啞火。棋子本身值 3 枚。',
+  cPawn: '推板推一下走一步，頭一步走兩格。走到床邊會升變。', cRook: '寬寬的慢慢往前推四格，最後往前倒。', cKnight: '跳一次，跳得高，落地往前踢很大一腳。'
+});
+/* ---- 棋子幣的面 ---- 紅棋雙圈紅字、黑棋單圈黑字（字本身也不同）；玩具是線條圖示 */
+const xcFace = (ch, side) => (g, T) => {
+  const c = side > 0 ? XQ_RED : INK; pen(g, c, .075);
+  g.beginPath(); g.arc(0, 0, .86, 0, TAU); g.stroke(); if (side > 0) { g.lineWidth = .045; g.beginPath(); g.arc(0, 0, .73, 0, TAU); g.stroke(); }
+  glyph(g, ch, 0, .01, side > 0 ? .8 : .9, c);
+};
+const xcToy = draw => (g, T) => { ringU(g, .84, YEL_SH, T.r); g.fillStyle = PATCH; pen(g, INK, .075); draw(g); };
+const xcFS = (g, pts) => { poly(g, pts, true); g.fill(); g.stroke(); };
+Object.assign(COIN_ART, {
+  xbR: xcFace('兵', 1), xbB: xcFace('卒', -1), xjR: xcFace('俥', 1), xjB: xcFace('車', -1), xmR: xcFace('傌', 1), xmB: xcFace('馬', -1), xpR: xcFace('炮', 1), xpB: xcFace('砲', -1),
+  cPawn: xcToy(g => { xcFS(g, [-.16, -.12, .16, -.12, .32, .36, -.32, .36]); xcFS(g, [-.42, .36, .42, .36, .42, .54, -.42, .54]); g.beginPath(); g.arc(0, -.32, .23, 0, TAU); g.fill(); g.stroke(); }),
+  cRook: xcToy(g => { xcFS(g, [-.28, -.2, .28, -.2, .32, .36, -.32, .36]); xcFS(g, [-.44, .36, .44, .36, .44, .54, -.44, .54]); xcFS(g, [-.42, -.56, -.2, -.56, -.2, -.42, -.08, -.42, -.08, -.56, .08, -.56, .08, -.42, .2, -.42, .2, -.56, .42, -.56, .42, -.2, -.42, -.2]); }),
+  cKnight: xcToy(g => { xcFS(g, [-.3, .36, .36, .36, .3, .02, .4, -.26, .12, -.6, 0, -.44, -.42, -.14, -.36, .08, -.1, 0]); xcFS(g, [-.44, .36, .44, .36, .44, .54, -.44, .54]); dot(g, .08, -.28, .05, INK); })
+});
+
+/* ---- 存檔 ---- n 投了幾枚（無限模式也算，節奏用）、at 上一枚棋子排進佇列時是第幾枚、newAt 上一次介紹新棋子、lb 上一枚是不是黑棋、
+   follow / fid 幾枚之後要來的配對棋子、met 各種棋登場幾次、act 各種互動幾次（eat 吃子、chk 將軍、mate 將死、promo 升變、edge 兵跳下床、cross 過河） */
+const XACTS = ['eat', 'chk', 'mate', 'promo', 'edge', 'cross'];
+function xcFresh() { return { n: 0, at: -99, newAt: -99, lb: 0, follow: 0, fid: '', met: {}, act: {} }; }
+function xcLoad(raw) {
+  const P = xcFresh(); if (!isObj(raw)) return P;
+  if (own(raw, 'n')) P.n = count(raw.n);
+  P.at = Math.min(P.n + QN + 1, intIn(own(raw, 'at') ? raw.at : -99, -99, 1e9, -99)); P.newAt = Math.min(P.n + QN + 1, intIn(own(raw, 'newAt') ? raw.newAt : -99, -99, 1e9, -99));
+  P.lb = own(raw, 'lb') && raw.lb === 1 ? 1 : 0; P.follow = intIn(own(raw, 'follow') ? raw.follow : 0, 0, 4, 0);
+  P.fid = own(raw, 'fid') && typeof raw.fid === 'string' && XIDS.includes(raw.fid) ? raw.fid : ''; if (!P.fid) P.follow = 0;
+  if (own(raw, 'met')) P.met = cleanMap(raw.met, XKINDS); if (own(raw, 'act')) P.act = cleanMap(raw.act, XACTS);
+  return P;
+}
+const xcAct = k => { S.pc.act[k] = (S.pc.act[k] || 0) + 1; };
+
+/* ---- 棋盤 ---- */
+const xcX = c => (c - 4) * XCFG.cell, xcZ = r => XCFG.z0 + r * XCFG.cell;
+const xcCol = x => clamp(Math.round(x / XCFG.cell) + 4, 0, 8), xcRow = z => clamp(Math.round((z - XCFG.z0) / XCFG.cell), 0, 5);
+const X_SLIDE = 0, X_HOP = 1, X_WAIT = 2, X_STROKE = 3, X_SHOT = 4, X_TOPPLE = 5;
+const EV_KICK = 1, EV_CHECK = 2, EV_HALF = 4, EV_OFF = 8, EV_PROMO = 16, EV_CROSS = 32, EV_BOOM = 64;
+const XA = [0, 1].map(i => ({ i, on: false, kind: '', type: '', side: 0, fz: 1, x: 0, y: 0, z: 0, yaw: 0, ph: 0, t: 0, life: 0, seg: 1, st: 0, n: 0,
+  px: new Float32Array(16), pz: new Float32Array(16), pd: new Float32Array(16), pv: new Float32Array(16), pm: new Uint8Array(16), pe: new Uint8Array(16),
+  pushed: 0, cap: 0, steps: 0, promo: 0, gone: false, solid: false, bodyOn: false, body: null, G: null, M: null, L: null, ball: null,
+  kOn: false, kT: 0, kD: 0, kx: 0, kz: 0, kw: 0, ksp: 0, vx: 0, vz: 0, tilt: 0, sq: -9, big: 1, dud: false, stum: false, dir: 0, re: false, mode: X_WAIT, u: 0, lane: 1, cx: 0, bx: 0, by: -9, bz: 0, gz: 0, chk: false, crossed: false, scr: null, scrK: 0 }));
+/* off 測試用：不擲棋子｜wait 有幾枚落地的棋子在等位子｜lastQ 上一枚排進佇列的時間｜force 測試用：{ dir } 指定下一個演員的方向 */
+const XC = { off: false, wait: 0, lastQ: -99, pv: 0, stroke: false, nudgeUntil: 0, nudgeV: 0, checkAt: -99, checkMsg: -99, mateSL: null, boardA: 0, force: null, n: 0, lastDraw: 0, log: [] };
+const XR = { k: 0, o: null, x: 0, z: 0, hit: 0 };
+const XL = [[1, 2, 0, 1], [-1, 2, 0, 1], [2, 1, 1, 0], [-2, 1, -1, 0]], XW = [0, 0, 0, 0];      // 日字：[橫幾格, 直幾格, 馬腳的橫, 馬腳的直]
+/* 躺在檯面上、已經演完的棋子幣 */
+const xcPiece = o => !!TYPES[o.type].xk && o.done && !o.xw && !o.eaten && o.landed;
+const xcSlBox = (x, z, mx, mz) => !!SL && SL.state === 'sleep' && Math.abs(x - SL.body.position.x) < SL.hx + mx && Math.abs(z - SL.body.position.z) < SL.hz + mz;
+/* 「高的東西」：睡著的人 1、獎品和貓狗 2、躺著的棋子幣和大型硬幣 3、另一個演員 4。炮架、拐馬腳都看這個。 */
+function xcTallAt(x, z, me) {
+  if (xcSlBox(x, z, .2, .2)) { XR.o = SL; return 1; }
+  for (const o of prizes) { const p = o.body.position; if (p.y > -.1 && p.y < 1.7 && Math.abs(p.x - x) < o.sr[0] * .8 + .1 && Math.abs(p.z - z) < o.sr[1] * .8 + .1) { XR.o = o; return 2; } }
+  for (const o of coins) {
+    const T = TYPES[o.type]; if (T.cls !== 'L' && !(T.xk && xcPiece(o))) continue;
+    const p = o.body.position; if (onBed(p) && Math.hypot(p.x - x, p.z - z) < T.r + .12) { XR.o = o; return 3; }
+  }
+  for (const b of XA) if (b.on && b !== me && b.ph < 3 && Math.hypot(b.x - x, b.z - z) < .4) { XR.o = b; return 4; }
+  return 0;
+}
+/* 沿著一條直線往 fz 的方向找下一個高的東西（離 z 至少 .3）。回傳距離（沒有就 -1），XR.k / o / z 是那個東西 */
+function xcNextTall(x, z, fz, me) {
+  let best = 1e9, k = 0, ob = null, d;
+  if (SL && SL.state === 'sleep') { const p = SL.body.position; d = (p.z - z) * fz; if (Math.abs(p.x - x) < SL.hx + .15 && d > .3) { best = d; k = 1; ob = SL; } }
+  for (const o of prizes) { const p = o.body.position; d = (p.z - z) * fz; if (p.y > -.1 && p.y < 1.7 && p.z < FRONT && Math.abs(p.x - x) < o.sr[0] * .8 + .1 && d > .3 && d < best) { best = d; k = 2; ob = o; } }
+  for (const o of coins) {
+    const T = TYPES[o.type]; if (T.cls !== 'L' && !(T.xk && xcPiece(o))) continue;
+    const p = o.body.position; d = (p.z - z) * fz; if (onBed(p) && p.z < FRONT && p.z > 0 && Math.abs(p.x - x) < T.r + .1 && d > .3 && d < best) { best = d; k = 3; ob = o; }
+  }
+  for (const b of XA) { d = (b.z - z) * fz; if (b.on && b !== me && b.ph < 3 && Math.abs(b.x - x) < .4 && d > .3 && d < best) { best = d; k = 4; ob = b; } }
+  XR.k = k; XR.o = ob; XR.z = z + fz * best;
+  return k ? best : -1;
+}
+/* 直線（只有正前後、正左右）會不會撞到睡著的人：XR.x / z 是停下來的地方，XR.hit 是有沒有撞到 */
+function xcRay(a, x0, z0, x1, z1) {
+  XR.x = x1; XR.z = z1; XR.hit = 0;
+  if (!SL || SL.state !== 'sleep') return;
+  const K = XKIND[a.kind], hw = K.hw || .3, hz = K.hz || .3, sx = SL.body.position.x, sz = SL.body.position.z;
+  if (x0 === x1) {
+    const d = z1 >= z0 ? 1 : -1, zh = sz - d * (SL.hz + hz + .05);
+    if (Math.abs(x0 - sx) < hw + SL.hx && (sz - z0) * d > 0 && (zh - z1) * d < 0) { XR.z = (zh - z0) * d > 0 ? zh : z0; XR.hit = 1; }
+  } else {
+    const d = x1 >= x0 ? 1 : -1, xh = sx - d * (SL.hx + hw + .05);
+    if (Math.abs(z0 - sz) < hz + SL.hz && (sx - x0) * d > 0 && (xh - x1) * d < 0) { XR.x = (xh - x0) * d > 0 ? xh : x0; XR.hit = 1; }
+  }
+}
+/* 這一格被睡著的人佔住的話，往 fz 的方向找下一排空的 */
+function xcFreeRow(c, r, fz) { for (let k = 0; k < 6; k++) { const rr = r + k * fz; if (rr < 0 || rr > 5) break; if (!xcSlBox(xcX(c), xcZ(rr), .42, .42)) return rr; } return r; }
+
+/* ---- 錢和訊息 ---- */
+function xcPay(n, x, label) {
+  const v = Math.round(n * valueMult());
+  if (!S.lab) { S.coins += v; S.total += v; TALLY.xc += v; }
+  pop(label + ' +' + v, true, x || 0); return v;
+}
+const xcName = a => TYPES[a.type].n;
+const XTELL = {
+  bing: ['出發', '推板推一下，他走一步。不後退。'], ju: ['來了！', '箭頭指哪衝哪。預告時搖床，牠會改道。'], ma: ['跳了！', '走日字跳三下。腳被擋住會拐到。'],
+  pao: ['瞄準', '隔一個高的東西，打它後面。'], pawn: ['出發', '推板推一下走一步，走到床邊會變身。'], rook: ['開工', '慢慢推，推完會倒。'], knight: ['要跳了', '只跳一次，落地踢一大腳。']
+};
+function xcIntro(a) {
+  const k = a.kind, n = (S.pc.met[k] || 0); S.pc.met[k] = n + 1;
+  if (n >= XCFG.tellMsgN && a.side >= 0 || a.promo) return;
+  const m = XTELL[k]; notify({ k: a.side < 0 ? 'warn' : 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: xcName(a) + m[0], s: a.side < 0 ? '黑棋往我這邊推。硬幣不會少，只是要再等一下。' : m[1], ms: 2600 });
+}
+/* 將軍：講一聲（有冷卻）；紅棋和玩具會把人往前頂一段 */
+function xcCheck(a, warnOnly) {
+  if (!SL || SL.state !== 'sleep' || a.side < 0) return;
+  if (realT - XC.checkMsg > XCFG.checkGap) {
+    XC.checkMsg = realT; xcAct('chk'); XS.check();
+    notify({ k: 'big', p: 4, key: 'xc-chk', icon: coinIcon(a.type), t: '將軍！', s: xcName(a) + '盯上' + SL.def.n + '了。' + XCFG.checkSec + ' 秒內他掉下床就是將死。', ms: 2600 });
+    slTalk('嗯……有人在瞪我……', 1.8);
+    if (FX.ready) { const p = SL.body.position; decal('ring', p.x, SL.hy * 2 + .1, p.z, .5, 1.1, .7, XCOL[1], .95); }
+  }
+  if (warnOnly) return;
+  XC.checkAt = simT; XC.nudgeUntil = simT + XCFG.nudgeSec; XC.nudgeV = XCFG.nudge / XCFG.nudgeSec * (SL.def.boss ? .5 : 1);
+  if (SL.body.sleepState !== 0) SL.body.wakeUp();
+}
+function xcMate() {
+  xcAct('mate'); XS.mate(); FEEL.cheer(5); setExpr('joy', 1.4); jelly();
+  const v = xcPay(XCFG.bonus.mate, SL.body.position.x, '將死');
+  if (FX.ready) { flash(YEL, .45, .3); CAM.punch = Math.max(CAM.punch, 1.2); }
+  notify({ k: 'big', p: 5, key: 'xc-mate', t: '將死！', s: SL.def.n + '被棋子逼下床了。' + (S.lab ? '' : '多賞 ' + v + ' 枚。'), ms: 3000 });
+}
+/* 吃子：被吃的翻個筋斗飛出床邊（掉下去照價算）。紅吃黑另外有賞。 */
+function xcEat(a, o) {
+  const T = TYPES[o.type], b = o.body, p = b.position; o.eaten = true; o.xw = 0;
+  if (b.sleepState !== 0) b.wakeUp();
+  p.y += .3; b.velocity.set(rand(-.4, .4), 7.5, (FRONT + .75 - p.z) / .68); b.angularVelocity.set(9, 0, rand(-2, 2));
+  xcAct('eat'); XS.eat(); shakeScreen(7); setExpr('joy', .9); jelly();
+  if (FX.ready) { decal('burst', p.x, .4, p.z, .3, 1.2, .26, LC.white, .95); decal('ring', p.x, .4, p.z, .3, 1.7, .5, XCOL[a.side], 1); fxLines(p.x, .5, p.z, 8, LC.white); CAM.punch = Math.max(CAM.punch, .8); }
+  const bonus = a.side > 0 && T.xs < 0, v = bonus ? xcPay(XCFG.bonus.eat, p.x, '吃子') : 0;
+  notify({ k: 'good', p: 4, key: 'xc-eat', icon: coinIcon(a.type), t: '吃子！', s: xcName(a) + '吃掉' + T.n + '。' + (v && !S.lab ? '賞 ' + v + ' 枚。' : '牠飛下床，照價算你的。'), ms: 2400 });
+}
+function xcEatNear(a, x, z, r) {
+  for (const o of coins) {
+    if (!TYPES[o.type].xk || !xcPiece(o) || TYPES[o.type].xs === a.side) continue;
+    const p = o.body.position; if (onBed(p) && Math.hypot(p.x - x, p.z - z) < r) xcEat(a, o);
+  }
+  for (const b of XA) {
+    if (!b.on || b === a || b.ph !== 2 || b.side === a.side || Math.hypot(b.x - x, b.z - z) > r) continue;
+    b.gone = true; xcOff(b);
+    const o = spawnCoin(b.type, b.x, .3, b.z, true); if (o) { o.done = true; xcEat(a, o); }
+  }
+}
+
+/* ---- 推硬幣 ---- */
+/* 落點上的硬幣和獎品跳開（演員的方塊放進世界之前先清出位置） */
+function xcClear(x, z, hx, hz) {
+  for (let k = 0; k < 2; k++) for (const o of (k ? prizes : coins)) {
+    const b = o.body, p = b.position; if (p.y > 1.6 || p.y < -.1 || o.held) continue;
+    const rr = o.sr ? Math.max(o.sr[0], o.sr[1]) : TYPES[o.type].r, dz = p.z - z;
+    if (Math.abs(p.x - x) > hx + rr + .04 || Math.abs(dz) > hz + rr + .04) continue;
+    if (b.sleepState !== 0) b.wakeUp();
+    if (Math.abs(b.velocity.y) < .6) { b.velocity.y = 3.4; b.velocity.z = dz >= -.05 ? 2.4 : -2.2; b.velocity.x = clamp((p.x - x) * 3, -1.5, 1.5); }
+  }
+}
+/* 往 fz 的方向頂：一條會往前走的「前緣」（離 kz 有 f 遠），前緣後面 .6 以內的硬幣都被帶著走。第一次碰到的先抬高一點，不然速度馬上被摩擦吃掉。 */
+function xcShove(kx, kz, fz, kw, f, sp) {
+  for (let k = 0; k < 2; k++) for (const o of (k ? prizes : coins)) {
+    const b = o.body, p = b.position; if (p.y < -.1 || p.y > 1.5 || o.held || o.gum) continue;
+    const d = (p.z - kz) * fz - f; if (d > .14 || d < -.6 || Math.abs(p.x - kx) > kw + (k ? .2 : TYPES[o.type].r * .6)) continue;
+    if (b.sleepState !== 0) b.wakeUp();
+    if (!(o.xl > simT)) { o.xl = simT + .5; p.y += .12; if (b.velocity.y < 1.2) b.velocity.y = 1.2; }
+    const v = k ? sp * .6 : sp; if (b.velocity.z * fz < v) b.velocity.z = fz * v;
+  }
+}
+/* 落地那一下：附近的硬幣跳一下 */
+function xcBounce(x, z, r, vy) {
+  for (const o of coins) {
+    const b = o.body, p = b.position; if (p.y < -.1 || p.y > 1.5 || o.held || o.gum) continue;
+    const d = Math.hypot(p.x - x, p.z - z); if (d > r) continue;
+    if (b.sleepState !== 0) b.wakeUp(); if (b.velocity.y < vy) b.velocity.y = vy * (1 - .5 * d / r);
+  }
+}
+function xcBox(a, hw, hy, hz) {
+  const s = a.body.shapes[0]; s.halfExtents.set(hw, hy, hz); s.updateConvexPolyhedronRepresentation(); s.updateBoundingSphereRadius(); a.body.updateBoundingRadius(); a.body.aabbNeedsUpdate = true;
+}
+function xcBody(a, on) {
+  if (on === a.bodyOn) return; a.bodyOn = on;
+  if (on) { const K = XKIND[a.kind]; xcBox(a, K.hw * a.big, K.hy, K.hz); a.body.position.set(a.x, K.hy + .02, a.z); a.body.velocity.set(0, 0, 0); world.addBody(a.body); }
+  else world.removeBody(a.body);
+}
+
+/* ---- 路線 ---- */
+function xcPt(a, x, z, mode, dur, ev, val) { if (a.n >= 16) return; const i = a.n++; a.px[i] = x; a.pz[i] = z; a.pm[i] = mode; a.pd[i] = Math.max(.02, dur || 0); a.pe[i] = ev | 0; a.pv[i] = val || 0; }
+/* 從上一點滑到 (x, z)。太短就不滑；有「將軍」的話原地頓一下再發生 */
+function xcLeg(a, x, z, sp, ev) {
+  const i = a.n - 1, d = Math.hypot(x - a.px[i], z - a.pz[i]);
+  if (d > .06) xcPt(a, x, z, X_SLIDE, d / sp, ev); else if (ev & EV_CHECK) xcPt(a, a.px[i], a.pz[i], X_WAIT, .15, ev);
+}
+const xcCoinsIn = (x0, x1, z0, z1) => { let n = 0; for (const o of coins) { const p = o.body.position; if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y > -.1 && p.y < 1.5) n++; } return n; };
+/* 兵、卒、小木兵：一次排一步（等推板 → 走一格）。回傳 false＝沒路了，變回棋子幣 */
+function xcMarch(a) {
+  const K = XKIND[a.kind], fz = a.fz, c = xcCol(a.x), r = xcRow(a.z), toy = a.kind === 'pawn';
+  if (a.steps >= K.steps) return false;
+  a.n = 0; xcPt(a, a.x, a.z, 0, 0);
+  let nc = c, nr = r + fz, ev = 0;
+  if (nr > 5) {                                                   // 走到床邊了：小木兵升變；紅兵自己跳下去
+    if (toy) xcPt(a, a.x, a.z, X_WAIT, .45, EV_PROMO); else { xcPt(a, a.x, a.z, X_STROKE, K.wait); xcPt(a, a.x, FRONT + .7, X_HOP, .5, EV_OFF); }
+    a.steps = K.steps; return true;
+  }
+  if (nr < 0) return false;                                       // 黑卒走到我面前：投降
+  const over = fz > 0 ? r >= 3 : r <= 2;                          // 過河了沒
+  if (toy) {
+    if (a.steps === 0 && nr + 1 <= 5 && !xcSlBox(xcX(c), xcZ(nr + 1), .3, .3) && !xcSlBox(xcX(c), xcZ(nr), .3, .3)) nr++;      // 頭一步走兩格
+    else for (const s of [-1, 1]) {                               // 斜前方有別人的棋子：斜著撞過去
+      if (c + s < 0 || c + s > 8) continue;
+      for (const o of coins) { if (!TYPES[o.type].xk || !xcPiece(o) || TYPES[o.type].xs === a.side) continue; const p = o.body.position; if (Math.hypot(p.x - xcX(c + s), p.z - xcZ(nr)) < .36) nc = c + s; }
+    }
+  } else if (over && Math.random() < K.side) {                    // 過河後有時候橫著走，往硬幣多的那邊
+    const l = c > 0 ? xcCoinsIn(a.x - 1.4, a.x - .3, a.z - .1, FRONT) : -1, rt = c < 8 ? xcCoinsIn(a.x + .3, a.x + 1.4, a.z - .1, FRONT) : -1;
+    if (l >= 0 || rt >= 0) { nc = c + (l > rt ? -1 : 1); nr = r; }
+  }
+  if (!toy && nr !== r && (fz > 0 ? nr === 3 : nr === 2) && !a.crossed) { ev |= EV_CROSS; a.crossed = true; }
+  const tx = xcX(nc), tz = xcZ(nr);
+  if (nc !== c && nr !== r) {                                     // 斜走不查擋路（只有小木兵吃子會這樣）
+    xcPt(a, a.x, a.z, X_STROKE, K.wait); xcPt(a, tx, tz, X_SLIDE, Math.hypot(tx - a.x, tz - a.z) / K.sp, ev);
+  } else {
+    xcRay(a, a.x, a.z, tx, tz);
+    const d = Math.hypot(XR.x - a.x, XR.z - a.z);
+    if (XR.hit && d < .12) { if (a.chk) return false; a.chk = true; xcPt(a, a.x, a.z, X_WAIT, .3, EV_CHECK); a.steps = K.steps; return true; }   // 頂到人了：將軍，然後停在他旁邊
+    xcPt(a, a.x, a.z, X_STROKE, K.wait); xcPt(a, XR.x, XR.z, X_SLIDE, d / K.sp, ev | (XR.hit ? EV_CHECK : 0));
+    if (XR.hit) { a.chk = true; a.steps = K.steps; return true; }
+  }
+  a.steps++; return true;
+}
+/* 每一種棋：plan(a) 在預告開始時把整條路線排好；next(a) 路線走完時問還有沒有下一段 */
+const XK = {
+  bing: { plan: xcMarch, next: xcMarch },
+  pawn: { plan: xcMarch, next: xcMarch },
+  ju: { plan(a) {
+    const K = XKIND.ju, c = xcCol(a.x), fz = a.fz, zEnd = xcZ(fz > 0 ? 5 : 0), prev = a.dir;
+    let d = Math.random() < K.fwd ? 1 : (Math.random() * 8 < c ? 2 : 3);      // 1 往前、2 往左、3 往右；哪邊長就比較常往哪邊
+    if (XC.force && XC.force.dir) { d = XC.force.dir; XC.force = null; }
+    else if (prev && d === prev) d = prev === 1 ? (Math.random() * 8 < c ? 2 : 3) : 1;       // 搖床改道：一定跟原本不一樣
+    if (d === 2 && c === 0 || d === 3 && c === 8) d = 1;
+    if (d === 1 && Math.abs(zEnd - a.z) < .1) d = c > 4 ? 2 : 3;
+    a.dir = d; a.n = 0; xcPt(a, a.x, a.z, 0, 0);
+    if (d === 1) { xcRay(a, a.x, a.z, a.x, zEnd); xcLeg(a, XR.x, XR.z, K.sp, XR.hit ? EV_CHECK : 0); return true; }
+    const xe = xcX(d === 2 ? 0 : 8); xcRay(a, a.x, a.z, xe, a.z); const hit = XR.hit, x1 = XR.x;
+    xcLeg(a, x1, a.z, K.sp, hit ? EV_CHECK : EV_HALF);
+    if (!hit && fz > 0 && Math.abs(zEnd - a.z) > .1) { xcPt(a, x1, a.z, X_WAIT, .22); xcRay(a, x1, a.z, x1, zEnd); xcLeg(a, x1, XR.z, K.sp, XR.hit ? EV_CHECK : 0); }      // 紅俥撞牆：暈一下，沿著牆再往前衝
+    return true;
+  } },
+  ma: { plan(a) {
+    const K = XKIND.ma, fz = a.fz, prev = a.dir; let c = xcCol(a.x), r = xcRow(a.z);
+    a.n = 0; a.stum = false; xcPt(a, a.x, a.z, 0, 0);
+    for (let h = 0; h < K.hops; h++) {
+      let tot = 0;
+      for (let i = 0; i < 4; i++) {
+        const m = XL[i], nc = c + m[0], nr = r + m[1] * fz; let w = 0;
+        if (nc >= 0 && nc <= 8 && nr >= 0 && nr <= 5 && !xcTallAt(xcX(c + m[2]), xcZ(r + m[3] * fz), a) && !xcTallAt(xcX(nc), xcZ(nr), a) && !xcSlBox(xcX(nc), xcZ(nr), .3, .3))
+          w = 1 + (Math.abs(nc - 4) < Math.abs(c - 4) ? 1 : 0);                 // 優先往比較空曠的中間跳
+        if (h === 0 && a.re && i === prev - 1) w *= .001;                       // 搖床改道：盡量換一個
+        XW[i] = w; tot += w;
+      }
+      if (!tot) { if (h === 0) { a.stum = true; xcPt(a, a.x, a.z, X_WAIT, .5, EV_KICK, K.kick * .7); } break; }      // 四個方向都被拐腳：原地跌坐，踢一腳
+      let pickI = 0, rr = Math.random() * tot; for (let i = 0; i < 4; i++) { rr -= XW[i]; if (rr <= 0 && XW[i] > 0) { pickI = i; break; } }
+      if (h === 0) a.dir = pickI + 1;
+      c += XL[pickI][0]; r += XL[pickI][1] * fz; xcPt(a, xcX(c), xcZ(r), X_HOP, K.hop, EV_KICK, K.kick);
+    }
+    return true;
+  } },
+  pao: { plan(a) {
+    const K = XKIND.pao, fz = a.fz; a.n = 0; a.dud = false; xcPt(a, a.x, a.z, 0, 0);
+    const d1 = xcNextTall(a.x, a.z, fz, a);
+    if (d1 < 0) {                                                               // 沒有炮架：啞火，自己往前滾兩格
+      a.dud = true; const ze = clamp(a.z + fz * K.dud * XCFG.cell, xcZ(0), xcZ(5)); xcRay(a, a.x, a.z, a.x, ze); xcLeg(a, a.x, XR.z, K.sp, 0);
+      if (a.n < 2) xcPt(a, a.x, a.z, X_WAIT, .4);
+      return true;
+    }
+    const zs = XR.z; a.scr = XR.o; a.scrK = XR.k;
+    const d2 = xcNextTall(a.x, zs, fz, a), tz = clamp(d2 > 0 ? XR.z : zs + fz * K.far, .25, FRONT - .25);
+    xcPt(a, a.x, tz, X_SHOT, K.fly, EV_KICK | EV_BOOM, K.kick);
+    return true;
+  } },
+  rook: { plan(a) {
+    const K = XKIND.rook; a.x = clamp(a.x, -2.3, 2.3); a.n = 0; xcPt(a, a.x, a.z, 0, 0);
+    if (!a.promo) { xcRay(a, a.x, a.z, a.x, xcZ(Math.min(5, xcRow(a.z) + K.cells))); xcLeg(a, a.x, XR.z, K.sp, XR.hit ? EV_CHECK : 0); }
+    xcPt(a, a.px[a.n - 1], a.pz[a.n - 1], X_TOPPLE, K.fall, EV_KICK, K.kick);
+    return true;
+  } },
+  knight: { plan(a) {
+    const K = XKIND.knight, c = xcCol(a.x), r = xcRow(a.z), back = a.promo ? -1 : 1; let best = -1, bi = -1;
+    a.n = 0; xcPt(a, a.x, a.z, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const m = XL[i], nc = c + m[0], nr = r + m[1] * back; if (nc < 0 || nc > 8 || nr < 0 || nr > 5) continue;
+      const x = xcX(nc), z = xcZ(nr); if (xcSlBox(x, z, .3, .3)) continue;
+      let sc = xcCoinsIn(x - .6, x + .6, z, z + 2) + Math.random() * 3;
+      if (SL && SL.state === 'sleep' && Math.abs(SL.body.position.x - x) < SL.hx + K.kw && SL.body.position.z > z && SL.body.position.z - z < 1.2) sc += 8;     // 踢得到人
+      if (a.re && i === a.dir - 1) sc -= 50;
+      if (sc > best) { best = sc; bi = i; }
+    }
+    if (bi < 0) { xcPt(a, a.x, a.z, X_WAIT, .4, EV_KICK, K.kick * .6); return true; }
+    a.dir = bi + 1; xcPt(a, xcX(c + XL[bi][0]), xcZ(r + XL[bi][1] * back), X_HOP, K.hop, EV_KICK, K.kick);
+    return true;
+  } }
+};
+
+/* ---- 演員的一生 ---- */
+function xcFree() { const max = boardLimit < XCFG.lowLimit ? 1 : XCFG.maxAct; let n = 0, f = null; for (const a of XA) { if (a.on) n++; else if (!f) f = a; } return n < max ? f : null; }
+function xcSkin(a, kind) {
+  const K = XKIND[kind], T = TYPES[a.type]; a.kind = kind; a.cap = K.cap; a.pushed = 0; a.solid = !!K.hw; a.lane = (K.hw || K.kw) + .7;
+  a.M.geometry = a.M.children[0].geometry = XGEO[kind]; a.M.material = a.side < 0 ? XM.black : XM.red;
+  const uv = a.L.geometry.attributes.uv, k = (1 - 2 * CELL_M) / GRID; for (let i = 0; i < uv.count; i++) uv.setXY(i, T.cell[0] + XUV[i * 2] * k, T.cell[1] + XUV[i * 2 + 1] * k); uv.needsUpdate = true;
+  a.L.position.y = K.top * K.ms + .34;
+}
+function xcStart(type, x, z, promo) {
+  const a = xcFree(); if (!a || !TYPES[type] || !TYPES[type].xk) return null;
+  const T = TYPES[type];
+  a.on = true; a.type = type; a.side = T.xs; a.fz = T.xs < 0 ? -1 : 1;
+  const c = xcCol(x); a.x = xcX(c); a.z = xcZ(xcFreeRow(c, xcRow(z), a.fz)); a.y = 0; a.yaw = a.fz > 0 ? 0 : Math.PI;
+  a.ph = 0; a.t = 0; a.life = 0; a.steps = 0; a.promo = promo | 0; a.gone = false; a.kOn = false; a.tilt = 0; a.big = 1; a.dud = a.stum = a.re = a.chk = a.crossed = false; a.dir = 0; a.n = 0; a.seg = 1; a.st = 0; a.sq = -9; a.by = -9; a.scr = null; a.mode = X_WAIT; a.u = 0; a.vx = a.vz = 0; a.gz = 0;
+  xcSkin(a, T.xk); xcIntro(a); XS.morph(); xcPuff(a.x, .3, a.z, 7);
+  if (DEBUG) { XC.log.push([type, +simT.toFixed(1), a.x, a.z]); if (XC.log.length > 200) XC.log.shift(); }
+  return a;
+}
+function xcOff(a) { xcBody(a, false); a.on = false; a.kOn = false; a.G.visible = false; a.ball.visible = false; xcArrows(a, false); }
+function xcEnd(a) { if (a.ph === 3) return; a.ph = 3; a.t = 0; a.kOn = false; xcBody(a, false); xcArrows(a, false); }
+/* 預告：把路線畫出來（針腳箭頭＋每個落點一個圈） */
+function xcTell(a) {
+  const K = XKIND[a.kind], col = XCOL[a.side], life = K.tell + .3; let k = 0, last = 0;
+  xcArrows(a, false);
+  for (let i = 1; i < a.n; i++) if (a.pm[i] === X_SLIDE || a.pm[i] === X_HOP || a.pm[i] === X_SHOT) last = i;
+  for (let i = 1; i < a.n; i++) {
+    const m = a.pm[i]; if (m !== X_SLIDE && m !== X_HOP && m !== X_SHOT) continue;
+    const x0 = m === X_SHOT ? a.x : a.px[i - 1], z0 = m === X_SHOT ? a.z : a.pz[i - 1], x1 = a.px[i], z1 = a.pz[i], L = Math.hypot(x1 - x0, z1 - z0); if (L < .08) continue;
+    if (k < 3) {
+      const s = XSEG[a.i * 3 + k++], uv = s.geometry.attributes.uv, n = Math.max(1, Math.round(L / .3));
+      uv.setXY(0, 0, 1); uv.setXY(1, n, 1); uv.setXY(2, 0, 0); uv.setXY(3, n, 0); uv.needsUpdate = true;
+      s.material = XM.arrow[a.side + 1]; s.position.set((x0 + x1) / 2, .36, (z0 + z1) / 2); s.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); s.scale.set(L, 1, .24); s.visible = true;
+    }
+    if (m !== X_SLIDE || i === last) decal('ring', x1, .36, z1, .16, .36, life + (m === X_HOP ? (K.hop || .5) * i : m === X_SHOT ? K.fly : 0), col, .95, 0);
+  }
+  if (a.kind === 'pao' && !a.dud && a.scr) {                         // 炮架亮一下
+    const p = a.scr.body ? a.scr.body.position : a.scr; decal('ring', p.x, .5, p.z, .5, .3, life, LC.white, .9);
+  }
+}
+function xcArrows(a, on) { for (let k = 0; k < 3; k++) XSEG[a.i * 3 + k].visible = on; }
+function xcPuff(x, y, z, n) { if (!FX.ready) return; for (let i = 0; i < n; i++) { const g = rand(0, TAU), s = rand(.6, 1.6); pe(C_PUFF, x, y, z, Math.cos(g) * s, rand(.6, 1.8), Math.sin(g) * s, rand(.35, .6), .3, .7, LC.cream, .95, 1.5, 2, 0); } }
+function xcKickStart(a, kx, kz, dist) {
+  const K = XKIND[a.kind];
+  a.kOn = true; a.kT = 0; a.kD = dist; a.kx = kx; a.kz = kz; a.kw = K.kw || K.hw + .1; a.ksp = K.ksp || 3.5; a.cx = kx; a.sq = simT;
+  xcBounce(kx, kz, a.kw + .7, 2.4); xcPuff(kx, .15, kz, 6); XS.land(); shakeScreen(dist > 1 ? 7 : 4); jelly();
+  if (FX.ready) decal('ring', kx, .3, kz + a.fz * .2, .25, a.kw + .7, .4, XCOL[a.side], .9);
+  xcEatNear(a, kx, kz + a.fz * .25, a.kw + .35);
+  if (a.side >= 0 && SL && SL.state === 'sleep') { const p = SL.body.position, d = (p.z - kz) * a.fz; if (Math.abs(p.x - kx) < a.kw + SL.hx && d > -SL.hz - .1 && d < dist * .6 + SL.hz + .3) xcCheck(a); }
+}
+/* 到了第 i 點 */
+function xcArrive(a, i) {
+  const ev = a.pe[i], K = XKIND[a.kind];
+  if (ev & EV_BOOM) { XS.puff(); if (FX.ready) { decal('burst', a.px[i], .4, a.pz[i], .3, 1.3, .25, LC.white, .9); CAM.punch = Math.max(CAM.punch, .6); } a.ball.visible = false; a.by = -9; }
+  if (ev & EV_CHECK) xcCheck(a);
+  if (ev & EV_HALF) { a.cap = a.pushed + Math.ceil(K.cap / 2); XS.land(); a.sq = simT; shakeScreen(4); }
+  if (ev & EV_CROSS) { a.big = 1.15; xcAct('cross'); XS.cross(); if (a.bodyOn) { xcBody(a, false); xcBody(a, true); } if ((S.pc.act.cross || 0) <= 3) notify({ k: 'good', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '過河了！', s: xcName(a) + '變大了，可以橫著走了。', ms: 2200 }); }
+  if (ev & EV_KICK) xcKickStart(a, a.px[i], a.pz[i] - (a.pm[i] === X_SHOT ? a.fz * .35 : 0), a.pv[i]);
+  if (ev & EV_OFF) {
+    a.gone = true; xcAct('edge'); XS.cross();
+    const v = Math.round((TYPES[a.type].v + XCFG.bonus.edge) * valueMult()); if (!S.lab) { S.coins += v; S.total += v; TALLY.xc += v; }
+    pop(xcName(a) + '跳下去了 +' + v, true, a.x); xcOff(a);
+  }
+  if (ev & EV_PROMO) {
+    const k2 = Math.random() < .5 ? 'rook' : 'knight', old = xcName(a);
+    a.type = xcId(k2, 0); a.promo = 1; a.life = 0; xcSkin(a, k2); xcBody(a, false); a.ph = 1; a.t = 0; a.tilt = 0; a.big = 1; a.re = false; a.dir = 0; a.sq = simT;
+    xcAct('promo'); XS.promo(); discover(a.type); setExpr('joy', 1); jelly();
+    if (FX.ready) { decal('burst', a.x, .4, a.z, .3, 1.6, .35, LC.yel, .95); decal('ring', a.x, .4, a.z, .3, 2, .6, LC.white, .9); fxBurst(C_STAR, a.x, .8, a.z, 10, 2.4, 3.2, .7, .3, .1, LC.yel, 3, 0); }
+    notify({ k: 'good', p: 4, key: 'xc-pro', icon: coinIcon(a.type), t: '升變！', s: old + '走到底，變成' + xcName(a) + '了。', ms: 2600 });
+    XK[k2].plan(a); xcTell(a);
+  }
+}
+function xcGo(a, sdt) {
+  const K = XKIND[a.kind];
+  if (a.kOn) { a.kT += sdt; const f = Math.min(a.kD, a.ksp * a.kT); xcShove(a.kx, a.kz, a.fz, a.kw, f, a.ksp); if (f >= a.kD) a.kOn = false; return; }
+  if (a.pushed >= a.cap) { xcEnd(a); return; }                      // 額度用完：收力
+  if (a.seg >= a.n) { const N = XK[a.kind].next; if (N && N(a)) { a.seg = 1; a.st = 0; } else xcEnd(a); return; }
+  const i = a.seg, m = a.pm[i], x0 = a.px[i - 1], z0 = a.pz[i - 1], x1 = a.px[i], z1 = a.pz[i], dur = a.pd[i];
+  if (a.st === 0) {                                                 // 這一段開始
+    a.mode = m;
+    if (m === X_SLIDE) { a.vx = (x1 - x0) / dur; a.vz = (z1 - z0) / dur; if (K.sp > 2) XS.roll(dur); else if (a.kind === 'rook') XS.build(1); else XS.step(a.kind === 'pawn'); }
+    else { a.vx = a.vz = 0; if (m === X_HOP) XS.hop(i); else if (m === X_SHOT) { XS.shot(); a.sq = simT; shakeScreen(5); xcPuff(a.x, .7, a.z + a.fz * .4, 5); } else if (m === X_TOPPLE) XS.topple(); }
+    if (a.solid) xcBody(a, m !== X_HOP);
+  }
+  a.st += sdt; let u = Math.min(1, a.st / dur);
+  if (m === X_STROKE) u = (XC.stroke && a.st > .5) || a.st >= dur ? 1 : 0;
+  a.u = u;
+  if (m === X_SLIDE) { a.x = x0 + (x1 - x0) * u; a.z = z0 + (z1 - z0) * u; a.cx = a.x; }
+  else if (m === X_HOP) { a.x = x0 + (x1 - x0) * u; a.z = z0 + (z1 - z0) * u; a.y = 4 * (K.hopH || 1) * u * (1 - u) * (a.pe[i] & EV_OFF ? .5 : 1) - (a.pe[i] & EV_OFF ? 3 * u * u : 0); }
+  else if (m === X_SHOT) { a.bx = a.x + (x1 - a.x) * u; a.bz = a.z + (z1 - a.z) * u; a.by = .7 + 4 * K.arc * u * (1 - u) - .5 * u; }
+  else if (m === X_TOPPLE) a.tilt = u * u * Math.PI / 2;
+  if (m === X_SLIDE || m === X_HOP) { const ty = Math.atan2(x1 - x0, z1 - z0); let dy = ty - a.yaw; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU; a.yaw += dy * Math.min(1, sdt * 14); }
+  if (a.bodyOn) { a.body.position.set(a.x, K.hy + .02, a.z); a.body.velocity.set(u < 1 ? a.vx : 0, 0, u < 1 ? a.vz : 0); }
+  if (m === X_SLIDE && a.solid) { xcEatNear(a, a.x, a.z, K.hw + .5); EL.fxPay = Math.max(EL.fxPay, simT + XCFG.fxHold); }
+  if (u >= 1) { if (m !== X_SHOT) { a.x = x1; a.z = z1; } a.y = 0; a.vx = a.vz = 0; a.seg++; a.st = 0; if (m === X_HOP || (m === X_SLIDE && K.sp > 2)) a.sq = simT; xcArrive(a, i); }
+}
+function xcTick(dt, sdt) {
+  const pv = pusherBody.velocity.z; XC.stroke = XC.pv <= 0 && pv > 0; XC.pv = pv;
+  /* 等位子的棋子幣：有空位就上場，等太久就當普通棋子幣 */
+  if (XC.wait > 0) {
+    let w = 0;
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const o = coins[i]; if (!o.xw) continue;
+      const p = o.body.position;
+      if (simT > o.xw || !onBed(p)) { o.xw = 0; continue; }
+      if (xcFree() && xcStart(o.type, p.x, p.z)) { world.removeBody(o.body); coins.splice(i, 1); continue; }
+      w++;
+    }
+    XC.wait = w;
+  }
+  /* 將軍之後：把人往前頂；幾秒內掉下床就是將死 */
+  if (SL) {
+    if (simT < XC.nudgeUntil && SL.state === 'sleep') SL.body.position.z += XC.nudgeV * sdt;
+    if (SL.state === 'fall' && XC.mateSL !== SL) { XC.mateSL = SL; if (simT - XC.checkAt < XCFG.checkSec) xcMate(); }
+  }
+  let any = false;
+  for (const a of XA) {
+    if (!a.on) continue;
+    any = true; a.t += sdt; a.life += sdt;
+    const K = XKIND[a.kind];
+    if (!isFinite(a.x + a.y + a.z) || Math.abs(a.x) > 2.9 || (a.life > K.max && a.ph < 3)) { if (!isFinite(a.x + a.z)) { a.x = 0; a.z = 2; } a.x = clamp(a.x, -2.5, 2.5); xcEnd(a); }
+    if (a.ph === 0) {                                               // 變身
+      if (a.solid) xcClear(a.x, a.z, K.hw, K.hz);
+      if (a.t >= XCFG.morph) { a.ph = 1; a.t = 0; XK[a.kind].plan(a); xcTell(a); if (xcHasCheck(a)) xcCheck(a, true); }
+    } else if (a.ph === 1) {                                        // 預告
+      if (a.solid) xcClear(a.x, a.z, K.hw, K.hz);
+      if (a.t >= K.tell + (simT < EL.heavyUntil ? .3 : 0)) {
+        a.ph = 2; a.t = 0; a.seg = 1; a.st = 0; xcArrows(a, false);
+        if (a.stum) notify({ k: 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '拐馬腳', s: '四個方向都被擋住。牠只好原地踢一腳。', ms: 2200 });
+        if (a.dud) { XS.dud(); notify({ k: 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '啞火', s: '沒有炮架，打不出去。下次投在人或獎品的那條線上。', ms: 2600 }); }
+      }
+    } else if (a.ph === 2) { xcGo(a, sdt); EL.heavyUntil = Math.max(EL.heavyUntil, simT + .6); }
+    else if (a.t >= XCFG.back) {                                    // 變回棋子幣
+      if (!a.gone) { const o = spawnCoin(a.type, a.x, .16, clamp(a.z + (a.tilt > 1 ? .3 * a.fz : 0), .2, FRONT - .2), true); if (o) { o.done = true; o.sq = simT; } xcPuff(a.x, .3, a.z, 5); XS.morph(); }
+      xcOff(a);
+    }
+  }
+  /* 額度：演員走棋的時候，從它那一條掉下床的硬幣算它推的 */
+  if (any) for (const o of coins) {
+    if (o.xc) continue; const p = o.body.position; if (p.z <= FRONT + .05 || p.y > .3) continue;
+    o.xc = 1; for (const a of XA) if (a.on && a.ph === 2 && a.fz > 0 && Math.abs(p.x - a.cx) < a.lane) { a.pushed++; break; }
+  }
+  XC.n = any ? 1 : 0;
+}
+function xcHasCheck(a) { for (let i = 1; i < a.n; i++) if (a.pe[i] & EV_CHECK) return true; return false; }
+function xcReset() {
+  for (const a of XA) if (a.G) xcOff(a); else a.on = false;
+  XC.wait = 0; XC.nudgeUntil = 0; XC.checkAt = -99; XC.mateSL = null; XC.force = null;
+}
+/* 預告的時候搖床：俥、傌、搖搖馬改一次方向 */
+function xcShake() {
+  for (const a of XA) {
+    if (!a.on || a.ph !== 1 || a.re || !(a.kind === 'ju' || a.kind === 'ma' || a.kind === 'knight')) continue;
+    a.re = true; XK[a.kind].plan(a); xcTell(a); a.t = Math.min(a.t, XKIND[a.kind].tell - .45);
+    notify({ k: 'info', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '改道', s: xcName(a) + '被你搖得換了方向。', ms: 1800 });
+  }
+}
+
+/* ---- 落下、落地 ---- */
+/* 每投一枚都會呼叫（o 可能是 null）。棋子幣：吸附到最近的一條直線，紅棋和玩具落在第一排、黑棋落在最前排；那一格躺著人就往旁邊一排 */
+function xcDrop(o, type) {
+  const P = S.pc; P.n++; if (P.follow > 0) P.follow--;
+  const T = TYPES[type]; if (!o || !T.xk) return;
+  const fz = T.xs < 0 ? -1 : 1, c = xcCol(o.body.position.x), r = xcFreeRow(c, fz > 0 ? 0 : 5, fz), b = o.body;
+  b.position.set(xcX(c), 3.2, xcZ(r)); b.quaternion.set(0, 0, 0, 1); b.angularVelocity.set(0, 0, 0); aim(b.position.x, b.position.z);
+}
+/* TYPES 的 fire：落地後變成演員（硬幣自己消失）。位子滿了就先躺著等。 */
+function xcLand(o) {
+  const p = o.body.position;
+  if (!XCFG.on) return false;
+  if (p.y < -.1 || p.z > FRONT) return false;
+  if (xcStart(o.type, p.x, p.z)) return true;
+  o.xw = simT + XCFG.waitSec; XC.wait++; return false;
+}
+
+/* ---- 抽棋子 ---- rollNext() 每擲一枚會先問這裡；回傳硬幣 id 或 null */
+const xcOpen = (kind, side) => { const K = XKIND[kind]; if (S.lab) return true; if (S.wins < K.uw) return false; return side >= 0 || (K.fam === 'xq' && S.wins >= XCFG.blackWins && (S.dex[xcId(kind, 1)] || 0) >= XCFG.blackSeen); };
+const XPAIR = { ju: [['bing', -1], ['ma', -1]], pao: [['ma', 0]], bing: [['bing', 0]], pawn: [['pao', 1]] };      // 配對：[棋, 陣營（0＝跟它同一邊，-1＝對面）]
+function xcRoll() {
+  const P = S.pc; if (!XCFG.on || XC.off || TUTOR.on || !P) return null;
+  const at = P.n + S.q.length + 1; let inQ = 0; for (const id of S.q) if (TYPES[id].xk) inQ++;
+  if (inQ >= XCFG.maxQ || lastTier === 'bad') return null;
+  const blackOK = (S.lab || S.coins >= XCFG.lowPurse) && !PEN.act.length && !frenzyOn() && !P.lb;
+  const take = (id, black) => { P.at = at; P.lb = black ? 1 : 0; XC.lastQ = realT; return id; };
+  if (P.fid && P.follow <= 0) {                                               // 配對的那一枚到了
+    const id = P.fid; P.fid = ''; const T = TYPES[id];
+    if (T && xcOpen(T.xk, T.xs) && (T.xs >= 0 || blackOK)) return take(id, T.xs < 0);
+  }
+  if (at - P.at < XCFG.minGap || realT - XC.lastQ < XCFG.minSec) return null;
+  if (at - P.at < XCFG.pity && Math.random() * Math.max(1, XCFG.every - XCFG.minGap) >= 1) return null;
+  /* 還沒看過的（照解鎖順序）每 newGap 枚最多介紹一種；不然在看過的裡面照權重抽 */
+  let kind = null;
+  const fresh1 = XKINDS.filter(k => xcOpen(k, 1) && !S.dex[xcId(k, 1)] && !S.q.includes(xcId(k, 1))).sort((x, y) => XKIND[x].uw - XKIND[y].uw)[0];
+  if (fresh1 && at - P.newAt >= XCFG.newGap) { kind = fresh1; P.newAt = at; }
+  else {
+    const seen = XKINDS.filter(k => xcOpen(k, 1) && S.dex[xcId(k, 1)]); if (!seen.length) return null;
+    const xq = seen.filter(k => XKIND[k].fam === 'xq'), ch = seen.filter(k => XKIND[k].fam === 'ch');
+    const pool = !ch.length ? xq : !xq.length ? ch : Math.random() < XCFG.xqShare ? xq : ch;
+    let tot = 0; for (const k of pool) tot += XKIND[k].w; let r = Math.random() * tot; kind = pool[0];
+    for (const k of pool) { r -= XKIND[k].w; if (r <= 0) { kind = k; break; } }
+  }
+  const black = blackOK && xcOpen(kind, -1) && Math.random() < XCFG.blackP, side = black ? -1 : 1;
+  /* 配對：幾枚之後再來一枚配得上的 */
+  const pr = XPAIR[kind];
+  if (pr && Math.random() < XCFG.followP) {
+    const q = pick(pr), s2 = XKIND[q[0]].fam === 'ch' ? 0 : q[1] === 0 ? side : -side;
+    if (xcOpen(q[0], s2)) { P.fid = xcId(q[0], s2); P.follow = S.q.length + 2 + Math.floor(Math.random() * 3); }
+  }
+  return take(xcId(kind, side), black);
+}
+/* 佇列上的棋子：加外框的顏色和角標（紅 ▼ 往你這邊、黑 ▲ 往回推、玩具 ◆） */
+function xcQueue(el) {
+  let on = false;
+  el.querySelectorAll('[data-coin]').forEach(b => {
+    const T = TYPES[b.dataset.coin]; if (!T || !T.xk) return;
+    on = true; b.classList.add(T.xs > 0 ? 'xc-r' : T.xs < 0 ? 'xc-b' : 'xc-t');
+    const mark = T.xs > 0 ? '▼' : T.xs < 0 ? '▲' : '◆';
+    if (b.classList.contains('q2')) { const i = document.createElement('i'); i.textContent = mark; b.appendChild(i); }
+    else { const lb = el.querySelector('.q-label'); if (lb) { const t = document.createElement('b'); t.textContent = (T.xs ? (T.xs > 0 ? '紅棋' : '黑棋') : '玩具') + mark; lb.appendChild(t); } }
+  });
+  XC.inQ = on;
+}
+
+/* ---- 聲音 ---- 都很短，主要能量在 2.5 kHz 以下，走同一條 master */
+const XS = {
+  morph() { if (!audio()) return; const t = AC.currentTime; tone(300, 'triangle', t, .12, .09, 620); noise(t, .14, .08, 'bandpass', 900, 1900, 1); },
+  roll(d) { if (!audio()) return; const t = AC.currentTime; tone(392, 'square', t, .05, .06); tone(392, 'square', t + .08, .05, .06); noise(t + .06, Math.min(.6, d + .1), .24, 'lowpass', 200, 520, .8); },
+  land() { if (!audio()) return; const t = AC.currentTime; tone(115, 'sine', t, .2, .26, 55); noise(t, .08, .12, 'lowpass', 700, 200, .8); },
+  hop(i) { if (!audio()) return; const t = AC.currentTime, f = 392 * Math.pow(2, (i - 1) * 3 / 12); tone(f, 'square', t, .05, .06); tone(f * 1.5, 'triangle', t + .07, .1, .08); },
+  shot() { if (!audio()) return; const t = AC.currentTime; noise(t, .16, .07, 'bandpass', 1900, 1200, 2); tone(120, 'sine', t + .05, .32, .32, 42); noise(t + .05, .22, .26, 'lowpass', 420, 110, .8); },
+  puff() { if (!audio()) return; const t = AC.currentTime; noise(t, .26, .2, 'lowpass', 900, 220, .7); tone(90, 'sine', t, .2, .2, 50); },
+  step(hi) { if (!audio()) return; const f = hi ? 420 : 210; tone(f, 'triangle', AC.currentTime, .09, .12, f * .7); },
+  cross() { if (!audio()) return; const t = AC.currentTime; tone(330, 'triangle', t, .2, .1, 660); tone(660, 'triangle', t + .16, .16, .08); },
+  eat() { if (!audio()) return; const t = AC.currentTime; noise(t, .05, .34, 'bandpass', 1500, 0, 2); tone(294, 'square', t, .06, .1); tone(880, 'triangle', t + .05, .12, .11, 587); tone(1175, 'triangle', t + .15, .2, .1); },
+  check() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .2]) { tone(140, 'sine', t + d, .18, .3, 70); noise(t + d, .06, .1, 'lowpass', 600, 200, .8); } },
+  mate() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .16, .32]) tone(130, 'sine', t + d, .16, .28, 65); tone(196, 'triangle', t + .5, 1, .16); tone(98, 'triangle', t + .5, 1.1, .12); tone(392, 'sine', t + .5, .7, .05); },
+  promo() { if (!audio()) return; const t = AC.currentTime; [0, 4, 7, 12, 16].forEach((s, i) => tone(523.25 * Math.pow(2, s / 12), 'triangle', t + i * .07, .2, .09)); },
+  build(i) { if (!audio()) return; const t = AC.currentTime; for (let k = 0; k < 5; k++) tone(294 * Math.pow(2, k * 2 / 12), 'triangle', t + k * .09 * i, .07, .08); },
+  topple() { if (!audio()) return; const t = AC.currentTime; for (let k = 0; k < 7; k++) { const f = rand(260, 520); tone(f, 'triangle', t + .3 + k * .05 + rand(0, .03), .06, .09, f * .8); } noise(t + .3, .3, .16, 'lowpass', 700, 200, .8); },
+  dud() { if (!audio()) return; const t = AC.currentTime; tone(220, 'sawtooth', t, .3, .05, 90); noise(t, .2, .06, 'bandpass', 1200, 500, 2); }
+};
+
+/* ---- 模型 ---- 每種棋的形狀併成一個幾何（頂點色上色），所以一個演員是本體＋外框兩次繪製，再加頭上的牌子。開場全部做好。 */
+const XGEO = {}, XM = { red: null, black: null, arrow: [null, null, null], dash: null }, XSEG = [], XCOL = { 1: new THREE.Color(XQ_RED), 0: new THREE.Color(YEL_SH), '-1': new THREE.Color(INK) }, XB = { board: null };
+let XUV = null;
+function xcGeo(build) {
+  const pos = [], nor = [], col = [], c = new THREE.Color(), m4 = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  build((g, hex, x, y, z, rx, ry, rz, sx, sy, sz) => {
+    const ng = g.index ? g.toNonIndexed() : g;
+    m4.compose(p.set(x, y, z), q.setFromEuler(e.set(rx || 0, ry || 0, rz || 0)), s.set(sx || 1, sy || sx || 1, sz || sx || 1)); n3.getNormalMatrix(m4); c.set(hex);
+    const P = ng.attributes.position, N = ng.attributes.normal;
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+    if (ng !== g) ng.dispose(); g.dispose();
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere(); return g;
+}
+function xcBuild() {
+  const RB = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r), SP = r => new THREE.SphereGeometry(r, 12, 9), CY = (r0, r1, h, n) => new THREE.CylinderGeometry(r0, r1, h, n || 14), CP = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10), CN = (r, h, n) => new THREE.ConeGeometry(r, h, n || 12), H = Math.PI / 2;
+  const eyes = (A, x, y, z) => { A(SP(.035), INK, -x, y, z); A(SP(.035), INK, x, y, z); };
+  /* 俥：兩輪小馬車，被子當車篷 */
+  XGEO.ju = xcGeo(A => {
+    A(RB(.6, .2, .8, .07), XQ_WOOD, 0, .3, 0); A(SP(.36), PINK, 0, .44, -.04, 0, 0, 0, .9, .8, 1.05); A(RB(.3, .05, .5, .02), PATCH, 0, .735, -.04);
+    for (const s of [-1, 1]) { A(CY(.21, .21, .09, 16), XQ_DARK, s * .37, .21, -.05, 0, 0, H); A(SP(.07), PATCH, s * .42, .21, -.05); }
+    A(RB(.07, .07, .42, .03), XQ_DARK, 0, .26, .56); A(SP(.08), XQ_RED, 0, .28, .78);
+  });
+  /* 傌：布偶馬 */
+  XGEO.ma = xcGeo(A => {
+    A(CP(.2, .34), PEACH, 0, .44, -.04, H); for (const sx of [-1, 1]) for (const sz of [-1, 1]) A(CP(.065, .2), XQ_WOOD, sx * .13, .17, sz * .2 - .04);
+    A(CP(.13, .2), PEACH, 0, .66, .26, .5); A(SP(.19), PEACH, 0, .8, .36); A(SP(.12), PATCH, 0, .74, .52);
+    for (const s of [-1, 1]) A(CN(.06, .15, 8), PEACH, s * .1, .98, .32);
+    A(RB(.08, .3, .2, .035), PINKD, 0, .82, .17, .3); A(SP(.1), PINKD, 0, .52, -.44); eyes(A, .1, .85, .52); A(RB(.24, .05, .22, .02), XQ_RED, 0, .65, -.05);
+  });
+  /* 炮：木架小炮，炮口塞著枕頭 */
+  XGEO.pao = xcGeo(A => {
+    A(RB(.48, .16, .6, .06), XQ_WOOD, 0, .25, -.02); for (const s of [-1, 1]) { A(CY(.2, .2, .09, 16), XQ_DARK, s * .31, .2, -.02, 0, 0, H); A(SP(.07), PATCH, s * .36, .2, -.02); }
+    A(CY(.14, .18, .62, 14), CATD, 0, .52, .1, .95); A(CY(.19, .19, .08, 14), INK, 0, .37, -.1, .95); A(SP(.16), PATCH, 0, .7, .35); A(RB(.1, .05, .12, .02), XQ_RED, 0, .62, 0, .95);
+  });
+  /* 兵：戴尖帽的枕頭小人，扛一根棉花棒 */
+  XGEO.bing = xcGeo(A => {
+    A(RB(.42, .44, .3, .13), PATCH, 0, .3, 0); A(CN(.21, .32, 12), XQ_RED, 0, .67, 0); A(SP(.055), PATCH, 0, .84, 0); eyes(A, .09, .36, .15);
+    for (const s of [-1, 1]) A(SP(.08), PINKD, s * .1, .07, .06);
+    A(CY(.022, .022, .62, 6), XQ_DARK, .27, .44, .05, 0, 0, -.18); A(SP(.065), PATCH, .325, .74, .05); A(SP(.035), BLUSH, -.15, .29, .14); A(SP(.035), BLUSH, .15, .29, .14);
+  });
+  /* 小木兵：圓頭小木人 */
+  XGEO.pawn = xcGeo(A => {
+    A(CY(.2, .24, .08, 16), XQ_WOOD, 0, .04, 0); A(CY(.12, .2, .36, 16), TEAR, 0, .26, 0); A(RB(.3, .05, .3, .02), XQ_RED, 0, .44, 0, 0, .785); A(SP(.17), PEACH, 0, .6, 0); A(SP(.1), YEL, 0, .74, 0, 0, 0, 0, 1.2, .6, 1.2); eyes(A, .07, .62, .15);
+  });
+  /* 城堡：五塊積木疊的塔 */
+  XGEO.rook = xcGeo(A => {
+    A(RB(.62, .2, .62, .05), YEL, 0, .1, 0); A(RB(.52, .2, .52, .05), TEAR, 0, .3, 0, 0, .12); A(RB(.48, .2, .48, .05), PINK, 0, .5, 0, 0, -.1); A(RB(.56, .16, .56, .05), PATCH, 0, .68, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) A(RB(.17, .15, .17, .04), PEACH, sx * .19, .83, sz * .19);
+  });
+  /* 騎士：搖搖馬 */
+  XGEO.knight = xcGeo(A => {
+    for (const s of [-1, 1]) A(new THREE.TorusGeometry(.52, .045, 6, 14, 1.3), XQ_RED, s * .17, .52, 0, 0, H, -(H + .65));
+    A(RB(.26, .26, .6, .1), '#F3E3C2', 0, .52, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) A(RB(.07, .3, .07, .03), XQ_WOOD, sx * .12, .28, sz * .2);
+    A(RB(.16, .38, .18, .06), '#F3E3C2', 0, .78, .27, .4); A(RB(.17, .18, .32, .07), '#F3E3C2', 0, .95, .42, .2); A(RB(.06, .36, .1, .03), PINKD, 0, .88, .15, .4);
+    A(RB(.3, .08, .24, .03), YEL, 0, .67, -.04); A(SP(.09), PINKD, 0, .56, -.34); eyes(A, .09, .98, .46);
+  });
+  XM.red = new THREE.MeshBasicMaterial({ vertexColors: true }); XM.black = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x8A8194 });
+  XM.dash = tex(64, 64, (g, w) => { g.strokeStyle = '#FFFFFF'; g.lineWidth = 11; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(w * .28, w * .2); g.lineTo(w * .7, w * .5); g.lineTo(w * .28, w * .8); g.stroke(); });
+  XM.dash.wrapS = THREE.RepeatWrapping;
+  for (let i = 0; i < 3; i++) XM.arrow[i] = new THREE.MeshBasicMaterial({ map: XM.dash, color: XCOL[i - 1], transparent: true, opacity: .9, depthWrite: false, depthTest: false });
+  const disc = new THREE.CircleGeometry(.3, 24); XUV = Float32Array.from(disc.attributes.uv.array); disc.dispose();
+  const ballG = new THREE.SphereGeometry(.2, 12, 9), ballM = basic(PATCH), rimM = basic(INK), rimG = new THREE.CircleGeometry(.345, 24);
+  for (const a of XA) {
+    a.G = new THREE.Group(); a.G.visible = false; scene.add(a.G);
+    a.M = withOutline(new THREE.Mesh(XGEO.bing, XM.red)); a.M.frustumCulled = false; a.M.rotation.order = 'YXZ'; a.G.add(a.M);
+    a.L = new THREE.Mesh(new THREE.CircleGeometry(.3, 24), mapped(atlasTex)); a.L.rotation.x = -PITCH * .8; a.L.renderOrder = 4; a.G.add(a.L);
+    const rim = new THREE.Mesh(rimG, rimM); rim.position.z = -.012; a.L.add(rim);
+    a.ball = withOutline(new THREE.Mesh(ballG, ballM)); a.ball.visible = false; scene.add(a.ball);
+    a.body = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, shape: new CANNON.Box(new CANNON.Vec3(.3, .3, .3)), material: PM.push });
+    for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), XM.arrow[0]); s.visible = false; s.renderOrder = 6; s.frustumCulled = false; scene.add(s); XSEG.push(s); }
+  }
+  /* 棋盤線：很淡的一層縫線，佇列前面有棋子或演員在場時才浮出來 */
+  const bt = worldTex(1024, 768, 5.6, 4.2, g => {
+    stitch(g, .03, INK, .09, .1);
+    for (let c = 0; c < 9; c++) { const x = xcX(c); g.beginPath(); g.moveTo(x, -1.55); g.lineTo(x, -.18); g.moveTo(x, .18); g.lineTo(x, 1.55); g.stroke(); }
+    for (let r = 0; r < 6; r++) { const z = xcZ(r) - 2; g.beginPath(); g.moveTo(-2.48, z); g.lineTo(2.48, z); g.stroke(); }
+    for (const z of [-.93, .93]) { g.beginPath(); g.moveTo(-.62, z - .62); g.lineTo(.62, z + .62); g.moveTo(.62, z - .62); g.lineTo(-.62, z + .62); g.stroke(); }
+    g.setLineDash([]); [['楚', -1.7], ['河', -1.1], ['漢', 1.1], ['界', 1.7]].forEach(([ch, x]) => glyph(g, ch, x, 0, .26, INK));
+  });
+  XB.board = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, opacity: 0, depthWrite: false }));
+  XB.board.position.set(0, .006, 2); XB.board.visible = false; XB.board.renderOrder = 1; scene.add(XB.board);
+  /* 棋子上的字要等字型到了再畫一次（這些字平常頁面上沒有，瀏覽器不會自己去抓） */
+  if (document.fonts && document.fonts.load) {
+    const again = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; if (S) showQueue(); };
+    Promise.all(['"Chiron GoRound TC"', '"Noto Sans TC"'].map(f => document.fonts.load('900 64px ' + f, '兵卒俥車傌馬炮砲相象仕士帥將楚河漢界'))).then(again, () => {});
+  }
+}
+function xcDraw() {
+  const dt = Math.min(.05, Math.max(0, realT - XC.lastDraw)); XC.lastDraw = realT;
+  let show = XC.inQ ? 1 : 0;
+  for (const a of XA) {
+    const G = a.G; if (!a.on) { if (G.visible) G.visible = false; continue; }
+    show = 1; G.visible = true;
+    const K = XKIND[a.kind], M = a.M, u = a.u, t = a.t;
+    let s = K.ms * a.big, sy = 1, rx = 0, rz = 0, oy = 0, oz = 0;
+    if (a.ph === 0) { const k = Math.min(1, t / XCFG.morph); s *= k * (1 + .45 * Math.sin(k * Math.PI)); if (a.kind === 'rook') sy = .2 + .8 * Math.ceil(k * 5) / 5; }
+    else if (a.ph === 3) { const k = Math.min(1, t / XCFG.back); s *= 1 - k * k; }
+    else if (a.ph === 1) {                                           // 預告：蓄力
+      const k = Math.min(1, t / K.tell);
+      if (a.kind === 'ju') { oz = -.16 * k; rx = -.1 * k; oy = Math.abs(Math.sin(t * 22)) * .02; }
+      else if (a.kind === 'ma') { sy = 1 - .16 * k; rz = Math.sin(t * 20) * .05; }
+      else if (a.kind === 'knight') rx = Math.sin(t * (6 + 12 * k)) * .26;
+      else if (a.kind === 'pao') rx = -.12 * k + Math.sin(t * 26) * .02;
+      else if (a.kind === 'rook') rz = Math.sin(t * 9) * .04;
+      else oy = Math.abs(Math.sin(t * 9)) * .06;
+    } else {
+      const m = a.mode;
+      if (a.kind === 'ju') { if (m === X_SLIDE) { rx = .12; oy = Math.abs(Math.sin(simT * 38)) * .03; } }
+      else if (a.kind === 'ma' || a.kind === 'knight') { if (m === X_HOP) rx = (u - .5) * 1.1; else if (a.kOn) { rx = .25; oz = .15; } else if (a.stum) { rx = -.5; oy = -.08; } }
+      else if (a.kind === 'pao') { if (m === X_SHOT) { const k = Math.min(1, a.st / .25); oz = -.22 * (1 - k); rx = -.25 * (1 - k); } else if (m === X_SLIDE) rz = Math.sin(simT * 14) * .06; }
+      else if (a.kind === 'rook') { if (m === X_SLIDE) rz = Math.sin(simT * 7) * .035; }
+      else if (m === X_SLIDE) { rz = Math.sin(u * TAU) * .2; oy = Math.sin(u * Math.PI) * .12; }
+      else if (m === X_STROKE) oy = Math.abs(Math.sin(a.st * 5)) * .03;
+      else if (m === X_HOP) rx = u * 2.5;
+    }
+    const q = (simT - a.sq) / .22; if (q >= 0 && q < 1) sy *= .72 + .28 * q;      // 落地、開炮、撞牆：壓扁一下
+    if (a.tilt) { rx += a.tilt; oz += Math.sin(a.tilt) * .35 * K.ms; oy += (1 - Math.cos(a.tilt)) * .12; }
+    G.position.set(a.x, a.y, a.z);
+    M.rotation.set(rx, a.yaw, rz);
+    M.position.set(Math.sin(a.yaw) * oz, oy, Math.cos(a.yaw) * oz); { const sw = s * (sy < .9 ? 1.1 : 1); M.scale.set(sw, s * sy, sw); }
+    a.L.visible = a.ph === 1 || a.ph === 2; a.L.scale.setScalar(a.ph === 1 ? 1 + .12 * Math.sin(t * 10) : 1);
+    v3.set(a.x, 0, a.z); if (a.y < 2.6 && a.z < FRONT) putShadow(v3, .34 * K.ms, .34 * K.ms);
+    const ball = a.ball, bv = a.ph === 2 && a.mode === X_SHOT && a.by > -1;
+    if (ball.visible !== bv) ball.visible = bv; if (bv) { ball.position.set(a.bx, a.by, a.bz); ball.rotation.x = simT * 9; }
+  }
+  if (XM.dash) XM.dash.offset.x = -((realT * 1.8) % 1);
+  const B = XB.board; if (B) { XC.boardA += (show * .34 - XC.boardA) * Math.min(1, dt * 5); const v = XC.boardA > .01; if (B.visible !== v) B.visible = v; B.material.opacity = XC.boardA; }
+}
+const XDBG = { XCFG, XA, XC, XK, XIDS, XKINDS, xcRoll, xcStart, xcTallAt, xcNextTall, xcX, xcZ, xcLoad, xcFresh,
+  /* 測試用：spawn 直接讓一個演員上場（回傳位子的編號，滿了是 -1）；drop 把它排成下一枚再投下去 */
+  spawn(id, c, r) { const a = xcStart(id, xcX(c === undefined ? 4 : c), xcZ(r === undefined ? (TYPES[id].xs < 0 ? 5 : 0) : r)); return a ? a.i : -1; },
+  drop(id, x) { forceNext(id); return drop(x || 0, true); },
+  get active() { return XA.filter(a => a.on).map(a => ({ i: a.i, kind: a.kind, type: a.type, ph: a.ph, x: a.x, y: a.y, z: a.z, pushed: a.pushed, cap: a.cap, life: a.life, seg: a.seg, n: a.n, body: a.bodyOn })); } };
+/* ==== CHESS end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>

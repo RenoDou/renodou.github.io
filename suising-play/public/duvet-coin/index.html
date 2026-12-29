@@ -280,6 +280,16 @@ h3.sec:first-child{margin-top:2px}
 .tag.curse{background:var(--pink-deep);color:var(--patch)}
 .tag.elem{background:var(--el,var(--yellow))}
 .tag.bad{background:#4A2F3F;color:var(--patch)}
+/* ==== STAGEC begin ==== */
+.ctri{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}
+.ctri>span{min-width:0;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ctri .ch img{width:32px;height:32px;display:block}
+.ctri .cc{border-radius:12px;background:var(--line);color:var(--soft)}
+.ctri .cc b{font-size:12px;font-weight:900;line-height:1.15}
+.ctri .cc i{font-style:normal;font-family:var(--font-num);font-size:11px;font-weight:700}
+.ctri .cc.on{color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.cnote{font-size:12px;color:var(--soft);line-height:1.6;margin:0 0 10px}
+/* ==== STAGEC end ==== */
 .mile{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;padding:6px 2px}
 .mile i{flex:0 0 46px;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:15px;text-align:center;border-radius:999px;background:var(--line)}
 .mile.on i{background:var(--yellow)}
@@ -596,6 +606,9 @@ const TYPES = {
   nuke:     { n: '核彈幣',   d: '落地 8 秒後爆炸，檯面少掉六成。爆炸前推下床就算拆彈，賞 25 枚。', c: BAD_C, r: .44, h: .13, m: 1.6, v: 0, tier: 'bad', dud: true, keep: true, at: .62, fire: penLand, collect: () => {} },
   holey:    { n: '破洞幣',   d: '被蛾咬過的。看得到對面。值 0 枚。', c: '#CFC4A6', v: 0, tier: 'child', dud: true, noLucky: true },
   /* ==== STAGEB end ==== */
+  /* ==== STAGEC begin ==== 冷氣幣（aircon）改成冰元素，寫在檔尾的 STAGEC */
+  shard:    { n: '碎冰幣',   d: '凍住的硬幣震碎的。一枚變兩枚，會溜，每枚值 1 枚。', c: '#BFE6F8', cls: 'S', m: .5, mat: 'ice', tier: 'child', noLucky: true },
+  /* ==== STAGEC end ==== */
   /* --- 元素幣：水火地風雷。el 是哪一種元素；行為在「元素幣」那一段 --- */
   water:    { n: '漏水幣',   d: '天花板漏水。床單濕一大片，上面的硬幣和人都滑得跟泥鰍一樣。', c: '#7DBBE3', tier: 'elem', el: 'water', at: .62, fire: elWater },
   fire:     { n: '電毯幣',   d: '電毯開到最強。燙到的自己跳下床，跳太慢的會燒成灰。漏水可以救。', c: '#EE6A4B', tier: 'elem', el: 'fire', at: .62, fire: elFire },
@@ -1688,6 +1701,7 @@ function initScene() {
   }
   buildElemFx();
   bBuild();   /* STAGEB */
+  cBuild();   /* STAGEC */
 }
 
 /* ---- 鏡頭：俯角 56°，水平視野固定；左右貼齊床寬、下緣貼齊床腳，多出來的高度給棉被怪長高 ---- */
@@ -2671,6 +2685,9 @@ const ELEM = {
   wind:    { ch: '風', col: '#9FD9BC', soft: '#D5EFDF', sub: '棉被龍捲風，一路捲到床邊' },
   thunder: { ch: '雷', col: '#5B4B8A', soft: '#F6E08A', sub: '閃電一枚跳一枚' }
 };
+/* ==== STAGEC begin ==== */
+ELEM.aircon = { ch: '冰', col: '#9CD3EE', soft: '#DDF1FA', sub: '旁邊的硬幣結冰，一推就溜' };
+/* ==== STAGEC end ==== */
 const ELEM_IDS = Object.keys(ELEM);
 /* 元素連鎖：a、b 兩種元素誰先誰後都可以 */
 const COMBOS = {
@@ -2678,8 +2695,28 @@ const COMBOS = {
   firenado: { n: '火龍捲', a: 'fire',  b: 'wind',    d: '電毯碰到電扇。龍捲風燒起來了，捲過的硬幣全部點著。', s: '電毯＋電扇：龍捲風燒起來，捲過的全部點著' },
   mudslide: { n: '土石流', a: 'earth', b: 'water',   d: '漏水碰到地震。整片泥巴往床邊滑，上面的東西一起帶走。', s: '漏水＋地震：整片泥巴往床邊滑，全部帶走' }
 };
+/* ==== STAGEC begin ==== h 是還沒找到時的提示 */
+COMBOS.leak.h = '天花板在滴水，外面在打雷。離插座遠一點。'; COMBOS.firenado.h = '很燙的東西，不要拿電扇對著吹。'; COMBOS.mudslide.h = '床濕了又在搖，會變成泥巴。';
+Object.assign(COMBOS, {
+  steam:    { n: '蒸氣',     a: 'water',  b: 'fire',    d: '漏水澆在電毯上。輕的硬幣被蒸氣托起來往前飄，經過的火都會熄。', s: '漏水＋電毯：床變蒸氣房，硬幣飄起來了', h: '發燙的床單，澆一點水。' },
+  storm:    { n: '暴風雨',   a: 'water',  b: 'wind',    d: '漏水碰到電扇。雨橫著掃過整張床，掃到的硬幣往前推。', s: '漏水＋電扇：雨橫著下，被子白曬了', h: '天花板漏水的時候，誰去開電扇。' },
+  blast:    { n: '電線走火', a: 'fire',   b: 'thunder', d: '電毯碰到打雷。插座滋滋兩聲就炸了，硬幣往四面八方飛。', s: '電毯＋打雷：插座炸了，電費不用繳了', h: '電毯插著，外面在打雷。先說我沒教你。' },
+  lava:     { n: '岩漿',     a: 'fire',   b: 'earth',   d: '電毯碰到地震。床底冒岩漿，慢慢把硬幣帶往床邊，冷掉變成一顆石頭擋路。', s: '電毯＋地震：床底冒岩漿，終於不冷了', h: '床底很燙，再搖一下會流出來。' },
+  sand:     { n: '沙塵暴',   a: 'earth',  b: 'wind',    d: '地震碰到電扇。床底的灰全部飛起來，什麼都看不到，硬幣左右洗牌。', s: '地震＋電扇：床底的灰全飛起來，我沒掃過', h: '床底多久沒掃了，開電扇就知道。' },
+  rift:     { n: '地裂',     a: 'earth',  b: 'thunder', d: '地震碰到打雷。床裂一條縫，掉進去的硬幣從床邊吐出來。', s: '地震＋打雷：床裂了，掉進去的從前面吐出來', h: '地震完又被劈一下，床會裝不下。' },
+  dryzap:   { n: '乾打雷',   a: 'wind',   b: 'thunder', d: '電扇碰到打雷。一朵雲飄過去，沿路劈五下，劈中一枚賞 1 枚。', s: '電扇＋打雷：只打雷不下雨，劈中有賞', h: '有風、有雷，就是沒有雨。' },
+  melt:     { n: '融雪',     a: 'aircon', b: 'fire',    d: '冷氣碰到電毯。雪水從後面一路沖到床邊，也能滅火。', s: '冷氣＋電毯：雪融了往前沖，電費兩邊跑', h: '冷氣和電毯同時開。你就是這種人。' },
+  shards:   { n: '碎冰',     a: 'aircon', b: 'earth',   d: '冷氣碰到地震。凍住的賴床幣震碎，一枚變兩枚。不准拿去泡飲料。', s: '冷氣＋地震：凍住的震碎了，一枚變兩枚', h: '凍硬的東西，不要搖它。' },
+  rink:     { n: '溜冰場',   a: 'aircon', b: 'water',   d: '冷氣碰到漏水。前面整排結冰，自己溜下床。', s: '冷氣＋漏水：前排結冰，自己溜下去', h: '漏水的床單，再吹一下冷氣。' },
+  blizzard: { n: '暴風雪',   a: 'aircon', b: 'wind',    d: '冷氣碰到電扇。室內下雪，一路吹一路結冰。', s: '冷氣＋電扇：室內下雪，誰開十六度', h: '冷氣不夠冷，有人又加一台電扇。' },
+  icechain: { n: '冰裂連鎖', a: 'aircon', b: 'thunder', d: '冷氣碰到打雷。冰一枚裂一枚，每裂一枚賞 1 枚，旁邊的被彈開。', s: '冷氣＋打雷：冰一枚裂一枚，裂了有賞', h: '結冰的硬幣也會導電。大概。' }
+});
+/* ==== STAGEC end ==== */
 const COMBO_IDS = Object.keys(COMBOS);
 const PARTNER = { water: ['thunder', 'earth'], fire: ['wind'], earth: ['water'], wind: ['fire'], thunder: ['water'] };
+/* ==== STAGEC begin ==== 每一種都能跟其他五種連鎖 */
+for (const id of ELEM_IDS) PARTNER[id] = ELEM_IDS.filter(k => k !== id);
+/* ==== STAGEC end ==== */
 const ELEM_PITY = 60;                          // 最多隔幾枚一定來一枚元素幣（五種還沒看完之前是 22）
 
 /* 進行中的元素狀態。pud 水窪（mud＝變成泥巴）、tw 龍捲風、quake 地震到幾秒為止；
@@ -2697,6 +2734,7 @@ function elemReset() {
   EL.pud.on = false; EL.pud.mud = false; EL.tw.on = false; EL.tw.endT = -9; EL.quake = 0; EL.burnN = 0; EL.chN = 0;
   EL.emberUntil = EL.crackUntil = EL.staticUntil = EL.breezeUntil = 0; EL.crackT0 = -99;
   EL.hotSl = EL.zapSl = EL.waveSl = EL.shakeSl = 0; EL.follow = 0; EL.heavyUntil = 0; EL.fxPay = 0; SHAKE.backUntil = 0;
+  cReset();   /* STAGEC */
   if (world) world.gravity.set(0, -22, 0);
   if (SL && sleeperCM) sleeperCM.friction = SL.def.fr;
 }
@@ -3063,6 +3101,7 @@ function comboFound(id) {
   notify({ k: 'big', p: 4, icon: coinIcon(C.a) + coinIcon(C.b), t: C.n + '！', tag: first ? '新連鎖．收進圖鑑' : '元素連鎖', s: C.s, ms: 3400 });
   ESFX.combo(); flash(YEL, .5, .35); CAM.punch = Math.max(CAM.punch, 1.4); EL.fxPay = simT + 8;
   if (first) SHARE.moment('combo', { n: C.n });
+  cFound(id, first);   /* STAGEC */
   if (first) { save(); if (!$('sheet').hidden && sheetKind === 'col') renderSheet(); }
 }
 
@@ -3333,6 +3372,7 @@ function elemDraw() {
     const T = TYPES[o.type], p = o.body.position;
     if (T.el && !o.done) {
       const el = T.el;
+      if (el === 'aircon') { cTrail(p); continue; }   /* STAGEC */
       if (el === 'water') pe(C_DROP, p.x + rand(-.2, .2), p.y + .2, p.z, rand(-.6, .6), rand(1.5, 3), rand(-.6, .6), .5, .26, .12, LC.white, 1, 9, 0, P_ORI);
       else if (el === 'fire') pe(C_FLAME, p.x + rand(-.15, .15), p.y + .25, p.z, 0, rand(1.5, 2.5), 0, .4, .6, .2, LC.white, 1, 0, 0, 0);
       else if (el === 'earth') { const k = pe(C_ROCK, p.x + rand(-.3, .3), p.y + .1, p.z + rand(-.3, .3), rand(-1, 1), rand(2, 3.5), rand(-1, 1), .5, .2, .12, LC.white, 1, 14, 0, P_FLOOR); PA.vrot[k] = rand(-6, 6); }
@@ -3424,6 +3464,7 @@ const TINT = new THREE.Color();
 function coinTint(o, T, age) {
   if (o.btU > simT) return bTint(o);   /* STAGEB */
   if (simT - o.zap < .3) { TINT.copy(LC.boltW); return .9 * (1 - (simT - o.zap) / .3); }
+  { const k = cTint(o); if (k) return k; }   /* STAGEC */
   if (o.burn > simT && o.hot) { const u = clamp((o.burn - simT) / PCFG.fire.burnSec, 0, 1); TINT.copy(LC.ink).lerp(LC.fire, .25 + .75 * u); return .5 + .25 * (1 - u) + .15 * Math.sin(simT * 20 + o.born * 9); }      // 越燒越黑
   if (o.gum) { TINT.copy(LC.pink); return .5; }
   if (o.burn > simT) { TINT.copy(LC.fire); return .42 + .22 * Math.sin(simT * 26 + o.born * 9); }
@@ -3594,7 +3635,7 @@ const penGapOK = at => at - S.pen.at >= PCFG.minGap;
 function penAllowed(at, rd) { return !PEN.off && !TUTOR.on && !penLow() && !frenzyOn() && !penFrozen() && rd >= PCFG.roundGrace && penGapOK(at); }
 const isBurning = o => o.burn > simT, isPinned = o => !!o.gum, isHeld = o => !!o.held;
 const hotCoins = () => coins.filter(o => o.hot);                 // 會燒成灰的（不含舊的「燙到跳起來」那種）
-const coinMat = o => o.gum ? PM.sticky : o.wetM ? PM.wet : PM[TYPES[o.type].mat || 'coin'];
+const coinMat = o => o.gum ? PM.sticky : o.iceU > simT ? PM.ice /* STAGEC */ : o.wetM ? PM.wet : PM[TYPES[o.type].mat || 'coin'];
 const coinWorth = o => { const T = TYPES[o.type]; return (T.val ? T.val(o) : T.v) * valueMult(); };
 
 /* ---- 排進佇列 ---- rollNext() 每擲一枚會先問這裡；回傳硬幣 id 或 null */
@@ -3775,6 +3816,7 @@ addPenalty('thief', {
     puffs(ev.x, ev.y, ev.z, 4); v3.set(ev.x, ev.y + .9, ev.z); floatSprite('bang', v3.clone(), .6, 0); squeak(true); setExpr('poke', .8);
   },
   tick(ev, sdt) {
+    if (ev.frz > simT) { if (ev.c) thiefHold(ev); return; }   /* STAGEC 凍住了 */
     const C = PCFG.thief; ev.pt += sdt;
     let gy = petGround({ z: ev.z }) + .34;
     if (ev.phase === 0) { if (ev.pt > C.peek) { ev.phase = 1; ev.pt = 0; } }
@@ -4178,6 +4220,7 @@ function updateHud() {
   if (E.mult > 0) bf.push('兩倍 剩' + E.mult);
   if (EL.pud.on) bf.push(EL.pud.mud ? '土石流' : '漏水 ' + sec(EL.pud.until));
   if (simT < EL.quake) bf.push('地震'); if (EL.tw.on) bf.push(EL.tw.fire ? '火龍捲' : '龍捲風'); if (EL.burnN > 0) bf.push('著火 ' + EL.burnN);
+  cBuff(bf);   /* STAGEC */
   if (simT < E.freeze) bf.push('冷到不動 ' + sec(E.freeze)); else if (simT < E.stretch) bf.push('伸懶腰');
   if (simT < E.haste) bf.push('咖啡 ' + sec(E.haste));
   if (simT < E.wake) bf.push('起床氣 ' + sec(E.wake));
@@ -4266,6 +4309,7 @@ function renderSheet() {
       '<span class="track"></span><span class="knob"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="eye-off" d="M3.5,8.5q2,2 4,0M10.5,8.5q2,2 4,0" fill="none" stroke="' + INK + '" stroke-width="1.6" stroke-linecap="round"/>' +
       '<g class="eye-on" fill="' + INK + '"><circle cx="5.5" cy="8.5" r="1.7"/><circle cx="12.5" cy="8.5" r="1.7"/></g></svg></span></button></div>';
     $('sheetBody').innerHTML = h;
+    cDexPage($('sheetBody'));   /* STAGEC */
     typeof DAILY !== 'undefined' && DAILY.onSheet();
     SHARE.sheet($('sheetBody'));
   }
@@ -4848,6 +4892,7 @@ function tick(dt) {
   boardEffects(); elemTick(dt, sdt); shakeTick(dt);
   penTick(sdt);
   bTick(dt, sdt);   /* STAGEB */
+  cTick(dt, sdt);   /* STAGEC */
   if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
   const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
@@ -4952,6 +4997,7 @@ function draw() {
     for (let i = 0; i < 2; i++) { v3.set(2.0 + i * .34, moundL - .9 + i * .3, .25); mound.localToWorld(v3); floatSprite(i ? 'Z' : 'z', v3.clone(), i ? .72 : .5, i * .35); }
   }
   luckyFlash.visible = realT - luckyFlashT < .18;
+  cDraw();   /* STAGEC */
   elemDraw();
   FEEL.frame();   /* [feel] */
   msgPump();
@@ -5046,6 +5092,7 @@ function start(data) {
         if (id === 'fire') S.pen.hot = 1; forceNext(id); return drop(x || 0, true) ? coins[coins.length - 1] : null;
       },
       get mouseXY() { const ev = penOn('thief'); if (!ev) return null; const st = $('stage').getBoundingClientRect(); v3.set(ev.x, ev.y + .15, ev.z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height, ev.phase]; },
+      C: CDBG,   /* STAGEC */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -6350,6 +6397,452 @@ function bDraw() {
 }
 const BDBG = { BCFG, NK, RAIN, BST, MOTHS, BS, get mesh() { return bMesh; }, get bus() { return bBus; }, voices: bVoice, get ufoXY() { const ev = penOn('ufo'); return ev ? bXY(ev.x, ev.y, bUz(ev)).concat(ev.phase) : null; }, bGate, bRound };
 /* ==== STAGEB end ==== */
+/* ==== STAGEC begin ====
+   元素第三期：兩兩一組共 15 種連鎖（含冰）、檯面上的「印子」、冷氣幣變成第六種元素、收藏冊的元素圖鑑。
+     cFire()    六種元素幣發動時都先走這裡：落點壓在別的印子上 → 發動那一組連鎖（取代這枚原本的效果）；不然照原本的演出，再留一塊印子
+     cMark()    印子：固定三塊，十二秒；cTick() / cDraw() 每格的物理和畫面；cReset() 換檯面時全部收掉
+     舊的三種（漏電、火龍捲、土石流）規則沒有動，還是由 elXxx() 自己判斷。
+   數量和秒數都在 CCFG；q 是畫面的份量（粒子數一律乘它），之後做省電模式只要改這裡。 */
+const CCFG = {
+  q: 1, liveMax: 540,                                              // 粒子倍率、場上粒子超過這麼多就先不放新的
+  slots: 3,                                                        // 同時最多幾場連鎖
+  mark: { n: 3, sec: 12, fade: 3, r: 1.1, reach: 3.2, z: -.95 },   // 印子：幾塊、幾秒、最後幾秒開始閃、左右多遠算踩到、前後多遠算踩到、畫在哪
+  newBias: .6,                                                     // 後續那枚元素幣，有幾成機會挑還沒找到的連鎖
+  pay: { first: 5, all10: 30, all15: 50 },                         // 第一次找到、五行十種全滿、十五種全滿
+  ice: { sec: 8, r: 1.9, max: 22, z: .5, mouse: 2.5, sparks: 26 },
+  steam: { sec: 2.6, r: 1.35, max: 14, go: 1.15, vz: 1.1, lift: 1, mass: 1.2, puffs: 3 },
+  storm: { sec: 2.4, w: .75, vz: 1.5, drops: 6 },
+  blast: { fuse: .45, sec: 1.4, r: 2.1, v: 4.2, up: 4.2, max: 30, embers: 34, smoke: 12 },
+  lava: { sec: 3.2, w: .62, vz: .85, z1: 2.5, rockSec: 40, rockPay: 2, flames: 3 },
+  sand: { sec: 3, r: 1.9, vx: 1.7, vz: .45, puffs: 5 },
+  rift: { sec: 3, w: .42, max: 7, every: .22, sink: .36, rocks: 18 },
+  dryzap: { sec: 2.8, n: 5, every: .45, pay: 1, smoke: 3 },
+  melt: { sec: 2, w: 1.7, band: .6, vz: 1.8, foam: 7 },
+  shards: { at: .55, sec: 1.4, max: 5, bits: 5 },
+  rink: { sec: 1.8, z: 2.5, vz: 1.5, ice: 4, sparks: 4 },
+  blizzard: { sec: 3, max: 26, vz: .6, vx: .8, flakes: 7 },
+  icechain: { gap: .13, max: 7, pay: 1, r: .85, sec: 2 }
+};
+const cN = n => Math.max(1, Math.round(n * CCFG.q)), cRoom = () => FX.live < CCFG.liveMax;
+const C10 = COMBO_IDS.filter(id => COMBOS[id].a !== 'aircon' && COMBOS[id].b !== 'aircon');
+const cPair = (a, b) => { for (const id of COMBO_IDS) { const C = COMBOS[id]; if ((C.a === a && C.b === b) || (C.a === b && C.b === a)) return id; } return null; };
+const C_OLD = { leak: 1, firenado: 1, mudslide: 1 };
+const CMK = [], CEV = [], CST = { found: 0, told: false, iceN: 0, acc: 0, t: 0, frostT: -9, frostX: 0, frostZ: 0, frostR: 1, frostSec: 0, log: [] };
+for (let i = 0; i < CCFG.mark.n; i++) CMK.push({ on: false, el: '', x: 0, z: 0, y: 0, born: 0, until: 0, m: null });
+for (let i = 0; i < CCFG.slots; i++) CEV.push({ on: false, id: '', x: 0, z: 0, t: 0, i: 0, next: 0, dir: 1, hot: false, lx: 0, ly: 0, lz: 0, list: [], ct: new Float32Array(16) });
+const CROCK = { on: false, t: 0, body: null, m: null };
+
+/* ---- 冷氣幣：從「少見」搬到「元素」。舊效果（縮起來再伸懶腰）留著，多了結冰 ---- */
+Object.assign(TYPES.aircon, { tier: 'elem', el: 'aircon', at: .62, fire: elIce, u: 0, d: '冷氣開到十六度。旁邊的硬幣結冰，一推就溜。我縮起來 3 秒，再伸一個大懶腰。' });
+QTIP.aircon = '旁邊的硬幣結冰 ' + CCFG.ice.sec + ' 秒，一推就溜。我縮 3 秒再伸懶腰。';
+SMAT.shard = 'crystal';
+COIN_ART.shard = (g, T) => {
+  poly(g, [-.1, -.78, .62, -.3, .5, .5, -.2, .74, -.7, .16], true); g.fillStyle = '#FFFFFF'; g.fill(); pen(g, INK, .13); g.stroke();
+  pen(g, '#7DBBE3', .1); poly(g, [-.1, -.78, .02, .02, .5, .5]); g.stroke(); poly(g, [.02, .02, -.7, .16]); g.stroke();
+};
+for (const id of ELEM_IDS) { const base = TYPES[id].fire; TYPES[id].fire = o => cFire(o, id, base); }
+{ const cue0 = ESFX.cue; ESFX.cue = el => { if (el !== 'aircon') { cue0(el); return; } if (!audio()) return; const t = AC.currentTime; tone(1500, 'sine', t, .5, .07, 2600); tone(2250, 'sine', t + .08, .4, .04, 3300); }; }
+
+/* ---- 聲音：每一種連鎖一個 ---- */
+const CS = {
+  ice() { if (!audio()) return; const t = AC.currentTime; noise(t, .7, .16, 'highpass', 3200, 5200, .8); [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 'sine', t + i * .07, .35, .06, f * 1.01)); tone(70, 'triangle', t, 1.1, .1, 58); },
+  steam() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.3, .28, 'highpass', 1500, 3800, .6); tone(900, 'sine', t + .3, 1.5, .06, 1900); tone(908, 'sine', t + .3, 1.5, .04, 1930); },
+  storm() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.6, .28, 'bandpass', 2600, 1500, .5); noise(t, 2.4, .22, 'bandpass', 300, 900, 1.8); for (let i = 0; i < 9; i++) tone(rand(700, 1300), 'sine', t + rand(0, 2.2), .05, .04, rand(1400, 2200)); },
+  fuse() { if (!audio()) return; const t = AC.currentTime; for (let i = 0; i < 6; i++) tone(rand(1600, 2600), 'square', t + i * .07, .03, .05, 700); },
+  blast() { if (!audio()) return; const t = AC.currentTime; noise(t, .5, .55, 'lowpass', 1800, 90, .8); tone(110, 'sine', t, .7, .4, 32); tone(220, 'square', t, .12, .14, 60); noise(t + .25, 1.1, .16, 'bandpass', 700, 250, 1); },
+  lava() { if (!audio()) return; const t = AC.currentTime; noise(t, 3.2, .3, 'lowpass', 180, 320, 1.4); for (let i = 0; i < 11; i++) { const f = rand(70, 130); tone(f, 'sine', t + .15 + i * .27, .2, .17, f * 1.9); } },
+  rock() { if (!audio()) return; const t = AC.currentTime; tone(150, 'triangle', t, .3, .3, 60); noise(t, .8, .2, 'highpass', 2200, 4200, .7); },
+  sand() { if (!audio()) return; const t = AC.currentTime; noise(t, 1.6, .26, 'bandpass', 1500, 3000, .9); noise(t + 1.3, 1.7, .24, 'bandpass', 2800, 1100, .9); tone(190, 'sine', t, 2.4, .05, 120); },
+  rift() { if (!audio()) return; const t = AC.currentTime; for (let i = 0; i < 5; i++) noise(t + i * .07, .06, .32, 'bandpass', 900 - i * 120, 0, 3); tone(48, 'sawtooth', t, 1.3, .16, 30); noise(t + .1, 1.4, .26, 'lowpass', 220, 70, 1); },
+  spit(i) { if (!audio()) return; tone(260 + i * 45, 'sine', AC.currentTime, .16, .15, 640 + i * 70); },
+  dry() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.8, .16, 'bandpass', 240, 520, 2); noise(t + .1, 1.6, .2, 'lowpass', 160, 70, .8); },
+  crack() { if (!audio()) return; const t = AC.currentTime; noise(t, .08, .34, 'highpass', 2400, 0, .7); tone(1500, 'sawtooth', t, .11, .1, 130); },
+  melt() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.1, .3, 'lowpass', 500, 1900, .7); noise(t + .5, 1.4, .14, 'bandpass', 2600, 1200, .8); [880, 740, 622, 523].forEach((f, i) => tone(f, 'sine', t + i * .12, .2, .06, f * .8)); },
+  shatter() { if (!audio()) return; const t = AC.currentTime; noise(t, .3, .3, 'highpass', 3000, 6000, .8); for (let i = 0; i < 10; i++) tone(rand(1800, 4000), 'sine', t + i * .035, .14, .05); tone(90, 'sine', t, .3, .2, 45); },
+  rink() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .45, .9]) noise(t + d, .4, .2, 'bandpass', 3400, 1700, 3); [1047, 1319, 1568, 1319, 1047].forEach((f, i) => tone(f, 'triangle', t + i * .2, .22, .06)); },
+  blizzard() { if (!audio()) return; const t = AC.currentTime; noise(t, 3.1, .24, 'bandpass', 700, 1500, 3); noise(t + .4, 2.6, .14, 'bandpass', 1900, 900, 5); tone(1200, 'sine', t + .2, 2.4, .025, 1700); },
+  chink(i) { if (!audio()) return; const t = AC.currentTime, f = 1400 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][i % 8] / 12); tone(f, 'triangle', t, .2, .11); noise(t, .06, .14, 'highpass', 3600, 0, .8); }
+};
+
+/* ---- 小工具 ---- */
+const cWake = b => { if (b.sleepState !== 0) b.wakeUp(); };
+const cOK = c => !c.held && !c.gum && c.landed && onBed(c.body.position) && !(TYPES[c.type].at && !c.done);        // 可以推的
+const cTake = c => cOK(c) && bFree(c) && !TYPES[c.type].keep && !(c.burn > simT);                                 // 可以拿來變化的（惡夢幣不碰）
+const cSl = (x, r, k) => { if (SL && SL.state === 'sleep' && Math.abs(SL.body.position.x - x) < r) SL.body.position.z += k; };
+function cPay(n, x) { if (!S.lab) { S.coins += n; S.total += n; TALLY.elem = (TALLY.elem || 0) + n; } pop('+' + n, false, x); }
+function cFreeze(c, sec) {
+  if (!cOK(c)) return false;
+  if (c.burn > simT) douse(c, false);
+  c.iceU = simT + sec; CST.iceN++; cWake(c.body); c.body.material = coinMat(c); return true;
+}
+function cThaw(c) { c.iceU = 0; c.body.material = coinMat(c); }
+function cFreezeNear(x, z, r, max, sec) {
+  let n = 0;
+  for (const c of coins) { if (n >= max) break; const q = c.body.position; if (Math.hypot(q.x - x, q.z - z) < r && cFreeze(c, sec)) n++; }
+  const th = penOn('thief'); if (th && th.phase < 3 && Math.hypot(th.x - x, th.z - z) < r + .8) { th.frz = simT + CCFG.ice.mouse; fxBurst(C_TWINK, th.x, th.y + .2, th.z, cN(10), 1.6, 3, .8, .45, .1, LC.aircon, 2, 0); toast('老鼠凍住了。快點牠。', { k: 'warn', p: 3, key: 'pen-thief' }); }
+  CST.frostT = realT; CST.frostX = x; CST.frostZ = z; CST.frostR = r; CST.frostSec = sec;
+  return n;
+}
+
+/* ---- 印子 ---- */
+function cMark(el, x, z) {
+  let m = null;
+  for (const k of CMK) if (k.on && k.el === el && Math.abs(k.x - x) < CCFG.mark.r) { m = k; break; }
+  if (!m) for (const k of CMK) { if (!k.on) { m = k; break; } if (!m || k.born < m.born) m = k; }
+  m.on = true; m.el = el; m.x = clamp(x, -2.1, 2.1); m.z = z > 0 ? z : CCFG.mark.z; m.y = z > 0 ? .3 : PUSH_TOP + .05; m.born = simT; m.until = simT + CCFG.mark.sec;
+  if (m.m) m.m.material.map = DTEX['mark_' + el];
+  if (!CST.told && COMBO_IDS.filter(id => S.cdex[id]).length < 3 && !TUTOR.on) { CST.told = true; toast('床上留了一塊「' + ELEM[el].ch + '」印子。下一枚別種元素幣丟上去看看。', { p: 3, ms: 4200 }); }
+}
+function cMarkAt(el, x, z) {                 // 踩到哪一塊：能湊成連鎖的、最新的
+  let m = null;
+  for (const k of CMK) if (k.on && k.el !== el && Math.abs(k.x - x) < CCFG.mark.r && Math.abs(k.z - z) < CCFG.mark.reach && (!m || k.born > m.born)) m = k;
+  return m;
+}
+
+/* ---- 六種元素幣發動的共同入口 ---- */
+function cFire(o, el, base) {
+  const p = o.body.position, x = p.x, z = p.z, m = cMarkAt(el, x, z), id = m && cPair(el, m.el), f0 = EL.follow, n0 = CST.found;
+  if (id && !C_OLD[id]) {
+    m.on = false;
+    const hot = el === 'fire' && penHot() && !penLow() && !penOn('fire') ? penStart('fire', o) : null; if (el === 'fire') S.pen.hot = 0;    // 會燒的電毯幣照樣會燒，連鎖不是免死金牌
+    elemBegin(o, el, id); if (el === 'thunder') bZap(x, z);
+    elemImpact(el, p, 1); cStart(id, clamp(x, -2.3, 2.3), z);
+  } else {
+    const r = base(o); if (CST.found !== n0) { if (m) m.on = false; } else cMark(el, x, z);
+    if (r) return r;
+  }
+  if (!f0 && EL.follow) { const nu = PARTNER[el].filter(k => !S.cdex[cPair(el, k)]); if (nu.length && Math.random() < CCFG.newBias) EL.followEl = pick(nu); }
+}
+/* comboFound() 每次都會來：第一次找到有賞，湊滿有大賞 */
+function cFound(id, first) {
+  CST.found++; if (DEBUG) { CST.log.push([id, +simT.toFixed(1)]); if (CST.log.length > 200) CST.log.shift(); }
+  if (!first) return;
+  const has = k => !!S.cdex[k], all15 = COMBO_IDS.every(has), all10 = !!C10.includes(id) && C10.every(has), P = CCFG.pay;
+  const n = P.first + (all10 ? P.all10 : 0) + (all15 ? P.all15 : 0);
+  if (!S.lab) { S.coins += n; S.total += n; TALLY.dex += n; }
+  notify({ k: 'good', p: 3, t: all15 ? '元素圖鑑全滿' : all10 ? '五行全部湊齊' : '元素圖鑑 ' + COMBO_IDS.filter(has).length + ' / ' + COMBO_IDS.length, s: (S.lab ? '' : '賞你 ' + n + ' 枚。') + (all15 ? '沒東西可以找了，去睡。' : all10 ? '剩下的在冷氣那邊。' : ''), ms: 2800 });
+}
+
+/* ---- 冰：冷氣幣 ---- */
+function elIce(o) {
+  const p = o.body.position, C = CCFG.ice;
+  elemBegin(o, 'aircon', null); E.freeze = simT + 3; E.stretch = E.freeze + period() * 1.1; setExpr('flat', 3);
+  cFreezeNear(p.x, C.z, C.r, C.max, C.sec); elemImpact('aircon', p, 1);
+  for (let i = 0, n = cN(C.sparks); i < n; i++) { const a = rand(0, TAU), s = rand(1, 3.6); pe(i % 3 ? C_TWINK : C_PUFF, p.x, p.y + .2, p.z, Math.cos(a) * s, rand(1.5, 5), Math.sin(a) * s + 1, rand(.8, 1.4), i % 3 ? rand(.3, .55) : rand(.3, .6), .15, i % 2 ? LC.aircon : LC.white, 1, 5, 1, 0); }
+  wash('#CFE6F4', .5, .08, .8, 1.4); flash('#F4FBFF', .35, .2); CS.ice();
+  say('誰把冷氣開到十六度。我要縮起來了。', 2800, { p: 1 });
+}
+
+/* ---- 連鎖：開始 ---- */
+function cStart(id, x, z) {
+  let ev = null; for (const e of CEV) { if (!e.on) { ev = e; break; } if (!ev || e.t > ev.t) ev = e; }
+  if (ev.on) cEnd(ev);
+  ev.on = true; ev.id = id; ev.x = x; ev.z = Math.max(z, -.6); ev.t = 0; ev.i = 0; ev.next = 0; ev.dir = Math.random() < .5 ? -1 : 1; ev.hot = false; ev.list.length = 0; ev.ct.fill(0);
+  EL.heavyUntil = Math.max(EL.heavyUntil, simT + (CCFG[id].sec || 2) + .6);
+  const D = CDEF[id]; if (D.start) D.start(ev, CCFG[id]);
+  return ev;
+}
+function cEnd(ev) { if (!ev.on) return; ev.on = false; const D = CDEF[ev.id]; if (D.end) D.end(ev, CCFG[ev.id]); ev.list.length = 0; }
+function cRelease(c) { c.held = false; c.body.collisionResponse = true; if (c.body.world) cWake(c.body); }
+/* 每一種：start 開始、tick 物理、draw 每 0.05 秒放一次粒子、end 收尾 */
+const CDEF = {
+  /* 水＋火：蒸氣。托起輕的硬幣往前飄，飄過的火都熄 */
+  steam: {
+    start(ev) { ev.z = Math.max(ev.z, .1); penWater(ev.x, ev.z + .8, 2.3); wash('#F3EEE8', .6, .15, 1.5, 1.2); CS.steam(); },
+    tick(ev, C, sdt) {
+      ev.z += C.go * sdt; let n = 0;
+      if (ev.t >= ev.next) { ev.next = ev.t + .3; penWater(ev.x, ev.z, C.r + .5); }
+      for (const c of coins) {
+        const b = c.body, p = b.position, v = b.velocity; if (!cOK(c) || b.mass > C.mass || Math.abs(p.x - ev.x) > C.r || Math.abs(p.z - ev.z) > C.r) continue;
+        if (c.burn > simT) douse(c, true);
+        if (++n > C.max) break;
+        cWake(b); v.y = clamp((C.lift - p.y) * 3.2, -1, 2.4); v.z = Math.max(v.z, C.vz); v.x += (Math.sin(simT * 3 + c.born * 5) * .5 - v.x) * .1;
+      }
+      cSl(ev.x, 1.2, .12 * sdt);
+    },
+    draw(ev, C) {
+      for (let i = 0, n = cN(C.puffs); i < n; i++) pe(C_PUFF, ev.x + rand(-C.r, C.r), rand(.2, .8), ev.z + rand(-C.r, C.r) * .8, rand(-.3, .3), rand(.8, 2), .8, rand(.9, 1.4), rand(.5, .8), rand(1.2, 1.8), i % 2 ? LC.white : LC.foam, .72, -.2, .5, 0);
+      if (Math.random() < .4) pe(C_BUBBLE, ev.x + rand(-1, 1), .4, ev.z + rand(-.8, .8), 0, 2, .6, .8, .2, .3, LC.white, 1, 0, 0, 0);
+    }
+  },
+  /* 水＋風：暴風雨。一道雨從一邊掃到另一邊，掃到的往前推 */
+  storm: {
+    start(ev) { wash('#4C6C93', .5, .15, 1.6, 1.1); CS.storm(); shakeScreen(6); },
+    tick(ev, C, sdt) {
+      ev.lx = ev.dir * (-3.4 + 6.8 * ev.t / C.sec);
+      if (ev.t >= ev.next) { ev.next = ev.t + .25; for (const z of [.4, 1.8, 3.2]) penWater(ev.lx, z, 1); }
+      for (const c of coins) { const b = c.body, p = b.position, v = b.velocity; if (Math.abs(p.x - ev.lx) > C.w || p.z < -.2 || !cOK(c)) continue; cWake(b); if (c.burn > simT) douse(c, true); v.z = Math.max(v.z, C.vz); v.x += ev.dir * .06; if (v.y < .3 && Math.random() < .08) v.y = 1; }
+      cSl(ev.lx, .9, .3 * sdt);
+    },
+    draw(ev, C) {
+      for (let i = 0, n = cN(C.drops); i < n; i++) { const k = pe(C_DROP, ev.lx - ev.dir * 1.6 + rand(-.8, .8), rand(5, 7), rand(-.6, 3.8) - .6, ev.dir * 4, -13, 1.4, .5, rand(.35, .6), .3, LC.white, 1, 0, 0, P_ORI); PA.str[k] = 1.8; }
+      pe(C_SMOKE, ev.lx + rand(-.7, .7), 4.6 + rand(-.3, .3), -.6 + rand(-.5, .5), ev.dir * 1.5, 0, 0, .7, 1.3, 1.8, LC.storm, .85, 0, 0, 0);
+      const z = rand(0, 3.8); decal('ring', ev.lx + rand(-.6, .6), .32, z, .08, .5, .35, LC.foam, .9);
+      const k = pe(C_STREAK, ev.lx, rand(.4, 1.4), z, ev.dir * 6, 0, 1.5, .35, .7, .3, LC.white, .9, 0, 0, P_ORI); PA.str[k] = 1.6;
+    }
+  },
+  /* 火＋雷：電線走火。先滋滋兩聲，然後往外炸 */
+  blast: {
+    start(ev) { ev.z = clamp(ev.z + 2, 1, 2); CS.fuse(); wash('#EE6A4B', .35, .05, .3, .5); },
+    tick(ev, C) {
+      if (ev.i || ev.t < C.fuse) return;
+      ev.i = 1; let n = 0; const x = ev.x, z = ev.z;
+      for (const c of coins) {
+        const b = c.body, p = b.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || .01; if (d > C.r || !cOK(c) || ++n > C.max) continue;
+        const k = 1 - .55 * d / C.r; cWake(b); b.velocity.set(dx / d * C.v * k, C.up * k * rand(.8, 1.1), dz / d * C.v * k + .5); capV(b, 7); c.zap = simT;
+      }
+      if (SL && SL.state === 'sleep' && Math.hypot(SL.body.position.x - x, SL.body.position.z - z) < 2.2) { EL.zapSl = simT + .3; slTalk('……電費單來了嗎……', 2); }
+      decal('burst', x, .35, z, .6, 2.8, .4, LC.hot, 1); decal('burst', x, .36, z, .3, 1.8, .3, LC.white, 1); decal('ring', x, .34, z, .4, 3.6, .6, LC.fire, 1); decal('ring', x, .34, z, .3, 5, .9, LC.bolt, .8, .08);
+      fxBurst(C_EMBER, x, .4, z, cN(C.embers), 5, 8, 1.1, .3, .06, LC.white, 9, 0); fxBurst(C_FLAME, x, .4, z, cN(14), 3, 6, .7, 1.5, .4, LC.white, 1, 0); fxBurst(C_BOLT, x, .5, z, cN(8), 4, 7, .8, .7, .3, LC.white, 9, 0); fxLines(x, .5, z, cN(14), LC.white);
+      for (let i = 0, m = cN(C.smoke); i < m; i++) pe(C_SMOKE, x + rand(-.6, .6), .5, z + rand(-.5, .5), rand(-.8, .8), rand(1.5, 3.4), 0, rand(1.2, 1.9), .8, 2, LC.white, .85, -.2, .6, 0, i * .04);
+      flash('#FFF1C9', .85, .35); CAM.punch = Math.max(CAM.punch, 1.9); shakeScreen(18); CS.blast();
+    },
+    draw(ev, C) { if (ev.t < C.fuse) { pe(C_STAR, ev.x + rand(-.3, .3), .4, ev.z + rand(-.3, .3), rand(-2, 2), rand(1, 4), rand(-2, 2), .3, .4, .1, LC.bolt, 1, 0, 0, 0); bolt(ev.x, .3, ev.z, ev.x + rand(-1, 1), rand(.4, 1), ev.z + rand(-.8, .8), .06, .05, .3); } }
+  },
+  /* 火＋地：岩漿。慢慢往前流，把那一條的硬幣帶著走，冷掉變成一顆石頭擋在那裡 */
+  lava: {
+    start(ev, C) { ev.z = 0; ev.lz = .2; wash('#EE6A4B', .4, .3, 2, 1.2); CS.lava(); shakeScreen(8); },
+    tick(ev, C, sdt) {
+      const u = Math.min(1, ev.t / C.sec); ev.lz = .2 + (C.z1 - .2) * u;
+      for (const c of coins) { const b = c.body, p = b.position; if (Math.abs(p.x - ev.x) > C.w || p.z > ev.lz + .4 || p.z < -.4 || !cOK(c)) continue; cWake(b); b.velocity.z = Math.max(b.velocity.z, C.vz); b.velocity.x += clamp((ev.x - p.x) * .5, -.2, .2); }
+      cSl(ev.x, .9, .2 * sdt);
+    },
+    draw(ev, C) {
+      for (let i = 0, n = cN(C.flames); i < n; i++) pe(i ? C_FLAME : C_EMBER, ev.x + rand(-C.w, C.w), .25, rand(0, ev.lz), 0, rand(1, 2.4), .3, .6, i ? rand(.4, .8) : .2, .1, LC.white, 1, 0, 0, 0);
+      pe(C_SMOKE, ev.x + rand(-.4, .4), .4, ev.lz, 0, 1.4, .2, 1.1, .3, .9, LC.white, .6, 0, .3, 0);
+    },
+    end(ev, C) { cRock(ev.x, C.z1); }
+  },
+  /* 地＋風：沙塵暴。看不清楚，硬幣左右洗牌 */
+  sand: {
+    start(ev, C) { ev.z = 1.6; ev.x = clamp(ev.x, -1.3, 1.3); wash('#C9A468', .7, .25, 1.9, 1.1); CS.sand(); },
+    tick(ev, C, sdt) {
+      const w = Math.min(1, ev.t / .4) * Math.min(1, (C.sec - ev.t) / .4);
+      for (const c of coins) { const b = c.body, p = b.position; if (Math.abs(p.x - ev.x) > C.r || p.z < -.1 || !cOK(c)) continue; cWake(b); const s = Math.sin(ev.t * 4.2 + p.z * 2.4) * C.vx * w; b.velocity.x += (s - b.velocity.x) * .25; b.velocity.z = Math.max(b.velocity.z, C.vz * w); if (p.y < .3 && Math.random() < .01) b.velocity.y = 1.6; }
+      cSl(ev.x, 1.6, .1 * sdt); shakeScreen(2);
+    },
+    draw(ev, C) {
+      for (let i = 0, n = cN(C.puffs); i < n; i++) { const d = i % 2 ? 1 : -1; pe(i % 3 ? C_PUFF : C_SMOKE, ev.x - d * rand(.6, 2.4), rand(.4, 1.4), ev.z + rand(-1.7, 1.9), d * rand(2, 4), rand(-.1, .5), 0, rand(.8, 1.1), rand(.8, 1.2), rand(1.5, 2), LC.dust, .88, 0, .4, 0); }
+      const k = pe(C_STREAK, ev.x + rand(-2, 2), rand(.5, 1.5), ev.z + rand(-1.5, 1.8), rand(-1, 1) > 0 ? 7 : -7, 0, 0, .3, .7, .3, LC.earth, 1, 0, 0, P_ORI); PA.str[k] = 1.6;
+    }
+  },
+  /* 地＋雷：地裂。從後面裂到床緣，旁邊的硬幣掉進去，再從前面一枚一枚吐出來 */
+  rift: {
+    start(ev, C) {
+      CS.rift(); shakeScreen(14); wash('#5B4B8A', .4, .05, .8, 1); flash('#FFFBE0', .5, .2);
+      bolt(ev.x + rand(-.6, .6), 8, -3, ev.x, .2, .6, .35, .18, 1);
+      for (let i = 0, n = cN(C.rocks); i < n; i++) { const k = pe(C_ROCK, ev.x + rand(-.4, .4), .2, rand(.2, 3.6), rand(-2, 2), rand(3, 7), rand(-.5, 1), rand(.8, 1.2), rand(.25, .55), .2, LC.white, 1, 16, .2, P_FLOOR); PA.vrot[k] = rand(-8, 8); }
+    },
+    tick(ev, C, sdt) {
+      if (ev.i < C.max && ev.t >= ev.next && ev.t < C.sec - C.sink - .3) {
+        let best = null, bd = C.w; for (const c of coins) { const p = c.body.position; if (p.z < .3 || p.z > 3.7 || p.y > .8 || !cTake(c)) continue; const d = Math.abs(p.x - ev.x); if (d < bd) { bd = d; best = c; } }
+        ev.next = ev.t + C.every;
+        if (best) { best.held = true; best.body.collisionResponse = false; ev.ct[ev.list.length] = ev.t; ev.list.push(best); ev.i++; }
+      }
+      for (let i = 0; i < ev.list.length; i++) {
+        const c = ev.list[i]; if (!c) continue; const b = c.body, p = b.position, u = (ev.t - ev.ct[i]) / C.sink; if (!b.world) { ev.list[i] = null; continue; }
+        if (u < 1) { cWake(b); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); p.x += (ev.x - p.x) * .2; p.y = .1 - 1.1 * u * u; }
+        else { ev.list[i] = null; p.set(ev.x + rand(-.3, .3), .35, FRONT - .02); cRelease(c); b.velocity.set(rand(-1.2, 1.2), 4, 1.7); c.sq = simT; CS.spit(i); fxBurst(C_PUFF, p.x, .3, p.z, cN(3), 1.2, 2, .5, .4, .8, LC.dust, 1, 0); }
+      }
+    },
+    draw(ev) { if (Math.random() < .7) pe(C_PUFF, ev.x + rand(-.3, .3), .2, rand(.2, 3.8), 0, rand(.8, 1.8), 0, .7, .25, .7, LC.dust, .8, 0, .6, 0); if (Math.random() < .3) pe(C_TWINK, ev.x, .3, rand(.4, 3.6), 0, 1, 0, .4, .5, .1, LC.bolt, 1, 0, 0, 0); },
+    end(ev) { for (const c of ev.list) if (c) { if (c.body.world) { c.body.position.y = .5; c.body.velocity.set(0, 1, 0); } cRelease(c); } }
+  },
+  /* 風＋雷：乾打雷。一朵雲飄過去，沿路劈幾下，劈到的賞 */
+  dryzap: {
+    start(ev) { CS.dry(); wash('#3B2F63', .5, .2, 2, 1); },
+    tick(ev, C) {
+      ev.lx = ev.dir * (-2.3 + 4.6 * ev.t / C.sec);
+      if (ev.i >= C.n || ev.t < .35 + ev.i * C.every) return;
+      ev.i++; let best = null, bs = -9;
+      for (const c of coins) { const p = c.body.position; if (p.z < .6 || Math.abs(p.x - ev.lx) > .9 || !cOK(c) || TYPES[c.type].tier === 'bad') continue; const s = Math.random() + p.z * .15; if (s > bs) { bs = s; best = c; } }
+      if (!best) return;
+      const b = best.body, p = b.position; cWake(b); b.velocity.y = Math.max(b.velocity.y, 3.8); b.velocity.z = Math.min(b.velocity.z + 2.8, 4); best.zap = simT;
+      bolt(ev.lx, 4, .2, p.x, p.y + .15, p.z, .3, .16, .7); bolt(ev.lx + .2, 4, .2, p.x, p.y + .15, p.z, .2, .07, 1.1);
+      decal('burst', p.x, .32, p.z, .3, 1.1, .25, LC.boltW, 1); fxBurst(C_STAR, p.x, p.y + .2, p.z, cN(6), 3, 4.5, .5, .42, .1, LC.bolt, 7, 0); flash('#FFFBE0', .35, .12); shakeScreen(6); CS.crack(); cPay(C.pay, p.x);
+    },
+    draw(ev, C) {
+      for (let i = 0, n = cN(C.smoke); i < n; i++) pe(C_SMOKE, ev.lx + rand(-.9, .9), 4.3 + rand(-.3, .35), rand(-.5, .4), ev.dir * 1.2, 0, 0, .6, 1, 1.4, LC.storm, .9, 0, 0, 0);
+      const k = pe(Math.random() < .5 ? C_LEAF : C_STREAK, ev.lx + rand(-1.4, 1.4), rand(.4, 2), rand(0, 3.6), ev.dir * 5, rand(-.3, .3), 0, .5, .4, .25, LC.white, 1, 0, 0, P_ORI); PA.str[k] = 1.3;
+    }
+  },
+  /* 冰＋火：融雪。一道水從後面沖到床邊，也算水（滅火） */
+  melt: {
+    start(ev, C) { cThawAll(); wash('#7DBBE3', .45, .1, 1.2, 1); CS.melt(); },
+    tick(ev, C, sdt) {
+      ev.lz = -.4 + 4.6 * ev.t / C.sec; if (ev.t >= ev.next) { ev.next = ev.t + .2; penWater(ev.x, ev.lz, C.w); }
+      for (const c of coins) { const b = c.body, p = b.position; if (Math.abs(p.x - ev.x) > C.w || Math.abs(p.z - ev.lz) > C.band || !cOK(c)) continue; cWake(b); if (c.burn > simT) douse(c, true); b.velocity.z = Math.max(b.velocity.z, C.vz); if (p.y < .3 && b.velocity.y < .4) b.velocity.y = .9; }
+      if (SL && Math.abs(SL.body.position.z - ev.lz) < 1) cSl(ev.x, C.w, .5 * sdt);
+    },
+    draw(ev, C) { for (let i = 0, n = cN(C.foam); i < n; i++) { const x = ev.x + rand(-C.w, C.w); pe(i % 3 ? C_PUFF : C_DROP, x, .25, ev.lz + rand(-.2, .2), 0, rand(1, 2.6), 2, rand(.4, .6), rand(.4, .7), .8, i % 3 ? LC.foam : LC.white, .95, 5, 1, i % 3 ? 0 : P_ORI); } },
+    end(ev) { cMark('water', ev.x, -1); }
+  },
+  /* 冰＋地：碎冰。凍住的賴床幣震成兩片 */
+  shards: {
+    start(ev) { cFreezeNear(ev.x, 1.4, 1.7, 14, 2.5); shakeScreen(12); wash('#B98A62', .35, .05, .5, .8); },
+    tick(ev, C) {
+      if (ev.i || ev.t < C.at) return; ev.i = 1; let n = 0;
+      for (let i = coins.length - 1; i >= 0 && n < C.max; i--) {
+        const c = coins[i], p = c.body.position; if (!(c.iceU > simT) || c.type !== 'normal' || !cTake(c)) continue;
+        const x = p.x, y = p.y, z = p.z; world.removeBody(c.body); coins.splice(i, 1); n++;
+        for (const s of [-1, 1]) { const k = spawnCoin('shard', x + s * .2, y + .25, z); if (k) { k.landed = true; k.body.velocity.set(s * rand(.6, 1.4), rand(2.4, 3.6), rand(.4, 1.6)); } }
+        fxBurst(C_TWINK, x, y + .2, z, cN(C.bits), 2.4, 4, .7, .45, .1, LC.aircon, 5, 0); const k = pe(C_ROCK, x, y + .2, z, rand(-1, 1), 4, 1, .7, .3, .15, LC.aircon, 1, 13, 0, P_FLOOR); PA.vrot[k] = 6;
+      }
+      for (const c of coins) if (c.iceU > simT && cOK(c)) { cWake(c.body); c.body.velocity.y = Math.max(c.body.velocity.y, 2); }
+      if (n) discover('shard'); decal('ring', ev.x, .33, 1.4, .3, 3, .6, LC.aircon, 1); flash('#F4FBFF', .5, .2); shakeScreen(10); CS.shatter();
+    }
+  },
+  /* 冰＋水：溜冰場。前排整排結冰滑出去 */
+  rink: {
+    start(ev, C) { for (const c of coins) if (c.body.position.z > C.z - .3) cFreeze(c, C.ice); CST.frostT = realT; CST.frostX = 0; CST.frostZ = 3.1; CST.frostR = 3; CST.frostSec = C.ice; wash('#CFE6F4', .45, .1, 1, 1); CS.rink(); },
+    tick(ev, C, sdt) {
+      const k = Math.min(1, ev.t / .5) * (ev.t < C.sec - .3 ? 1 : 0);
+      for (const c of coins) { const b = c.body, p = b.position; if (!(c.iceU > simT) || p.z < C.z || !cOK(c)) continue; cWake(b); b.velocity.z = Math.max(b.velocity.z, C.vz * k); b.velocity.x += Math.sin(ev.t * 6 + p.x) * .03; }
+      if (SL && SL.body.position.z > 1.8) cSl(0, 9, .2 * sdt);
+    },
+    draw(ev, C) { for (let i = 0, n = cN(C.sparks); i < n; i++) { const x = rand(-2.8, 2.8), j = i % 2 ? pe(C_STREAK, x, .3, rand(2.2, 3.8), 0, 0, 5, .3, .6, .2, LC.aircon, 1, 0, 0, P_ORI) : pe(C_TWINK, x, .35, rand(2.2, 3.9), 0, rand(.6, 1.6), 0, .5, .5, .1, LC.white, 1, 0, 0, 0); PA.str[j] = i % 2 ? 1.8 : 1; } }
+  },
+  /* 冰＋風：暴風雪。一路吹一路結冰 */
+  blizzard: {
+    start(ev, C) { wash('#EAF4FB', .65, .3, 1.9, 1.1); CS.blizzard(); const th = penOn('thief'); if (th && th.phase < 3) cFreezeNear(th.x, th.z, .5, 4, 3); },
+    tick(ev, C, sdt) {
+      ev.lx = ev.dir * (-3 + 6 * ev.t / C.sec);
+      for (const c of coins) {
+        const b = c.body, p = b.position; if (p.z < -.1 || (p.x - ev.lx) * ev.dir > .3 || !cOK(c)) continue;
+        if (!(c.iceU > simT)) { if (ev.i >= C.max || c.cbz === ev.x) continue; c.cbz = ev.x; if (cFreeze(c, C.sec + 2)) ev.i++; continue; }
+        cWake(b); b.velocity.x += (ev.dir * C.vx - b.velocity.x) * .04; b.velocity.z = Math.max(b.velocity.z, C.vz);
+      }
+      cSl(ev.lx, 1.2, .25 * sdt);
+    },
+    draw(ev, C) { for (let i = 0, n = cN(C.flakes); i < n; i++) { const j = pe(i % 3 ? C_TWINK : C_PUFF, -ev.dir * rand(-1, 4.2), rand(.8, 3.6), rand(-.8, 3.4), ev.dir * rand(4, 7), rand(-1.6, -.3), rand(.3, 1), rand(.7, 1), i % 3 ? rand(.3, .5) : rand(.25, .5), .25, LC.white, 1, 0, 0, 0); PA.vrot[j] = rand(-5, 5); } const k = pe(C_STREAK, -ev.dir * rand(0, 3), rand(.5, 2), rand(0, 3.6), ev.dir * 9, 0, .5, .35, .8, .3, LC.aircon, 1, 0, 0, P_ORI); PA.str[k] = 1.7; }
+  },
+  /* 冰＋雷：冰裂連鎖。電一枚裂一枚，裂一枚賞一枚，旁邊的被彈開 */
+  icechain: {
+    start(ev, C) {
+      let n = 0; for (const c of coins) if (c.iceU > simT) n++; if (n < C.max) cFreezeNear(ev.x, 1.5, 1.8, C.max + 3, 3);
+      ev.lx = ev.x; ev.ly = 1; ev.lz = ev.z; flash('#FFFBE0', .6, .25); wash('#5B4B8A', .4, .05, .7, .9); CS.crack(); ev.next = .25;
+    },
+    tick(ev, C) {
+      if (ev.i >= C.max || ev.t < ev.next) return; ev.next = ev.t + C.gap;
+      let best = null, bd = 9; for (const c of coins) { if (!(c.iceU > simT) || !cOK(c) || TYPES[c.type].tier === 'bad') continue; const p = c.body.position, d = Math.hypot(p.x - ev.lx, p.z - ev.lz); if (d < bd) { bd = d; best = c; } }
+      if (!best) { ev.i = C.max; return; }
+      const b = best.body, p = b.position; cThaw(best); cWake(b); best.zap = simT; b.velocity.y = Math.max(b.velocity.y, 3.4); b.velocity.z = Math.min(b.velocity.z + 2.4, 4);
+      for (const c of coins) { if (c === best || !cOK(c)) continue; const q = c.body.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || .01; if (d > C.r) continue; cWake(c.body); c.body.velocity.x += dx / d * 1.2; c.body.velocity.z += Math.max(0, dz / d) * 1.4; capV(c.body, 6); }
+      bolt(ev.lx, ev.ly, ev.lz, p.x, p.y + .25, p.z, .3, .12, .35); ev.lx = p.x; ev.ly = p.y + .25; ev.lz = p.z;
+      decal('burst', p.x, .32, p.z, .2, .9, .25, LC.aircon, 1); fxBurst(C_TWINK, p.x, p.y + .2, p.z, cN(6), 3, 4, .6, .5, .1, LC.white, 6, 0); CS.chink(ev.i); cPay(C.pay, p.x); ev.i++;
+    }
+  }
+};
+function cThawAll() { for (const c of coins) if (c.iceU > simT) cThaw(c); CST.frostSec = 0; }
+
+/* ---- 岩漿冷掉變的石頭：只有一顆，推下床為止（太久沒推下去會自己碎） ---- */
+function cRock(x, z) {
+  const R = CROCK; if (!R.body) return; if (R.on) cRockOff(true);
+  clearSpot(x, z, .3, .22);
+  R.on = true; R.t = 0; const b = R.body; b.position.set(x, .7, z); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.quaternion.set(0, 0, 0, 1); world.addBody(b); b.wakeUp(); R.m.visible = true;
+  CS.rock(); for (let i = 0, n = cN(8); i < n; i++) pe(C_PUFF, x + rand(-.4, .4), .4, z + rand(-.3, .3), rand(-.6, .6), rand(1, 2.4), 0, rand(.7, 1.1), .4, 1, LC.foam, .85, 0, .6, 0);
+  toast('岩漿冷掉了。變成石頭擋在那裡，推下去值 ' + CCFG.lava.rockPay + ' 枚。', { key: 'rock' });
+}
+function cRockOff(crumble) {
+  const R = CROCK; if (!R.on) return; R.on = false; R.m.visible = false; const p = R.body.position;
+  if (crumble) for (let i = 0, n = cN(10); i < n; i++) { const k = pe(C_ROCK, p.x + rand(-.3, .3), p.y, p.z + rand(-.2, .2), rand(-1.5, 1.5), rand(2, 4.5), rand(-1, 1), .9, .3, .15, LC.white, 1, 14, 0, P_FLOOR); PA.vrot[k] = rand(-8, 8); }
+  world.removeBody(R.body);
+}
+
+/* ---- 每格 ---- */
+function cTick(dt, sdt) {
+  for (const m of CMK) if (m.on && simT >= m.until) m.on = false;
+  for (const ev of CEV) { if (!ev.on) continue; ev.t += sdt; const C = CCFG[ev.id]; if (ev.t >= C.sec) { cEnd(ev); continue; } CDEF[ev.id].tick(ev, C, sdt); }
+  if (CST.iceN) { let n = 0; for (const c of coins) { if (!c.iceU) continue; if (c.iceU <= simT || c.burn > simT) cThaw(c); else n++; } CST.iceN = n; }
+  const R = CROCK; if (R.on) { R.t += sdt; const p = R.body.position; if (p.y < -3.5) { cRockOff(false); cPay(CCFG.lava.rockPay, p.x); } else if (R.t > CCFG.lava.rockSec) cRockOff(true); }
+}
+function cReset() { for (const m of CMK) { m.on = false; if (m.m) m.m.visible = false; } for (const ev of CEV) cEnd2(ev); cRockOff(false); CST.iceN = 0; CST.frostSec = 0; }
+function cEnd2(ev) { if (ev.on) for (const c of ev.list) if (c) cRelease(c); ev.on = false; ev.list.length = 0; }      // 換檯面：直接收，不留石頭和印子
+function cTint(o) { if (!(o.iceU > simT)) return 0; TINT.copy(LC.aircon); return .62 * Math.min(1, (o.iceU - simT) / .6) + .08 * Math.sin(simT * 5 + o.born * 7); }
+function cTrail(p) { pe(C_TWINK, p.x + rand(-.3, .3), p.y + .25, p.z + rand(-.2, .2), rand(-.8, .8), rand(1, 2.4), 0, .5, .4, .1, LC.white, 1, 2, 0, 0); pe(C_PUFF, p.x, p.y + .2, p.z, rand(-.6, .6), rand(.6, 1.2), 0, .5, .25, .5, LC.aircon, .8, 0, 0, 0); }
+function cBuff(bf) { if (CST.iceN) bf.push('結冰 ' + CST.iceN); for (const ev of CEV) if (ev.on) bf.push(COMBOS[ev.id].n); }
+
+/* ---- 畫面 ---- */
+let cMesh = null;
+function cBuild() {
+  LC.aircon = new THREE.Color('#BFE6F8');
+  for (const el of ELEM_IDS) DTEX['mark_' + el] = worldTex(256, 256, 2.2, 2.2, g => {
+    const rnd = seeded(31 + el.length * 7), E0 = ELEM[el]; g.lineJoin = 'round';
+    blobPath(g, 0, 0, 1.02, rnd); g.globalAlpha = .62; g.fillStyle = E0.col; g.fill(); g.globalAlpha = 1;
+    g.save(); g.scale(.84, .84); blobPath(g, 0, 0, 1.02, seeded(31 + el.length * 7)); stitch(g, .06, PATCH, .17, .12); g.stroke(); g.restore(); g.setLineDash([]);
+    dot(g, 0, 0, .44, INK); dot(g, 0, 0, .385, E0.soft); glyph(g, E0.ch, 0, .01, .5, INK);
+  });
+  DTEX.lava = tex(256, 512, (g, w, h) => {
+    const rnd = seeded(5), edge = s => { g.beginPath(); for (let i = 0; i <= 24; i++) { const y = i / 24 * h * .93, x = w / 2 - w * (s + .03 * Math.sin(i * 1.3)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.quadraticCurveTo(w / 2, h * 1.05, w / 2 + w * s, h * .93); for (let i = 24; i >= 0; i--) g.lineTo(w / 2 + w * (s + .03 * Math.sin(i * 1.7)), i / 24 * h * .93); g.closePath(); };
+    edge(.43); g.fillStyle = INK; g.fill(); edge(.37); g.fillStyle = '#E8552F'; g.fill(); edge(.22); g.fillStyle = '#F9A03F'; g.fill(); edge(.09); g.fillStyle = '#FFE07A'; g.fill();
+    for (let i = 0; i < 16; i++) dot(g, w * (.2 + .6 * rnd()), h * rnd() * .85, 5 + rnd() * 10, i % 2 ? '#7A3322' : '#FFE07A');
+  });
+  DTEX.rift = tex(256, 512, (g, w, h) => {
+    const rnd = seeded(17), P = []; for (let i = 0; i <= 14; i++) P.push(w / 2 + (i % 2 ? 1 : -1) * (10 + rnd() * 26), i / 14 * h);
+    g.lineJoin = 'miter'; g.lineCap = 'butt'; for (const [lw, c] of [[118, PATCH], [92, '#8E6A4E'], [66, INK]]) { g.strokeStyle = c; g.lineWidth = lw; poly(g, P); g.stroke(); }
+    g.strokeStyle = '#5B4B8A'; g.lineWidth = 18; poly(g, P); g.stroke();
+  });
+  DTEX.frost = tex(256, 256, (g, s) => {
+    g.translate(s / 2, s / 2); g.scale(s / 2, s / 2); blobPath(g, 0, 0, 1, seeded(3)); g.fillStyle = 'rgba(214,240,252,.75)'; g.fill(); pen(g, '#FFFFFF', .04); g.stroke();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, c = Math.cos(a), d = Math.sin(a); poly(g, [0, 0, c * .8, d * .8]); g.stroke(); for (const r of [.35, .58]) for (const k of [-.5, .5]) { poly(g, [c * r, d * r, c * r + Math.cos(a + k) * .18, d * r + Math.sin(a + k) * .18]); g.stroke(); } }
+  });
+  const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const sheet = (t, order) => { const m = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); m.renderOrder = order; m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
+  for (const m of CMK) m.m = sheet(DTEX.mark_water, 5);
+  cMesh = { lava: sheet(DTEX.lava, 4), rift: sheet(DTEX.rift, 4), frost: sheet(DTEX.frost, 4) };
+  for (const el of ELEM_IDS) renderer.initTexture(DTEX['mark_' + el]); for (const k of ['lava', 'rift', 'frost']) renderer.initTexture(DTEX[k]);      // 先送進顯示卡，第一次用到才不會頓
+  /* 石頭：圓角盒子，頂面一張睡臉 */
+  const top = worldTex(256, 256, .86, .66, g => { g.fillStyle = '#A8937F'; g.fillRect(-1, -1, 2, 2); pen(g, '#7C6857', .03); poly(g, [-.4, -.1, -.24, -.2, -.2, -.3]); g.stroke(); poly(g, [.4, .12, .26, .16, .2, .3]); g.stroke(); dot(g, .3, -.2, .03, '#E8552F'); dot(g, -.32, .2, .025, '#E8552F'); faceCanvas(g, 'sleep', 0, 0, .0085, { sep: 16, blush: false, lw: 1.3 }); });
+  const side = basic('#7C6857'); CROCK.m = withOutline(new THREE.Mesh(new RoundedBoxGeometry(.86, .5, .66, 4, .15), [side, side, mapped(top), side, side, side])); CROCK.m.visible = false; scene.add(CROCK.m);
+  CROCK.body = new CANNON.Body({ mass: 5, shape: new CANNON.Box(new CANNON.Vec3(.4, .24, .3)), material: PM.coin, angularDamping: .6, linearDamping: .05 }); renderer.initTexture(top);
+}
+function cDraw() {
+  if (!cMesh) return; const dt = clamp(realT - CST.t, 0, .05); CST.t = realT; CST.acc += dt; const beat = CST.acc > .05; if (beat) CST.acc = 0;
+  const T0 = TYPES[S.q[0]], ne = T0 && T0.el;
+  for (const m of CMK) {
+    m.m.visible = m.on; if (!m.on) continue;
+    const left = m.until - simT, hit = ne && ne !== m.el, g = Math.min(1, (simT - m.born) / .3);
+    const s = 1.9 * g * (hit ? 1.08 + .08 * Math.sin(realT * 7) : 1); m.m.position.set(m.x, m.y, m.z); m.m.scale.set(s, 1, s * .82);
+    m.m.material.opacity = (hit ? .92 : .62) * (left < CCFG.mark.fade ? .45 + .55 * Math.abs(Math.sin(left * 4)) * Math.min(1, left) : 1);
+    if (beat && cRoom() && Math.random() < .12) pe(m.el === 'fire' ? C_EMBER : m.el === 'water' ? C_BUBBLE : m.el === 'wind' ? C_LEAF : m.el === 'earth' ? C_ROCK : C_TWINK, m.x + rand(-.7, .7), m.y + .1, m.z + rand(-.4, .4), 0, rand(.5, 1.2), 0, .8, .2, .08, m.el === 'thunder' ? LC.bolt : LC.white, 1, 0, 0, 0);
+  }
+  let lv = null, rf = null;
+  for (const ev of CEV) { if (!ev.on) continue; if (ev.id === 'lava') lv = ev; else if (ev.id === 'rift') rf = ev; const D = CDEF[ev.id]; if (beat && D.draw && cRoom()) D.draw(ev, CCFG[ev.id]); }
+  cMesh.lava.visible = !!lv; if (lv) { const len = Math.max(.3, lv.lz + .6); cMesh.lava.position.set(lv.x, .3, len / 2 - .3); cMesh.lava.scale.set(CCFG.lava.w * 2.5 * (1 + .04 * Math.sin(realT * 6)), 1, len); cMesh.lava.material.opacity = .82; }
+  cMesh.rift.visible = !!rf; if (rf) { const g = Math.min(1, rf.t / .3), out = Math.min(1, (CCFG.rift.sec - rf.t) / .4); cMesh.rift.position.set(rf.x, .3, 4 * g / 2 + .05); cMesh.rift.scale.set(1.15 * out, 1, 4 * g); cMesh.rift.material.opacity = .9; }
+  const ft = realT - CST.frostT, fv = ft >= 0 && ft < CST.frostSec; cMesh.frost.visible = fv;
+  if (fv) { const e = Math.min(1, ft / .35), r = CST.frostR * 2.1 * e; cMesh.frost.position.set(CST.frostX, .29, CST.frostZ); cMesh.frost.scale.set(r, 1, Math.min(r, CST.frostZ > 2 ? 2 : 9)); cMesh.frost.material.opacity = .5 * Math.min(1, (CST.frostSec - ft) / 1.2); }
+  if (CROCK.on) { CROCK.m.position.copy(CROCK.body.position); CROCK.m.quaternion.copy(CROCK.body.quaternion); }
+}
+
+/* ---- 收藏冊：元素圖鑑。renderSheet() 畫完之後，把舊的連鎖清單換成三角形的表加清單 ---- */
+function cDexPage(el) {
+  let hd = null; el.querySelectorAll('h3.sec').forEach(h => { if (h.textContent.startsWith('元素連鎖')) hd = h; });
+  if (!hd || !hd.nextElementSibling) return;
+  const E6 = ['water', 'fire', 'earth', 'wind', 'thunder', 'aircon'], n10 = C10.filter(id => S.cdex[id]).length, nAll = COMBO_IDS.filter(id => S.cdex[id]).length; let tot = 0;
+  let h = '<div class="ctri" role="table" aria-label="元素圖鑑">';
+  for (let i = 1; i < 6; i++) {
+    h += '<span class="ch">' + coinIcon(E6[i]) + '</span>';
+    for (let j = 0; j < 5; j++) {
+      if (j >= i) { h += '<span></span>'; continue; }
+      const id = cPair(E6[i], E6[j]), C = COMBOS[id], n = count(S.cdex[id]); tot += n;
+      h += n ? '<span class="cc on" style="background:linear-gradient(135deg,' + ELEM[C.a].soft + ' 50%,' + ELEM[C.b].soft + ' 50%)"><b>' + C.n + '</b><i>×' + n + '</i></span>' : '<span class="cc" aria-label="還沒找到"><b>？</b></span>';
+    }
+  }
+  h += '<span></span>'; for (let j = 0; j < 5; j++) h += '<span class="ch">' + coinIcon(E6[j]) + '</span>';
+  h += '</div><p class="cnote">五行 ' + n10 + ' / 10　加冷氣 ' + nAll + ' / 15　總共發動 ' + fmt(tot) + ' 次<br>元素幣會在床上留一塊印子 ' + CCFG.mark.sec + ' 秒，丟別種元素幣上去就會連鎖。第一次找到賞 ' + CCFG.pay.first + ' 枚，五行全滿 ' + CCFG.pay.all10 + ' 枚，十五種全滿 ' + CCFG.pay.all15 + ' 枚。</p><div class="list">';
+  for (const id of COMBO_IDS) {
+    const C = COMBOS[id], n = count(S.cdex[id]);
+    h += n ? '<div class="row"><span class="badge">' + coinIcon(C.a) + '</span><span class="badge">' + coinIcon(C.b) + '</span><div class="info"><b>' + C.n + '<span>×' + n + '</span></b><small>' + C.d + '</small></div></div>'
+      : '<div class="row off"><span class="badge">' + coinIcon(null) + '</span><span class="badge">' + coinIcon(null) + '</span><div class="info"><b>？？？</b><small>' + (C.h || '兩種元素幣先後登場，有些組合會出事。') + '</small></div></div>';
+  }
+  const box = document.createElement('div'); box.innerHTML = h + '</div>';
+  hd.id = 'secElem'; hd.nextElementSibling.replaceWith(box);
+  const tabs = el.querySelector('.tabs'), st = tabs && tabs.querySelector('[data-go="secStat"]');
+  if (st && !tabs.querySelector('[data-go="secElem"]')) { const b = document.createElement('button'); b.dataset.go = 'secElem'; b.textContent = '元素'; tabs.insertBefore(b, st); }
+}
+const CDBG = { CCFG, CMK, CEV, CST, CROCK, CDEF, cStart, cMark, cFire, cFreeze, cFreezeNear, cPair, C10, CS, cReset };
+/* ==== STAGEC end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>

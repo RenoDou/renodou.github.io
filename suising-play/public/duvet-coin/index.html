@@ -607,6 +607,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .eco-seg button{min-width:44px;min-height:44px;padding:0 9px;font-size:12px;font-weight:900;border-radius:0;background:transparent}
 .eco-seg button+button{border-left:2px solid var(--ink)}
 .eco-seg button[aria-checked="true"]{background:var(--yellow)}
+.pf-pre .title-card button{pointer-events:none;opacity:.55}
 /* ==== PERF end ==== */
 </style>
 <script type="importmap">
@@ -5307,7 +5308,7 @@ function frame(now) {
 }
 
 function start(data) {
-  load(data);
+  if (!PF.st.pre) load(data);   /* PERF 開始卡片先出來的時候已經讀過了 */
   try { initScene(); } catch (e) {
     const f = document.createElement('div'); f.className = 'fail'; f.textContent = '這台裝置開不了 3D。換個瀏覽器，或者乾脆去睡。';
     $('stage').appendChild(f); console.warn(e); return;
@@ -9353,7 +9354,7 @@ const PCF = {
 const PF = (() => {
   const C = PCF, KEY = 'blanket-pusher-eco', LKEY = 'blanket-pusher-eco-lv', TKEY = 'blanket-pusher-eco-told';
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, limWas: 0, capWas: 0, warmed: false, warmProg: 0, lastDraw: 0, told: false, live0: 0, wlive0: 0, geo: null, log: [] };
+  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, limWas: 0, capWas: 0, pre: false, warmed: false, warmProg: 0, lastDraw: 0, told: false, live0: 0, wlive0: 0, geo: null, log: [] };
   { const m = lsGet(KEY); st.mode = m === 'on' || m === 'off' ? m : 'auto'; st.told = lsGet(TKEY) === '1'; }
   /* 開場的猜測：便宜的線索，猜錯了幾秒後量到的會改回來。最多猜到第 2 級 */
   function guess() {
@@ -9703,9 +9704,24 @@ function perfWarm() {
   for (let i = 0; i < sv.length; i += 5) { const o = sv[i]; o.visible = sv[i + 1]; o.frustumCulled = sv[i + 2]; if (sv[i + 3] >= 0) o.count = sv[i + 3]; if (sv[i + 4] === 0) o.geometry.setDrawRange(0, 0); }
   PF.st.warmProg = renderer.info.programs.length - n0;
 }
+/* ---- 開場：先讓開始卡片出現，下一格才建 3D 場景（慢的手機原本要等場景、貼圖、shader 全部弄完才看得到東西）。
+   場景還沒好之前卡片上的按鈕先不給按（顏色淡一點），倒數也還不開始；好了之後 start() 會照原本的順序再叫一次 showTitle()。 ---- */
+function perfStart(data) {
+  if (QS.has('noperf')) { start(data); return; }
+  const root = document.documentElement; let went = false;
+  const go = () => { if (went) return; went = true; start(data); root.classList.remove('pf-pre'); if (!world) $('title').hidden = true; };
+  try { load(data); PF.st.pre = true; const a = AUTO.armed; AUTO.armed = true; muteIcon(); showTitle(); AUTO.armed = a; root.classList.add('pf-pre'); }
+  catch (e) { PF.st.pre = false; go(); return; }
+  requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 400);            // 分頁一開就在背景的話沒有下一格，0.4 秒後照樣建
+}
+/* ---- 背景：分頁藏起來時畫面和物理本來就停了（frame() 直接跳出）；這裡把聲音的時鐘也停掉，回來再開。離開頁面也一樣。 ---- */
+function perfQuiet(off) { if (!AC || QS.has('noperf')) return; try { if (off) AC.suspend(); else if (!muted) AC.resume(); } catch (e) {} }
+document.addEventListener('visibilitychange', () => perfQuiet(document.hidden));
+addEventListener('pagehide', () => perfQuiet(true));
+addEventListener('pageshow', () => { if (!document.hidden) perfQuiet(false); });
 /* ==== PERF end ==== */
-if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
-else start(window.claude && window.claude.hot && window.claude.hot.data || {});
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(perfStart /* PERF */);
+else perfStart /* PERF */(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>
 </body>
 </html>

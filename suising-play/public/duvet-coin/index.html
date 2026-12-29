@@ -300,6 +300,13 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .title-row{display:flex;gap:8px;width:100%;margin-top:2px}
 .title-row button{flex:1;height:44px;margin-bottom:3px;border-radius:999px;background:var(--patch);border:2px solid var(--ink);box-shadow:0 3px 0 rgba(90,58,46,.22);font-weight:900;font-size:13px}
 .title-row button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.22)}
+/* 自動開始的倒數：按鈕底下一條會縮短的色條、按鈕上的秒數、按鈕下面一行提示。提示那一行的高度一直留著（取消後只是看不見），版面不會跳。
+   色條自己包在一個照按鈕形狀裁切的框裡（按鈕本身不能裁，「建議先玩」那個小標籤是凸出去的） */
+.cd-clip{position:absolute;inset:0;border-radius:999px;overflow:hidden;pointer-events:none}
+.cd-fill{position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--ink);opacity:.3;transform-origin:0 50%;transform:scaleX(0)}
+.cd-t{position:relative}
+.cd-hint{height:16px;line-height:16px;font-size:12px;font-weight:700;color:var(--soft);visibility:hidden}
+.cd-hint.on{visibility:visible}
 
 /* 矮螢幕（瀏覽器的工具列都在的時候）：每一層都薄一點，檯面才放得下 */
 @media (max-height:600px){
@@ -398,13 +405,14 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 
 <!-- [start-screen] -->
 <div class="title" id="title" hidden>
-  <div class="title-card">
+  <div class="title-card" data-autostart="own">
     <div id="titleArt"></div>
     <h1>棉被推幣機</h1>
     <div class="sub">點檯面投幣，把打呼的人推下床。</div>
-    <button class="big-btn" id="goTut">新手教學<span class="chip" id="tutChip" hidden>建議先玩</span></button>
-    <button class="big-btn" id="goPlay">直接開始玩</button>
+    <button class="big-btn" id="goTut"><i class="cd-clip"><i class="cd-fill"></i></i><span class="cd-t" id="goTutT">新手教學</span><span class="chip" id="tutChip" hidden>建議先玩</span></button>
+    <button class="big-btn" id="goPlay"><i class="cd-clip"><i class="cd-fill"></i></i><span class="cd-t" id="goPlayT">直接開始玩</span></button>
     <div class="title-row"><button id="tUp">升級</button><button id="tCol">收藏冊</button></div>
+    <div class="cd-hint" id="cdHint">5 秒沒有選擇，就會直接開始。</div>
   </div>
 </div>
 <div class="sheet" id="sheet" hidden>
@@ -441,7 +449,7 @@ const TYPES = {
   bomb:     { n: '炸彈幣',   d: '落地一秒後爆炸，把周圍的東西往前炸。', c: INK, tier: 'uncommon', at: 1.1, fire: o => { explode(o.body.position); return true; } },
   magnet:   { n: '磁鐵幣',   d: '落地後四秒內，把附近硬幣往檯面邊緣吸。', c: PATCH, tier: 'uncommon', tick: magnetTick },
   /* --- 物理手感 --- */
-  spring:   { n: '彈簧床幣', d: '會彈。彈到哪我不負責。值 2 枚。', c: PATCH, v: 2, mat: 'bouncy', tier: 'common' },
+  spring:   { n: '彈簧床幣', d: '會彈，而且彈很多下。彈到哪我不負責。值 2 枚。', c: PATCH, v: 2, mat: 'bouncy', tier: 'common', tick: springTick },
   kick:     { n: '踢被子幣', d: '落點那一直排，我一腳踢到底。', c: CLOTH_SH, tier: 'common', u: 10, at: .55,
               fire: o => { E.kick = simT + .32; E.kickX = o.body.position.x; E.kickZ = o.body.position.z; jelly(); if (inLane(SL, E.kickX, .9)) E.kickSl = simT + .4; } },
   down:     { n: '羽絨幣',   d: '落地爆開，噴出 5 枚小羽毛幣。枕頭破了啦。', c: CAT, tier: 'common', u: 20, at: .62, fire: burstDown },
@@ -1592,6 +1600,7 @@ function spawnCoin(type, x, y, z, flat) {
   /* 畫的時候不跟著硬幣自轉，只留一點固定的歪斜：Z 永遠是正的，又不會整排一模一樣 */
   const yaw = new THREE.Quaternion().setFromAxisAngle(UP, rand(-.3, .3));
   const o = { body, type, born: simT, done: false, landed: flat, sq: -9, yaw, n: 0, t2: simT };
+  sndBody.set(body, o); body.addEventListener('collide', coinHit);   /* [coin-sound] */
   coins.push(o);
   return o;
 }
@@ -2189,7 +2198,7 @@ function collectCoin(o) {
   if (frenzyOn()) { v *= 2; tag = ' ×2'; }
   if (E.lamps > 0 && o.type !== 'lamp') v += Math.min(2, E.lamps);
   if (!S.lab) { S.coins += v; S.total += v; TALLY.coin += v; TALLY.coinN++; }
-  S.sincePrize++; FEEL.pay(v);   /* [feel] */
+  S.sincePrize++; FEEL.pay(v, o.type, x);   /* [feel] */
   pop((T.v >= 8 || T.val ? T.n + ' ' : '') + '+' + (v % 1 ? v.toFixed(1) : v) + ' z' + tag, T.v >= 8 || !!T.val, x);
   if (T.collect) T.collect(o);
   /* 元素幣、搖床震下去的：連掉數字照跳，但不發連掉獎金、不算狂熱和幸運洞（不然每次特效都是一筆橫財） */
@@ -2204,7 +2213,7 @@ function addLucky(n) {
 function collectPrize(o) {
   const d = o.def, v = d.reward * valueMult();
   if (!S.lab) { S.coins += v; S.total += v; TALLY.prize += v; }
-  S.col[d.id] = (S.col[d.id] || 0) + 1; FEEL.pay(v);   /* [feel] */                 // 無限模式也照樣收進收藏冊
+  S.col[d.id] = (S.col[d.id] || 0) + 1; FEEL.pay(v, 'gold', o.body.position.x);   /* [feel] */                 // 無限模式也照樣收進收藏冊
   pop(d.n + ' +' + Math.floor(v), true, o.body.position.x); notify({ k: 'info', p: 2, t: d.n + ' +' + Math.floor(v), s: d.d });
   if (d.id === 'mini') queueSpin();
   if (d.pet) { FEEL.cheer(5); if (d.pet === 'cat') ESFX.meow(); else ESFX.woof(); setExpr('joy', 1.2); jelly(); }
@@ -2284,6 +2293,27 @@ function thud(o, r, k) {
   }
   puffs(p.x, Math.max(.02, p.y - .05), p.z, 3); jelly(); FEEL.thump(4);
 }
+/* 彈簧床幣：每次落地都再彈起來，一次比一次低，彈 SPRING_N 下就停。
+   第一下彈回差不多投下來的高度（3.4），之後每下是前一下的 0.56 倍高。不用引擎的彈性係數（那個最多彈一下半）。
+   在空中時不讓它飛出床：碰到左右兩邊和後面就折回來，速度有上限。 */
+const SPRING_V = 12.2, SPRING_K = .748, SPRING_N = 7;
+function springTick(o) {
+  const b = o.body, v = b.velocity, p = b.position, pv = o.pvy || 0, n = o.bn || 0;
+  o.pvy = v.y;
+  if (p.y < -.1 || p.z > FRONT + .2) return;
+  if (n < SPRING_N && pv < -2.2 && v.y > pv + 2) {
+    const up = SPRING_V * Math.pow(SPRING_K, n);
+    v.y = up; v.x = clamp(v.x * .5, -1.2, 1.2); v.z = clamp(v.z * .5, -1.2, 1.2); if (p.z < -.6) v.z = Math.max(v.z, .7);
+    b.angularVelocity.scale(.25, b.angularVelocity);
+    o.bn = n + 1; o.pvy = up; o.sq = simT; if (b.sleepState !== 0) b.wakeUp();
+    SND.coin('spring', 'hit', 2.5 + up * .5, p.x, 1, 1 + n * .07);
+  } else if (n > 0 && p.y > 1) {
+    const lim = BED_W / 2 - TYPES.spring.r - .12;
+    if ((p.x > lim && v.x > 0) || (p.x < -lim && v.x < 0)) v.x *= -.4;
+    if (p.z < -1.85 && v.z < 0) v.z = .6;
+  }
+  if (v.y > SPRING_V) v.y = SPRING_V;
+}
 function burstDown(o) {
   const p = o.body.position, n = Math.min(5, MAX_COINS - coins.length), a0 = rand(0, TAU);
   for (let i = 0; i < n; i++) {
@@ -2291,7 +2321,7 @@ function burstDown(o) {
     if (c) c.body.velocity.set(Math.cos(a) * rand(1.4, 2.4), rand(3.5, 5), Math.sin(a) * rand(1.4, 2.4) + .8);
   }
   if (n > 0) discover('feather');
-  puffs(p.x, Math.max(.02, p.y), p.z, 5); FEEL.land('feather');
+  puffs(p.x, Math.max(.02, p.y), p.z, 5); FEEL.land('down');
   return true;
 }
 function ringAlarm(o) {
@@ -2705,7 +2735,7 @@ const ESFX = {
   cue(el) { if (!audio()) return; const t = AC.currentTime, f = { water: 520, fire: 330, earth: 110, wind: 700, thunder: 180 }[el]; tone(f, el === 'earth' || el === 'thunder' ? 'triangle' : 'sine', t, .5, .1, f * 1.9); },
   water() { if (!audio()) return; const t = AC.currentTime; noise(t, .5, .32, 'bandpass', 900, 3200, .8); noise(t + .12, .9, .2, 'lowpass', 2400, 500, .6); for (let i = 0; i < 7; i++) { const f = rand(380, 900); tone(f, 'sine', t + .1 + i * .09 + rand(0, .04), .09, .08, f * 1.8); } },
   drip() { if (!audio()) return; const f = rand(900, 1500); tone(f, 'sine', AC.currentTime, .08, .04, f * 1.6); },
-  fire() { if (!audio()) return; const t = AC.currentTime; noise(t, .7, .3, 'lowpass', 220, 1800, .7); tone(140, 'sawtooth', t, .4, .1, 60); for (let i = 0; i < 12; i++) noise(t + .2 + rand(0, 1.6), .03, .12, 'highpass', 2600, 0, 1); },
+  fire() { if (!audio()) return; const t = AC.currentTime; noise(t, .7, .3, 'lowpass', 220, 1800, .7); tone(140, 'sawtooth', t, .4, .1, 60); for (let i = 0; i < 12; i++) noise(t + .2 + rand(0, 1.6), .03, .14, 'bandpass', 1900, 0, 1.2); },
   pop() { const n = performance.now(); if (n - lastSmall < 70 || !audio()) return; lastSmall = n; noise(AC.currentTime, .05, .09, 'bandpass', rand(1400, 2600), 0, 3); },
   earth() { if (!audio()) return; const t = AC.currentTime; noise(t, 2.9, .5, 'lowpass', 140, 70, .9); tone(52, 'sine', t, 2.6, .34, 40); tone(78, 'triangle', t, .5, .25, 45); for (let i = 0; i < 10; i++) noise(t + rand(.1, 2.4), .06, .1, 'bandpass', rand(300, 700), 0, 4); },
   wind() { if (!audio()) return; const t = AC.currentTime; noise(t, 4.2, .26, 'bandpass', 320, 1300, 2.2); noise(t + .3, 3.6, .16, 'bandpass', 900, 420, 4); tone(880, 'sine', t + .2, 1.6, .03, 1500); tone(1300, 'sine', t + 1.9, 1.8, .025, 700); },
@@ -3626,6 +3656,179 @@ for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEv
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.sheet-scroll')) e.preventDefault(); }, { passive: false });
 
 
+/* [coin-sound] ================= 硬幣的聲音：照材質分家族，全部現場合成 =================
+   以前落地是三個 2.4k／3.6k／5.3k Hz 的純音疊在一起（剛好是耳朵最敏感的那一段），掉下去是越爬越高的方波，每一枚都一樣、也不管撞得多用力。
+   現在：
+   ・每種硬幣歸到一個材質家族（SMAT），每個家族有三種聲音：hit 幣碰幣、land 落在床上、col 掉下去收到。
+   ・聲音是「一組很快衰減的不和諧泛音＋一小段濾過的雜訊＋重的東西多一個低頻悶響」算出來的，第一次用到時算成一小段緩衝區存起來，
+     之後每一下只開三個節點（播放 → 低通 → 音量），再接到五條固定的左右聲道匯流排其中一條。每一下的音高、音色都有一點點隨機，撞得越用力越大聲、越亮，太輕的不出聲。
+   ・SND.coin() 管總量：每格、每 0.1 秒、同時幾個、每個家族多久一次都有上限，稀有的和玩家剛投的優先；檯面越吵，門檻越高、每一下越小聲。
+   ・全部聲音（含拉霸、連招、元素）最後都走同一條：高頻擱架衰減 → 低通 → 壓縮 → 柔性限幅，加起來不會破音。
+   亂數用自己的（srnd），不動 Math.random，免得影響遊戲裡其他用亂數的地方。 */
+const SMAT = { normal: 'brass', nap: 'brass', big: 'heavy', bomb: 'iron', magnet: 'iron', grumpy: 'iron', monday: 'iron', gold: 'gold', seven: 'gold', alarm: 'bell', snooze: 'bell',
+  sweet: 'crystal', dream: 'crystal', aircon: 'crystal', lamp: 'crystal', coffee: 'ceramic', piggy: 'ceramic', parcel: 'wood', mom: 'wood',
+  kick: 'cloth', down: 'cloth', feather: 'cloth', silk: 'cloth', turnover: 'cloth', tickle: 'cloth', beanbag: 'cloth', spring: 'spring', hotwater: 'rubber', drool: 'wet',
+  water: 'water', fire: 'fire', earth: 'earth', wind: 'wind', thunder: 'thunder' };
+/* h：幣碰幣那一下的每一層。
+     音 [0, 頻率, 音量, 衰減 ms, 起始倍率（滑音，1＝不滑）, 滑音 ms, 延遲 ms, 抖音 Hz, 抖音深度]
+     雜訊 [1, 中心頻率, 音量, 衰減 ms, Q（0＝低通）, 結束時頻率倍率, 延遲 ms, 起音 ms]
+   bed：落在床上時悶響的份量；lp：低通的範圍（輕撞 → 重撞）；g：三種聲音的音量；
+   c：收到時那兩個音 [音高, 衰減 ms, [[倍率, 音量, 衰減倍率]…], 材質雜訊的份量, 滑音起始倍率, 滑音 ms] */
+const MATS = {
+  brass:   { h: [[0, 1180, 1, 45], [0, 1876, .5, 32], [0, 2726, .28, 22], [0, 3563, .1, 14], [1, 2100, .22, 3, .8]], bed: 1, lp: [1500, 4200], g: [.3, .3, .26], c: [523.25, 120, [[1, 1, 1], [2, .28, .6], [3.01, .08, .35]], .25] },
+  heavy:   { h: [[0, 520, 1, 95], [0, 764, .6, 75], [0, 1087, .4, 50], [0, 1331, .22, 35], [0, 1768, .08, 22], [0, 118, .7, 45, 1.6, 25], [1, 800, .3, 6, 0]], bed: 1.6, lp: [900, 3000], g: [.3, .3, .28], c: [392, 170, [[1, 1, 1], [2, .35, .6], [2.76, .12, .4], [.5, .3, .8]], .2] },
+  iron:    { h: [[0, 620, 1, 40], [0, 825, .7, 32], [0, 1153, .5, 24], [0, 1680, .25, 15], [1, 1100, .45, 5, .7]], bed: 1.1, lp: [1000, 3200], g: [.3, .3, .26], c: [329.63, 75, [[1, 1, 1], [2.76, .22, .5], [5.4, .05, .25]], .4] },
+  gold:    { h: [[0, 1100, 1, 110], [0, 1106, .5, 110], [0, 2200, .45, 75], [0, 3300, .2, 50], [1, 2400, .1, 2, 1]], bed: .7, lp: [2000, 5000], g: [.28, .28, .28], c: [1046.5, 190, [[1, 1, 1], [1.004, .5, 1], [2, .3, .6], [3, .08, .35]], .1] },
+  bell:    { h: [[0, 495, .35, 180], [0, 990, 1, 160], [0, 1178, .55, 120], [0, 1485, .35, 90], [0, 1980, .2, 60], [1, 1800, .12, 2, 1]], bed: .7, lp: [1700, 4400], g: [.28, .28, .28], c: [783.99, 180, [[1, 1, 1], [.5, .3, 1.1], [1.19, .35, .7], [2, .25, .5]], .1] },
+  crystal: { h: [[0, 1760, 1, 130], [0, 1771, .45, 130], [0, 2630, .12, 70], [1, 3000, .07, 2, 1.2]], bed: .5, lp: [2600, 6000], g: [.27, .27, .26], c: [1318.51, 200, [[1, 1, 1], [1.005, .45, 1], [2.32, .1, .4]], .05] },
+  ceramic: { h: [[0, 1280, 1, 16], [0, 1900, .45, 11], [0, 2900, .1, 7], [1, 1700, .55, 4, 1]], bed: 1, lp: [1700, 4200], g: [.32, .32, .27], c: [659.25, 60, [[1, 1, 1], [2.6, .2, .45], [4.1, .06, .25]], .35] },
+  wood:    { h: [[0, 400, 1, 26], [0, 640, .3, 18], [0, 960, .35, 14], [0, 1560, .1, 8], [1, 800, .55, 8, 0]], bed: 1, lp: [1000, 2800], g: [.32, .3, .28], c: [293.66, 60, [[1, 1, 1], [4, .3, .35], [2, .15, .6]], .45] },
+  cloth:   { h: [[1, 450, 1, 32, 0, 1, 0, 6], [1, 950, .3, 18, .6, 1, 0, 4], [0, 210, .35, 28]], bed: 1.2, lp: [700, 2200], g: [.38, .34, .3], c: [440, 50, [[1, 1, 1], [2, .12, .5]], .9] },
+  spring:  { h: [[0, 330, 1, 110, .62, 70, 0, 27, .035], [0, 660, .3, 70, .62, 70, 0, 27, .035], [0, 990, .1, 40, .62, 70], [1, 600, .2, 10, 0]], bed: .6, lp: [1200, 3000], g: [.34, .34, .28], c: [587.33, 110, [[1, 1, 1], [2, .25, .6]], .15, .7, 60] },
+  rubber:  { h: [[0, 170, 1, 60, 1.5, 40], [0, 340, .35, 35, 1.5, 40], [1, 380, .6, 22, 0, 1, 0, 4], [1, 900, .15, 10, .7]], bed: 1.6, lp: [800, 2200], g: [.3, .3, .3], c: [392, 70, [[1, 1, 1], [2, .2, .5]], .5, 1.25, 50] },
+  wet:     { h: [[1, 1000, 1, 26, 1.4, .45, 0, 3], [0, 330, .5, 38, 1.5, 45], [1, 500, .4, 40, 0, 1, 12, 8]], bed: .8, lp: [900, 2400], g: [.38, .38, .3], c: [523.25, 55, [[1, 1, 1]], .8, .75, 45] },
+  water:   { h: [[0, 980, 1, 65, .5, 45], [0, 1470, .35, 45, .5, 40, 55], [1, 1600, .18, 12, 1]], bed: .4, lp: [1600, 4000], g: [.3, .3, .27], c: [880, 95, [[1, 1, 1], [2, .12, .5]], .3, .6, 45] },
+  fire:    { h: [[1, 1700, 1, 3, 1.5, 1, 0, 2], [1, 1500, .6, 3, 1.5, 1, 23, 2], [1, 1900, .8, 2.5, 1.5, 1, 51, 2], [1, 1600, .5, 3, 1.5, 1, 84, 2], [1, 1800, .4, 3, 1.5, 1, 112, 2], [1, 330, .7, 60, 0, 1, 0, 8], [0, 150, .4, 55]], bed: .7, lp: [1400, 3600], g: [.34, .34, .28], c: [783.99, 75, [[1, 1, 1], [2, .2, .5]], .6] },
+  earth:   { h: [[0, 105, .7, 75, 1.7, 35], [0, 196, .7, 32], [0, 331, .5, 26], [0, 468, .3, 20], [0, 742, .2, 14], [1, 420, .6, 28, 0, 1, 0, 3]], bed: 1.8, lp: [800, 2200], g: [.36, .34, .3], c: [261.63, 85, [[1, 1, 1], [2, .5, .7], [3, .15, .4]], .5] },
+  wind:    { h: [[1, 560, 1, 130, 2.2, 2.6, 0, 30], [0, 760, .1, 110, .8, 90]], bed: .3, lp: [1500, 3600], g: [.36, .36, .28], c: [587.33, 120, [[1, 1, 1], [2, .1, .5]], .7, .85, 80] },
+  thunder: { h: [[0, 82, 1, 180, 1.9, 60], [1, 260, .6, 200, 0, 1, 0, 6], [1, 1300, .5, 5, 1, 1, 0, 2], [1, 1200, .35, 5, 1, 1, 18, 2], [1, 1400, .3, 5, 1, 1, 47, 2], [0, 330, .25, 90]], bed: 1.4, lp: [1100, 3000], g: [.36, .32, .3], c: [293.66, 110, [[1, 1, 1], [2, .5, .7], [3, .3, .5]], .55] }
+};
+let sndSeed = 0x2F6E2B1;
+const srnd = () => (sndSeed = (sndSeed * 1664525 + 1013904223) >>> 0) / 4294967296;
+const SND_EV = { hit: 0, land: 1, col: 2 }, SND_NV = [3, 2, 1], SND_CD = [.07, .045, .05], SND_LADDER = [0, 2, 4, 7, 9, 12, 9, 12, 7];
+/* 把一組「層」算成一段 32 kHz 的單聲道緩衝區（峰值 0.9）。只在某個家族的某個聲音第一次用到時算一次。 */
+function sndBake(Ls) {
+  const R = 32000; let ms = 0;
+  for (const L of Ls) ms = Math.max(ms, (L[6] || 0) + L[3] * 5.5 + 8);
+  const n = Math.min(R, Math.round(ms * 32)), buf = AC.createBuffer(1, n, R), d = buf.getChannelData(0), tmp = SND.tmp || (SND.tmp = new Float32Array(R));
+  for (const L of Ls) {
+    const i0 = Math.round((L[6] || 0) * 32), m = Math.min(n - i0, Math.ceil(L[3] * 5.5 * 32)), dec = Math.exp(-1 / (L[3] * 32)); let env = 1;
+    if (m <= 0) continue;
+    if (!L[0]) {                                        // 音：相位累加，可以滑音、抖音；起音 5 ms 的升餘弦
+      const gk = Math.exp(-1 / ((L[5] || 1) * 32)), w = 2 * Math.PI * L[1] / R, vw = 2 * Math.PI * (L[7] || 0) / R, vd = L[8] || 0; let g = (L[4] || 1) - 1, ph = 0;
+      for (let j = 0; j < m; j++) {
+        ph += w * (1 + g) * (vd ? 1 + vd * Math.sin(vw * j) : 1); g *= gk;
+        let y = Math.sin(ph) * env * L[2]; env *= dec; if (j < 160) y *= .5 - .5 * Math.cos(Math.PI * j / 160);
+        d[i0 + j] += y;
+      }
+    } else {                                            // 雜訊：過一個狀態變數濾波器（帶通或低通），量出峰值再照指定音量加進去
+      const Q = L[4], damp = Q ? 1 / Q : 1.2, mul = L[5] || 1, na = Math.max(128, (L[7] || 2) * 32); let lo = 0, bd = 0, fc = 0, pk = 1e-9;
+      for (let j = 0; j < m; j++) {
+        if (!(j & 15)) fc = 2 * Math.sin(Math.PI * Math.min(4000, L[1] * (mul === 1 ? 1 : Math.pow(mul, j / m))) / R);
+        lo += fc * bd; const hi = srnd() * 2 - 1 - lo - damp * bd; bd += fc * hi;
+        let y = (Q ? bd : lo) * env; env *= dec; if (j < na) y *= .5 - .5 * Math.cos(Math.PI * j / na);
+        tmp[j] = y; if (y > pk) pk = y; else if (-y > pk) pk = -y;
+      }
+      const k = L[2] / pk; for (let j = 0; j < m; j++) d[i0 + j] += tmp[j] * k;
+    }
+  }
+  let pk = 1e-9; const nf = Math.min(160, n);
+  for (let j = 0; j < nf; j++) d[n - 1 - j] *= j / nf;
+  for (let j = 0; j < n; j++) { const a = d[j] < 0 ? -d[j] : d[j]; if (a > pk) pk = a; }
+  pk = .9 / pk; for (let j = 0; j < n; j++) d[j] *= pk;
+  return buf;
+}
+/* 某個家族、某種聲音的層（每個變體的泛音頻率和強弱都有一點不同：敲的位置不一樣） */
+function sndLayers(F, e) {
+  const out = [], j = (a, b) => a + (b - a) * srnd();
+  if (e < 2) {
+    for (const L of F.h) {
+      const M = L.slice();
+      if (!L[0]) { M[1] *= j(.988, 1.012); M[2] *= j(.75, 1.25); if (e) { M[2] *= .6 * (L[1] < 700 ? 1 : Math.sqrt(700 / L[1])); M[3] *= .65; } }
+      else { M[2] *= j(.8, 1.2); if (M[6]) M[6] *= j(.7, 1.3); if (e) { M[2] *= .6; M[1] *= .75; } }
+      out.push(M);
+    }
+    if (e) { out.push([1, 280, .45 * F.bed, 34, 0, 1, 0, 5]); out.push([0, 112, .28 * F.bed, 40, 1.5, 25]); }   // 床：一聲悶悶的「噗」
+  } else {
+    const c = F.c;
+    for (let k = 0; k < 2; k++) for (const p of c[2]) out.push([0, c[0] * (k ? 1.4983 : 1) * p[0], p[1] * (k ? .8 : 1), c[1] * p[2], c[4] || 1, c[5] || 1, k * 85]);
+    for (const L of F.h) if (L[0]) { const M = L.slice(); M[2] *= c[3]; out.push(M); }
+  }
+  return out;
+}
+const SND = {
+  rt: new Float64Array(16).fill(-9), re: new Float64Array(16).fill(-9), ri: 0, cd: {}, fT: -1, fN: 0, vT: -1, vm: 2.6, last: -9, lastDrop: -9, warmQ: null, warmN: 0, tmp: null,
+  st: { ask: 0, play: 0, frame: 0, win: 0, act: 0, cd: 0, gap: 0, baked: 0, bakeMs: 0, hit: 0, land: 0, col: 0, heard: 0, quiet: 0 },
+  reset() { this.rt.fill(-9); this.re.fill(-9); this.cd = {}; this.fT = this.vT = -1; this.last = this.lastDrop = -9; this.warmQ = null; for (const k in MATS) MATS[k].b = null; for (const k in this.st) this.st[k] = 0; sndSeed = 0x2F6E2B1; },
+  near(t, w) { let n = 0; for (let i = 0; i < 16; i++) if (t - this.rt[i] < w) n++; return n; },
+  buf(F, e, vi) {
+    const B = F.b || (F.b = []), k = e * 4 + vi;
+    if (!B[k]) { const t0 = performance.now(); B[k] = sndBake(sndLayers(F, e)); this.st.baked++; this.st.bakeMs += performance.now() - t0; }
+    return B[k];
+  },
+  /* 閒著的時候把還沒算的緩衝區慢慢算完（每 6 格一段），免得第一次聽到某種硬幣時卡一下 */
+  warm() {
+    if (!AC || ++this.warmN % 6) return;
+    if (!this.warmQ) { this.warmQ = []; for (let e = 0; e < 3; e++) for (const k in MATS) for (let v = 0; v < SND_NV[e]; v++) this.warmQ.push([MATS[k], e, v]); }
+    const q = this.warmQ.pop(); if (q) this.buf(q[0], q[1], q[2]);
+  },
+  /* 一枚硬幣的一聲。ev：'hit'｜'land'｜'col'；v：撞擊速度（col 是這一串的第幾枚）；x：硬幣的 x（左右聲道）；pri：優先；rm：音高再乘多少。有出聲回傳 1。 */
+  coin(type, ev, v, x, pri, rm) {
+    const st = this.st; st.ask++;
+    const T = TYPES[type] || TYPES.normal, fam = SMAT[type] || 'brass', F = MATS[fam], e = SND_EV[ev];
+    if (!pri && (e === 2 || T.tier === 'rare' || T.tier === 'epic' || T.tier === 'elem' || type === 'gold')) pri = 1;
+    if (this.fT !== realT) { this.fT = realT; this.fN = 0; }
+    if (this.fN >= (pri ? 3 : 2)) { st.frame++; return 0; }
+    /* 還沒被允許出聲（第一次觸碰之前、或系統把聲音停掉時）：不排，免得一開聲音全部一起響；這一格也不用再問了 */
+    if (!audio() || AC.state !== 'running') { this.fN = 9; return 0; }
+    const now = AC.currentTime;
+    /* 同一瞬間的兩聲錯開一點（12～20 ms），不要疊成一聲大的；排不進 50 ms 內就不出聲 */
+    const t = Math.max(now, this.last + (pri ? .012 : .02)); if (t - now > .05) { st.gap++; return 0; }
+    const ck = fam + e; if (t - (this.cd[ck] || -9) < SND_CD[e] * (pri ? .5 : 1)) { st.cd++; return 0; }
+    if (this.near(t, .1) >= (pri ? 6 : 4)) { st.win++; return 0; }
+    let act = 0; for (let i = 0; i < 16; i++) if (this.re[i] > t) act++;
+    if (act >= (pri ? 12 : 9)) { st.act++; return 0; }
+    const dens = 1 / (1 + .15 * this.near(t, .4));
+    let vol, cut, rate;
+    if (e === 2) {
+      vol = F.g[2] * Math.max(.5, dens) * (T.r > .5 ? 1.15 : 1); cut = F.lp[0] + (F.lp[1] - F.lp[0]) * .7;
+      rate = Math.pow(2, SND_LADDER[v < 6 ? Math.max(0, v - 1) : 6 + v % 3] / 12) * (T.r > .5 ? .75 : T.r < .3 ? 1.335 : 1) * (.994 + .012 * srnd());
+    } else {
+      const k = clamp((v - .8) / 8.2, 0, 1);
+      vol = F.g[e] * (.22 + .78 * Math.pow(k, .9)) * clamp(Math.pow(T.m, .22), .75, 1.35) * dens; cut = F.lp[0] + (F.lp[1] - F.lp[0]) * k;
+      rate = clamp(Math.pow(.36 / T.r, .8), .55, 1.5) * (T.m > 5 ? .88 : 1) * (.955 + .09 * srnd()) * (rm || 1);
+    }
+    const buf = this.buf(F, e, (srnd() * SND_NV[e]) | 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    s.buffer = buf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .4; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(panBus[Math.round(clamp((x || 0) / 3, -1, 1) * 2) + 2]);
+    s.start(t);
+    this.ri = (this.ri + 1) & 15; this.rt[this.ri] = t; this.re[this.ri] = t + buf.duration * .5 / rate; this.last = t; this.cd[ck] = t; this.fN++; st.play++; st[ev]++;
+    return 1;
+  },
+  /* 手一放開的那一小聲：低低的、每次高低差一點 */
+  drop(x) {
+    if (!audio()) return;
+    const t = AC.currentTime; if (t - this.lastDrop < .05) return; this.lastDrop = t;
+    const o = AC.createOscillator(), g = AC.createGain(), f = 600 * (.92 + .16 * srnd());
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .65, t + .08);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.06, t + .007); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+    o.connect(g); g.connect(panBus[Math.round(clamp((x || 0) / 3, -1, 1) * 2) + 2]);
+    o.start(t); o.stop(t + .11);
+  }
+};
+/* 物理引擎說「這兩個東西剛碰到」時呼叫（每枚硬幣都掛這一個）。檯面滿的時候每格會進來幾百次，所以：
+   先用幾個乘法算出法線方向的相對速度（自己算，不呼叫引擎那個會配置記憶體的函式），九成以上在這裡就走了；
+   硬幣的資料放在 WeakMap 裡，不在引擎的 Body 上加欄位（加了會拖慢引擎自己的迴圈）。 */
+const sndBody = new WeakMap();
+function coinHit(e) {
+  if (SND.fT === realT && SND.fN >= 3) return;                     // 這一格的名額用完了
+  const c = e.contact, n = c.ni, bi = c.bi, bj = c.bj, ri = c.ri, rj = c.rj, vi = bi.velocity, wi = bi.angularVelocity, vj = bj.velocity, wj = bj.angularVelocity;
+  let v = (vi.x + wi.y * ri.z - wi.z * ri.y - vj.x - wj.y * rj.z + wj.z * rj.y) * n.x + (vi.y + wi.z * ri.x - wi.x * ri.z - vj.y - wj.z * rj.x + wj.x * rj.z) * n.y + (vi.z + wi.x * ri.y - wi.y * ri.x - vj.z - wj.x * rj.y + wj.y * rj.x) * n.z;
+  if (v < 0) v = -v;
+  if (v < .9) return;                                              // 太輕：不出聲
+  const b = e.target, ob = e.body, o = sndBody.get(b), oc = sndBody.get(ob);
+  if (!o || (oc && bi !== b)) return;                              // 幣碰幣兩邊都會收到，只處理一邊
+  if (o.sF === realT && o.sB === ob.id) return;                    // 同一對在同一格有好幾個接觸點
+  o.sF = realT; o.sB = ob.id;
+  if (b.position.y < -.3) return;                                  // 已經掉出去的不算
+  const fresh = (o.dropped && !o.heard) || (oc && oc.dropped && !oc.heard);
+  if (SND.vT !== realT) { SND.vT = realT; SND.vm = AC ? 2.6 + .6 * SND.near(AC.currentTime, .3) : 2.6; }
+  if (!fresh && v < SND.vm) { SND.st.quiet++; return; }
+  const a = oc && ob.velocity.lengthSquared() > b.velocity.lengthSquared() ? oc : o;
+  if (SND.coin(a.type, oc ? 'hit' : 'land', v, a.body.position.x, fresh ? 1 : 0)) { o.heard = 1; if (oc) oc.heard = 1; SND.st.heard++; }
+}
+/* [/coin-sound] */
+
 /* [feel] ================= 手感：WebAudio 合成音效（靜音記在自己的 key）、瞄準圈、收錢計數、震一下、按住連發 ================= */
 const MUTE_KEY = 'blanket-pusher-mute';
 let muted = false; try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
@@ -3635,14 +3838,32 @@ if (document.documentElement.classList.contains('sn-on')) {
   if (muted && window.SuisingSound && window.SuisingSound.setMute) { try { window.SuisingSound.setMute(true); localStorage.setItem(MUTE_KEY, '0'); } catch (e) {} }
   muted = false;
 }
-let AC = null, master = null, lastClink = 0;
+let AC = null, master = null, coinBus = null, panBus = [];
 function audio() {
   if (muted) return null;
   if (!AC) {
-    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .45; master.connect(AC.destination); } catch (e) { AC = null; return null; }
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); sndBus(); } catch (e) { AC = null; return null; }
   }
   if (AC.state === 'suspended') AC.resume();
   return AC;
+}
+/* 總匯流排：所有聲音都接到 master。master → 高頻擱架（4.2 kHz 以上 −5 dB）→ 低通 9.5 kHz → 壓縮 → 補償 → 柔性限幅（上限 0.62）→ 輸出。
+   上限抓 0.62 是因為共用的 /sound.js 會在後面再乘一個音量（最大 1.5 倍）。壓縮器自己會把音量補高，SND_TRIM 把它抵銷回來（離線量出來的）。 */
+const SND_TRIM = .5;
+function sndBus() {
+  master = AC.createGain(); master.gain.value = .45;
+  coinBus = AC.createGain(); coinBus.connect(master);
+  panBus = [];                                                    // 硬幣的左右位置：五條固定的匯流排（最左 … 最右），每一聲接到最近的那條
+  for (let i = 0; i < 5; i++) { let p = coinBus; if (AC.createStereoPanner) { p = AC.createStereoPanner(); p.pan.value = (i - 2) * .275; p.connect(coinBus); } panBus.push(p); }
+  let n = master;
+  try {
+    const sh = AC.createBiquadFilter(), lp = AC.createBiquadFilter(), cp = AC.createDynamicsCompressor(), tr = AC.createGain(), ws = AC.createWaveShaper(), cv = new Float32Array(1025);
+    sh.type = 'highshelf'; sh.frequency.value = 4200; sh.gain.value = -5; lp.type = 'lowpass'; lp.frequency.value = 9500; lp.Q.value = .5;
+    cp.threshold.value = -16; cp.knee.value = 10; cp.ratio.value = 6; cp.attack.value = .004; cp.release.value = .15; tr.gain.value = SND_TRIM;
+    for (let i = 0; i < 1025; i++) { const x = (i - 512) / 512, a = Math.abs(x); cv[i] = (a < .4 ? a : .4 + .22 * Math.tanh((a - .4) / .22)) * (x < 0 ? -1 : 1); }
+    ws.curve = cv; master.connect(sh); sh.connect(lp); lp.connect(cp); cp.connect(tr); tr.connect(ws); n = ws;
+  } catch (e) { n = master; }
+  n.connect(AC.destination);
 }
 function tone(f, type, t, dur, vol, f2) {
   const o = AC.createOscillator(), e = AC.createGain();
@@ -3651,13 +3872,6 @@ function tone(f, type, t, dur, vol, f2) {
   o.connect(e); e.connect(master); o.start(t); o.stop(t + dur + .02);
 }
 const sfx = {
-  clink(p) {                                          // 硬幣碰硬幣：三個不和諧的高頻泛音，很快衰減
-    const now = performance.now(); if (now - lastClink < 45 || !audio()) return; lastClink = now;
-    const t = AC.currentTime, k = (p || 1) * rand(.94, 1.06);
-    tone(2380 * k, 'triangle', t, .16, .16); tone(3610 * k, 'sine', t, .11, .09); tone(5270 * k, 'sine', t, .07, .05);
-  },
-  drop() { if (!audio()) return; tone(1500, 'sine', AC.currentTime, .06, .05, 900); },
-  pay(n) { if (!audio()) return; const t = AC.currentTime, f = 880 * Math.pow(2, Math.min(n, 14) / 12); tone(f, 'square', t, .07, .035); tone(f * 2, 'sine', t + .015, .12, .05); },
   boom() { if (!audio()) return; const t = AC.currentTime; tone(160, 'sine', t, .35, .3, 45); tone(90, 'triangle', t, .25, .2, 40); },
   whoosh() { if (!audio()) return; const t = AC.currentTime; tone(520, 'sine', t, .5, .12, 140); tone(660, 'triangle', t + .55, .18, .12); tone(990, 'triangle', t + .68, .25, .12); }
 };
@@ -3679,10 +3893,10 @@ function aim(x, z) {
 let payAcc = 0, payShown = 0, payUntil = 0, payN = 0, recent = [], shakeAmp = 0, lastFeelT = 0;
 function shakeScreen(px) { shakeAmp = Math.max(shakeAmp, px); }
 const FEEL = {
-  drop(x, z) { aim(x, z); sfx.drop(); },
-  land(type) { sfx.clink(type === 'big' ? .8 : 1); },
-  pay(v) {
-    payAcc += v; payN++; payUntil = realT + 1.4; sfx.pay(payN);
+  drop(x, z) { aim(x, z); SND.drop(x); },
+  land(type, o) { if (!o || !o.heard) SND.coin(type, 'land', 2.6, o ? o.body.position.x : 0, o && o.dropped ? 1 : 0); },   // 平常落地的聲音是碰撞事件發的；這裡只補「一直沒輪到出聲」的
+  pay(v, type, x) {
+    payAcc += v; payN++; payUntil = realT + 1.4; SND.coin(type || 'normal', 'col', payN, x, 1);
     recent.push(realT); recent = recent.filter(t => realT - t < .5);
     if (recent.length >= 5) { shakeScreen(4); recent = []; }      // 一次推下一大排：震一下
   },
@@ -3708,10 +3922,10 @@ const FEEL = {
     const c = renderer.domElement;
     if (shakeAmp < .3) { if (c.style.transform) c.style.transform = ''; shakeAmp = 0; }
     else { c.style.transform = 'translate(' + (rand(-1, 1) * shakeAmp).toFixed(1) + 'px,' + (rand(-1, 1) * shakeAmp).toFixed(1) + 'px)'; shakeAmp *= Math.exp(-dt * 12); }
-    TUTOR.poll();
+    TUTOR.poll(); SND.warm();
   }
 };
-$('mute').onclick = () => { muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {} muteIcon(); if (!muted) sfx.clink(1); };
+$('mute').onclick = () => { muted = !muted; try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {} muteIcon(); if (!muted) SND.coin('normal', 'col', 1, 0, 1); };
 $('mute').addEventListener('pointerdown', e => e.stopPropagation());
 /* [/feel] */
 
@@ -3763,10 +3977,46 @@ function showTitle() {
   const old = tutSeen() || S.drops > 0;
   $('tutChip').hidden = old; $('goTut').classList.toggle('main', !old); $('goPlay').classList.toggle('main', old);
   $('title').hidden = false;
+  autoArm(old);
 }
 function hideTitle() { $('title').hidden = true; if (roundDrops === 0) phase = -Math.PI / 2 - .25; }   // 開始玩的那一刻被角剛好縮到底：頭幾枚直接落在檯面上，下一推就把前排擠下去
-$('goTut').onclick = () => TUTOR.start();
-$('goPlay').onclick = () => { try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {} hideTitle(); if (S.drops === 0) { hintShown = true; say('點檯面投幣。點哪裡掉哪裡。不要點我。', 9000, { key: 'hint' }); } };
+$('goTut').onclick = () => { if ($('title').hidden) return; autoStop(); TUTOR.start(); };
+$('goPlay').onclick = () => { if ($('title').hidden) return; autoStop(); try { localStorage.setItem(TUT_KEY, '1'); } catch (e) {} hideTitle(); if (S.drops === 0) { hintShown = true; say('點檯面投幣。點哪裡掉哪裡。不要點我。', 9000, { key: 'hint' }); } };
+/* 都不選的話 5 秒後自動開始：第一次來的人（沒看過教學、也沒投過幣）→「新手教學」；玩過的 →「直接開始玩」。
+   秒數和色條就在那顆按鈕上，下面一行字說會發生什麼。只有第一次出現開始畫面時倒數一次；
+   點了別的地方（另一顆按鈕、升級、收藏冊、卡片空白處、畫面上任何不是那顆按鈕的地方）就整個取消，不會再開始。
+   用的是「畫面看得到的時間」：分頁藏起來時不會算（每格最多算 0.1 秒）。等字型到了、卡片真的畫出來之後才開始數。
+   卡片上的 data-autostart="own" 是給共用的 /start.js 看的：這一款自己有倒數，共用的那個不要再加一個。 */
+const AUTO = { armed: false, on: false, done: false, left: 5, last: 0, n: 0, btn: 'goPlay', label: '直接開始玩' };
+function autoStop() {
+  if (AUTO.done) return;
+  AUTO.done = true; AUTO.on = false;
+  $(AUTO.btn + 'T').textContent = AUTO.label; $('cdHint').classList.remove('on'); $(AUTO.btn).querySelector('.cd-fill').style.transform = 'scaleX(0)';
+  document.removeEventListener('pointerdown', autoTouch, true); document.removeEventListener('click', autoTouch, true); document.removeEventListener('keydown', autoStop, true);
+}
+function autoTouch(e) { if (!(e.target && e.target.closest && e.target.closest('#' + AUTO.btn))) autoStop(); }
+function autoFrame(now) {
+  if (AUTO.done) return;
+  if ($('title').hidden || !$('sheet').hidden || TUTOR.on) { autoStop(); return; }
+  requestAnimationFrame(autoFrame);
+  const dt = Math.min(.1, Math.max(0, (now - AUTO.last) / 1000 || 0)); AUTO.last = now;
+  if (document.hidden) return;
+  AUTO.left -= dt;
+  if (AUTO.left <= 0) { autoStop(); $(AUTO.btn).onclick(); return; }
+  const n = Math.ceil(AUTO.left);
+  if (n !== AUTO.n) { AUTO.n = n; $(AUTO.btn + 'T').textContent = AUTO.label + '（' + n + '）'; }
+  $(AUTO.btn).querySelector('.cd-fill').style.transform = 'scaleX(' + (AUTO.left / 5).toFixed(3) + ')';
+}
+function autoArm(old) {
+  if (AUTO.armed) return;
+  AUTO.armed = true;
+  if (!old) { AUTO.btn = 'goTut'; AUTO.label = '新手教學'; }
+  $('cdHint').textContent = old ? '5 秒沒有選擇，就會直接開始。' : '5 秒沒有選擇，就會開始新手教學。';
+  document.addEventListener('pointerdown', autoTouch, true); document.addEventListener('click', autoTouch, true); document.addEventListener('keydown', autoStop, true);
+  const go = () => { if (AUTO.on || AUTO.done) return; AUTO.on = true; requestAnimationFrame(() => requestAnimationFrame(t => { if (AUTO.done) return; AUTO.last = t; $('cdHint').classList.add('on'); autoFrame(t); })); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go);
+  setTimeout(go, 1500);                                   // 字型一直沒來也照樣開始
+}
 $('tUp').onclick = () => openSheet('up');
 $('tCol').onclick = () => openSheet('col');
 /* [/start-screen] */
@@ -3844,12 +4094,13 @@ function tick(dt) {
   for (let i = coins.length - 1; i >= 0; i--) {
     const o = coins[i], b = o.body, T = TYPES[o.type], age = simT - o.born;
     if (!o.landed && age > .42) {                       // 剛落地：壓扁一下；落在被角上，棉被怪會被吵到
-      o.landed = true; if (shower <= 0) o.sq = simT; FEEL.land(o.type); /* [feel] */
+      o.landed = true; if (shower <= 0) o.sq = simT; FEEL.land(o.type, o); /* [feel] */
       if (ripe > 0 && o.dropped) { ripe--; ripeTip(b.position.x); }
       if (b.position.z < pusherBody.position.z + 2.5 && shower <= 0 && realT - lastPokeT > 1.2 && roundState === 'play') { lastPokeT = realT; setExpr('poke', .5); jelly(); }
     }
     if (T.at && !o.done && age > T.at) { o.done = true; if (T.fire(o)) { world.removeBody(b); coins.splice(i, 1); continue; } }
     if (T.tick) T.tick(o, age);
+    if (b.position.y > 3.6 && b.velocity.y > 0) b.velocity.y *= .5;   // 天花板：平常沒有東西會到這麼高（投下來是 3.2），只有彈簧床幣連投時在半空中互撞才會
     if (o.type === 'lamp' && o.landed && age < 30.5) lamps++;
     if (b.sleepState === 0) awake++;
     if (b.position.y < -3.5) { collectCoin(o); world.removeBody(b); coins.splice(i, 1); }
@@ -3906,7 +4157,9 @@ function draw() {
     if (o.type === 'piggy') s *= 1 + .16 * Math.min(1, age / 108);   // 撲滿越養越肥
     if (T.el && !o.done) s *= 1 + .2 * Math.abs(Math.sin(age * 10));  // 元素幣發動前一脹一縮
     const sq = (simT - o.sq) / .16;
-    if (sq >= 0 && sq < 1) dummy.scale.set(s * (1.12 - .12 * sq), s * (.7 + .3 * sq), s * (1.12 - .12 * sq)); else dummy.scale.set(s, s, s);
+    if (sq >= 0 && sq < 1) dummy.scale.set(s * (1.12 - .12 * sq), s * (.7 + .3 * sq), s * (1.12 - .12 * sq));
+    else if (o.bn && b.position.y > .4) { const k = Math.min(1, Math.abs(b.velocity.y) / 12); dummy.scale.set(s * (1 - .1 * k), s * (1 + 1.2 * k), s * (1 - .1 * k)); }   // 彈簧床幣在空中：拉長
+    else dummy.scale.set(s, s, s);
     dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix);
     im.geometry.attributes.aCell.setXY(k, T.cell[0], T.cell[1]);
     { const tk = coinTint(o, T, age); im.geometry.attributes.aTint.setXYZW(k, TINT.r, TINT.g, TINT.b, tk); }
@@ -4022,7 +4275,8 @@ function start(data) {
   addEventListener('pagehide', save);
   if (DEBUG) {
     window.__pusher = {
-      fast: false, paused: false, tick, draw, coins, prizes, spawnPrize, queueSpin, newRound, perf, showTitle, tutor: TUTOR, spawnCoin, E, TYPES, CAST, BOSSES, castAt, startFrenzy, bump, sleeperK, setLab,
+      get AUD() { return { sfx, ESFX, FEEL, SND, MATS, SMAT, tone, noise, audio, get AC() { return AC; }, stat() { return Object.assign({}, SND.st); }, reset() { AC = null; master = null; coinBus = null; panBus = []; noiseBuf = null; lastSmall = 0; SND.reset(); } }; },
+      AUTO, fast: false, paused: false, tick, draw, coins, prizes, spawnPrize, queueSpin, newRound, perf, showTitle, tutor: TUTOR, spawnCoin, E, TYPES, CAST, BOSSES, castAt, startFrenzy, bump, sleeperK, setLab,
       setNext: forceNext, forceNext, giftCoin, fillQueue, MSG, notify, discover, updateHud, get queue() { return S.q.slice(); }, get lastType() { return lastType; },
       clearMsgs() { MSG.q = []; MSG.log.length = 0; if (MSG.cur) MSG.cur.until = 0; msgPump(); },
       /* [debug] 把檯面、棉被怪的臉、整隻棉被怪投影成螢幕上的方框（client px） */

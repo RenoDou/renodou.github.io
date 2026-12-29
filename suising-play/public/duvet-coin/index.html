@@ -293,22 +293,22 @@ h3.sec:first-child{margin-top:2px}
 .j-pop{bottom:1px;opacity:0;white-space:nowrap;font-weight:900;font-size:12px;line-height:18px;padding:0 10px;border-radius:999px;margin-left:-60px;width:120px;text-align:center}
 .j-pop b{display:inline-block;font-weight:900;background:var(--yellow);border-radius:999px;padding:0 10px}
 .j-pop.s b{background:none;font-family:var(--font-num);font-weight:800;font-size:16px;padding:0;text-shadow:0 1.5px 0 var(--patch),0 -1.5px 0 var(--patch),1.5px 0 0 var(--patch),-1.5px 0 0 var(--patch)}
-/* 布條和卡片都貼著檯面框的上緣，蓋的是棉被怪的頭頂，不蓋硬幣 */
-.j-ban,.j-card{top:7px;left:50%;width:max-content;opacity:0;white-space:nowrap;transform-origin:0 50%}
-.j-ban>div,.j-card>div{position:relative;left:-50%;background:var(--patch);border:2px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 rgba(90,58,46,.25);text-align:center}
-.j-ban>div{padding:4px 16px 5px;outline:2px dashed var(--soft);outline-offset:-7px}
-.j-ban b{display:block;font-size:15px;font-weight:900;line-height:1.25}
-.j-ban em{display:block;font-style:normal;font-family:var(--font-num);font-weight:800;font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums}
+/* 布條和卡片都在棉被怪的臉下面（高度由 place() 算），窄窄一條，蓋的是推板，不蓋臉和前排的硬幣 */
+.j-ban,.j-card{top:45%;left:50%;width:max-content;opacity:0;white-space:nowrap;transform-origin:0 50%}
+.j-ban>div,.j-card>div{position:relative;left:-50%;background:var(--patch);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 rgba(90,58,46,.25);text-align:center}
+.j-ban>div{display:flex;align-items:center;gap:8px;padding:2px 12px}
+.j-ban b{font-size:13px;font-weight:900;line-height:1.3}
+.j-ban em{font-style:normal;font-family:var(--font-num);font-weight:800;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}
 .j-ban.t1>div{background:var(--yellow)}
 .j-ban.t2>div{background:var(--pink)}
 .j-ban.t3>div{background:var(--pink-deep);color:var(--patch)}
-.j-ban.t1 b{font-size:17px}.j-ban.t2 b{font-size:20px}.j-ban.t3 b{font-size:23px}
-.j-ban.t1 em{font-size:20px}.j-ban.t2 em{font-size:24px}.j-ban.t3 em{font-size:28px}
-.j-card>div{display:flex;align-items:center;gap:10px;padding:5px 16px 6px 12px;text-align:left}
+.j-ban.t1 b{font-size:14px}.j-ban.t2 b{font-size:15.5px}.j-ban.t3 b{font-size:17px}
+.j-ban.t1 em{font-size:19px}.j-ban.t2 em{font-size:22px}.j-ban.t3 em{font-size:25px}
+.j-card>div{display:flex;align-items:center;gap:9px;padding:3px 14px 4px 10px;text-align:left}
 .j-card svg.art{width:58px;height:37px;display:block;flex:0 0 auto}
-.j-card b{display:block;font-size:20px;font-weight:900;line-height:1.2}
-.j-card small{display:block;font-size:12px;font-weight:700;line-height:1.3}
-.j-card.stamp>div{background:var(--yellow);transform:rotate(-4deg)}
+.j-card b{display:block;font-size:17px;font-weight:900;line-height:1.2}
+.j-card small{display:block;font-size:11px;font-weight:700;line-height:1.25}
+.j-card.stamp>div{background:var(--yellow);rotate:-3deg}
 /* 口袋的數字：一格一個字，變的那一格彈一下 */
 .coins .j-d{display:inline-block;transform-origin:50% 90%}
 .coins .j-d:empty{display:none}
@@ -5337,8 +5337,8 @@ function start(data) {
 const JCFG = {
   scale: 1,
   rise: { reset: .8, steps: 16, vol: .055, dur: .17, f0: 523.25 },            // 每枚往上一階（五聲音階），停 0.8 秒回到最低
-  sum: { grow: .012, max: 1.75 },                                            // 這一波的總數：每一枚大一點，最多到幾倍
-  pops: 6, popSec: .95,
+  sum: { grow: .012, max: 1.5 },                                            // 這一波的總數：每一枚大一點，最多到幾倍
+  pops: 4, popSec: .95, popY: 46, popH: 20,                                 // 籤：第 0 個固定給連掉（一直更新同一個），其他三個各有一層，不會疊到字
   purse: { ms: 42, k: .26 },                                                  // 口袋：每幾毫秒跳一次、一次補差距的幾成
   spark: 2,                                                                   // 一枚掉出床邊時的小亮點
   win: { sec: 2.5, settle: .16, step: .45 },                                  // 幾秒內的進帳算一波；剛過門檻等一下下再喊，免得連喊兩級
@@ -5362,7 +5362,7 @@ const JCFG = {
 const J = (() => {
   const C = JCFG, N = n => Math.max(0, Math.round(n * C.scale)), PENTA = [0, 2, 4, 7, 9];
   const st = { step: 0, stepAt: -9, fresh: false, sumN: 0, sumX: 0, sumTxt: '', ready: false, tier: -1, tierAt: -99, coolTo: -99, pend: -1, pendAt: 0, banTo: 0, banSum: 0, banTxt: '', cardTo: 0, card: 0,
-    slowTo: -9, camZ: 0, camX: 0, trailAt: 0, lastT: 0, vibAt: -999, popI: 0, notes: 0, denied: 0, fired: [0, 0, 0, 0], stamps: 0, lean: false, breathAt: 0, breaths: 0, uiAt: 0, teaseAt: 0, teased: '', idle: 0, idling: false, idleAt: 0, idleN: 0, idleX: 0, dropT: 0, next: null };
+    slowTo: -9, camZ: 0, camX: 0, trailAt: 0, lastT: 0, vibAt: -999, notes: 0, denied: 0, fired: [0, 0, 0, 0], stamps: 0, lean: false, breathAt: 0, breaths: 0, uiAt: 0, teaseAt: 0, teased: '', idle: 0, idling: false, idleAt: 0, idleN: 0, idleX: 0, dropT: 0, next: null, layH: 0, layL: 0 };
   /* ---- 聲音：排進固定的小佇列，時間到才跟 SND 要名額 ---- */
   const NQ = []; for (let i = 0; i < 32; i++) NQ.push({ on: false, at: 0, f: 0, type: 'triangle', dur: 0, vol: 0, f2: 0, pri: 0 });
   function room(pri) {
@@ -5437,15 +5437,23 @@ const J = (() => {
   function dom() {
     const fx = el('j-fx', $('stage')); fx.setAttribute('aria-hidden', 'true');
     D.glow = el('j-glow', fx); D.sum = el('j-sum', fx); D.sumB = el('', D.sum, 'b');
-    for (let i = 0; i < C.pops; i++) { const p = el('j-pop', fx), b = el('', p, 'b'); KP.push({ p, b, to: 0, a: anim(p, [{ opacity: 1, transform: 'translateY(0) scale(.7)' }, { opacity: 1, transform: 'translateY(-3px) scale(1.06)', offset: .14 }, { opacity: 1, transform: 'translateY(-6px) scale(1)', offset: .6 }, { opacity: 0, transform: 'translateY(-14px) scale(1)' }], C.popSec * 1000) }); }
+    for (let i = 0; i < C.pops; i++) { const p = el('j-pop', fx), b = el('', p, 'b'); KP.push({ p, b, to: 0, a: anim(p, [{ opacity: 1, transform: 'scale(.75)' }, { opacity: 1, transform: 'scale(1.05)', offset: .14 }, { opacity: 1, transform: 'scale(1)', offset: .25 }, { opacity: 1, transform: 'scale(1)', offset: .75 }, { opacity: 0, transform: 'scale(1)' }], C.popSec * 1000) }); }
     D.ban = el('j-ban', fx); const bi = el('', D.ban); D.banT = el('', bi, 'b'); D.banN = el('', bi, 'em');
     D.card = el('j-card', fx); D.cardI = el('', D.card);
     AN.sum = anim(D.sumB, [{ transform: 'scale(1.35,.8)' }, { transform: 'scale(.94,1.12)', offset: .45 }, { transform: 'scale(1)' }], 190);
     AN.glow = anim(D.glow, [{ opacity: 0 }, { opacity: 1, offset: .16 }, { opacity: .55, offset: .6 }, { opacity: 0 }], 1500);
-    AN.ban = C.tiers.map(T => anim(D.ban, [{ opacity: 0, transform: 'scale(.4) rotate(-7deg)' }, { opacity: 1, transform: 'scale(1.12) rotate(2deg)', offset: .1 }, { opacity: 1, transform: 'scale(1) rotate(-1.5deg)', offset: .2 }, { opacity: 1, transform: 'scale(1) rotate(-1.5deg)', offset: .86 }, { opacity: 0, transform: 'scale(.94) rotate(-1.5deg)' }], T.sec * 1000));
-    AN.stamp = anim(D.card, [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'scale(.92)', offset: .13 }, { opacity: 1, transform: 'scale(1)', offset: .22 }, { opacity: 1, transform: 'scale(1)', offset: .9 }, { opacity: 0, transform: 'scale(1)' }], C.fall.stamp * 1000, 'linear');
-    AN.next = anim(D.card, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'translateX(-5px)', offset: .13 }, { opacity: 1, transform: 'translateX(0)', offset: .2 }, { opacity: 1, transform: 'translateX(0)', offset: .88 }, { opacity: 0, transform: 'translateY(16px)' }], C.fall.next * 1000);
+    AN.ban = C.tiers.map(T => anim(D.ban, [{ opacity: 0, transform: 'scale(.4) rotate(-4deg)' }, { opacity: 1, transform: 'scale(1.05) rotate(1deg)', offset: .1 }, { opacity: 1, transform: 'scale(1) rotate(-1deg)', offset: .2 }, { opacity: 1, transform: 'scale(1) rotate(-1deg)', offset: .86 }, { opacity: 0, transform: 'scale(.94) rotate(-1deg)' }], T.sec * 1000));
+    AN.stamp = anim(D.card, [{ opacity: 0, transform: 'scale(1.4)' }, { opacity: 1, transform: 'scale(.92)', offset: .13 }, { opacity: 1, transform: 'scale(1)', offset: .22 }, { opacity: 1, transform: 'scale(1)', offset: .9 }, { opacity: 0, transform: 'scale(1)' }], C.fall.stamp * 1000, 'linear');
+    AN.next = anim(D.card, [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'translateX(-5px)', offset: .13 }, { opacity: 1, transform: 'translateX(0)', offset: .2 }, { opacity: 1, transform: 'translateX(0)', offset: .88 }, { opacity: 0, transform: 'translateY(16px)' }], C.fall.next * 1000);
   }
+  /* 布條和卡片的高度：臉的正下方。鏡頭在原位、而且畫布或棉被怪的長度變了才重算 */
+  function place() {
+    const h = renderer.domElement.height; if (CAM.dirty || (h === st.layH && moundL === st.layL)) return; st.layH = h; st.layL = moundL;
+    const t = eyeT() - 1.15 * faceScale(); v3.set(0, PUSH_TOP + Math.cos(SLOPE) * t, -2 - Math.sin(SLOPE) * t).project(camera);
+    const top = clamp((1 - v3.y) / 2 * 100, 5, 62).toFixed(1); D.ban.style.top = D.card.style.top = 'calc(' + top + '% + 5px)';
+  }
+  /* 字太長就整條縮小，進場時放大的那一下也不會超出框 */
+  function fit(e) { e.style.transform = ''; const w = e.offsetWidth * 1.08, max = $('stage').clientWidth - 12; if (w > max) e.style.transform = 'scale(' + (max / w).toFixed(3) + ')'; }
   const num = v => v % 1 ? (Math.floor(v * 10 + 1e-6) / 10).toFixed(1) : fmt(v);
   /* 床邊的「+N」：一枚一枚併進同一個總數（就是結果列在數的那個 payAcc），越疊越大。其他的籤（連掉、獎品、擋下惡夢）用六個輪流的位子 */
   function pop(text, big, x) {
@@ -5460,9 +5468,8 @@ const J = (() => {
         D.sum.classList.add('on'); go(AN.sum); return true;
       }
     }
-    const k = KP[st.popI]; st.popI = (st.popI + 1) % KP.length; let up = D.sum.classList.contains('on') ? 1 : 0;
-    for (const q of KP) if (q !== k && q.to > realT + .35) up++;
-    const L = clamp(leftOf(x), 22, 78); k.to = realT + C.popSec; k.b.textContent = text; k.p.className = big ? 'j-pop' : 'j-pop s'; k.p.style.left = L + '%'; k.p.style.bottom = (Math.abs(L - 50) < 24 ? 15 : 1) + Math.min(2, up) * 19 + 'px'; go(k.a);
+    let i = 0; if (text.slice(0, 2) !== '連掉') { i = 1; for (let q = 1; q < KP.length; q++) { if (KP[q].to <= realT) { i = q; break; } if (KP[q].to < KP[i].to) i = q; } }      // 三層都滿了：換掉最舊的
+    const k = KP[i]; k.to = realT + C.popSec; k.b.textContent = text; k.p.className = big ? 'j-pop' : 'j-pop s'; k.p.style.left = clamp(leftOf(x), 24, 76) + '%'; k.p.style.bottom = C.popY + i * C.popH + 'px'; go(k.a);
     return true;
   }
   /* ---- 一枚進帳（FEEL.pay 呼叫）：往上一階的音、震一下、記進這一波 ---- */
@@ -5486,9 +5493,9 @@ const J = (() => {
     if (T.glow) { D.glow.className = 'j-glow' + (i > 2 ? ' top' : ''); go(AN.glow); blink(i > 2 ? .38 : .24); }
     if (i > 0) { setExpr('joy', .8 + .4 * i); jelly(); }
     if (st.cardTo > realT) return;                                          // 正在蓋「第 N 個」的章：彩帶照放，字讓給它
-    st.banSum = 0; st.banTo = realT + T.sec; D.ban.className = 'j-ban t' + i; D.banT.textContent = pick(T.t); banNum(sum); go(AN.ban[i]);
+    st.banSum = 0; st.banTo = realT + T.sec; D.ban.className = 'j-ban t' + i; D.banT.textContent = S.lab ? '無限中' : pick(T.t); banNum(sum); fit(D.ban.firstChild); go(AN.ban[i]);
   }
-  function banNum(sum) { if (sum <= st.banSum) return; st.banSum = sum; const t = '這一波 +' + num(sum) + (S.lab ? '（無限中）' : ''); if (t !== st.banTxt) D.banN.textContent = st.banTxt = t; }
+  function banNum(sum) { if (sum <= st.banSum) return; st.banSum = sum; const t = '+' + num(sum); if (t !== st.banTxt) D.banN.textContent = st.banTxt = t; }
   function winTick() {
     const s = winSum(); if (st.banTo > realT + .3) banNum(s);
     let i = -1; for (let k = 0; k < C.tiers.length; k++) if (s >= C.tiers[k].at) i = k;
@@ -5524,7 +5531,7 @@ const J = (() => {
   function stamp(def, lab, blown) {
     const next = castAt(sleeperK()); st.stamps++;
     D.cardI.innerHTML = sleeperSvg(def, true) + '<span><b>' + (lab ? '下床一個' : '第 ' + count(S.wins) + ' 個') + '</b><small>' + esc(def.n) + (blown ? '．被炸下床' : '．起床') + '</small></span>';
-    D.card.className = 'j-card stamp'; go(AN.stamp); st.card = 1; st.cardTo = realT + C.fall.stamp + C.fall.next; st.next = next; st.banTo = 0; for (const a of AN.ban) a.cancel();
+    D.card.className = 'j-card stamp'; fit(D.cardI); go(AN.stamp); st.card = 1; st.cardTo = realT + C.fall.stamp + C.fall.next; st.next = next; st.banTo = 0; for (const a of AN.ban) a.cancel();
     note(.12, 130, 'sine', .22, .22, 60); note(.13, 330, 'square', .05, .05); note(.5, 784, 'triangle', .3, .07);
     vib(VSTAMP); if (!blown) burst(SL ? SL.body.position.x : 0, C.fall.coin, C.fall.patch, 8, 8.5);
     CAM.punch = Math.max(CAM.punch, .5); tease(C.tease.sleeper);
@@ -5533,7 +5540,7 @@ const J = (() => {
     if (st.card === 1 && realT > st.cardTo - C.fall.next) {
       st.card = 2; const n = st.next, v = Math.round(n.def.coins * n.rk);
       D.cardI.innerHTML = sleeperSvg(n.def, true) + '<span><small>下一個' + (n.def.boss ? '．大魔王' : '') + '</small><b>' + esc(n.def.n) + '</b><small>推下去 +' + v + ' 枚</small></span>';
-      D.card.className = 'j-card'; go(AN.next); note(0, 440, 'triangle', .12, .05, 0, 0); note(.1, 587, 'triangle', .2, .05, 0, 0);
+      D.card.className = 'j-card'; fit(D.cardI); go(AN.next); note(0, 440, 'triangle', .12, .05, 0, 0); note(.1, 587, 'triangle', .2, .05, 0, 0);
     } else if (st.card === 2 && realT > st.cardTo) st.card = 0;
   }
   /* 鏡頭：往前靠，但底邊釘住（人是往底邊掉的，不能被切掉） */
@@ -5655,7 +5662,7 @@ const J = (() => {
   function tick() { return timeScale < 1 || realT >= st.slowTo ? 1 : C.slowK + (1 - C.slowK) * clamp(1 - (st.slowTo - realT) / .12, 0, 1); }
   /* 每格畫圖前 */
   function draw() {
-    if (!st.ready) return; const dt = clamp(realT - st.lastT, 0, .05); st.lastT = realT;
+    if (!st.ready) return; const dt = clamp(realT - st.lastT, 0, .05); st.lastT = realT; place();
     edge(); tense(); trail(); patchTick(dt); lens(dt); winTick(); cardTick(); purseTick(); uiTick(); teaseTick(); idleTick(dt); notesTick();
     if (st.sumN && realT > payUntil) { st.sumN = 0; D.sum.classList.remove('on'); }
   }

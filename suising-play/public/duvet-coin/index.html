@@ -5031,7 +5031,7 @@ function autoFrame(now) {
   const dt = Math.min(.1, Math.max(0, (now - AUTO.last) / 1000 || 0)); AUTO.last = now;
   if (document.hidden) return;
   AUTO.left -= dt;
-  if (AUTO.left <= 0) { autoStop(); $(AUTO.btn).onclick(); return; }
+  if (AUTO.left <= 0) { PSET.mark('countdown fired');   /* PERF */ autoStop(); $(AUTO.btn).onclick(); return; }
   const n = Math.ceil(AUTO.left);
   if (n !== AUTO.n) { AUTO.n = n; $(AUTO.btn + 'T').textContent = AUTO.label + '（' + n + '）'; }
   $(AUTO.btn).querySelector('.cd-fill').style.transform = 'scaleX(' + (AUTO.left / 5).toFixed(3) + ')';
@@ -10019,19 +10019,38 @@ function perfStart(data) {
   if (QS.has('noperf')) { start(data); return; }
   const root = document.documentElement; let went = false;
   const go = () => { if (went) return; went = true; start(data); if (!world) { $('title').hidden = true; AUTO.armed = false; PSET.live = true; root.classList.remove('pf-pre'); return; } perfSettle(); };
-  try { load(data); PF.st.pre = true; AUTO.armed = true; muteIcon(); showTitle(); root.classList.add('pf-pre'); perfGuard(); }
+  try { load(data); PF.st.pre = true; AUTO.armed = true; muteIcon(); showTitle(); PSET.shownAt = performance.now(); PSET.mark('card shown'); root.classList.add('pf-pre'); perfGuard(); }
   catch (e) { PF.st.pre = false; AUTO.armed = false; PSET.live = true; root.classList.remove('pf-pre'); went = true; start(data); return; }
   requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 400);            // 分頁一開就在背景的話沒有下一格，0.4 秒後照樣建
 }
 /* 按鈕什麼時候才亮：場景好了，而且卡片的排版不再動。
    網站的 intro.js 會晚一點把一塊介紹插進卡片、把按鈕往下擠一排；手指瞄準「直接開始玩」，落下時那裡已經是「新手教學」。
    所以：有 intro.js 的頁面等介紹插進來、再等 0.3 秒沒有任何變動才亮（它最多找 6 秒，這裡最多等 6.5 秒）；單獨開的檔案最多等 0.6 秒。
-   倒數在按鈕亮了之後才開始。亮了之後按鈕如果又被擠動（字型到了、轉向），0.3 秒內點在它上面的那一下不算；按鈕還沒亮的時候就點下去、排隊到後來才送到的那一下也不算。 */
-const PSET = { live: false, readyAt: 0, lastAt: 0, intro: false, box: false, moved: new Map(), rects: new Map(), mo: null, why: '', watch: null, liveAt: 0, blocked: 0, boxAt: 0 };
+   倒數在按鈕亮了、而且整頁和字型都好了之後才開始（perfArm）。亮了之後按鈕如果又被擠動（字型到了、轉向），0.3 秒內點在它上面的那一下不算；按鈕還沒亮的時候就點下去、排隊到後來才送到的那一下也不算。 */
+const PSET = { live: false, readyAt: 0, lastAt: 0, intro: false, box: false, moved: new Map(), rects: new Map(), mo: null, why: '', watch: null, liveAt: 0, blocked: 0, boxAt: 0,
+  shownAt: 0, armAt: 0, armWhy: '', ceil: 8000, log: {},      // 卡片出現的時間｜倒數開始的時間和原因｜整頁和字型一直沒好，卡片出現後最多等幾毫秒
+  mark(k) { if (DEBUG && PSET.log[k] === undefined) PSET.log[k] = Math.round(performance.now()); } };      // ?debug：開場每一步的時間（從打開網頁算起，毫秒）
+if (DEBUG) {
+  if (document.readyState === 'complete') PSET.mark('window load'); else addEventListener('load', () => PSET.mark('window load'));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => PSET.mark('fonts ready'));
+}
+/* 按鈕亮了不等於倒數可以開始：字型或三維的檔案還在下載時整頁還沒載完，玩家看到的還不是完整的卡片。
+   所以倒數另外等「整頁載完＋字型到了」，最多等到卡片出現後 8 秒。等的時候點了別的地方，跟倒數中一樣算取消。 */
+function perfArm() {
+  document.addEventListener('pointerdown', autoTouch, true); document.addEventListener('click', autoTouch, true); document.addEventListener('keydown', autoStop, true);
+  const ok = () => document.readyState === 'complete' && (!document.fonts || document.fonts.status === 'loaded'); let since = 0;
+  const step = () => {
+    if (AUTO.done || $('title').hidden) return;
+    const t = performance.now(), late = t - PSET.shownAt >= PSET.ceil; since = ok() ? since || t : 0;
+    if (!late && !(since && t - since >= 100)) { setTimeout(step, 50); return; }      // 好了之後再看 0.1 秒：載完的那一刻常常又開始抓下一批字
+    PSET.armAt = t; PSET.armWhy = late && !since ? 'ceiling' : 'loaded'; PSET.mark('countdown armed'); AUTO.armed = false; autoArm(tutSeen() || S.drops > 0);
+  };
+  step();
+}
 function perfSettle() {
   const card = document.querySelector('.title-card'), title = $('title'), root = document.documentElement, now = () => performance.now();
   if (!card) { AUTO.armed = false; PSET.live = true; root.classList.remove('pf-pre'); return; }
-  PSET.readyAt = PSET.lastAt = now(); PSET.intro = !!document.querySelector('script[src*="intro.js"]');
+  PSET.readyAt = PSET.lastAt = now(); PSET.mark('scene ready'); PSET.intro = !!document.querySelector('script[src*="intro.js"]');
   const touch = () => { PSET.lastAt = now(); };
   try { PSET.mo = new MutationObserver(touch); PSET.mo.observe(card, { childList: true, subtree: true, attributes: true, characterData: true }); } catch (e) {}
   /* 每一格看一次按鈕的位置；動了超過 3 px 就記下時間 */
@@ -10042,8 +10061,8 @@ function perfSettle() {
   };
   const live = why => {
     PSET.live = true; PSET.liveAt = performance.now(); PSET.why = why; if (PSET.mo) { PSET.mo.disconnect(); PSET.mo = null; }
-    root.classList.remove('pf-pre'); AUTO.armed = false;
-    if (!title.hidden) autoArm(tutSeen() || S.drops > 0);
+    root.classList.remove('pf-pre'); PSET.mark('buttons live');
+    if (title.hidden) AUTO.armed = false; else perfArm();
   };
   const loop = () => {
     if (title.hidden) { if (!PSET.live) live('gone'); return; }
@@ -10051,7 +10070,7 @@ function perfSettle() {
     if (PSET.live) return;
     const t = now(), since = t - PSET.readyAt, quiet = t - PSET.lastAt; PSET.box = PSET.box || !!card.querySelector('#si-box');
     /* intro.js 在整頁載完、字型到了的時候還會再排一次版：等這兩件事過了再亮（介紹插進來之後最多多等 3 秒） */
-    if (PSET.box && !PSET.boxAt) PSET.boxAt = t;
+    if (PSET.box && !PSET.boxAt) { PSET.boxAt = t; PSET.mark('intro block seen'); }
     const done = document.readyState === 'complete' && (!document.fonts || document.fonts.status === 'loaded');
     if (PSET.intro ? (PSET.box && quiet >= 300 && (done || t - PSET.boxAt >= 3000)) || since >= 6500 : quiet >= 300 || since >= 600) live(PSET.intro ? (PSET.box ? 'intro' : 'timeout') : 'alone');
   };

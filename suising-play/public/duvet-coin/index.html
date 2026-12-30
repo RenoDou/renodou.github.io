@@ -5748,8 +5748,8 @@ const J = (() => {
    ・畫面：檯面、被子、抱枕的材質顏色乘一個色（不換 shader，硬幣不乘，所以停電時硬幣像在發光），天上飄的東西用原本的粒子池子。
    加一種：WTYPE 加一列、WORDER 加一個 id。測試：網址加 ?debug&wx=typhoon，或 __pusher.WX.set('typhoon')。 */
 const WCFG = {
-  rollHour: 0,                                   // 幾點換日。0＝日曆上的一天（早安禮是 5 點，要一致就改 5）
-  every: 20,                                     // 幾秒看一次有沒有過半夜
+  rollHour: 5,                                   // 當地時間幾點換日，跟早安禮同一個時間（DAILY_CFG.rollHour）
+  every: 20,                                     // 幾秒看一次有沒有換日（投幣的那一刻也會看）
   gust: { gap: [9, 15], sec: 2.4, gx: 9, gz: 1.6, wake: 60, push: .32 },      // 颱風：隔幾秒一陣、吹幾秒、橫的力、往床邊的力、每次最多叫醒幾枚
   frost: { gap: [10, 16], r: 1.15, max: 5, sec: 5 },                          // 寒流：隔幾秒結一塊霜、多大、幾枚、幾秒
   liveMax: 400                                   // 粒子池子用到這麼多就先不飄天氣，留給特效
@@ -5788,9 +5788,10 @@ const WX = (() => {
   /* 存檔：day 看過最新的那一天、n 看過幾天、seen 每種幾天、off 哪一天被關掉（只關當天）。壞掉的值換成預設 */
   function load(raw) {
     const R = fresh(); if (!isObj(raw)) return R; const g = k => own(raw, k) ? raw[k] : undefined;
-    R.day = Math.min(dayOf(Date.now()), intIn(g('day'), -1, 1e6, -1)); R.n = intIn(g('n'), 0, 1e6, 0); R.off = intIn(g('off'), -1, 1e6, -1); R.seen = cleanMap(g('seen'), WIDS); return R;
+    const d1 = dayOf(Date.now()) + 1;      // 以前是半夜換日：凌晨記下的「今天」比現在的算法多一天，留著，五點之後才不會同一天又算一次
+    R.day = Math.min(d1, intIn(g('day'), -1, 1e6, -1)); R.n = intIn(g('n'), 0, 1e6, 0); R.off = intIn(g('off'), -1, 1e6, -1); if (R.off === d1) R.off = d1 - 1; R.seen = cleanMap(g('seen'), WIDS); return R;
   }
-  function look(now) { if (now < st.nextDay && st.day >= 0) return; st.nextDay = now + C.every * 1000; const d = dayOf(Date.now()); if (d !== st.day) { st.day = d; st.id = idOf(d); st.dropT = -1; } }
+  function look(now) { if (now < st.nextDay && st.day >= 0) return; st.nextDay = now + C.every * 1000; const d = dayOf(Date.now()); if (d !== st.day) { st.dropT = st.day < 0 ? -1 : lastDropT; st.day = d; st.id = idOf(d); }      /* 玩到一半換日：等下一枚真的投下去才記，跟早安禮一樣 */ }
   const today = () => { if (st.day < 0) look(performance.now()); return st.forced || st.id; };
   const isOff = () => !!S && !!S.weather && S.weather.off === st.day;
   const cur = () => TUTOR.on || isOff() ? WTYPE.calm : WTYPE[today()];
@@ -5821,15 +5822,15 @@ const WX = (() => {
   function shut() { if (popE.hidden) return; popE.hidden = true; chip.setAttribute('aria-expanded', 'false'); }
   function show() {
     const id = today(), w = WTYPE[id], off = isOff();
-    popE.innerHTML = '<b>今天：' + w.n + (off ? '（關掉了）' : '') + '</b><p>' + w.good + '</p><p>' + w.odd + '</p><small>大家今天都是這個天氣，半夜十二點換。你看過 ' + count(S.weather.n) + ' 天的天氣，這種 ' + count(S.weather.seen[id]) + ' 天。</small>' +
+    popE.innerHTML = '<b>今天：' + w.n + (off ? '（關掉了）' : '') + '</b><p>' + w.good + '</p><p>' + w.odd + '</p><small>大家今天都是這個天氣，早上五點換。你看過 ' + count(S.weather.n) + ' 天的天氣，這種 ' + count(S.weather.seen[id]) + ' 天。</small>' +
       (id === 'calm' ? '' : '<button type="button" id="wxOff">' + (off ? '開回來' : '今天不看天氣') + '</button>');
     popE.hidden = false; chip.setAttribute('aria-expanded', 'true'); const b = $('wxOff'); if (b) b.onclick = () => { S.weather.off = isOff() ? -1 : st.day; shut(); apply(); save(); };
     const r = chip.getBoundingClientRect(); popE.style.left = clamp(r.left, 8, document.documentElement.clientWidth - 260) + 'px'; popE.style.bottom = 'auto'; popE.style.top = '0px';   /* PERF (c) 用量到的位置往上擺，不靠 innerHeight（手機網址列收放時會差一截，蓋到下面的按鈕） */
     { const p0 = popE.getBoundingClientRect(); popE.style.top = Math.max(8 - p0.top, r.top - 8 - p0.height - p0.top) + 'px'; }
   }
-  /* 換天氣（開場、過半夜、關掉、教學開始結束）：改顏色和字 */
+  /* 換天氣（開場、早上五點、關掉、教學開始結束）：改顏色和字 */
   function apply() {
-    const id = today(), w = cur(), off = isOff(), key = id + (w === WTYPE.calm ? '0' : '1') + off; if (key === st.ui) return; st.ui = key;
+    const id = today(), w = cur(), off = isOff(), key = id + (w === WTYPE.calm ? '0' : '1') + off; if (key === st.ui) return; st.ui = key; shut();
     mul.set(w.tint || '#FFFFFF'); for (const x of MT) x.m.color.copy(x.c).multiply(mul);
     if (w.bg) $('stage').dataset.wx = w.bg; else delete $('stage').dataset.wx;
     chip.innerHTML = svg(id) + WTYPE[id].n; chip.classList.toggle('off', off); chip.style.setProperty('--wx', WTYPE[id].soft); chip.setAttribute('aria-label', '今天的天氣：' + WTYPE[id].n + '，看說明');
@@ -5845,8 +5846,9 @@ const WX = (() => {
   }
   /* ---- 每格規則（在元素、棋子之後）---- */
   function tick(dt, sdt) {
+    const fell = lastDropT !== st.dropT, first = st.dropT === -1 && lastDropT === 0; if (fell) st.nextDay = 0;
     look(performance.now()); apply(); const w = cur();
-    if (lastDropT !== st.dropT) { const first = st.dropT === -1 && lastDropT === 0; st.dropT = lastDropT; if (!first && !TUTOR.on && lastDropT > 0 && !S.lab) firstDrop(); }
+    if (fell) { st.dropT = lastDropT; if (!first && !TUTOR.on && lastDropT > 0 && !S.lab) firstDrop(); }
     if (PEN.stop) return;
     if (w === WTYPE.typhoon) gust(sdt);
     if (w.wet && EL.wetN) for (const o of coins) if (o.wetM) o.wxW = 1;

@@ -602,11 +602,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 .eq-show{width:100%;height:46px;border-radius:999px;background:var(--yellow);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-weight:900;font-size:14px;margin:4px 0 3px}
 .eq-show:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 /* ==== EQUIP end ==== */
-/* ==== PERF begin ==== 省電模式：收藏冊裡的三段開關 */
-.eco-seg{flex:0 0 auto;display:flex;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--patch)}
-.eco-seg button{min-width:44px;min-height:44px;padding:0 9px;font-size:12px;font-weight:900;border-radius:0;background:transparent}
-.eco-seg button+button{border-left:2px solid var(--ink)}
-.eco-seg button[aria-checked="true"]{background:var(--yellow)}
+/* ==== PERF begin ==== 開始卡片：按鈕還沒亮的樣子 */
 .pf-pre .title-card button{opacity:.55}
 /* ==== PERF end ==== */
 </style>
@@ -4559,7 +4555,6 @@ function renderSheet() {
     typeof DAILY !== 'undefined' && DAILY.onSheet();
     SHARE.sheet($('sheetBody'));
     J.sheet($('sheetBody'));   /* JUICE */
-    PF.sheet($('sheetBody'));   /* PERF */
   }
 }
 function updateMsButtons() {
@@ -5301,7 +5296,7 @@ function frame(now) {
   const t0 = performance.now();
   if (!(DEBUG && window.__pusher.paused)) tick(dt);
   const t1 = performance.now();
-  draw();
+  if (!PF.probing) draw();   /* PERF 只有在試「是不是被鎖在 30 格」的那四格不畫 */
   const t2 = performance.now(); if (realT >= 5 && simT >= EL.heavyUntil) ADAPT.frame.push(t2 - t0);
   PF.meter(now, t2 - t0);   /* PERF */
   if (DEBUG) { perf.push([t1 - t0, t2 - t1, coins.length]); if (perf.length > 600) perf.shift(); }   /* [debug] 每格耗時 */
@@ -9337,8 +9332,10 @@ const EQDBG = { ECFG, EQ, EQ_ITEMS, EQ_IDS, EQ_SLOTS, eqOn, eqLoad, eqFresh, eqW
    ・自動：開場先用便宜的線索猜（核心數、記憶體、上次量到的結果），之後每 3 秒看一次平均一格花多久，
      連兩次太慢就降一級；很輕鬆撐滿 30 秒才升一級，升了又掉回來的話下次等更久，掉三次這一場就不再升。
      開場前 6 秒、分頁在背景、卡了一大下（超過 250 毫秒）的那幾格不算。
-   ・開關在收藏冊（震動那一列旁邊）：自動／開／關，記在這台裝置（blanket-pusher-eco），不進存檔。
-   ・?debug：__pusher.PF（level、st、set(mode)、force(level)）。網址有 fix 的時候不自動調（給測試用）。 */
+   ・有些手機在低電量時把畫面鎖在每秒 30 格，那不是慢：間隔全部擠在 33 毫秒、規則＋畫圖又很快做完。看起來像這樣的時候先不降級，
+     連著四格只算規則、不畫，看間隔會不會變短：不會＝真的是鎖住（st.cap），之後間隔照這個速度當標準；會＝是畫圖太慢，照樣降。
+   ・一律自動，玩家沒有開關；以前存過的 blanket-pusher-eco 開場就刪掉。
+   ・?debug：__pusher.PF（level、st、set(mode)、force(level)、feed(餵假的間隔)）。網址有 fix 的時候不自動調（給測試用）。 */
 const PCF = {
   lv: [
     { dpr: 2,    q: 1,   live: 1,   seg: 32, lim: 300, min: 90, hud: .2,  sub: 3, fps: 0 },
@@ -9349,13 +9346,14 @@ const PCF = {
   warm: 6, win: 3, hitch: 250,                  // 開場幾秒不算｜幾秒看一次｜一格超過幾毫秒當作卡一下、不算
   slow: 24, awful: 40,                          // 平均一格超過幾毫秒算慢（連兩次降一級）｜超過這個一次就降
   okIv: 18.5, okWork: 6, okWork30: 5,           // 升級要：平均一格不到幾毫秒、而且規則＋畫圖不到幾毫秒（鎖 30 格的那級只看後者）
+  capMax: 36, capWork: 12, capTol: 1.7, capShare: .85, capHalf: .6, probe: 4, probeSec: 60,      // 被鎖住的樣子：中位數最多幾毫秒、規則＋畫圖不到幾毫秒、差幾毫秒算同一堆、幾成要在同一堆（降級沒用的時候放寬）｜試幾格、隔幾秒才能再試
   upN: 10, upMax: 80, upFail: 3, failSec: 60    // 連續幾次輕鬆才升一級｜失敗一次加倍，最多等幾次｜失敗幾次就不再升｜升級後幾秒內又掉算失敗
 };
 const PF = (() => {
   const C = PCF, KEY = 'blanket-pusher-eco', LKEY = 'blanket-pusher-eco-lv', TKEY = 'blanket-pusher-eco-told';
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, limWas: 0, capWas: 0, pre: false, warmed: false, warmProg: 0, lastDraw: 0, told: false, live0: 0, wlive0: 0, geo: null, log: [] };
-  { const m = lsGet(KEY); st.mode = m === 'on' || m === 'off' ? m : 'auto'; st.told = lsGet(TKEY) === '1'; }
+  const st = { mode: 'auto', level: 0, hint: 0, prev: 0, acc: 0, n: 0, sumIv: 0, sumWork: 0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, limWas: 0, capWas: 0, pre: false, warmed: false, warmProg: 0, lastDraw: 0, told: false, cap: 0, probe: null, probeAt: 0, undo: null, nw: 0, sim: -1, win: null, live0: 0, wlive0: 0, geo: null, log: [] };
+  { try { localStorage.removeItem(KEY); } catch (e) {} st.told = lsGet(TKEY) === '1'; }
   /* 開場的猜測：便宜的線索，猜錯了幾秒後量到的會改回來。最多猜到第 2 級 */
   function guess() {
     const hc = navigator.hardwareConcurrency || 0, dm = navigator.deviceMemory || 0; let h = 0;
@@ -9365,7 +9363,7 @@ const PF = (() => {
     return h;
   }
   st.hint = guess();
-  { const v = lsGet(LKEY), n = v === null || v === '' ? NaN : +v; st.level = st.mode === 'on' ? 3 : st.mode === 'off' ? 0 : n >= 0 && n <= 3 ? Math.round(n) : st.hint; }
+  { const v = lsGet(LKEY), n = v === null || v === '' ? NaN : +v; st.level = n >= 0 && n <= 3 ? Math.round(n) : st.hint; }
   const L = () => C.lv[st.level];
   /* 硬幣的邊數：少邊的那一份第一次用到才做，跟原本的共用每枚硬幣的資料（aCell、aTint） */
   function coinGeoFor(seg) {
@@ -9391,56 +9389,88 @@ const PF = (() => {
   }
   function go(n, why) {
     n = clamp(Math.round(n), 0, 3); if (n === st.level) return;
-    st.log.push([+realT.toFixed(1), st.level, n, why]); if (st.log.length > 40) st.log.shift();
+    st.log.push([+clock().toFixed(1), st.level, n, why]); if (st.log.length > 40) st.log.shift();
     const down = n > st.level; st.level = n; st.bad = 0; st.good = 0; apply();
-    if (st.mode === 'auto') {
+    if (st.mode === 'auto' && st.sim < 0) {
       lsSet(LKEY, String(n));
       if (down && !st.told) { st.told = true; lsSet(TKEY, '1'); notify({ k: 'info', p: 2, s: '畫面調簡單一點，比較不卡。', key: 'eco', ms: 3200 }); }
     }
   }
-  const reset = () => { st.prev = 0; st.acc = 0; st.n = 0; st.sumIv = 0; st.sumWork = 0; };
-  /* frame() 每格最後呼叫：now 是這一格的時間，work 是規則＋畫圖花的毫秒 */
-  function meter(now, work) {
+  const IV = new Float32Array(1024), clock = () => st.sim >= 0 ? st.sim : realT;
+  const wipe = () => { st.acc = 0; st.n = 0; st.nw = 0; st.sumIv = 0; st.sumWork = 0; }, reset = () => { st.prev = 0; st.probe = null; wipe(); };
+  const live = () => st.mode === 'auto' && !OPT.fix && clock() >= C.warm;
+  /* frame() 每次被叫醒都先來這裡（最省那級跳過不畫的也算）：量的是「螢幕多久叫一次」，所以自己鎖的 30 格不會被當成慢。
+     最省那級每秒最多畫 30 格，回傳 true 表示這一格跳過 */
+  function skip(now) {
     const iv = st.prev ? now - st.prev : 0; st.prev = now;
-    if (st.mode !== 'auto' || OPT.fix || realT < C.warm || !iv || iv > C.hitch) return;
-    st.acc += iv; st.n++; st.sumIv += iv; st.sumWork += work;
+    if (iv && live() && iv <= C.hitch) {
+      if (st.probe) st.probe.iv.push(iv);
+      else if (st.n < IV.length) { IV[st.n++] = iv; st.acc += iv; st.sumIv += iv; }
+    }
+    if (st.probe) { st.lastDraw = now; return false; }
+    const f = L().fps; if (!f) return false; if (now - st.lastDraw < 1000 / f - 5) return true; st.lastDraw = now; return false;
+  }
+  /* frame() 每格最後呼叫：work 是規則＋畫圖花的毫秒 */
+  function meter(now, work) {
+    if (!live()) return;
+    if (st.probe) { if (st.probe.iv.length >= C.probe) probed(); return; }
+    st.nw++; st.sumWork += work;
     if (st.acc < C.win * 1000 || st.n < 20) return;
-    let aIv = st.sumIv / st.n, aWork = st.sumWork / st.n; st.acc = 0; st.n = 0; st.sumIv = 0; st.sumWork = 0;
-    if (DEBUG && window.__pusher.fakeIv !== undefined) { aIv = window.__pusher.fakeIv; aWork = window.__pusher.fakeWork || 0; }      // 測試用：假裝這台裝置很慢／很快
-    const l = L();
-    if (!l.fps && aIv > C.slow) {
+    const a = IV.slice(0, st.n).sort(), med = a[a.length >> 1]; let near = 0, fast = 0;
+    for (const v of a) { if (Math.abs(v - med) <= C.capTol) near++; else if (v < med) fast++; }
+    const w = { iv: st.sumIv / st.n, work: st.sumWork / st.nw, med, share: near / a.length, fast: fast / a.length }; wipe();
+    if (DEBUG && window.__pusher.fakeIv !== undefined) { w.iv = w.med = window.__pusher.fakeIv; w.work = window.__pusher.fakeWork || 0; w.share = 0; }      // 測試用：假裝這台裝置很慢／很快
+    st.win = w; judge(w);
+  }
+  function judge(w) {
+    const u = st.undo; st.undo = null;
+    if (st.cap && w.med < st.cap - 4) st.cap = 0;                    // 比鎖住的速度快了：已經沒鎖了
+    if (!st.cap && w.work < C.capWork && w.med > C.okIv && w.med <= C.capMax && (w.iv > C.slow || st.level > 0) && clock() >= st.probeAt) {
+      const back = !!u && u.share >= C.capHalf && w.share >= C.capHalf && Math.abs(w.med - u.med) <= C.capTol;      // 剛剛降了一級，間隔一點都沒變
+      if (back || (w.share >= C.capShare && w.fast <= .03)) { st.probe = { w, back, iv: [] }; return; }
+    }
+    rate(w);
+  }
+  /* 試完了：不畫的那幾格有兩格以上明顯變快＝螢幕沒鎖，是畫圖慢 */
+  function probed() {
+    const p = st.probe, w = p.w; st.probe = null; wipe();
+    if (p.iv.filter(v => v < w.med - 6).length >= 2) { st.probeAt = clock() + C.probeSec; rate(w); return; }
+    st.cap = w.med; st.bad = 0; const why = 'cap ' + w.med.toFixed(1) + '/' + w.work.toFixed(1);
+    if (p.back || st.level === 3) go(st.level - 1, why); else rate(w);
+  }
+  function rate(w) {
+    const l = L(), why = w.iv.toFixed(1) + '/' + w.work.toFixed(1), slow = st.cap ? st.cap * 1.2 : C.slow, awful = st.cap ? st.cap * 1.5 : C.awful;
+    if (!l.fps && w.iv > slow) {
       st.good = 0;
-      if (aIv > C.awful || ++st.bad >= 2) {
-        if (realT - st.upAt < C.failSec) { st.fails++; st.upNeed = Math.min(C.upMax, st.upNeed * 2); }
-        go(st.level + 1, 'slow ' + aIv.toFixed(1) + '/' + aWork.toFixed(1));
+      if (w.iv > awful || ++st.bad >= 2) {
+        if (clock() - st.upAt < C.failSec) { st.fails++; st.upNeed = Math.min(C.upMax, st.upNeed * 2); }
+        go(st.level + 1, 'slow ' + why); st.undo = w;
       }
-    } else if (l.fps ? aWork < C.okWork30 : aIv < C.okIv && aWork < C.okWork) {
+    } else if (st.cap ? w.iv <= slow && w.work < C.capWork : w.iv < C.okIv && w.work < (l.fps ? C.okWork30 : C.okWork)) {
       st.bad = 0;
-      if (st.level > 0 && st.fails < C.upFail && ++st.good >= st.upNeed) { st.upAt = realT; go(st.level - 1, 'ok ' + aIv.toFixed(1) + '/' + aWork.toFixed(1)); }
+      if (st.level > 0 && st.fails < C.upFail && ++st.good >= st.upNeed) { st.upAt = clock(); go(st.level - 1, 'ok ' + why); }
     } else { st.bad = 0; st.good = 0; }
   }
-  /* 最省那級：每秒最多畫 30 格。回傳 true 表示這一格跳過 */
-  function skip(now) { const f = L().fps; if (!f) return false; if (now - st.lastDraw < 1000 / f - 5) return true; st.lastDraw = now; return false; }
+  /* 測試用：f(級, 這格有沒有畫, 毫秒) 回傳 [間隔, 花的時間]，或直接給 [間隔, 花的時間]。一口氣跑完 sec 秒，不寫進這台裝置，跑完還原 */
+  function feed(f, sec, from) {
+    const keep = Object.assign({}, st), lim0 = boardLimit, lv0 = from === undefined ? st.level : from; let t = 1000, drew = true;
+    Object.assign(st, { mode: 'auto', level: lv0, bad: 0, good: 0, upNeed: C.upN, fails: 0, upAt: -999, cap: 0, probeAt: 0, undo: null, sim: C.warm, log: [] }); reset(); apply(); let probes = 0, was = null, top = lv0;
+    while (t < 1000 + sec * 1000) {
+      const [iv, work] = typeof f === 'function' ? f(st.level, drew, t) : f; t += iv; st.sim = C.warm + t / 1000;
+      drew = !skip(t); if (drew) { const p = !!st.probe; meter(t, work); if (p) drew = false; }
+      if (st.probe && st.probe !== was) probes++; was = st.probe; top = Math.max(top, st.level);
+    }
+    const out = { from: lv0, end: st.level, top, cap: +st.cap.toFixed(1), probes, log: st.log }; Object.assign(st, keep); reset(); apply(); setLimit(lim0, 'eco'); return out;
+  }
   function set(mode) {
-    st.mode = mode === 'on' || mode === 'off' ? mode : 'auto'; lsSet(KEY, st.mode); reset(); st.bad = 0; st.good = 0;
+    st.mode = mode === 'on' || mode === 'off' ? mode : 'auto'; reset(); st.bad = 0; st.good = 0;
     const v = lsGet(LKEY), n = v === null || v === '' ? NaN : +v;
     const to = st.mode === 'on' ? 3 : st.mode === 'off' ? 0 : n >= 0 && n <= 3 ? Math.round(n) : st.hint;
     if (to !== st.level) { st.log.push([+realT.toFixed(1), st.level, to, 'mode ' + st.mode]); st.level = to; }
     apply();
   }
-  /* 收藏冊裡的那一列：自動／開／關 */
-  const NAMES = [['auto', '自動'], ['on', '開'], ['off', '關']];
-  function sheet(body) {
-    const lab = body.querySelector('.lab-row'); if (!lab) return;
-    const r = document.createElement('div'); r.className = 'row eco-row'; r.style.marginTop = '8px';
-    r.innerHTML = '<div class="info"><b>省電模式</b><small>畫面簡單一點，手機比較不燙。選自動的話，我邊睡邊看著辦。</small></div><div class="eco-seg" role="radiogroup" aria-label="省電模式">' +
-      NAMES.map(n => '<button type="button" role="radio" data-eco="' + n[0] + '">' + n[1] + '</button>').join('') + '</div>';
-    const mark = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.eco === st.mode ? 'true' : 'false'));
-    r.querySelectorAll('button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); set(b.dataset.eco); mark(); }));
-    mark(); lab.after(r);
-  }
   document.addEventListener('visibilitychange', reset);
-  return { C, st, apply, meter, skip, set, sheet, go, guess,
+  return { C, st, apply, meter, skip, set, feed, go, guess, get probing() { return !!st.probe; },
     force(n) { st.mode = 'off'; st.level = clamp(Math.round(n), 0, 3); apply(); },
     get level() { return st.level; }, get mode() { return st.mode; },
     atlas: () => st.level >= 2 && !QS.has('noperf') ? 1024 : 2048,      // 開場就在省的那兩級：硬幣圖集用一半的邊長（少 16 MB 顯示記憶體；開場決定，中途不換）

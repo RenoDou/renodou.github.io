@@ -698,14 +698,25 @@ function defaultSave() {
 function normalizeSave(o) {
   const s = defaultSave();
   if (!o || typeof o !== 'object') return s;
-  const num = (v, d) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(1e15, v) : d);
   s.total = Math.floor(num(o.total, 0)); s.wins = Math.floor(num(o.wins, 0)); s.best = Math.floor(num(o.best, 0));
   s.games = Math.floor(num(o.games, 0)); s.maxTier = Math.min(MAX_TIER, Math.floor(num(o.maxTier, 0)));
   s.tut = o.tut ? 1 : 0; s.shape = Math.min(CFG.SHAPES.length - 1, Math.floor(num(o.shape, 0)));
   s.dailyWins = Math.floor(num(o.dailyWins, 0));
-  if (o.daily && typeof o.daily === 'object') s.daily = { d: String(o.daily.d || ''), s: Math.floor(num(o.daily.s, 0)), n: Math.floor(num(o.daily.n, 0)) };
-  if (o.snap && typeof o.snap === 'object' && Array.isArray(o.snap.b)) s.snap = o.snap;
+  if (o.daily && typeof o.daily === 'object') s.daily = { d: dayStr(o.daily.d), s: Math.floor(num(o.daily.s, 0)), n: Math.floor(num(o.daily.n, 0)) };
+  s.snap = cleanSnap(o.snap);
   return s;
+}
+function dayStr(d) { return typeof d === 'string' && /^\d{8}$/.test(d) ? d : ''; }
+/* 存檔裡那一局：只抄認得的欄位、數字要合理；箱子裡最多 160 顆（箱子的面積放不下這麼多，正常玩不到），再多物理會卡死 */
+function cleanSnap(sn) {
+  if (!sn || typeof sn !== 'object' || !Array.isArray(sn.b)) return null;
+  const n = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : Math.max(lo, 0)), i = (v, lo, hi) => Math.trunc(n(v, lo, hi)), U = 4294967295;
+  return {
+    m: sn.m ? 1 : 0, s: i(sn.s, 0, CFG.SHAPES.length - 1), sd: i(sn.sd, -U, U), rg: i(sn.rg, -U, U), dt: dayStr(sn.dt), d: i(sn.d, 0, 1e6), pk: i(sn.pk, 0, 1e6),
+    sc: i(sn.sc, 0, 2147483647), c: i(sn.c, -1, 4), n: i(sn.n, -1, 4), mt: i(sn.mt, 0, MAX_TIER), bc: i(sn.bc, 0, 1e6), w: sn.w ? 1 : 0,
+    b: sn.b.slice(0, 160).filter(Array.isArray).map(a => [n(a[0], -CFG.W, CFG.W * 2), n(a[1], -CFG.H, CFG.H * 2), i(a[2], 0, MAX_TIER), n(a[3], -1e6, 1e6)])
+  };
 }
 function parseSave(str) {
   try { return normalizeSave(JSON.parse(str)); } catch (e) { return defaultSave(); }

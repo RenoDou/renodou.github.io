@@ -36,9 +36,14 @@
     if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
     return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
   }
+  // 分數直接讀自存檔的欄位，遊戲擋不住怪值，所以一律在這裡把關：不是數字、無限大、負的、大得離譜（超過 1e60）都當 0。
+  // 上限不能再小：放置類遊戲的累積量正常就會到 1e24 以上。
+  var SCORE_MAX = 1e60;
+  function cleanScore(n) { return typeof n === 'number' && n >= 0 && n <= SCORE_MAX ? n : 0; }
   function cmpScore(a, b) {  // 分數是一串數字，從前面比起；沒有分數算最小
+    if (!Array.isArray(a)) a = null; if (!Array.isArray(b)) b = null;
     if (!a || !b) return a ? 1 : b ? -1 : 0;
-    for (var i = 0; i < Math.max(a.length, b.length); i++) { var x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y ? 1 : -1; }
+    for (var i = 0; i < Math.max(a.length, b.length); i++) { var x = cleanScore(a[i]), y = cleanScore(b[i]); if (x !== y) return x > y ? 1 : -1; }
     return 0;
   }
   var TRIVIAL_MS = 5 * 60 * 1000;   // 沒同步的遊玩少於這麼久、而且別台比較晚玩，就直接讓給雲端（本機那份留備份）
@@ -131,7 +136,7 @@
       if (env.tooBig && env.tooBig(snap)) { state = 'toobig'; last = 'toobig'; return Promise.resolve(); }
       meta.sent = { base: base, h: c.h }; saveMeta();
       var sentPlayed = meta.playedAt || 0;
-      return env.net.push(g, { base: base, force: !!force, keep: keep, h: c.h, playedAt: sentPlayed, score: sc ? sc[0] : null, data: snap }).then(function (r) {
+      return env.net.push(g, { base: base, force: !!force, keep: keep, h: c.h, playedAt: sentPlayed, score: sc ? cleanScore(sc[0]) : null, data: snap }).then(function (r) {
         if (!r) { last = 'push-lost'; return; }                        // 斷線或頁面正在關：留著 sent，下次靠它認出是自己傳的
         if (r.ok) { meta.uid = uid; meta.rev = r.rev; meta.h = c.h; meta.sc = sc; meta.bp = sentPlayed; meta.unsyncedMs = 0; meta.sent = null; saveMeta(); last = 'pushed'; return; }
         meta.sent = null; saveMeta(); last = 'push-err:' + r.error;
@@ -225,7 +230,7 @@
   }
 
   if (typeof window === 'undefined' || typeof document === 'undefined') {   // Node 測試只要上面的引擎
-    if (typeof module !== 'undefined') module.exports = { createSync: createSync, decide: decide, hash: hash, canon: canon, cmpScore: cmpScore };
+    if (typeof module !== 'undefined') module.exports = { createSync: createSync, decide: decide, hash: hash, canon: canon, cmpScore: cmpScore, cleanScore: cleanScore };
     return;
   }
   if (window.SuisingAccount) return;
@@ -308,8 +313,8 @@
       try {
         var o = JSON.parse(snap.ls[sp.key || KEYS[0]]);
         sp.path.forEach(function (p) { o = o == null ? o : o[p]; });
-        if (typeof o === 'number' && isFinite(o)) return o;
-        if (o && typeof o === 'object') { var sum = 0; Object.keys(o).forEach(function (k) { if (typeof o[k] === 'number' && isFinite(o[k])) sum += o[k]; }); return sum; }
+        if (o && typeof o === 'object') { var sum = 0; Object.keys(o).forEach(function (k) { sum += cleanScore(o[k]); }); return cleanScore(sum); }
+        return cleanScore(o);
       } catch (e) {}
       return 0;
     });
@@ -329,7 +334,7 @@
       this.prepare(snap);
       try {
         presentKeys().forEach(function (k) { if (!(k in want)) rawRemove.call(LS, k); });
-        Object.keys(want).forEach(function (k) { if (isSaveKey(k)) rawSet.call(LS, k, String(want[k])); });
+        Object.keys(want).forEach(function (k) { if (isSaveKey(k) && typeof want[k] === 'string') rawSet.call(LS, k, want[k]); });   // 正常的快照一定是字串；不是字串的不寫，才不會把存檔蓋成 [object Object]
       } catch (e) {}
     },
     score: SCORE.length ? mirrorScore : null
@@ -340,7 +345,7 @@
       game: GAME, live: true,
       read: function () { try { var s = G.get(); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } },
       apply: function (d) { try { G.set(d); } catch (e) {} },
-      score: typeof G.score === 'function' ? function (s) { var n = 0; try { n = Number(G.score(s)) || 0; } catch (e) {} return [n]; } : null,
+      score: typeof G.score === 'function' ? function (s) { var n = 0; try { n = cleanScore(Number(G.score(s))); } catch (e) {} return [n]; } : null,
       legacy: function () { var s = this.read(); return this.score ? this.score(s)[0] > 0 : s != null; }
     };
   }
@@ -409,13 +414,15 @@
     signedOut: function () { st.user = null; changed(); }
   };
   var engine = MODE === 'none' ? null : createSync(env, MODE === 'api' ? apiAdapter : mirror);
-  if (engine) engine.boot();   // 一行接法放在 <head>：這一步會早於遊戲讀存檔
+  // 雲端那份如果壞到算不出內容（例如巢狀幾千層），boot 會丟例外：丟掉等著套用的那份，免得這一頁的帳號按鈕從此都出不來
+  function bootEngine() { try { engine.boot(); } catch (e) { ls.removeItem(engine.K.pend); } }
+  if (engine) bootEngine();   // 一行接法放在 <head>：這一步會早於遊戲讀存檔
   // 自動標籤先跑、遊戲後來才設定 SuisingGame：改用進階接法，只留一種接法（不再記 key）
   if (AUTO) onReady(function () {
     if (G || !window.SuisingGame) return;
     G = window.SuisingGame; AUTO = false; MODE = 'api'; apiAdapter = makeApi(G);
     if (typeof G.reward === 'string' && G.reward) REWARD = G.reward;
-    engine = createSync(env, apiAdapter); engine.boot();
+    engine = createSync(env, apiAdapter); bootEngine();
   });
 
   /* ================= 4. 畫面（和遊戲同一套：奶油布、針腳、補丁） ================= */

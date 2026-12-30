@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 // 同步引擎的模擬測試：直接載入上線用的 public/account.js 裡的引擎（不是另一份複本）。
 // 來源：sync-research/proto/sim.js 的 17 個情境，加上第二版新增的情境（16 之後）。跑法：node tests/engine.test.cjs
-const { createSync } = require('../public/account.js');
+const { createSync, cleanScore, cmpScore } = require('../public/account.js');
 let clock = 1e12; const tick = (ms) => { clock += ms; };
 class Store { constructor() { this.m = new Map(); this.frozen = null; }
   getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
@@ -143,5 +143,8 @@ T('22 an idle second device re-stamps the save (game rewrites it on load) while 
   await a.load(); await a.play(5); await a.hide(); tick(60e3); await b.load(); await b.hide(); /* B adopted, then its game rewrote the save: uploaded as a new rev with no human play */ assert.ok(s.rows.get('u1/g').rev >= 2);
   tick(60e3); await a.play(3); await a.hide(); assert.equal(a.asked + b.asked, 0); assert.equal(cloudTotal(s), 32); assert.equal(a.reloads, 0);
   tick(60e3); await b.load(); assert.equal(b.total(), 32); assert.equal(a.asked + b.asked, 0); });
+T('23 score values from a save: Infinity, NaN, 1e308, negative and non-numbers count as 0 and never win a comparison', async () => {
+  for (const v of [Infinity, -Infinity, NaN, 1e308, -1, '9', null, undefined, {}, [5], true]) { assert.equal(cleanScore(v), 0); assert.equal(cmpScore([v], [1]), -1); assert.equal(cmpScore([1], [v]), 1); }
+  assert.equal(cleanScore(3e24), 3e24); assert.equal(cleanScore(1.5), 1.5); assert.equal(cmpScore('99', [1]), -1); assert.equal(cmpScore([2, 1], [2, 3]), -1); });
 
 (async () => { let bad = 0; for (const [n, f] of tests) { try { await f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + '\n     ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n     ')); } } console.log(bad ? bad + ' failed' : 'all ' + tests.length + ' passed'); process.exit(bad ? 1 : 0); })();

@@ -812,7 +812,7 @@ function blankSave() {
 function normSave(raw) {
   var s = blankSave();
   if (!raw || typeof raw !== 'object') return s;
-  var num = function (v, max) { v = Math.floor(+v || 0); return v < 0 ? 0 : (max !== undefined && v > max ? max : v); };
+  var num = function (v, max) { v = Math.floor(+v || 0); if (max === undefined) max = 1e15; return v < 0 ? 0 : (v > max ? max : v); };   // 沒寫上限的也不能是無限大：存回去會變成 null
   s.total = num(raw.total); s.wins = num(raw.wins); s.tut = !!raw.tut; s.jumps = num(raw.jumps);
   s.last = num(raw.last, CFG.LEVELS - 1);
   for (var i = 0; i < CFG.LEVELS; i++) {

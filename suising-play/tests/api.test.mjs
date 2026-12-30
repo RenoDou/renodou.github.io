@@ -167,6 +167,23 @@ T('兩台裝置用 rev 同步：A 存、B 讀到、B 存、A 用舊 rev 存會�
   r = await call(env, 'GET', '/api/me', { cookie: A.cookie }); assert.deepEqual(Object.keys(r.data.games).sort(), ['duvet', 'duvet-coin']); assert.equal(r.data.save, null);
 });
 
+T('存檔和分數把關：怪分數當作沒有、怪形狀的存檔 400、沒寫 content-length 的大包也擋得住', async () => {
+  const env = newEnv(), { cookie } = await signIn(env, amy);
+  const raw = (body, headers = {}) => call(env, 'POST', '/api/save/duvet', { cookie, raw: body, headers });
+  const score = () => one(env, 'SELECT score FROM saves').score;
+  for (const [text, want] of [['3e24', 3e24], ['12.5', 12.5], ['0', 0], ['1e999', null], ['1e308', null], ['-1', null], ['"9"', null], ['{"a":1}', null], ['null', null]]) {
+    const r = await raw('{"force":true,"data":{"total":1},"playedAt":{"valueOf":1,"toString":1},"score":' + text + '}'); assert.equal(r.status, 200, text); assert.equal(score(), want, 'score ' + text);
+  }
+  const deep = (n) => '['.repeat(n) + ']'.repeat(n), wide = (n) => '{' + Array.from({ length: n }, (_, i) => '"k' + i + '":1').join(',') + '}';
+  for (const bad of ['{"a":' + deep(3000) + '}', '{"a":' + deep(16000) + '}', '{"a":1e999}', '{"a":{"__proto__":{"x":1}}}', wide(300), '{"ls":{"k":{"a":1}}}', '{"ls":{"k":5}}', '{"ls":[]}', '{"ls":null}']) {
+    const r = await raw('{"force":true,"data":' + bad + '}'); assert.equal(r.status, 400, bad.slice(0, 40)); assert.equal(r.data.error, 'bad_data');
+  }
+  for (const good of ['{"a":' + deep(20) + '}', wide(200), '{"ls":{}}', '{"ls":{"suising-x-save-v1":"{}"}}', '{"off":-20,"e":1e24,"ls":{"free":1}}']) assert.equal((await raw('{"force":true,"data":' + good + '}')).status, 200, good.slice(0, 40));
+  let pulled = 0; const chunk = new TextEncoder().encode('x'.repeat(8192));
+  const rq = new Request(ORIGIN + '/api/save/duvet', { method: 'POST', duplex: 'half', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie }, body: new ReadableStream({ pull(c) { pulled++; if (pulled > 2000) c.close(); else c.enqueue(chunk); } }) });
+  assert.equal((await worker.fetch(rq, env)).status, 413); assert.ok(pulled < 20, '讀到上限就停：' + pulled);
+});
+
 T('強制覆蓋會留下上一份，可以還原；重置（keep）也會留', async () => {
   const env = newEnv();
   const { cookie } = await signIn(env, amy);

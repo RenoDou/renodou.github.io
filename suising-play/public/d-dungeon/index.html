@@ -342,7 +342,8 @@ function parseSave(raw) {
   if (o.up && typeof o.up === 'object') UP_IDS.forEach(function (k) { s.up[k] = n(o.up[k], CFG.camp[k].max); });
   const r = o.run;
   if (r && typeof r === 'object' && Array.isArray(r.gear)) {
-    s.run = { zone: n(r.zone, 2), seed: n(r.seed, 4294967295), li: n(r.li, 7), ni: n(r.ni, 1), hp: Math.max(1, n(r.hp, 9999)), coins: n(r.coins, 99999),
+    const li = n(r.li, 7);                                         // ni：那一層只有一間房時只能是 0，不然會找不到房間
+    s.run = { zone: n(r.zone, 2), seed: n(r.seed, 4294967295), li: li, ni: n(r.ni, (CFG.map.layers[li] || 1) - 1), hp: Math.max(1, n(r.hp, 9999)), coins: n(r.coins, 99999),
               cot: n(r.cot, 1e6), kills: n(r.kills, 1e6), ctr: n(r.ctr, 1e6), time: n(r.time, 1e6), pity: n(r.pity, 9),
               gear: [0, 1, 2].map(function (i) { return cleanItem(r.gear[i], i); }) };
   }
@@ -350,7 +351,7 @@ function parseSave(raw) {
 }
 function cleanItem(it, slot) {
   if (!it || typeof it !== 'object') return null;
-  const fx = CFG.fx[it.fx] && CFG.fx[it.fx].slot === slot ? it.fx : null;
+  const fx = FX_IDS.indexOf(it.fx) >= 0 && CFG.fx[it.fx].slot === slot ? it.fx : null;
   const lv = clamp(Math.floor(Number(it.lv)) || 0, 0, 20), rar = fx ? clamp(Math.floor(Number(it.rar)) || 1, 1, 2) : 0;
   return makeItem(slot, lv, rar, fx);
 }

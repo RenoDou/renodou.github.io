@@ -897,18 +897,23 @@ function step(S, dt, inp) {
 }
 
 /* ---------- 存檔 ---------- */
+/* 存檔裡的值可能被改過：物件不轉數字（會丟例外），代號只認自己表裡的（'constructor' 這種不算） */
+const SAVE_MAX = { total: 1e15, ts: 1e15, seed: 4294967295 };
+function toNum(v) { return typeof v === 'number' || typeof v === 'string' ? +v : NaN; }
+function isRecipe(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(RECIPE_BY, k); }
+function isItemId(id) { return Number.isInteger(id) && (isBlock(id) || Object.prototype.hasOwnProperty.call(ITEMS, id)); }
 /* 主存檔：進度摘要（雲端同步）。舊版或壞掉的資料都補成合法值，total／wins 只增不減由 applyEvent 保證。 */
 function normSave(raw) {
   const s = { v: 1, total: 0, wins: 0, tut: 0, mode: 'survival', seed: 0, day: 1, best: 0, boss: 0, dug: 0, placed: 0, crafted: 0, kills: 0, deaths: 0, tier: 0, rec: [], trophy: 0, ts: 0 };
   if (raw && typeof raw === 'object') {
     ['total', 'wins', 'seed', 'day', 'best', 'boss', 'dug', 'placed', 'crafted', 'kills', 'deaths', 'tier', 'trophy', 'ts'].forEach(function (k) {
-      const v = Math.floor(+raw[k]);
-      if (v > 0 && isFinite(v)) s[k] = v;
+      const v = Math.floor(toNum(raw[k]));
+      if (v > 0 && isFinite(v)) s[k] = Math.min(v, SAVE_MAX[k] || 1e9);
     });
     s.tut = raw.tut ? 1 : 0;
     s.mode = raw.mode === 'free' ? 'free' : 'survival';
     s.tier = Math.min(3, s.tier);
-    if (Array.isArray(raw.rec)) raw.rec.forEach(function (k) { if (RECIPE_BY[k] && s.rec.indexOf(k) < 0) s.rec.push(k); });
+    if (Array.isArray(raw.rec)) raw.rec.forEach(function (k) { if (isRecipe(k) && s.rec.indexOf(k) < 0) s.rec.push(k); });
   }
   if (s.day < 1) s.day = 1;
   return s;
@@ -938,9 +943,9 @@ function packWorld(S) {
 }
 function unpackWorld(o) {
   if (!o || typeof o !== 'object' || typeof o.d !== 'string') return null;
-  const mode = o.mode === 'free' ? 'free' : 'survival', S = newState(mode, +o.seed >>> 0);
+  const mode = o.mode === 'free' ? 'free' : 'survival', S = newState(mode, toNum(o.seed) >>> 0);
   S.w = rleDecode(o.d, CFG.W * CFG.H);
-  const num = function (v, d) { v = +v; return isFinite(v) ? v : d; };
+  const num = function (v, d) { v = toNum(v); return isFinite(v) ? v : d; };
   if (Array.isArray(o.p)) {
     S.p.x = clamp(num(o.p[0], S.p.x), 0, CFG.W - 1); S.p.y = clamp(num(o.p[1], S.p.y), -5, CFG.H - 3);
     S.p.hp = clamp(Math.floor(num(o.p[2], CFG.player.hp)), 1, CFG.player.hpArmor);
@@ -948,16 +953,16 @@ function unpackWorld(o) {
   ['inv', 'got'].forEach(function (key) {
     const src = o[key];
     if (src && typeof src === 'object') for (const id in src) {
-      const n = Math.floor(+src[id]);
-      if (n > 0 && (isBlock(+id) || ITEMS[id])) S[key][id] = key === 'inv' ? Math.min(CFG.stackMax, n) : n;
+      const n = Math.floor(toNum(src[id]));
+      if (n > 0 && String(+id) === id && isItemId(+id)) S[key][id] = Math.min(key === 'inv' ? CFG.stackMax : 1e9, n);
     }
   });
-  if (Array.isArray(o.hot)) for (let i = 0; i < CFG.hotSlots; i++) { const id = +o.hot[i] || 0; S.hot[i] = hotable(id) && (mode === 'free' || S.inv[id]) ? id : 0; }
+  if (Array.isArray(o.hot)) for (let i = 0; i < CFG.hotSlots; i++) { const id = toNum(o.hot[i]) || 0; S.hot[i] = isItemId(id) && hotable(id) && (mode === 'free' || S.inv[id]) ? id : 0; }
   S.sel = clamp(Math.floor(num(o.sel, 0)), 0, CFG.hotSlots - 1);
   S.t = clamp(num(o.t, 0), 0, CFG.dayLen + CFG.nightLen - 1);
-  S.day = Math.max(1, Math.floor(num(o.day, 1)));
-  if (Array.isArray(o.made)) o.made.forEach(function (k) { if (RECIPE_BY[k]) S.made[k] = 1; });
-  if (o.st && typeof o.st === 'object') for (const k in S.stats) S.stats[k] = Math.max(0, Math.floor(num(o.st[k], 0)));
+  S.day = clamp(Math.floor(num(o.day, 1)), 1, 1e9);
+  if (Array.isArray(o.made)) o.made.forEach(function (k) { if (isRecipe(k)) S.made[k] = 1; });
+  if (o.st && typeof o.st === 'object') for (const k in S.stats) S.stats[k] = clamp(Math.floor(num(o.st[k], 0)), 0, 1e9);
   if (hitsWorld(S, S.p, false)) { const sp = spawnPoint(S); S.p.x = sp.x; S.p.y = sp.y; }    // 存檔位置被埋住就回出生點
   if (isNight(S)) S.spawnT = CFG.spawn.first;
   return S;

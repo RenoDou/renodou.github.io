@@ -286,7 +286,7 @@ function newBall(auto) {
 function defaultSave() {
   return { v: 1, total: 0, wins: 0, games: 0, best: [0, 0], mi: [0, 0], mp: [0, 0], loop: [0, 0], boss: [0, 0], tut: false, table: 0 };
 }
-function num(x, d) { x = +x; return isFinite(x) && x >= 0 ? Math.floor(x) : d; }
+function num(x, d) { x = +x; return isFinite(x) && x >= 0 ? Math.min(1e15, Math.floor(x)) : d; }
 /* 讀任何舊存檔／壞資料都回傳合法存檔 */
 function normalizeSave(o) {
   var s = defaultSave(), i;
@@ -296,7 +296,7 @@ function normalizeSave(o) {
     s.best[i] = num(o.best && o.best[i], 0);
     s.mi[i] = Math.min(5, num(o.mi && o.mi[i], 0));
     s.mp[i] = num(o.mp && o.mp[i], 0);
-    s.loop[i] = num(o.loop && o.loop[i], 0);
+    s.loop[i] = Math.min(1e6, num(o.loop && o.loop[i], 0));
     s.boss[i] = num(o.boss && o.boss[i], 0);
   }
   s.tut = !!o.tut; s.table = o.table === 1 ? 1 : 0;

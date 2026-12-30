@@ -18,6 +18,7 @@
 const GAME_ID = /^[a-z0-9][a-z0-9-]{1,23}$/;
 const MAX_SAVE_BYTES = 32 * 1024;          // 單一遊戲存檔上限（UTF-8 位元組）
 const MAX_BODY_BYTES = MAX_SAVE_BYTES + 4096;
+const SCORE_MAX = 1e60;                     // 和 account.js 的上限一樣（放置類遊戲的累積量會到 1e24 以上）
 const SAVE_GAP_MS = 5000;                  // 同一帳號同一遊戲兩次寫入的最短間隔
 const MAX_SAVES_PER_DAY = 1000;            // 同一帳號同一遊戲每天最多寫入幾次（正常遊玩約每小時 35 次）
 const SESSION_DAYS = 180;
@@ -261,13 +262,38 @@ async function login(request, env, url, body, now) {
 async function readSave(env, userId, game) {
   return q(env, 'SELECT rev, h, played_at, updated_at, prev_at, data, day, day_n FROM saves WHERE user_id = ?1 AND game = ?2', userId, game).first();
 }
+// 存檔內容的形狀：伺服器不懂每個遊戲的欄位（數值由遊戲自己讀檔時檢查），這裡只擋正常存檔不可能有的東西。
+// 太多層、第一層欄位太多、無限大的數字（1e999）、__proto__；一行接法的快照 {ls:{…}} 每一項都要是字串。
+const MAX_SAVE_DEPTH = 64, MAX_SAVE_FIELDS = 256;
+function badShape(data) {
+  const top = Object.keys(data);
+  if (top.length > MAX_SAVE_FIELDS) return true;
+  if (top.length === 1 && top[0] === 'ls') {
+    const o = data.ls;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return true;
+    const ks = Object.keys(o);
+    return ks.length > MAX_SAVE_FIELDS || ks.some((k) => k.length > 200 || k === '__proto__' || typeof o[k] !== 'string');
+  }
+  const todo = [[data, 1]];
+  while (todo.length) {
+    const [v, depth] = todo.pop();
+    if (depth > MAX_SAVE_DEPTH) return true;
+    for (const k of Object.keys(v)) {
+      if (k === '__proto__') return true;
+      const x = v[k];
+      if (typeof x === 'number' && !Number.isFinite(x)) return true;
+      if (x && typeof x === 'object') todo.push([x, depth + 1]);
+    }
+  }
+  return false;
+}
 async function writeSave(env, user, game, body, now) {
-  if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return fail(400, 'bad_data', '存檔格式不對。');
+  if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data) || badShape(body.data)) return fail(400, 'bad_data', '存檔格式不對。');
   const text = JSON.stringify(body.data);
   if (new TextEncoder().encode(text).length > MAX_SAVE_BYTES) return fail(413, 'too_large', '存檔太大。');
   const h = typeof body.h === 'string' ? body.h.slice(0, 32) : '';
-  const playedAt = Math.max(0, Math.min(now, Math.floor(Number(body.playedAt)) || 0));
-  const score = typeof body.score === 'number' && Number.isFinite(body.score) ? body.score : null;
+  const playedAt = Math.max(0, Math.min(now, typeof body.playedAt === 'number' ? Math.floor(body.playedAt) || 0 : 0));
+  const score = typeof body.score === 'number' && body.score >= 0 && body.score <= SCORE_MAX ? body.score : null;   // 玩家自己報的，只給管理頁參考；不合理的當作沒有
   const base = Number.isInteger(body.base) ? body.base : -1;
   const force = body.force === true ? 1 : 0;                 // 玩家選了「用這台裝置的進度」
   const keep = force || body.keep === true ? 1 : 0;          // 把被換掉的那份留在 prev_data（重置時也會留）
@@ -385,6 +411,23 @@ async function adminExport(env, url, admin, now) {
 }
 
 /* ---------- 路由 ---------- */
+// 邊讀邊數：沒有寫 content-length 的請求也只會讀到上限為止，不會整包放進記憶體。超過就回傳 null
+async function readBody(request) {
+  if (!request.body) return new Uint8Array(0);
+  const rd = request.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > MAX_BODY_BYTES) { await rd.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.byteLength; }
+  return out;
+}
 async function handleApi(request, env, url) {
   const path = url.pathname, now = Date.now(), method = request.method;
   if (!['GET', 'POST'].includes(method)) return fail(405, 'method', '不支援這個請求方式。');
@@ -443,8 +486,8 @@ async function handleApi(request, env, url) {
   if (site && site !== 'same-origin') return fail(403, 'origin', '來源不對。');
   if (!(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) return fail(415, 'content_type', '資料格式不對。');
   if (Number(request.headers.get('content-length') || 0) > MAX_BODY_BYTES) return fail(413, 'too_large', '資料太大。');
-  const buf = await request.arrayBuffer();
-  if (buf.byteLength > MAX_BODY_BYTES) return fail(413, 'too_large', '資料太大。');
+  const buf = await readBody(request);
+  if (!buf) return fail(413, 'too_large', '資料太大。');
   let body;
   try { body = buf.byteLength ? JSON.parse(new TextDecoder().decode(buf)) : {}; } catch (e) { return fail(400, 'bad_json', '資料格式不對。'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'bad_json', '資料格式不對。');

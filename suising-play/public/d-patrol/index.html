@@ -638,7 +638,7 @@ function deserialize(str) {
   S.t = num(o.t, 0, 0, 1e16);
   if (Array.isArray(o.rooms)) {
     const used = {}; S.rooms = [0, 0, 0, 0, 0, 0];
-    for (let i = 0; i < 6; i++) { const r = o.rooms[i]; if (Array.isArray(r) && ROOMS[r[0]] && !used[r[0]]) { used[r[0]] = 1; S.rooms[i] = [r[0], Math.floor(num(r[1], 1, 1, CFG.ROOM_MAX))]; } }
+    for (let i = 0; i < 6; i++) { const r = o.rooms[i]; if (Array.isArray(r) && typeof r[0] === 'string' && Object.prototype.hasOwnProperty.call(ROOMS, r[0]) && !used[r[0]]) { used[r[0]] = 1; S.rooms[i] = [r[0], Math.floor(num(r[1], 1, 1, CFG.ROOM_MAX))]; } }
     if (!used.talk) { const i = S.rooms.indexOf(0); S.rooms[i < 0 ? 0 : i] = ['talk', 1]; }
   }
   if (Array.isArray(o.mem)) for (let i = 0; i < 10; i++) S.mem[i] = Math.floor(num(o.mem[i], 0, 0, CFG.MEMBER_MAX));
@@ -648,8 +648,8 @@ function deserialize(str) {
   if (Array.isArray(o.cases)) for (const a of o.cases.slice(0, 12)) {
     if (!Array.isArray(a)) continue;
     const k = a[1]; if (typeof k !== 'number' || k !== Math.floor(k) || k < 0 || k > 39) continue;
-    const c = { u: Math.floor(num(a[0], 0, 1, 1e9)), k: k, s: Math.floor(num(a[2], S.street, 0, 4)), st: Math.floor(num(a[3], 0, 0, 2)), t: num(a[4], 0, 0, 60), T: num(a[5], 0, 0, 60), m: [], ph: 0, om: num(a[8], 1, 1, 1e9), w: a[9] ? 1 : 0 };
-    if (Array.isArray(a[6])) for (const id of a[6]) if (id >= 0 && id < 10 && S.mem[id] && c.m.indexOf(id) < 0) c.m.push(id);
+    const c = { u: Math.floor(num(a[0], 0, 1, 1e9)), k: k, s: Math.floor(num(a[2], S.street, 0, 4)), st: Math.floor(num(a[3], 0, 0, 2)), t: num(a[4], 0, 0, 60), T: num(a[5], 0, 0, 60), m: [], ph: 0, om: isBossK(k) ? 1 : num(a[8], 1, 1, 1e9), w: a[9] ? 1 : 0 };
+    if (Array.isArray(a[6])) for (const id of a[6]) if (Number.isInteger(id) && id >= 0 && id < 10 && S.mem[id] && c.m.indexOf(id) < 0) c.m.push(id);
     if (isBossK(k)) c.ph = Math.floor(num(a[7], 0, 0, BOSSES[k >> 3].ph.length - 1));
     if (c.st === 1 && !c.m.length) c.st = 0;
     if (c.st === 1 && c.T <= 0) c.T = Math.max(c.t, 1);

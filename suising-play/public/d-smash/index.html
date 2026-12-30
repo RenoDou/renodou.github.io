@@ -855,7 +855,7 @@ function newSave() { return { v: 1, total: 0, wins: 0, fluff: 0, up: { pow: 0, m
 function normalizeSave(raw) {
   const s = newSave();
   if (!raw || typeof raw !== 'object') return s;
-  const num = function (v, d) { return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : d; };
+  const num = function (v, d) { return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.min(1e15, Math.floor(v)) : d; };
   s.total = num(raw.total, 0); s.wins = num(raw.wins, 0); s.fluff = num(raw.fluff, 0); s.best = num(raw.best, 0);
   s.tut = raw.tut ? 1 : 0;
   if (raw.up && typeof raw.up === 'object') {

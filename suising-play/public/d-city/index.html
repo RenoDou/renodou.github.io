@@ -737,24 +737,30 @@ function decode(str, now) {
   let o;
   try { o = JSON.parse(str); } catch (e) { return null; }
   if (!o || typeof o !== 'object' || typeof o.b !== 'object' || !o.b) return null;
-  const S = newState(now), num = (x, d) => (typeof x === 'number' && isFinite(x) ? x : d);
+  /* 存檔可能來自伺服器：數字要有限、該是整數的取整數、夾在合理範圍；編號只認自己的表 */
+  const S = newState(now), num = (x, d, hi) => (typeof x === 'number' && isFinite(x) ? Math.min(hi || 1e15, x) : d);
+  const int = (x, d, hi) => Math.max(0, Math.floor(num(x, d, hi))), idx = (x, n) => Number.isInteger(x) && x >= 0 && x < n;
+  const endOf = (x, sec) => Math.min(x, now + sec * 1000);   // 完成時間最晚就是「現在＋最長等待」，不會永遠做不完
   S.total = Math.max(0, num(o.total, 0)); S.wins = Math.max(0, num(o.wins, 0));
-  S.t = Math.min(now, num(o.t, now));
+  S.t = Math.max(0, Math.min(now, num(o.t, now)));
   if (Array.isArray(o.res)) for (let i = 0; i < 3; i++) S.res[i] = Math.max(0, num(o.res[i], 0));
-  S.cocoa = Math.max(0, num(o.cocoa, 0)); S.cf = num(o.cf, 0);
+  S.cocoa = Math.max(0, num(o.cocoa, 0, 1e9)); S.cf = Math.max(0, num(o.cf, 0, 1));   // cf 是「下一杯煮到幾成」，太大會讓 produce 的迴圈跑不完
   S.b = {}; CFG.order.forEach(id => { const L = Math.floor(num(o.b[id], 0)); if (L > 0) S.b[id] = Math.min(CFG.maxLevel, L); });
   if (!S.b.keep) S.b.keep = 1;
-  if (Array.isArray(o.bq)) S.bq = o.bq.filter(q => q && CFG.B[q.id] && isFinite(q.end)).slice(0, 2).map(q => ({ id: q.id, end: q.end, dur: num(q.dur, 1) }));
-  if (o.tq && typeof o.tq === 'object') CFG.camp.forEach(c => { const q = o.tq[c]; if (q && q.u >= 0 && q.u < 12 && q.n > 0 && isFinite(q.end)) S.tq[c] = { u: q.u, n: q.n, end: q.end, dur: num(q.dur, 1) }; });
-  if (Array.isArray(o.u)) for (let i = 0; i < 12; i++) S.u[i] = Math.max(0, Math.floor(num(o.u[i], 0)));
-  const st = typeof o.stars === 'string' ? o.stars.split('').map(Number) : Array.isArray(o.stars) ? o.stars : [];
+  if (Array.isArray(o.bq)) S.bq = o.bq.filter((q, i, a) => q && CFG.order.indexOf(q.id) >= 0 && lv(S, q.id) < CFG.maxLevel && Number.isFinite(q.end) && a.findIndex(z => z && z.id === q.id) === i).slice(0, 2).map(q => ({ id: q.id, end: endOf(q.end, CFG.maxWait), dur: Math.max(1, num(q.dur, 1, CFG.maxWait)) }));
+  if (o.tq && typeof o.tq === 'object') CFG.camp.forEach(c => { const q = o.tq[c]; if (q && idx(q.u, 12) && CFG.camp[uLine(q.u)] === c && int(q.n, 0) > 0 && Number.isFinite(q.end)) S.tq[c] = { u: q.u, n: int(q.n, 0, 1e4), end: endOf(q.end, CFG.maxWait), dur: Math.max(1, num(q.dur, 1, CFG.maxWait)) }; });
+  if (Array.isArray(o.u)) for (let i = 0; i < 12; i++) S.u[i] = int(o.u[i], 0, 1e9);
+  const st = typeof o.stars === 'string' ? o.stars.slice(0, CFG.nodes).split('').map(Number) : Array.isArray(o.stars) ? o.stars : [];
   for (let i = 0; i < CFG.nodes; i++) S.stars[i] = Math.max(0, Math.min(3, Math.floor(num(st[i], 0))));
-  if (Array.isArray(o.march)) S.march = o.march.filter(m => m && m.node >= 0 && m.node < CFG.nodes && Array.isArray(m.army) && m.army.length === 12 && isFinite(m.end)).slice(0, 2)
-    .map(m => ({ node: m.node, army: m.army.map(x => Math.max(0, Math.floor(num(x, 0)))), end: m.end, dur: num(m.dur, 1) }));
-  if (o.cd && typeof o.cd === 'object') Object.keys(o.cd).forEach(k => { if (isFinite(o.cd[k])) S.cd[k] = o.cd[k]; });
-  if (o.daily && Array.isArray(o.daily.ids) && o.daily.ids.length === 3 && o.daily.ids.every(x => CFG.quests[x])) S.daily = { d: o.daily.d, k: num(o.daily.k, 1), ids: o.daily.ids, p: (o.daily.p || [0, 0, 0]).map(x => num(x, 0)), c: (o.daily.c || [0, 0, 0]).map(x => num(x, 0)) };
-  S.tut = o.tut ? 1 : 0; S.stray = num(o.stray, 0); S.seed = num(o.seed, S.seed) | 0;
-  if (o.st) S.st = { bat: num(o.st.bat, 0), tr: num(o.st.tr, 0), up: num(o.st.up, 0) };
+  if (Array.isArray(o.march)) S.march = o.march.filter(m => m && idx(m.node, CFG.nodes) && Array.isArray(m.army) && m.army.length === 12 && Number.isFinite(m.end)).slice(0, 2)
+    .map(m => ({ node: m.node, army: m.army.map(x => int(x, 0, 1e9)), end: endOf(m.end, CFG.maxWait), dur: Math.max(1, num(m.dur, 1, CFG.maxWait)) })).filter(m => sum(m.army) > 0);
+  if (o.cd && typeof o.cd === 'object') for (let i = 0; i < CFG.nodes; i++) if (Number.isFinite(o.cd[i])) S.cd[i] = endOf(o.cd[i], CFG.raidCd);
+  if (o.daily && Array.isArray(o.daily.ids) && o.daily.ids.length === 3 && o.daily.ids.every(x => idx(x, CFG.quests.length))) {
+    const three = a => [0, 1, 2].map(i => int(Array.isArray(a) ? a[i] : 0, 0, 1e9));
+    S.daily = { d: num(o.daily.d, 0), k: Math.max(1, int(o.daily.k, 1, CFG.maxLevel)), ids: o.daily.ids.slice(), p: three(o.daily.p), c: three(o.daily.c) };
+  }
+  S.tut = o.tut ? 1 : 0; S.stray = int(o.stray, 0); S.seed = num(o.seed, S.seed) | 0;
+  if (o.st) S.st = { bat: int(o.st.bat, 0), tr: int(o.st.tr, 0), up: int(o.st.up, 0) };
   return S;
 }
 

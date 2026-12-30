@@ -451,10 +451,11 @@ function freshState(){return{v:2,e:0,total:0,run:0,taps:0,tapLvl:0,g:GENS.map(()
    - 戳擊等級、成就、看過的事件、貪睡鍵的時間、狂熱都照舊。 */
 function migrate(d){
   if(!d||typeof d!=='object')return null;
-  const num=(x,def)=>{x=Number(x);return isFinite(x)?x:(def||0)},int=x=>Math.max(0,Math.floor(num(x)));
-  const o=Object.assign({},d);
-  o.total=Math.max(0,num(o.total));o.e=Math.max(0,num(o.e));
-  const g=Array.isArray(o.g)?o.g.map(int):[];
+  /* 存檔可能來自伺服器：只抄認得的欄位，數字一定有限、而且夾在正常玩不到的上限以內（免得變成無限大、存回去壞掉） */
+  const num=(x,def)=>{x=x!==null&&typeof x==='object'?NaN:Number(x);return isFinite(x)?x:(def||0)},cap=(x,hi)=>Math.max(0,Math.min(hi,x)),int=(x,hi)=>cap(Math.floor(num(x)),hi||1e9),BIG=1e60;
+  const o={};for(const k in freshState())if(Object.prototype.hasOwnProperty.call(d,k))o[k]=d[k];
+  o.total=cap(num(o.total),BIG);o.e=cap(num(o.e),BIG);
+  const g=GENS.map((_,i)=>Array.isArray(o.g)?int(o.g[i],2000):0);
   if(!(num(o.v)>=2)){
     const k=Math.min(7,int(o.stage));
     o.stage=Math.min(STAGES.length-1,Math.max(3*k,stageByRun(o.total)));
@@ -462,19 +463,20 @@ function migrate(d){
     o.e=Math.max(o.e,STAGES[o.stage].at*0.5);
     o.wins=o.stage;o.top=o.stage;o.bf=0;o.bl=0;o.fin=0;o.loop=0;o.v=2;o.mig=1;
   }
-  o.g=GENS.map((_,i)=>g[i]||0);
-  o.stage=Math.min(STAGES.length-1,int(o.stage));o.run=Math.max(0,num(o.run,o.total));
-  o.top=Math.max(o.stage,Math.min(STAGES.length-1,int(o.top)));o.wins=int(o.wins);o.bl=int(o.bl);o.bf=Math.min(5,int(o.bf));o.fin=o.fin?1:0;o.loop=int(o.loop);
+  o.v=2;o.g=g;
+  o.stage=Math.min(STAGES.length-1,int(o.stage));o.run=cap(num(o.run,o.total),BIG);
+  o.top=Math.max(o.stage,Math.min(STAGES.length-1,int(o.top)));o.wins=int(o.wins);o.bl=int(o.bl);o.bf=Math.min(5,int(o.bf));o.fin=o.fin?1:0;o.loop=int(o.loop,1e6);
   o.taps=int(o.taps);o.tapLvl=Math.min(60,int(o.tapLvl));
   /* 壞掉的資料（被改過、寫到一半）：時間和計數不是數字就歸零，狂熱不成形就拿掉，免得能量變成 NaN */
-  o.t=Math.max(0,num(o.t));o.nextEv=num(o.nextEv,20);o.fails=int(o.fails);o.events=int(o.events);o.snoozeUntil=num(o.snoozeUntil);o.ts=num(o.ts);
+  o.t=cap(num(o.t),1e10);o.nextEv=cap(num(o.nextEv,20),o.t+60);o.fails=int(o.fails);o.events=int(o.events);o.snoozeUntil=cap(num(o.snoozeUntil),Date.now()+864e5);o.ts=cap(num(o.ts),1e15);
   if(!o.buff||typeof o.buff.m!=='number'||typeof o.buff.until!=='number'||!isFinite(o.buff.m*o.buff.until))o.buff=null;
-  if(!o.ach||typeof o.ach!=='object')o.ach={};
-  if(!o.seen||typeof o.seen!=='object')o.seen={};
+  else o.buff={m:Math.max(1,Math.min(10,o.buff.m)),until:Math.min(o.t+120,o.buff.until)};
+  const marks=(src,ids)=>{const r={};if(src&&typeof src==='object')for(const k of Object.keys(src))if(ids.indexOf(k)>=0&&src[k])r[k]=1;return r};
+  o.ach=marks(o.ach,ACH.map(a=>a.id));o.seen=marks(o.seen,EVENT_IDS);
   return o;
 }
 /* ---- 成就（每個讓產量 +3%）---- */
-const EVENT_COUNT=12;
+const EVENT_COUNT=12,EVENT_IDS=['mom','boss','union','food','typhoon','light','gym','cat','remote','alien','monday','delivery'];
 const ACH=[
   {id:'tap1',n:'今日運動量達標',d:'戳了棉被一下。恭喜，這是你今天最大的運動量。',c:s=>s.taps>=1},
   {id:'tap500',n:'戳戳狂',d:'戳了 500 下。你的手指比你的人生還勤勞。',c:s=>s.taps>=500},

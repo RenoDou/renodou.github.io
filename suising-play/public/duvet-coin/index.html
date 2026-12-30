@@ -3617,7 +3617,7 @@ function elemDraw() {
     const wob = 1 + .025 * Math.sin(realT * 3.1), zf = realT - (P.zapFx || -9) < .5;
     pudMesh.position.set(P.x, .012, P.z); pudMesh.scale.set(P.rx * 2.25 * wob, 1, P.rz * 2.25 / wob);
     pudSheen.position.set(P.x, .3, P.z); pudSheen.scale.copy(pudMesh.scale);
-    pudSheen.material.opacity = zf ? .85 : P.mud ? .5 : .4;      // 漏電的那半秒整片水窪亮起來
+    pudSheen.material.opacity = zf ? .85 : cOldSheen(P) /* STAGEC */;      // 漏電的那半秒整片水窪亮起來
     const grow = simT - P.born < 1.1;
     if (tickA && grow) for (let i = 0; i < 5; i++) { const a = rand(-.2, Math.PI + .2); pe(C_PUFF, P.x + Math.cos(a) * P.rx, .3, P.z + Math.sin(a) * P.rz, Math.cos(a) * .8, rand(.8, 1.6), Math.sin(a) * 1.2, .5, .34, .6, LC.foam, .95, 2, 1.5, 0); }
     if (tickB) {
@@ -7186,11 +7186,11 @@ const BDBG = { BCFG, NK, RAIN, BST, MOTHS, BS, get mesh() { return bMesh; }, get
    元素第三期：兩兩一組共 15 種連鎖（含冰）、檯面上的「印子」、冷氣幣變成第六種元素、收藏冊的元素圖鑑。
      cFire()    六種元素幣發動時都先走這裡：落點壓在別的印子上 → 發動那一組連鎖（取代這枚原本的效果）；不然照原本的演出，再留一塊印子
      cMark()    印子：固定三塊，十二秒；cTick() / cDraw() 每格的物理和畫面；cReset() 換檯面時全部收掉
-     舊的三種（漏電、火龍捲、土石流）規則沒有動，還是由 elXxx() 自己判斷。
+     舊的三種（漏電、火龍捲、土石流）規則沒有動，還是由 elXxx() 自己判斷；大道具、聲音、印記在 cOldDraw()，只看狀態、不碰規則。
    數量和秒數都在 CCFG；q 是畫面的份量（粒子數一律乘它），之後做省電模式只要改這裡。 */
 const CCFG = {
   q: 1, liveMax: 540,                                              // 粒子倍率、場上粒子超過這麼多就先不放新的
-  vol: { ice: 1.4, steam: 1.1, storm: 1.5, fuse: 4, lava: 1.3, sand: 1.5, rift: 2.4, spit: 3, dry: 3.5, crack: 1.8, melt: 2.2, shatter: 1.4, rink: 2.4, blizzard: 3.2, chink: 3.2 },      // 各種聲音的音量（照離線量到的峰值拉齊）
+  vol: { ice: 1.4, steam: 1.1, storm: 1.5, fuse: 4, lava: 1.3, sand: 1.5, rift: 2.4, spit: 3, dry: 3.5, crack: 1.8, melt: 2.2, shatter: 1.4, rink: 2.4, blizzard: 3.2, chink: 3.2, leak: 1.15, firenado: 1.3, mudslide: .85 },      // 各種聲音的音量（照離線量到的峰值拉齊）
   props: 26, slots: 3,                                                        // 同時最多幾場連鎖
   mark: { n: 3, sec: 12, fade: 3, r: 1.1, reach: 3.2, z: -.95 },   // 印子：幾塊、幾秒、最後幾秒開始閃、左右多遠算踩到、前後多遠算踩到、畫在哪
   newBias: .6,                                                     // 後續那枚元素幣，有幾成機會挑還沒找到的連鎖
@@ -7207,7 +7207,8 @@ const CCFG = {
   shards: { at: .55, sec: 1.4, max: 5, bits: 5 },
   rink: { sec: 1.8, z: 2.9, vz: 1.4, ice: 4, sparks: 4 },
   blizzard: { sec: 3, max: 26, vz: .6, vx: .8, flakes: 7 },
-  icechain: { hop: 1.3, gap: .13, max: 7, pay: 1, r: .85, sec: 2 }
+  icechain: { hop: 1.3, gap: .13, max: 7, pay: 1, r: .85, sec: 2 },
+  old: { leak: { sec: 2, eels: 4, sparks: 4, bolts: 2 }, firenado: { body: 9, flames: 5, burst: 24 }, mudslide: { sec: 2.7, rocks: 7, mud: 5, burst: 22 } }      // 舊三種的畫面：鰻魚跳幾秒、幾條小的｜火龍幾節身體｜泥巴怪推幾秒、飛幾塊石頭
 };
 const cN = n => Math.max(1, Math.round(n * CCFG.q)), cRoom = () => FX.live < CCFG.liveMax;
 const C10 = COMBO_IDS.filter(id => COMBOS[id].a !== 'aircon' && COMBOS[id].b !== 'aircon');
@@ -7248,6 +7249,9 @@ const CS = {
   shatter() { if (!audio()) return; const t = AC.currentTime; cNz(t, .3, .3, 'highpass', 3000, 6000, .8); for (let i = 0; i < 10; i++) cTn(rand(1800, 4000), 'sine', t + i * .035, .14, .05); cTn(90, 'sine', t, .3, .2, 45); },
   rink() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, .45, .9]) cNz(t + d, .4, .2, 'bandpass', 3400, 1700, 3); [1047, 1319, 1568, 1319, 1047].forEach((f, i) => cTn(f, 'triangle', t + i * .2, .22, .06)); },
   blizzard() { if (!audio()) return; const t = AC.currentTime; cNz(t, 3.1, .24, 'bandpass', 700, 1500, 3); cNz(t + .4, 2.6, .14, 'bandpass', 1900, 900, 5); cTn(1200, 'sine', t + .2, 2.4, .025, 1700); },
+  leak() { if (!audio()) return; const t = AC.currentTime; cTn(110, 'sawtooth', t, 1.7, .11, 98); cTn(221, 'square', t, 1.5, .05, 196); cNz(t, .3, .3, 'highpass', 2200, 5200, .8); for (let i = 0; i < 9; i++) { cTn(rand(1300, 2600), 'square', t + .12 + i * .16, .05, .06, 500); cNz(t + .12 + i * .16, .04, .16, 'bandpass', 3000, 0, 2); } cTn(240, 'sine', t + .1, .7, .16, 900); cTn(900, 'sine', t + .85, .7, .13, 180); cNz(t + 1.55, .5, .26, 'bandpass', 800, 2600, .8); },
+  firenado() { if (!audio()) return; const t = AC.currentTime; for (const d of [0, 1.1, 2.2, 3.3]) { cNz(t + d, 1.3, .24, 'bandpass', 260, 1500, 1.4); cNz(t + d, 1.2, .22, 'lowpass', 220, 700, .8); } cTn(95, 'sawtooth', t + .15, .9, .18, 210); cTn(142, 'sawtooth', t + .15, .9, .1, 300); cTn(210, 'sawtooth', t + 1.05, .7, .13, 70); for (let i = 0; i < 16; i++) cNz(t + rand(.2, 4.2), .04, .16, 'bandpass', rand(1500, 2600), 0, 1.5); },
+  mudslide() { if (!audio()) return; const t = AC.currentTime; cNz(t, 2.8, .34, 'lowpass', 170, 420, 1.2); cTn(58, 'sine', t, 2.5, .26, 38); for (let i = 0; i < 9; i++) { const f = rand(120, 210); cTn(f, 'sine', t + .1 + i * .27, .24, .2, f * 2.2); cTn(f * .5, 'triangle', t + .2 + i * .27, .16, .14, f * .3); } for (let i = 0; i < 6; i++) cNz(t + .3 + i * .36, .07, .24, 'bandpass', rand(400, 800), 0, 3); },
   chink(i) { if (!audio()) return; const t = AC.currentTime, f = 1400 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][i % 8] / 12); cTn(f, 'triangle', t, .2, .11); cNz(t, .06, .14, 'highpass', 3600, 0, .8); }
 };
 for (const k in CS) { const fn = CS[k]; CS[k] = i => { cV = CCFG.vol[k] || 1; fn(i); cV = 1; }; }
@@ -7593,6 +7597,70 @@ function cTint(o) { if (!(o.iceU > simT)) return 0; TINT.copy(LC.aircon); return
 function cTrail(p) { pe(C_TWINK, p.x + rand(-.3, .3), p.y + .25, p.z + rand(-.2, .2), rand(-.8, .8), rand(1, 2.4), 0, .5, .4, .1, LC.white, 1, 2, 0, 0); pe(C_PUFF, p.x, p.y + .2, p.z, rand(-.6, .6), rand(.6, 1.2), 0, .5, .25, .5, LC.aircon, .8, 0, 0, 0); }
 function cBuff(bf) { if (CST.iceN) bf.push('結冰 ' + CST.iceN); for (const ev of CEV) if (ev.on) bf.push(COMBOS[ev.id].n); }
 
+/* ---- 舊的三種：漏電跳出一條電鰻、火龍捲繞著一條火龍、土石流有一隻泥巴怪在推 ----
+   每格看一次狀態，剛發生就放一次；位置每格跟著水窪和龍捲風走，它們停了道具就收。粒子和配角的數量都乘 CCFG.q，主角一定有。 */
+const COLD = { zap: -9, zapT: -9, x: 0, y: 1, z: 0, dir: 1, tw: -1, mud: -1 };
+function cOldDraw(beat) {
+  const P = EL.pud, tw = EL.tw, O = CCFG.old;
+  if (P.zapFx !== COLD.zap) { COLD.zap = P.zapFx; if (P.on && realT - P.zapFx < .5) cOldLeak(O.leak); }
+  if (tw.on && tw.fire && tw.t0 !== COLD.tw) { COLD.tw = tw.t0; cOldFire(O.firenado, tw.t0); }
+  if (P.on && P.mud && P.slide > simT && P.slide !== COLD.mud) { COLD.mud = P.slide; cOldMud(O.mudslide, P.slide); }
+  if (!beat || !cRoom()) return;
+  if (P.on && realT - COLD.zapT < O.leak.sec - .3) {
+    for (let i = 0, n = cN(O.leak.bolts); i < n; i++) { const a = rand(0, TAU), k = rand(.5, 1); bolt(COLD.x, COLD.y, COLD.z, P.x + Math.cos(a) * P.rx * k, .3, P.z + Math.sin(a) * P.rz * k, .12, .09, .6); }
+    for (let i = 0, n = cN(O.leak.sparks); i < n; i++) { const a = rand(0, TAU), k = Math.sqrt(Math.random()); pe(i % 2 ? C_BOLT : C_STAR, P.x + Math.cos(a) * P.rx * k, .35, P.z + Math.sin(a) * P.rz * k, rand(-.6, .6), rand(2, 4.5), 0, rand(.4, .65), rand(.4, .7), .15, i % 2 ? LC.white : LC.bolt, 1, 4, 0, 0); }
+    if (Math.random() < .3) decal('ring', P.x + rand(-.6, .6) * P.rx, .33, P.z + rand(-.6, .6) * P.rz, .2, 1.5, .35, LC.bolt, 1);
+  }
+  if (tw.on && tw.fire) {
+    for (let i = 0, n = cN(O.firenado.flames); i < n; i++) { const a = rand(0, TAU), k = tw.R * rand(.7, 1.15); pe(i % 3 ? C_FLAME : C_EMBER, tw.x + Math.cos(a) * k, .3, tw.z + Math.sin(a) * k * .8, -Math.sin(a) * 2.4, rand(1.6, 3.6), Math.cos(a) * 1.6, rand(.5, .8), i % 3 ? rand(.7, 1.15) : .3, .15, LC.white, 1, -1, .6, 0); }
+    if (Math.random() < .5) pe(C_EMBER, tw.x + rand(-1.2, 1.2), 4.2, tw.z, rand(-2.5, 2.5), rand(1, 3), rand(-1, 2), 1.1, .3, .08, LC.white, 1, 6, 0, 0);
+    if (Math.random() < .12) decal('ring', tw.x, .33, tw.z, tw.R * .8, tw.R * 2.6, .5, LC.fire, 1);
+  }
+  if (P.on && P.mud && simT < P.slide) {
+    const f = P.z + P.rz * .8;
+    for (let i = 0, n = cN(O.mudslide.mud); i < n; i++) { const x = P.x + rand(-1, 1) * P.rx, k = pe(i % 3 ? C_MUD : C_ROCK, x, .3, f + rand(-.5, .2), rand(-1, 1), rand(2.5, 5.5), rand(.8, 2.6), rand(.6, .9), rand(.35, .65), .2, LC.white, 1, 14, 0, P_ORI); PA.str[k] = 1.2; }
+    pe(C_PUFF, P.x + rand(-1, 1) * P.rx, .3, f, rand(-.4, .4), rand(.5, 1.3), 1.2, .8, .6, 1.3, LC.dust, .9, 0, 1, 0);
+    if (Math.random() < .15) decal('ring', P.x + rand(-.5, .5) * P.rx, .33, f, .3, 1.8, .45, LC.earth, 1);
+  }
+}
+function cOldLeak(C) {
+  const P = EL.pud, d = P.x > 0 ? -1 : 1, z = clamp(P.z, .6, 1.7), x0 = clamp(P.x, -1.2, 1.2); COLD.zapT = realT; COLD.dir = d; COLD.z = z; COLD.x = x0; COLD.y = .5;
+  cProp('p_eel', C.sec, 3.2, 3.7, (p, u) => { const h = Math.sin(u * Math.PI); p.x = x0 + d * (-1.3 + 2.6 * u) ; p.y = .2 + 3.5 * h; p.z = z; p.sx = d * (1 + .04 * Math.sin(realT * 40)); p.sy = 1 + .05 * Math.sin(realT * 33); p.rot = d * (.75 - 1.5 * u) + .06 * Math.sin(realT * 24); COLD.x = p.x; COLD.y = Math.max(.4, p.y); });
+  for (let i = 0, n = cN(C.eels); i < n; i++) { const k = i % 2 ? 1 : -1, x = clamp(P.x + k * rand(.9, 1.5), -2.4, 2.4), z1 = clamp(P.z + rand(-.4, .9), .3, 3), b = rand(1, 1.35); cProp('p_eel', .95, b, b, (p, u) => { p.x = x + k * (u - .5) * 1.1; p.y = .1 + 1.5 * Math.sin(u * Math.PI); p.z = z1; p.sx = k; p.rot = k * (.8 - 1.6 * u); }, .2 + i * .27); }
+  cProp('p_boom', .5, 1.4, 3.4, (p, u) => { p.x = x0 - d * .9; p.y = .7; p.z = z; p.rot = u; });
+  decal('burst', P.x, .35, P.z, .8, 3.4, .45, LC.boltW, 1); decal('ring', P.x, .34, P.z, .4, 4.4, .7, LC.bolt, 1, .12); decal('ring', P.x, .34, P.z, .4, 4.6, .8, LC.water, .6, .3);
+  CAM.punch = Math.max(CAM.punch, 1.8); shakeScreen(18); CS.leak();
+}
+function cOldFire(C, t0) {
+  const tw = EL.tw, on = () => tw.on && tw.fire && tw.t0 === t0;
+  /* 頭在最前面，身體一節一節跟在後面繞；繞到風的後面就小一點、淡一點 */
+  const n = cN(C.body), gap = C.body / n, ride = (tx, size, i) => cProp(tx, 8, size, size, p => {
+    if (!on() && !p.ev) { p.ev = 1; p.life = .8; p.t = .3; }      // 風停了、泥巴沒了：半秒內收掉
+    const j = i * gap, a = realT * 3.2 - j * .46, y = 4 - j * .37 + .25 * Math.sin(realT * 2.6 - j * .5), r = .95 + .28 * Math.max(0, y), back = Math.sin(a) < 0 ? -Math.sin(a) : 0;
+    p.x = clamp(tw.x + Math.cos(a) * r, -2.5, 2.5); p.y = Math.max(.35, y); p.z = tw.z + Math.sin(a) * r * .6 + .2; p.a = 1 - (i ? .55 : .15) * back; p.sx = p.sy = 1 - .22 * back; p.rot = -.3 * Math.cos(a) + (i ? .2 * Math.sin(realT * 14 + i) : 0);
+  });
+  for (let i = n; i > 0; i--) ride('p_coil', 1.5 - .8 * i / n, i);
+  ride('p_dragon', 2.7, 0);
+  cProp('p_boom', .6, 1.6, 4.4, (p, u) => { p.x = tw.x; p.y = .9; p.z = tw.z; p.rot = u * .8; });
+  fxBurst(C_FLAME, tw.x, .4, tw.z, cN(C.burst), 4, 6, .8, 1.3, .3, LC.white, 1, 0); fxBurst(C_EMBER, tw.x, .5, tw.z, cN(C.burst), 5, 8, 1.1, .3, .06, LC.white, 8, 0); fxLines(tw.x, .5, tw.z, cN(14), LC.white);
+  decal('burst', tw.x, .35, tw.z, .6, 2.9, .4, LC.hot, 1); decal('ring', tw.x, .34, tw.z, .4, 4.6, .8, LC.fire, 1, .08);
+  wash('#EE6A4B', .55, .12, 3, 1.4); CAM.punch = Math.max(CAM.punch, 1.8); shakeScreen(16); CS.firenado();
+}
+function cOldMud(C, id) {
+  const P = EL.pud, on = () => P.on && P.mud && P.slide === id;
+  const push = (dx, back, size, dl) => cProp('p_mud', C.sec - dl, size * .55, size, (p, u) => {
+    if (!on() && !p.ev) { p.ev = 1; p.life = .8; p.t = .3; }      // 風停了、泥巴沒了：半秒內收掉
+    const b = Math.sin(realT * 9 + dx * 2); p.x = clamp(P.x + dx, -2.5, 2.5) + .1 * Math.sin(realT * 5 + dx); p.sy = 1 + .1 * b; p.sx = 1 - .08 * b; p.y = size * .4 * p.sy * Math.min(1, u * 6); p.z = Math.min(3.3, P.z + P.rz * .45) - back; p.rot = .1 * Math.sin(realT * 4.5 + dx);
+  }, dl);
+  push(-1.5, .5, 1.7, .25); push(1.5, .5, 1.6, .4); push(0, 0, 3.4, 0);
+  for (let i = 0, n = cN(C.rocks); i < n; i++) cFly('p_slab', P.x + rand(-1.6, 1.6), .5, P.z + rand(-.4, .6), rand(-1.6, 1.6), rand(4.5, 7), rand(.4, 1.8), 1.1, .9, .6, rand(-7, 7), 11, i * .22);
+  for (let i = 0, n = cN(C.burst); i < n; i++) { const a = rand(0, TAU), k = pe(C_MUD, P.x, .3, P.z, Math.cos(a) * rand(1, 4), rand(4, 8), Math.sin(a) * 2 + 1, rand(.8, 1.2), rand(.5, .85), .3, LC.white, 1, 14, .2, P_ORI); PA.str[k] = 1.3; }
+  decal('burst', P.x, .35, P.z, .6, 3, .45, LC.earth, 1); decal('ring', P.x, .34, P.z, .4, 4.8, .8, LC.mud, 1, .1);
+  wash('#9A7150', .62, .1, 1.8, 1.4); CAM.punch = Math.max(CAM.punch, 1.7); shakeScreen(18); CS.mudslide();
+}
+/* 漏電的時候整片水窪一閃一閃，土石流的泥巴看得清楚一點 */
+const cOldSheen = P => { const t = realT - COLD.zapT; return P.on && !P.mud && t >= 0 && t < CCFG.old.leak.sec ? .62 + .28 * Math.sin(t * 13) : P.mud ? .8 : .4; };
+
 /* ---- 畫面 ---- */
 let cMesh = null;
 function cBuild() {
@@ -7635,6 +7703,27 @@ function cBuild() {
   art('slab', g => { const P = [-.5, .9, -.42, -.2, -.02, -.88, .36, -.4, .52, .9]; poly(g, P, true); g.fillStyle = '#B98A62'; g.fill(); poly(g, [-.02, -.88, .36, -.4, .52, .9, .08, .9], true); g.fillStyle = '#8E6A4E'; g.fill(); pen(g, INK, .09); poly(g, P, true); g.stroke(); pen(g, INK, .06); poly(g, [-.3, .1, -.05, .3, -.2, .6]); g.stroke(); });
   art('wave', g => { g.beginPath(); g.moveTo(-.95, .62); g.quadraticCurveTo(-.95, -.1, -.6, -.28); g.quadraticCurveTo(-.4, -.02, -.2, -.36); g.quadraticCurveTo(0, -.08, .2, -.36); g.quadraticCurveTo(.4, -.02, .6, -.28); g.quadraticCurveTo(.95, -.1, .95, .62); g.closePath(); g.fillStyle = '#8ECBF0'; g.fill(); pen(g, INK, .06); g.stroke(); pen(g, '#FFFFFF', .1); for (const x of [-.6, -.2, .2, .6]) { g.beginPath(); g.arc(x, -.12, .13, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } face(g, 'joy', 0, .2, .0075); });
   art('flame', g => { g.beginPath(); g.moveTo(0, -.95); g.bezierCurveTo(.15, -.5, .75, -.2, .7, .35); g.bezierCurveTo(.62, .8, .25, .92, 0, .92); g.bezierCurveTo(-.3, .92, -.7, .75, -.7, .3); g.bezierCurveTo(-.7, -.05, -.42, -.2, -.38, -.5); g.bezierCurveTo(-.2, -.3, -.1, -.5, 0, -.95); g.closePath(); g.fillStyle = '#F0703F'; g.fill(); pen(g, INK, .07); g.stroke(); dot(g, 0, .42, .42, YEL); face(g, 'frown', 0, .36, .0066); });
+  art('eel', g => {      // 電鰻：往右上跳，尾巴在左下
+    const body = () => { g.beginPath(); g.moveTo(-.86, .5); g.bezierCurveTo(-.55, -.1, -.35, .62, -.05, .3); g.bezierCurveTo(.12, .1, .1, -.08, .36, -.14); };
+    pen(g, INK, .5); body(); g.stroke(); dot(g, .4, -.14, .46, INK); pen(g, '#F6CF4A', .37); body(); g.stroke(); dot(g, .4, -.14, .395, '#F6CF4A');
+    g.setLineDash([.07, .08]); pen(g, PATCH, .05); g.lineCap = 'butt'; body(); g.stroke(); g.setLineDash([]); g.lineCap = 'round';
+    for (const [x, y] of [[-.2, -.78], [.42, -.96], [.9, -.62]]) { g.save(); g.translate(x, y + .12); g.scale(.75, .75); poly(g, [.05, -.22, -.12, .04, 0, .04, -.05, .24, .13, -.04, .02, -.04], true); g.fillStyle = PATCH; g.fill(); pen(g, INK, .07); g.stroke(); g.restore(); }
+    face(g, 'joy', .4, -.12, .0068);
+  });
+  art('dragon', g => {   // 火龍的頭：火焰鬃毛、兩支角、鼻子
+    starPath(g, 0, .02, .97, 13, .74); g.fillStyle = INK; g.fill(); starPath(g, 0, .02, .88, 13, .75); g.fillStyle = YEL; g.fill();
+    for (const d of [-1, 1]) { poly(g, [d * .2, -.42, d * .5, -.92, d * .5, -.3], true); g.fillStyle = PATCH; g.fill(); pen(g, INK, .07); g.stroke(); }
+    dot(g, 0, .03, .64, INK); dot(g, 0, .03, .575, '#EE6A4B'); g.beginPath(); g.ellipse(0, .37, .47, .17, 0, 0, TAU); g.fillStyle = '#F9B57A'; g.fill(); pen(g, INK, .05); g.stroke(); for (const d of [-1, 1]) { dot(g, d * .2, .32, .03, INK); poly(g, [d * .34, .46, d * .2, .5, d * .26, .68], true); g.fillStyle = PATCH; g.fill(); pen(g, INK, .04); g.stroke(); pen(g, INK, .06); g.beginPath(); g.moveTo(d * .46, .34); g.quadraticCurveTo(d * .72, .2, d * .9, .42); g.stroke(); }      // 牙齒、鬍鬚
+   
+    g.setLineDash([.07, .08]); pen(g, PATCH, .04); g.lineCap = 'butt'; g.beginPath(); g.arc(0, .03, .5, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); g.setLineDash([]); g.lineCap = 'round'; face(g, 'frown', 0, -.04, .0078);
+  });
+  art('coil', g => { dot(g, 0, 0, .9, INK); dot(g, 0, 0, .78, '#EE6A4B'); g.beginPath(); g.ellipse(0, .34, .5, .32, 0, 0, TAU); g.fillStyle = YEL; g.fill(); poly(g, [-.24, -.5, 0, -.97, .24, -.5], true); g.fillStyle = YEL; g.fill(); pen(g, INK, .09); g.stroke(); g.setLineDash([.12, .12]); g.lineCap = 'butt'; pen(g, PATCH, .08); g.beginPath(); g.arc(0, 0, .6, Math.PI * .95, Math.PI * 2.05); g.stroke(); g.setLineDash([]); g.lineCap = 'round'; });      // 火龍的身體，一節一張
+  art('mud', g => {      // 泥巴怪：一坨往前推的泥，頭上長一根草
+    const hill = () => { g.beginPath(); g.moveTo(-.94, .74); g.bezierCurveTo(-1, .3, -.78, .1, -.62, .06); g.bezierCurveTo(-.6, -.4, -.3, -.62, 0, -.62); g.bezierCurveTo(.34, -.62, .62, -.36, .62, .06); g.bezierCurveTo(.8, .1, 1, .32, .94, .74); g.quadraticCurveTo(.72, .95, .5, .76); g.quadraticCurveTo(.26, .96, 0, .78); g.quadraticCurveTo(-.26, .96, -.5, .76); g.quadraticCurveTo(-.72, .95, -.94, .74); g.closePath(); };
+    pen(g, INK, .14); g.beginPath(); g.moveTo(0, -.6); g.quadraticCurveTo(.02, -.78, .1, -.86); g.stroke(); for (const d of [-1, 1]) { g.beginPath(); g.ellipse(.08 + d * .16, -.86, .17, .09, d * -.35, 0, TAU); g.fillStyle = '#86D2AC'; g.fill(); pen(g, INK, .05); g.stroke(); }
+    hill(); pen(g, PATCH, .2); g.stroke(); pen(g, INK, .12); g.stroke(); g.fillStyle = '#C0946A'; g.fill(); g.save(); g.scale(.86, .86); g.translate(0, .03); hill(); g.setLineDash([.09, .09]); pen(g, PATCH, .05); g.lineCap = 'butt'; g.stroke(); g.restore(); g.setLineDash([]); g.lineCap = 'round';
+    dot(g, -.6, .48, .09, '#8E6A4E'); dot(g, .58, .5, .11, '#8E6A4E'); dot(g, .3, -.36, .07, '#E2CDAA'); face(g, 'cross', 0, .06, .0092);
+  });
   art('eyes', g => { for (const x of [-.4, .4]) { g.beginPath(); g.ellipse(x, 0, .27, .36, 0, 0, TAU); g.fillStyle = '#FFE26B'; g.fill(); pen(g, INK, .07); g.stroke(); dot(g, x, .08, .12, INK); } });
   art('penguin', g => { g.fillStyle = INK; g.beginPath(); g.ellipse(0, .05, .52, .78, 0, 0, TAU); g.fill(); for (const d of [-1, 1]) { g.save(); g.translate(d * .54, .02); g.rotate(-d * .9); g.beginPath(); g.ellipse(0, .1, .14, .36, 0, 0, TAU); g.fill(); g.restore(); g.fillStyle = '#F5A873'; g.beginPath(); g.ellipse(d * .24, .84, .2, .1, 0, 0, TAU); g.fill(); pen(g, INK, .05); g.stroke(); g.fillStyle = INK; } g.fillStyle = PATCH; g.beginPath(); g.ellipse(0, .2, .37, .54, 0, 0, TAU); g.fill(); face(g, 'sleep', 0, -.06, .0062); g.fillStyle = '#F5A873'; poly(g, [-.09, .06, .09, .06, 0, .17], true); g.fill(); g.fillStyle = '#EE6A4B'; g.fillRect(-.42, .3, .84, .13); });
   const quad = new THREE.PlaneGeometry(1, 1); for (const p of CPR) { p.m = new THREE.Mesh(quad, new THREE.MeshBasicMaterial({ map: DTEX.p_flake, transparent: true, depthWrite: false, depthTest: false })); p.m.renderOrder = 22; p.m.visible = false; p.m.frustumCulled = false; scene.add(p.m); }
@@ -7649,7 +7738,7 @@ function cBuild() {
   CROCK.body = new CANNON.Body({ mass: 5, shape: new CANNON.Box(new CANNON.Vec3(.4, .24, .3)), material: PM.coin, angularDamping: .6, linearDamping: .05 }); renderer.initTexture(top);
 }
 function cDraw() {
-  if (!cMesh) return; const dt = clamp(realT - CST.t, 0, .05); CST.t = realT; cPropDraw(dt); CST.acc += dt; const beat = CST.acc > .05; if (beat) CST.acc = 0;
+  if (!cMesh) return; const dt = clamp(realT - CST.t, 0, .05); CST.t = realT; cPropDraw(dt); CST.acc += dt; const beat = CST.acc > .05; if (beat) CST.acc = 0; cOldDraw(beat);
   const T0 = TYPES[S.q[0]], ne = T0 && T0.el;
   for (const m of CMK) {
     m.m.visible = m.on; if (!m.on) continue;

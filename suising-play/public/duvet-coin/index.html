@@ -7907,7 +7907,7 @@ const EV_KICK = 1, EV_CHECK = 2, EV_HALF = 4, EV_OFF = 8, EV_PROMO = 16, EV_CROS
 const XA = [0, 1].map(i => ({ i, on: false, kind: '', type: '', side: 0, fz: 1, x: 0, y: 0, z: 0, yaw: 0, ph: 0, t: 0, life: 0, seg: 1, st: 0, n: 0,
   px: new Float32Array(16), pz: new Float32Array(16), pd: new Float32Array(16), pv: new Float32Array(16), pm: new Uint8Array(16), pe: new Uint8Array(16),
   pushed: 0, cap: 0, steps: 0, promo: 0, gone: false, solid: false, bodyOn: false, body: null, G: null, M: null, L: null, ball: null,
-  kOn: false, kT: 0, kD: 0, kx: 0, kz: 0, kw: 0, ksp: 0, vx: 0, vz: 0, tilt: 0, sq: -9, big: 1, dud: false, stum: false, dir: 0, re: false, mode: X_WAIT, u: 0, lane: 1, cx: 0, bx: 0, by: -9, bz: 0, gz: 0, fxT: 0, chk: false, crossed: false, scrX: 0, scrZ: 0, scrK: 0, pc: -9, pr: -9, orders: 0, bumpQ: 0, bumps: 0, sitT: 0, pulse: 0, blown: 0, blowT: 0, aura: 0, cast: false, race: false, mhp: false, stuck: false, faced: false, won: false, ptr: 0, ptX: 0, ptZ: 0, ptHit: false, stk: 0, skT: 0, lgK: 0, lgX: 0, lgZ: 0 }));
+  kOn: false, kT: 0, kD: 0, kx: 0, kz: 0, kw: 0, ksp: 0, vx: 0, vz: 0, tilt: 0, sq: -9, big: 1, dud: false, stum: false, dir: 0, re: false, mode: X_WAIT, u: 0, lane: 1, cx: 0, bx: 0, by: -9, bz: 0, gz: 0, fxT: 0, chk: false, crossed: false, scrX: 0, scrZ: 0, scrK: 0, pc: -9, pr: -9, orders: 0, bumpQ: 0, bumps: 0, sitT: 0, pulse: 0, blown: 0, blowT: 0, aura: 0, cast: false, race: false, mhp: false, stuck: false, faced: false, won: false, ptr: 0, ptX: 0, ptZ: 0, ptHit: false, stk: 0, skT: 0, lgK: 0, lgX: 0, lgZ: 0, tg5: false }));
 /* off 測試用：不擲棋子｜wait 有幾枚落地的棋子在等位子｜lastQ 上一枚排進佇列的時間｜force 測試用：{ dir } 指定下一個演員的方向 */
 const XC = { off: false, wait: 0, lastQ: -99, pv: 0, stroke: false, nudgeUntil: 0, nudgeV: 0, checkAt: -99, checkMsg: -99, mateSL: null, boardA: 0, force: null, n: 0, lastDraw: 0, log: [], inQ: false,
   faceAt: 0, faceX: 0, faceZ: 0, faceK: 0, faceO: null, faceB: null, faceA: null };      // 王見王：什麼時候出手、哪一條線、帥的 z、將（躺著的硬幣 faceO 或演員 faceB）、帥的演員
@@ -8189,6 +8189,7 @@ const XK = {
     if (rk && (d1 < 0 || XR.o === rk || d1 > rd - .25)) { a.ptr = 1; a.scrK = 3; a.scrX = rx; zs = rz; }      // 城堡前面沒有別的東西：它就是炮架
     a.scrZ = zs;
     const d2 = xcNextTall(a.x, zs, fz, a); let tz = clamp(d2 > 0 ? XR.z : zs + fz * K.far, .25, FRONT - .25);
+    a.tg5 = d2 > 0 && XR.k === 5;                                               // 目標是一堆硬幣：落地時把它打散
     if (rk && !a.ptr) { a.ptr = 2; tz = clamp(rz, .25, FRONT - .25); tx = rx; }
     if (a.ptr) { a.ptX = rx; a.ptZ = rz; }
     xcPt(a, tx, tz, X_SHOT, K.fly, EV_KICK | EV_BOOM, K.kick);
@@ -8517,7 +8518,7 @@ function xcStart(type, x, z, promo) {
   const T = TYPES[type];
   a.on = true; a.type = type; a.side = T.xs; a.fz = T.xs < 0 ? -1 : 1;
   const c = xcCol(x); a.x = xcX(c); a.z = xcZ(xcFreeRow(c, xcRow(z), a.fz)); a.y = 0; a.yaw = a.fz > 0 ? 0 : Math.PI;
-  a.ph = 0; a.t = 0; a.life = 0; a.steps = 0; a.promo = promo | 0; a.gone = false; a.kOn = false; a.tilt = 0; a.big = 1; a.dud = a.stum = a.re = a.chk = a.crossed = a.cast = a.race = a.mhp = a.stuck = a.faced = a.won = a.ptHit = false; a.ptr = a.stk = a.skT = a.lgK = 0; a.orders = a.bumpQ = a.bumps = a.sitT = a.pulse = a.blown = a.blowT = a.aura = 0; a.dir = 0; a.n = 0; a.seg = 1; a.st = 0; a.sq = -9; a.by = -9; a.scrK = 0; a.pc = a.pr = -9; a.mode = X_WAIT; a.u = 0; a.vx = a.vz = 0; a.gz = 0; a.fxT = 0;
+  a.ph = 0; a.t = 0; a.life = 0; a.steps = 0; a.promo = promo | 0; a.gone = false; a.kOn = false; a.tilt = 0; a.big = 1; a.dud = a.stum = a.re = a.chk = a.crossed = a.cast = a.race = a.mhp = a.stuck = a.faced = a.won = a.ptHit = a.tg5 = false; a.ptr = a.stk = a.skT = a.lgK = 0; a.orders = a.bumpQ = a.bumps = a.sitT = a.pulse = a.blown = a.blowT = a.aura = 0; a.dir = 0; a.n = 0; a.seg = 1; a.st = 0; a.sq = -9; a.by = -9; a.scrK = 0; a.pc = a.pr = -9; a.mode = X_WAIT; a.u = 0; a.vx = a.vz = 0; a.gz = 0; a.fxT = 0;
   xcSkin(a, T.xk); xcIntro(a); XS.morph(); xcPuff(a.x, .3, a.z, 9); xcStars(a.x, .5, a.z, 6, XCOL[a.side], 2); if (FX.ready) { decal('burst', a.x, .3, a.z, .2, .8, .22, LC.white, .9); decal('ring', a.x, .3, a.z, .2, .9, .4, XCOL[a.side], .9); }
   if (DEBUG) { XC.log.push([type, +simT.toFixed(1), a.x, a.z]); if (XC.log.length > 200) XC.log.shift(); }
   return a;
@@ -8587,7 +8588,7 @@ function xcKickStart(a, kx, kz, dist) {
 /* 到了第 i 點 */
 function xcArrive(a, i) {
   const ev = a.pe[i], K = XKIND[a.kind];
-  if (ev & EV_BOOM) { XS.puff(); xcPuff(a.px[i], .3, a.pz[i], 10); if (FX.ready) { for (let k = 0; k < 10; k++) { const g = rand(0, TAU), v = rand(.8, 2.4); pe(C_FEATHER, a.px[i], .5, a.pz[i], Math.cos(g) * v, rand(2, 4.5), Math.sin(g) * v, rand(.8, 1.3), .3, .22, LC.white, 1, 3.5, 1.6, 0); } CAM.punch = Math.max(CAM.punch, .9); flash('#FFF9EE', .25, .2); } a.ball.visible = false; a.by = -9; { const C = XCFG.stack; if (xcStacks(a.px[i] - C.rad, a.px[i] + C.rad, a.pz[i] - C.rad, a.pz[i] + C.rad)) xcStackHit(a, 0, 0, a.fz); } if (a.ptr === 1 || a.ptr === 2) { a.ptr = 3; a.ptHit = xcTower(a, a.ptX, a.ptZ, true) || xcTower(a, a.px[i], a.pz[i], true); } }
+  if (ev & EV_BOOM) { XS.puff(); xcPuff(a.px[i], .3, a.pz[i], 10); if (FX.ready) { for (let k = 0; k < 10; k++) { const g = rand(0, TAU), v = rand(.8, 2.4); pe(C_FEATHER, a.px[i], .5, a.pz[i], Math.cos(g) * v, rand(2, 4.5), Math.sin(g) * v, rand(.8, 1.3), .3, .22, LC.white, 1, 3.5, 1.6, 0); } CAM.punch = Math.max(CAM.punch, .9); flash('#FFF9EE', .25, .2); } a.ball.visible = false; a.by = -9; { const C = XCFG.stack; if (xcStacks(a.px[i] - C.rad, a.px[i] + C.rad, a.pz[i] - C.rad, a.pz[i] + C.rad)) xcStackHit(a, 0, 0, a.fz); else if (a.tg5) { XT.x[0] = a.px[i]; XT.z[0] = a.pz[i]; xcStackHit(a, 0, 0, a.fz); } a.tg5 = false; } if (a.ptr === 1 || a.ptr === 2) { a.ptr = 3; a.ptHit = xcTower(a, a.ptX, a.ptZ, true) || xcTower(a, a.px[i], a.pz[i], true); } }
   if (ev & EV_CHECK) xcCheck(a);
   if (ev & EV_HALF) { a.cap = a.pushed + Math.ceil(K.cap / 2); XS.land(); a.sq = simT; shakeScreen(4); }
   if (ev & EV_CROSS) { a.big = 1.15; xcAct('cross'); XS.cross(); xcStars(a.x, .6, a.z, 8, XCOL[a.side]); if (FX.ready) { decal('ring', a.x, .3, a.z, .2, 1.1, .5, XCOL[a.side], 1); for (let k = -4; k <= 4; k++) pe(C_DROP, a.x + k * .12, .2, 2 + rand(-.05, .05), rand(-.3, .3), rand(1.5, 2.8), rand(-.3, .3), .5, .2, .1, LC.water, .9, 7, .5, 0); } a.sq = simT; if (a.bodyOn) { xcBody(a, false); xcBody(a, true); } if ((S.pc.act.cross || 0) <= 3) notify({ k: 'good', p: 3, key: 'xc-in', icon: coinIcon(a.type), t: '過河了！', s: xcName(a) + '變大了，可以橫著走了。', ms: 2200 }); }

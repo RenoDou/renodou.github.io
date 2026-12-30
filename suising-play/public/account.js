@@ -323,11 +323,12 @@
     game: GAME, live: false, empty: { ls: {} },
     isEmpty: function (s) { return !s || !s.ls || !Object.keys(s.ls).length; },
     read: function () { var o = {}, n = 0; presentKeys().forEach(function (k) { var v = lsGet(k); if (v != null) { o[k] = v; n++; } }); return n ? { ls: o } : null; },
-    // 自動模式：雲端那份（別台裝置學到的）裡有哪些 key，這台也跟著認得。回傳 true 表示其中有 key 在這台本來就有內容。
+    // 自動模式：雲端那份（別台裝置學到的）裡有哪些 key，這台也跟著認得。
+    // 只學「這台還沒有內容」的 key：這台已經有內容、但這一頁從來沒寫過的 key 可能是別款遊戲的存檔，不能因為雲端那份提到它就接管、蓋掉。
+    // 那種 key 要等這一頁的遊戲自己寫它（onGameWrite）才算這款的，到時候照「以前玩的進度」處理。
     prepare: function (snap) {
-      var pre = false;
-      if (AUTO && snap && snap.ls) Object.keys(snap.ls).forEach(function (k) { var had = lsGet(k) != null; if (learn(k) && had) pre = true; });
-      return pre;
+      if (AUTO && snap && snap.ls) Object.keys(snap.ls).forEach(function (k) { if (typeof k === 'string' && lsGet(k) == null) learn(k); });
+      return false;
     },
     apply: function (snap) {   // 只會寫宣告過（或學到）的 key；雲端資料裡多出來的 key 一律忽略
       var want = (snap && snap.ls) || {};

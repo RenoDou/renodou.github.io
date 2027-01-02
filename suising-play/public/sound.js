@@ -136,7 +136,7 @@
     if (b.ok) go(); else bakeSoon(n, go);
   }
   function mkGraph(c, now) {
-    var g = {}, i, n = c.sampleRate, b = c.createBuffer(1, n, n), src = baked[SR] && n <= SR && baked[SR].i >= n ? baked[SR].noise : bake(n, M.max(0, n - (baked[n] ? baked[n].i : 0))).noise;
+    var g = { fr: parts(), vg: [] }, i, n = c.sampleRate, b = c.createBuffer(1, n, n), src = baked[SR] && n <= SR && baked[SR].i >= n ? baked[SR].noise : bake(n, M.max(0, n - (baked[n] ? baked[n].i : 0))).noise;
     b.copyToChannel(n < src.length ? src.subarray(0, n) : src, 0);
     g.noise = b;
     g.out = c.createGain(); g.out.gain.value = OUTG; g.out.connect(c.destination);
@@ -233,42 +233,72 @@
   })();
 
   /* ---------- 合成用的小零件（共用 OUT、T0、PM 三個「目前狀態」） ---------- */
-  var OUT, T0 = 0, PM = 1, SRC = null, END = 0, WV = { s: 'sine', t: 'triangle', q: 'square', w: 'sawtooth' }, FT = { lp: 'lowpass', bp: 'bandpass', hp: 'highpass' };
+  var OUT, T0 = 0, PM = 1, SRC = null, THRU = null, END = 0, WV = { s: 'sine', t: 'triangle', q: 'square', w: 'sawtooth' }, FT = { lp: 'lowpass', bp: 'bandpass', hp: 'highpass' };
   function env(g, t, a, d, pk, sus) {
     var p = g.gain; p.setValueAtTime(0, t); p.linearRampToValueAtTime(pk, t + a);
     if (sus) { var r = M.min(d * .35, .3); p.setValueAtTime(pk, M.max(t + a, t + d - r)); p.linearRampToValueAtTime(0, t + d); }
     else p.exponentialRampToValueAtTime(.0008, t + M.max(d, a + .01));
     if (t + d > END) END = t + d;
   }
-  function fin(src, g, t, d) { src.connect(g); g.connect(OUT); src.start(t); src.stop(t + d + .04); if (SRC) SRC.push(src); }
+  /* 聲音來源（振盪器、雜訊）照規格只能用一次；振盪器後面的包絡增益可以一直用：響完（onended）就放回 FR.a，下一個音接著用。
+     雜訊那一串（濾波器→增益）和 FM 的深度增益不重複用，離線比對會不一樣：濾波器記得上一段的尾巴、清不掉；雜訊有時比第一個自動化事件早一個取樣開始，
+     那一個取樣會聽到增益「之前的值」，只有全新的增益才會和原來一樣。它們響完、尾巴也過了就拔線（FR.z）。
+     FR＝目前這條匯流排：音效共用一份，音樂每個 Player 一份。live＝還沒結束的來源有幾個；bus＝已經收掉的 Player，等最後一個音結束才拔線
+     （先拔線的話，瀏覽器不會再去算那些音，它們就永遠不會結束、一直留在記憶體裡）。 */
+  var FR = null, KEEP = 64;
+  function parts() { return { a: [], z: [], live: 0, bus: null }; }
+  function part() {
+    var c = FR.a.pop(), p;
+    if (!c) return { fr: FR, g: ctx.createGain(), to: null };
+    p = c.g.gain; p.cancelScheduledValues(0); p.value = 1;    // 回到全新增益的預設值
+    return c;
+  }
+  function gone(fr) { if (!--fr.live && fr.bus) { fr.bus.disconnect(); fr.bus = null; } }
+  function ended() {
+    var c = this._c, fr = c && c.fr; if (!c) return;
+    this._c = null; this.disconnect();
+    if (fr.a.length < KEEP) fr.a.push(c); else c.g.disconnect();
+    gone(fr);
+  }
+  function ended1() { var fr = this._c; this._c = null; if (fr) gone(fr); }
+  function once(src, g, t) {   // 不重複用的那些：t＝幾秒以後可以拔
+    var z = FR.z, now = ctx.currentTime;
+    while (z.length && z[0].t < now) z.shift().g.disconnect();
+    z.push({ g: g, t: t }); src._c = FR; src.onended = ended1; FR.live++;
+  }
+  function fin(src, c, t, d) {
+    src.connect(c.g); if (c.to !== OUT) { if (c.to) c.g.disconnect(); c.g.connect(OUT); c.to = OUT; }
+    src._c = c; src.onended = ended; FR.live++;
+    src.start(t); src.stop(t + d + .04); if (SRC) SRC.push(src);
+  }
   /* 振盪器：波形、起始頻率、結束頻率、長度、音量、延後、起音、是否持續音 */
   function o(w, f0, f1, d, g, dl, a, sus) {
-    var t = T0 + (dl || 0), s = ctx.createOscillator(), e = ctx.createGain();
+    var t = T0 + (dl || 0), s = ctx.createOscillator(), e = part();
     s.type = WV[w]; s.frequency.setValueAtTime(f0 * PM, t);
     if (f1 && f1 !== f0) s.frequency.exponentialRampToValueAtTime(f1 * PM, t + d);
-    env(e, t, a || .004, d, g, sus); fin(s, e, t, d); return s;
+    env(e.g, t, a || .004, d, g, sus); fin(s, e, t, d); return s;
   }
   /* 沿著一串頻率滑動的持續音（哈欠、公雞、打呼） */
   function cv(w, fs, d, g, dl, a) {
-    var t = T0 + (dl || 0), s = ctx.createOscillator(), e = ctx.createGain(), c = new Float32Array(fs.length), i;
+    var t = T0 + (dl || 0), s = ctx.createOscillator(), e = part(), c = new Float32Array(fs.length), i;
     for (i = 0; i < c.length; i++) c[i] = fs[i] * PM;
     s.type = WV[w]; s.frequency.setValueCurveAtTime(c, t, d);
-    env(e, t, a || .02, d, g, 1); fin(s, e, t, d);
+    env(e.g, t, a || .02, d, g, 1); fin(s, e, t, d);
   }
   /* 雜訊過濾波器 */
   function n(ft, f0, f1, d, g, dl, a, q) {
     var t = T0 + (dl || 0), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain();
     s.buffer = G.noise; s.loop = true; f.type = FT[ft]; f.Q.value = q || .7;
     f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + d);
-    env(e, t, a || .003, d, g); s.connect(f); f.connect(e); e.connect(OUT); s.start(t, R() * .9); s.stop(t + d + .04); if (SRC) SRC.push(s);
+    env(e, t, a || .003, d, g); s.connect(f); f.connect(e); e.connect(OUT); once(s, e, t + d + .1); s.start(t, R() * .9); s.stop(t + d + .04); if (SRC) SRC.push(s);
   }
   /* 簡單 FM：金屬、玻璃、鬧鐘鈴 */
   function fm(f, ratio, idx, d, g, dl) {
     var t = T0 + (dl || 0), m = ctx.createOscillator(), mg = ctx.createGain(), c = o('s', f, f, d, g, dl, .002);
     m.frequency.value = f * ratio * PM; mg.gain.setValueAtTime(idx * f * PM, t); mg.gain.exponentialRampToValueAtTime(idx * f * PM * .05, t + d);
-    m.connect(mg); mg.connect(c.frequency); m.start(t); m.stop(t + d + .04);
+    m.connect(mg); mg.connect(c.frequency); once(m, mg, t + d + .1); m.start(t); m.stop(t + d + .04);
   }
-  function thru(ft, f, q, fn) { var k = OUT, b = ctx.createBiquadFilter(); b.type = FT[ft]; b.frequency.value = f; b.Q.value = q; b.connect(k); OUT = b; fn(); OUT = k; }
+  function thru(ft, f, q, fn) { var k = OUT, b = ctx.createBiquadFilter(); b.type = FT[ft]; b.frequency.value = f; b.Q.value = q; b.connect(k); if (THRU) THRU.push(b); OUT = b; fn(); OUT = k; }
   /* 音樂盒的音色：基音＋很短的三倍、五倍泛音 */
   function bx(f, d, g, dl) { o('s', f, f, d, g, dl, .002); o('s', f * 3.01, 0, d * .3, g * .2, dl, .001); o('s', f * 5.4, 0, d * .12, g * .07, dl, .001); }
   var PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
@@ -352,13 +382,14 @@
     try { v.g.gain.cancelScheduledValues(now); v.g.gain.setTargetAtTime(0, now, .008); v.s.forEach(function (s) { try { s.stop(now + .05); } catch (e) {} }); } catch (e) {}
     v.e = now + .06; v.x = 1; stat.stolen++;
   }
-  function prune(now) { voices = voices.filter(function (v) { if (v.e > now) return true; try { v.g.disconnect(); } catch (e) {} return false; }); }
+  function prune(now) { voices = voices.filter(function (v) { if (v.e > now) return true; v.f.forEach(function (b) { b.disconnect(); }); G.vg.push(v.g); return false; }); }   // 每個音效的總音量增益也重複用（一直接在 G.sfx 上）
   function voice(name, d, t, opt) {
-    var vg = ctx.createGain(); vg.gain.value = d[1] * (opt.volume == null ? 1 : M.max(0, M.min(2, +opt.volume || 0))); vg.connect(G.sfx);
-    OUT = vg; T0 = t; SRC = []; END = t;
+    var vg = G.vg.pop(); if (vg) vg.gain.cancelScheduledValues(0); else { vg = ctx.createGain(); vg.connect(G.sfx); }
+    vg.gain.value = d[1] * (opt.volume == null ? 1 : M.max(0, M.min(2, +opt.volume || 0)));
+    OUT = vg; T0 = t; SRC = []; THRU = []; FR = G.fr; END = t;
     PM = M.pow(2, ((+opt.pitch || 0) + rr(-1, 1) * (d[2] || 0) * .5) / 12) * (d[5] && d[5].indexOf('k') >= 0 ? keyMul : 1);
     d[0](opt);
-    var v = { n: name, g: vg, s: SRC, e: END + .08 }; SRC = null; PM = 1; return v;
+    var v = { n: name, g: vg, s: SRC, f: THRU, e: END + .08 }; SRC = THRU = null; PM = 1; return v;
   }
   function play(name, opt) {
     try {
@@ -444,7 +475,7 @@
   function hum(v) { return v * rr(.86, 1.12); }
   function Player(name) {
     var me = this, tr = TR[name];
-    me.n = name; me.tr = tr; me.s = 0; me.oi = -1; me.pass = 0; me.on = 1; me.lv = -1; me.key = tr.k + kShift; me.L = {};
+    me.n = name; me.tr = tr; me.s = 0; me.oi = -1; me.pass = 0; me.on = 1; me.lv = -1; me.key = tr.k + kShift; me.L = {}; me.fr = parts();
     me.g = ctx.createGain(); me.g.gain.value = 0; me.g.connect(G.mf); me.t = ctx.currentTime + .1;
     me.g.gain.setTargetAtTime(tr.g || 1, me.t, .5);
   }
@@ -459,7 +490,7 @@
     var me = this, tr = me.tr, N = tr.n, st = me.s % N, bar = ((me.s / N) | 0) % 8, I = inten, sd = 30 / (tr.b * (1 + (tr.tp || 0) * I)), i, c, f;
     if (!st && !bar) me.next();
     var ch = me.sec.ch[bar], t = me.t + (st % 2 ? tr.sw * sd : 0), q = ch.q, L = me.L, acc = st ? (st % 2 ? .8 : .92) : 1.08, lv = .5 + I * .5;
-    OUT = me.g; PM = 1; SRC = null;
+    OUT = me.g; PM = 1; SRC = THRU = null; FR = me.fr;
     if (!st && tr.pad) for (i = 0; i < 3; i++) INS.pad(me.f(ch.r + q[i === 2 && q.length > 3 ? 3 : i] - 12), t, N * sd + .5, tr.pad);
     c = tr.bs.charAt(st);
     if (c !== '.') INS.bass(me.f(ch.r - 24 + (c === 'f' ? 7 : c === 'o' ? 12 : c === 't' ? q[1] : 0)), t, sd * (c === 'r' && tr.bs.charAt(st + 1) === '.' ? 2.2 : 1.1), hum(.13 + I * .22));
@@ -491,7 +522,7 @@
     inten += (curI() - inten) * .12;
     G.mf.frequency.setTargetAtTime(700 * M.pow(14, inten), now, .3);
     players = players.filter(function (p) {
-      if (!p.on && now > p.off) { try { p.g.disconnect(); } catch (e) {} return false; }
+      if (!p.on && now > p.off) { retire(p); return false; }
       if (p.t < now) p.t = now + .05;
       while (p.t < until && (p.on || p.t < p.off)) p.step();
       return true;
@@ -499,6 +530,9 @@
     if (cur) keyMul = M.pow(2, ((((cur.key % 12) + 18) % 12) - 6) / 12);
   }
   function tick() { stat.ticks++; if (!ctx || ctx.state !== 'running' || hidden) return; var t0 = performance.now(); try { sched(ctx.currentTime + LOOK, ctx.currentTime); } catch (e) {} stat.ms += performance.now() - t0; }
+  function retire(p) {   // 收掉的 Player：先轉成 0，等還在響的音都結束再拔線
+    try { p.g.gain.cancelScheduledValues(0); p.g.gain.value = 0; if (p.fr.live) p.fr.bus = p.g; else p.g.disconnect(); } catch (e) {}
+  }
   function fade(p) { if (!p || !p.on) return; p.on = 0; p.off = ctx.currentTime + 1.4; try { p.g.gain.cancelScheduledValues(ctx.currentTime); p.g.gain.setTargetAtTime(0, ctx.currentTime, .3); } catch (e) {} }
   function startMusic() {
     if (!want || !TR[want] || !ctx || ctx.state !== 'running' || hidden || musG() <= 0) return;
@@ -507,7 +541,7 @@
   }
   function stopMusic(now) {
     if (!ctx || !cur) { if (timer && !players.length) { clearInterval(timer); timer = 0; } return; }
-    try { fade(cur); if (now) { players.forEach(function (p) { p.off = 0; try { p.g.gain.cancelScheduledValues(0); p.g.gain.value = 0; p.g.disconnect(); } catch (e) {} }); players = []; } } catch (e) {}
+    try { fade(cur); if (now) { players.forEach(function (p) { p.off = 0; retire(p); }); players = []; } } catch (e) {}
     cur = null; clearInterval(timer); timer = 0;
     if (!now) { timer = setInterval(function () { tick(); if (!players.length && !cur) { clearInterval(timer); timer = 0; } }, 100); }
   }

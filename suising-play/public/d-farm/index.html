@@ -65,7 +65,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #dayPill .row1{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden}
 #dayPill .row1 small{font-size:12px;color:var(--soft);font-weight:700;flex:none}
 #dayPill .row1 small.warn{color:var(--pink-deep)}
-.bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden}
+.bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden;contain:strict}
 .bar i{display:block;height:100%;width:100%;background:var(--yellow);border-radius:6px}
 .bar i.late{background:var(--pink-deep)}
 .hbtn{flex:none;width:54px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:13px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:44px}
@@ -133,9 +133,9 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #weather{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:16px}
 #weather i{position:absolute;top:-20px;width:2px;height:13px;border-radius:2px;background:#9DBFDD;opacity:.75;animation:rain .7s linear infinite}
 #weather.snow i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.95;animation:snow 3.4s linear infinite}
-#fx{position:absolute;inset:0;pointer-events:none;z-index:40;overflow:visible}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:40;overflow:visible;contain:size layout}
 #fx .fly{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;transition:transform .5s cubic-bezier(.5,-.3,.7,1),opacity .5s}
-#fx .txt{position:absolute;font-family:var(--font-num);font-weight:800;font-size:17px;color:var(--ink);text-shadow:0 2px 0 var(--patch),0 -2px 0 var(--patch),2px 0 0 var(--patch),-2px 0 0 var(--patch);animation:floatup .9s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
+#fx .txt{position:absolute;font-family:var(--font-num);font-weight:800;font-size:17px;color:var(--ink);text-shadow:0 2px 0 var(--patch),0 -2px 0 var(--patch),2px 0 0 var(--patch),-2px 0 0 var(--patch);animation:floattxt .9s ease-out forwards;white-space:nowrap;transform:translate(-50%,-50%)}
 #fx .drop{position:absolute;width:7px;height:9px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#8FC1E8;border:1.5px solid var(--ink);animation:drop .45s ease-in forwards}
 #fx .bit{position:absolute;width:8px;height:8px;border-radius:50%;animation:bit .55s ease-out forwards}
 #fx .heart{position:absolute;width:20px;height:20px;margin:-10px;animation:floatup 1s ease-out forwards}
@@ -145,7 +145,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 #evLayer.on{display:block}
 .threat{position:absolute;padding:0;animation:dropin .3s cubic-bezier(.3,1.5,.5,1)}
 .threat svg{position:absolute;inset:-4px;width:auto;height:auto;animation:wig .35s linear infinite}
-.threat .ring{position:absolute;left:4px;right:4px;bottom:-3px;height:7px;border-radius:4px;background:var(--patch);border:1.5px solid var(--ink);overflow:hidden}
+.threat .ring{position:absolute;left:4px;right:4px;bottom:-3px;height:7px;border-radius:4px;background:var(--patch);border:1.5px solid var(--ink);overflow:hidden;contain:strict}
 .threat .ring i{display:block;height:100%;background:var(--pink-deep);width:100%}
 .threat.hit{animation:gulp .15s ease-out}
 .threat.out{animation:poof .3s ease-out forwards;pointer-events:none}
@@ -234,7 +234,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 .tix{display:flex;gap:8px;justify-content:center}
 .tix div{width:64px;height:40px}
 .tix div.used{opacity:.3}
-.wbar{width:100%;height:12px;border-radius:7px;background:#EFE2CC;overflow:hidden}
+.wbar{width:100%;height:12px;border-radius:7px;background:#EFE2CC;overflow:hidden;contain:strict}
 .wbar i{display:block;height:100%;background:var(--pink-deep);width:0}
 .bgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:100%;flex:none}
 .bgrid div{height:34px;border-radius:8px;background:#E6D6BC;display:flex;align-items:center;justify-content:center}
@@ -271,7 +271,8 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 @keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,1px)}75%{transform:translate(2px,-1px)}}
 @keyframes rain{0%{transform:translate(0,0)}100%{transform:translate(-30px,700px)}}
 @keyframes snow{0%{transform:translate(0,0)}50%{transform:translate(14px,350px)}100%{transform:translate(-6px,700px)}}
-@keyframes floatup{0%{opacity:0;margin-top:6px}15%{opacity:1}100%{opacity:0;margin-top:-34px}}
+@keyframes floatup{0%{opacity:0;transform:translateY(16px)}15%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
+@keyframes floattxt{0%{opacity:0;transform:translate(-50%,-50%) translateY(6px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) translateY(-34px)}}
 @keyframes drop{0%{transform:translateY(-22px);opacity:1}80%{opacity:1}100%{transform:translateY(8px) scale(1.6,.3);opacity:0}}
 @keyframes bit{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
 @keyframes gone{0%{transform:scale(1) rotate(0);opacity:1}100%{transform:scale(.2) rotate(40deg) translateY(-30px);opacity:0}}
@@ -1192,6 +1193,7 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- 畫面更新 ---------- */
   function layout() {
+    pathW = 0;
     const f = $('farm'), w = f.clientWidth - 12, hgt = f.clientHeight - 12;
     const byW = Math.floor((w - 16) / 5), byH = Math.floor((hgt - 48 - 48 - 10 - 12) / 4);
     const cell = Math.max(40, Math.min(byW, byH, 78));
@@ -1718,7 +1720,7 @@ if (typeof document !== 'undefined') (function () {
       const plot = ev.targets[ev.next++], cell = plotEl(plot), b = document.createElement('button');
       b.className = 'threat'; b.style.left = cell.offsetLeft + 'px'; b.style.top = cell.offsetTop + 'px'; b.style.width = cell.offsetWidth + 'px'; b.style.height = cell.offsetHeight + 'px';
       b.innerHTML = FOE_ART[ev.type] + '<span class="ring"><i></i></span>';
-      const th = { plot: plot, el: b, hits: 0, t: CFG.EV_TIME };
+      const th = { plot: plot, el: b, bar: b.querySelector('.ring i'), hits: 0, t: CFG.EV_TIME };
       b.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation(); Snd.unlock();
         if (th.t <= 0 || th.hits >= CFG.EV_TAPS) return;
@@ -1732,7 +1734,7 @@ if (typeof document !== 'undefined') (function () {
     for (let k = ev.live.length - 1; k >= 0; k--) {
       const th = ev.live[k];
       th.t -= dt;
-      th.el.querySelector('.ring i').style.width = Math.max(0, th.t / CFG.EV_TIME * 100) + '%';
+      th.bar.style.width = Math.max(0, th.t / CFG.EV_TIME * 100) + '%';
       if (th.t <= 0) {
         ev.live.splice(k, 1); ev.lost.push(th.plot); th.el.remove(); Snd.play('eaten');
         const cell = plotEl(th.plot), crop = cell.querySelector('.crop');
@@ -1889,21 +1891,34 @@ if (typeof document !== 'undefined') (function () {
     requestAnimationFrame(frame);
   }
   const puff = $('puff'), tip = $('puffTip'), pathEl = $('path');
+  /* 小棉球走路：每一格都會跑。用 translate 移動（不動 left，就不用每一格重排版面），其他的值真的變了才寫 */
+  const canTr = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px'));
+  let pathW = 0;
+  function putX(el, px) { if (canTr) el.style.translate = px + 'px'; else el.style.left = px + 'px'; }
   function tickWalk(now) {
-    if (!S.wk) { if (puff.className !== 'idle') { puff.className = 'idle'; puff.style.left = '14px'; tip.classList.remove('on'); } return; }
+    if (!S.wk) { if (puff.className !== 'idle') { puff.className = 'idle'; putX(puff, 14); tip.classList.remove('on'); } return; }
     const left = walkLeft(S, now), f = 1 - left / CFG.WALK_MS;
     if (left > 0) {
-      const x = f < 0.5 ? f * 2 : (1 - f) * 2, w = pathEl.clientWidth;
-      const px = 14 + x * (w - 28);
-      puff.className = f < 0.5 ? 'go' : 'back'; puff.style.left = px + 'px'; puff.style.transform = '';
+      const x = f < 0.5 ? f * 2 : (1 - f) * 2, w = pathW || (pathW = pathEl.clientWidth);
+      const px = 14 + x * (w - 28), cls = f < 0.5 ? 'go' : 'back';
+      if (puff.className !== cls) puff.className = cls;
+      putX(puff, px);
       const msg = f > 0.16 && f < 0.3 ? '撿到種子！' : f > 0.44 && f < 0.58 ? '種了一朵花' : f > 0.7 && f < 0.84 ? '花瓣！' : '';
-      tip.textContent = msg; tip.style.left = px + 'px'; tip.classList.toggle('on', !!msg);
-      const bar = $('walkBar');
-      if (bar) { bar.style.width = (f * 100).toFixed(0) + '%'; $('walkLeft').textContent = '還有 ' + Math.ceil(left / 1000) + ' 秒'; }
+      if (msg) putX(tip, px);
+      if (tip.textContent !== msg) tip.textContent = msg;
+      if (tip.classList.contains('on') !== !!msg) tip.classList.toggle('on', !!msg);
+      if (ui.sheet) {
+        const bar = $('walkBar');
+        if (bar) {
+          const pc = (f * 100).toFixed(0) + '%', sec = '還有 ' + Math.ceil(left / 1000) + ' 秒', lb = $('walkLeft');
+          if (bar.style.width !== pc) bar.style.width = pc;
+          if (lb.textContent !== sec) lb.textContent = sec;
+        }
+      }
     } else if (!ui.walkTold) {
       ui.walkTold = true;
-      puff.className = 'idle'; puff.style.left = '14px';
-      tip.textContent = '回來了！點我'; tip.style.left = '40px'; tip.classList.add('on');
+      puff.className = 'idle'; putX(puff, 14);
+      tip.textContent = '回來了！點我'; putX(tip, 40); tip.classList.add('on');
       Snd.play('back'); renderNav();
       if (ui.sheet && ui.sheet.name === 'walk') renderSheet();
       else if (!ui.sheet && !ui.tut && !ui.event) say('小棉球回來了。點路邊的牠，看帶了什麼。', 'joy');
@@ -1917,7 +1932,7 @@ if (typeof document !== 'undefined') (function () {
   buildGrid();
   $('coinIc').innerHTML = ICON.coin; $('petalIc').innerHTML = ICON.petal; $('sleepIc').innerHTML = ICON.moon;
   $('mon').innerHTML = monsterSvg('sleep');
-  $('puff').innerHTML = PUFF_SVG; $('puff').style.left = '14px';
+  $('puff').innerHTML = PUFF_SVG; putX(puff, 14);
   $('gate').innerHTML = GATE_SVG;
   document.querySelectorAll('#sky .cloud').forEach(e => { e.innerHTML = CLOUD_SVG; });
   $('crew0').innerHTML = monsterSvg('sleep');

@@ -53,8 +53,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .energy{font-family:var(--font-num);font-weight:800;font-size:36px;line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:4px;transform-origin:left center;white-space:nowrap}
 #energyBox{flex:1 1 auto;min-width:0;overflow:hidden}
 @media (max-width:379px){.energy i:nth-child(n+2){display:none}}
-.energy.bump{animation:bump .28s ease-out}
+.energy.bump{animation:bump .28s ease-out}.energy.bump2{animation:bump2 .28s ease-out}   /* 名字後面有 2 的是一模一樣的動畫：兩個名字輪流換，就能從頭再播，不用逼瀏覽器先排一次版 */
 @keyframes bump{35%{transform:scale(1.13)}}
+@keyframes bump2{35%{transform:scale(1.13)}}
 .energy i{font-style:normal;font-size:16px}.energy i:nth-child(odd){font-size:22px}.energy i:nth-child(4n){font-size:13px}
 .rate{font-family:var(--font-num);font-weight:600;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
@@ -62,19 +63,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .stage-name{font-weight:900;font-size:15px;white-space:nowrap}
 .stage-no{font-family:var(--font-num);font-weight:600;font-size:12px;color:var(--soft);white-space:nowrap;margin-left:-5px}
 .bar{flex:1;height:10px;border-radius:5px;overflow:hidden;background:rgba(90,58,46,.14)}
-.bar i{display:block;height:100%;width:0;background:var(--pink-deep);border-radius:5px;transition:width .3s}
+.bar i{display:block;height:100%;width:100%;transform:translateX(-100%);background:var(--pink-deep);border-radius:5px;transition:transform .3s}
 .stage-row.ready .bar i{background:var(--yellow)}
 .stage-row.ready .next{color:var(--ink);font-weight:900}
 .next{font-size:12px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
 
 .scene{position:relative;flex:0 0 auto;height:clamp(230px,42%,360px);margin:0 16px 14px;touch-action:none;-webkit-touch-callout:none;border-radius:22px;overflow:hidden;
-  background:var(--patch);border:2.5px dashed var(--ink);user-select:none;-webkit-user-select:none}
+  background:var(--patch);border:2.5px dashed var(--ink);user-select:none;-webkit-user-select:none;contain:size layout}
 .scene svg{width:100%;height:100%;display:block}
 #sceneSvg{height:100%;transition:opacity .25s}
 .blob{transform-origin:100px 150px;animation:breathe 3.4s ease-in-out infinite}
-.blob.jelly{animation:jelly .55s cubic-bezier(.3,1.6,.5,1)}
+.blob.jelly{animation:jelly .55s cubic-bezier(.3,1.6,.5,1)}.blob.jelly2{animation:jelly2 .55s cubic-bezier(.3,1.6,.5,1)}
 @keyframes breathe{50%{transform:scale(1.03,.96)}}
 @keyframes jelly{0%{transform:scale(1)}20%{transform:scale(1.14,.8)}45%{transform:scale(.93,1.09)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
+@keyframes jelly2{0%{transform:scale(1)}20%{transform:scale(1.14,.8)}45%{transform:scale(.93,1.09)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
 .snot{transform-origin:105px 127px;animation:snot 3.4s ease-in-out infinite}
 @keyframes snot{0%,8%{transform:scale(.2);opacity:0}15%{opacity:1}85%{transform:scale(1.15);opacity:1}92%,100%{transform:scale(1.5);opacity:0}}
 .m{stroke-dasharray:1;stroke-dashoffset:0}
@@ -89,16 +91,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .hint{position:absolute;left:0;right:0;bottom:58px;text-align:center;font-size:12px;font-weight:700;color:var(--soft);pointer-events:none}
 .pop{position:absolute;pointer-events:none;font-family:var(--font-num);font-weight:800;font-size:19px;color:var(--ink);opacity:0;
   transform:translate(-50%,-50%);white-space:nowrap;z-index:4;text-shadow:0 1px 0 var(--patch),0 -1px 0 var(--patch),1px 0 0 var(--patch),-1px 0 0 var(--patch)}
-.pop.go{animation:rise .9s ease-out forwards}
+.pop.go{animation:rise .9s ease-out forwards}.pop.go2{animation:rise2 .9s ease-out forwards}
 .pop.hot{color:var(--pink-deep)}
-.pop.crit{font-size:29px;color:var(--ink);z-index:5;animation-name:risebig}
+.pop.crit{font-size:29px;color:var(--ink);z-index:5}
+.pop.crit.go,.pop.big.go{animation-name:risebig}.pop.crit.go2,.pop.big.go2{animation-name:risebig2}
 .pop.crit::before{content:"";position:absolute;inset:2px -8px;background:var(--yellow);border-radius:999px;z-index:-1}
 .pop.dmg{color:var(--hurt);font-size:20px}
-.pop.big{color:var(--hurt);font-size:26px;animation-name:risebig}
+.pop.big{color:var(--hurt);font-size:26px}
 .pop.bad{color:var(--soft);font-size:15px;font-family:var(--font-body);font-weight:900}
 .pop.word{font-family:var(--font-body);font-weight:900}
 @keyframes rise{0%{opacity:1}70%{opacity:1}to{transform:translate(-30%,-210%) rotate(8deg);opacity:0}}
+@keyframes rise2{0%{opacity:1}70%{opacity:1}to{transform:translate(-30%,-210%) rotate(8deg);opacity:0}}
 @keyframes risebig{0%{opacity:1;transform:translate(-50%,-50%) scale(.6)}18%{transform:translate(-50%,-90%) scale(1.25)}70%{opacity:1}to{transform:translate(-40%,-230%) scale(1) rotate(-6deg);opacity:0}}
+@keyframes risebig2{0%{opacity:1;transform:translate(-50%,-50%) scale(.6)}18%{transform:translate(-50%,-90%) scale(1.25)}70%{opacity:1}to{transform:translate(-40%,-230%) scale(1) rotate(-6deg);opacity:0}}
 .buff{position:absolute;left:10px;bottom:16px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:12px;
   padding:4px 10px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 .buff[hidden]{display:none}
@@ -145,7 +150,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .fight-btn[hidden]{display:none}
 .fight-btn:active{box-shadow:0 1px 0 var(--ink)}
 @keyframes callout{from{transform:translateY(0)}to{transform:translateY(-5px)}}
-.fight{position:absolute;inset:0;pointer-events:none;z-index:2}
+.fight{position:absolute;inset:0;pointer-events:none;z-index:2;contain:size layout}
 .fight[hidden]{display:none}
 .scene.infight #sceneSvg{opacity:.42}
 .scene.infight .snz,.scene.infight .hint,.scene.infight .bubble,.scene.infight .buff,.scene.infight .zb,.scene.infight .fight-btn{display:none}
@@ -166,8 +171,9 @@ body.fighting .tabs,body.fighting .panel{opacity:.35;pointer-events:none}
 .boss .in{width:100%;height:100%;transition:opacity .25s}
 .boss svg{width:100%;height:100%;overflow:visible;display:block}
 .boss .eo,.art .eo{display:none}.boss.open .eo{display:inline}.boss.open .ec{display:none}
-.boss .in.hit{animation:bhit .16s ease-out}
+.boss .in.hit{animation:bhit .16s ease-out}.boss .in.hit2{animation:bhit2 .16s ease-out}
 @keyframes bhit{40%{transform:translateY(-7px) scale(.92);filter:brightness(1.5)}}
+@keyframes bhit2{40%{transform:translateY(-7px) scale(.92);filter:brightness(1.5)}}
 .boss.pulse .in{animation:bpulse .22s ease-out}
 @keyframes bpulse{40%{transform:scale(1.16)}}
 .boss.out .in{animation:bout .6s ease-in forwards}
@@ -202,7 +208,7 @@ body.fighting .tabs,body.fighting .panel{opacity:.35;pointer-events:none}
 @keyframes beat{from{box-shadow:0 0 0 14px rgba(232,134,155,.55)}to{box-shadow:0 0 0 0 rgba(232,134,155,0)}}
 .shield{position:absolute;margin:-26px 0 0 -70px;width:140px;text-align:center;font-weight:900;font-size:13px;line-height:1.2;background:var(--yellow);border:2px solid var(--ink);border-radius:14px;padding:3px 6px}
 .shield b{font-family:var(--font-num);font-size:22px;line-height:1.05;display:block}
-.shield u{display:block;height:6px;border-radius:3px;background:rgba(90,58,46,.2);margin:3px 4px 2px;overflow:hidden;text-decoration:none}
+.shield u{display:block;height:6px;border-radius:3px;background:rgba(90,58,46,.2);margin:3px 4px 2px;overflow:hidden;text-decoration:none;contain:strict}
 .shield u i{display:block;height:100%;background:var(--ink);border-radius:3px}
 .bcard{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-46%);background:var(--cloth);border:2px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);padding:10px 14px 12px;text-align:center;animation:tipin .3s cubic-bezier(.3,1.4,.5,1);z-index:6}
 .bcard[hidden]{display:none}
@@ -218,7 +224,7 @@ body.fighting .tabs,body.fighting .panel{opacity:.35;pointer-events:none}
 .tabs button{flex:1;min-height:36px;padding:6px 0;border-radius:999px;font-weight:900;font-size:14px;color:var(--ink);background:transparent;position:relative}
 .tabs button[aria-selected="true"]{background:var(--ink);color:var(--patch)}
 .tabs button.dot::after{content:"";position:absolute;top:7px;right:18%;width:9px;height:9px;border-radius:50%;background:var(--pink-deep);border:2px solid var(--cloth)}
-.panel{flex:1;min-height:0;overflow-y:auto;padding:0 16px 12px;-webkit-overflow-scrolling:touch}
+.panel{flex:1;min-height:0;contain:size layout;overflow-y:auto;padding:0 16px 12px;-webkit-overflow-scrolling:touch}
 .panel,.panel *{touch-action:pan-y}
 .list{display:flex;flex-direction:column;gap:8px;padding-bottom:3px}
 .row{display:flex;align-items:center;gap:12px;background:var(--patch);border-radius:16px;padding:10px 12px;box-shadow:0 2px 0 rgba(90,58,46,.14)}
@@ -691,7 +697,9 @@ function sceneBody(st,thumb){
 function drawScene(st,sew){
   $('sceneSvg').innerHTML='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+sceneBody(st)+'</svg>';
   curFace='';renderFace();
-  if(sew){const b=$('blob');b.classList.add('sewing');setTimeout(()=>b.classList.remove('sewing'),1300)}
+  /* 遮罩只有「縫起來」那 1.3 秒用得到；平常留著的話，棉被每呼吸一格都要多畫一層 */
+  const b=$('blob'),un=()=>{const m=b.querySelector('[mask]');if(m)m.removeAttribute('mask')};
+  if(sew){b.classList.add('sewing');setTimeout(()=>{b.classList.remove('sewing');un()},1300)}else un();
 }
 /* 表情：暫時表情優先，否則太久沒戳就流口水 */
 let tempExpr=null,tempUntil=0,lastTap=performance.now(),idleSaid=false;
@@ -703,14 +711,19 @@ let sayT;
 function say(text,ms){const b=$('bubble');b.textContent=text;b.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{b.hidden=true},ms||3200)}
 const POKE_LINES=['不要戳了，我在長大。','你今天也沒有要起床吧。','戳什麼戳，你老闆在找你。','再戳我就把你也捲進來。','……（裝睡）','好啦，九分鐘，最後一次。','你手指不會酸嗎。','我有在動，只是很慢。'];
 const HOT_LINES=['好啦好啦我在長了，手不要停。','戳到發燙了。繼續，這是你今天唯一的成就。','再快一點我就要冒煙了。不要停。'];
+/* 讓動畫從頭再播：class 先拿掉、瀏覽器看過一次、再加回去。同時要重播的湊在一起只看一次，也只算樣式、不重排版面 */
+const reQ=[];
+function replay(e,on){reQ.push([e,on]);if(reQ.length===1)Promise.resolve().then(()=>{const q=reQ.splice(0);for(const r of q)void getComputedStyle(r[0]).animationName;for(const r of q)r[1]()})}
+function alt(e,c){const on=e.classList.contains(c);e.classList.toggle(c,!on);e.classList.toggle(c+'2',on)}   /* 戳得很快的那幾個：換成另一個名字的同一個動畫 */
+function again(e,c){e.classList.remove(c);replay(e,()=>e.classList.add(c))}
 /* 飄字：最多 12 個，輪流重用 */
 const pops=[];let popI=0;
 function pop(x,y,text,cls){
   let p=pops[popI];if(!p){p=document.createElement('div');$('scene').appendChild(p);pops[popI]=p}popI=(popI+1)%12;
-  p.className='pop';p.textContent=text;p.style.left=x+'px';p.style.top=y+'px';void p.offsetWidth;p.className='pop go'+(cls?' '+cls:'');
+  const two=p.classList.contains('go');p.textContent=text;p.style.left=x+'px';p.style.top=y+'px';p.className='pop '+(two?'go2':'go')+(cls?' '+cls:'');
 }
-function bump(){const e=$('energy');e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}
-function jelly(){const bl=$('blob');if(bl&&!bl.classList.contains('sewing')){bl.classList.remove('jelly');void bl.getBoundingClientRect();bl.classList.add('jelly');clearTimeout(jelly.t);jelly.t=setTimeout(()=>bl.classList.remove('jelly'),560)}}
+function bump(){alt($('energy'),'bump')}
+function jelly(){const bl=$('blob');if(bl&&!bl.classList.contains('sewing')){alt(bl,'jelly');clearTimeout(jelly.t);jelly.t=setTimeout(()=>bl.classList.remove('jelly','jelly2'),560)}}
 
 /* ---------- 介面 ---------- */
 let tab='shop',shopKey='';
@@ -743,14 +756,14 @@ function updateShop(){
   $('tab-shop').classList.toggle('dot',tab!=='shop'&&canBuyAny());
   if(tab!=='shop')return;
   if(shopKey!=='shop'+visibleGens()+(S.fin?'f':'')){renderShop();return}
-  const tb=$('buyTap');tb.disabled=S.e<tapCost();tb.querySelector('em').textContent=fmt(tapCost());
+  const tb=$('buyTap');dis(tb,S.e<tapCost());tx(tb.querySelector('em'),fmt(tapCost()));
   const left=(S.snoozeUntil||0)-Date.now(),sk=left>0?'on'+Math.ceil(left/60000):'off';if(updateShop.sk!==sk){updateShop.sk=sk;$('snoozeDesc').textContent=left>0?'還有 '+fmtDur(left)+'。這段時間你不在，我也會繼續長。':'按一下，接下來 9 小時你不在我也會繼續長。免費。';$('snoozeBtn').innerHTML=left>0?'再按<em>補滿</em>':'按下去<em>9 小時</em>'}
-  $('tapLv').textContent='Lv '+S.tapLvl;$('tapDesc').textContent='每戳一下 +'+fmt(tapValue())+'。加厚後翻倍。';
+  tx($('tapLv'),'Lv '+S.tapLvl);tx($('tapDesc'),'每戳一下 +'+fmt(tapValue())+'。加厚後翻倍。');
   for(let i=0;i<GENS.length;i++){
-    const b=$('buy'+i);if(!b)break;const c=genCost(i),n=S.g[i],can=S.e>=c;b.disabled=!can;b.querySelector('em').textContent=fmt(c);$('own'+i).textContent='×'+n;
+    const b=$('buy'+i);if(!b)break;const c=genCost(i),n=S.g[i],can=S.e>=c;dis(b,!can);tx(b.querySelector('em'),fmt(c));tx($('own'+i),'×'+n);
     $('row'+i).classList.toggle('can',can);
     const nm=nextMile(n),each=GENS[i].rate*mileMult(n)*achMult()*permMult(S);
-    $('ms'+i).textContent='每個每秒 +'+fmt(each)+(nm?'　再 '+(nm-n)+' 個翻倍':'　已翻倍到頂');
+    tx($('ms'+i),'每個每秒 +'+fmt(each)+(nm?'　再 '+(nm-n)+' 個翻倍':'　已翻倍到頂'));
   }
 }
 const PIP='<svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">';
@@ -778,18 +791,25 @@ function renderAch(){
   $('panel').innerHTML=h+'</div>';
 }
 function renderTab(){if(tab==='shop')renderShop();else if(tab==='dex')renderDex();else renderAch()}
+/* 這幾個每 0.1～0.3 秒就會跑一輪：值真的變了才寫進畫面，沒變就不讓瀏覽器重排、重畫 */
+function tx(e,s){if(e.textContent!==s)e.textContent=s}
+function dis(b,v){if(b.disabled!==v)b.disabled=v}
+function barTo(p){const t='translateX('+(p-100).toFixed(2)+'%)';if(barTo.t!==t){barTo.t=t;$('stageBar').style.transform=t}}
 function updateTop(){
-  const zs=Math.min(3,Math.floor(Math.log10(S.e+1)/2)+1),eh=fmt(S.e)+' '+Array.from({length:zs},(_,i)=>'<i>'+(i%2?'z':'Z')+'</i>').join('');if(eh!==updateTop.h){updateTop.h=eh;$('energy').innerHTML=eh}$('rate').textContent='每秒 +'+fmt(perSec());
+  const zs=Math.min(3,Math.floor(Math.log10(S.e+1)/2)+1),eh=fmt(S.e)+' ';
+  if(updateTop.zs!==zs){updateTop.zs=zs;updateTop.h=eh;$('energy').innerHTML=eh+['<i>Z</i>','<i>z</i>','<i>Z</i>'].slice(0,zs).join('')}
+  else if(eh!==updateTop.h){updateTop.h=eh;$('energy').firstChild.data=eh}
+  tx($('rate'),'每秒 +'+fmt(perSec()));
   const st=STAGES[S.stage],na=nextAt(S),ready=bossReady(S),row=$('stageRow');
   const nk=st.n+'|'+S.stage+'|'+(S.loop|0);if(updateTop.nk!==nk){updateTop.nk=nk;$('stageName').textContent=st.n;$('stageNo').textContent=(S.stage+1)+'/'+STAGES.length+(S.loop?' · 第 '+(S.loop+1)+' 輪':'')}
   row.classList.toggle('ready',ready||!!B);
-  if(S.fin){$('stageBar').style.width='100%';$('stageNext').textContent='全破'}
-  else if(B){$('stageBar').style.width='100%';$('stageNext').textContent='魔王戰'}
-  else if(ready){$('stageBar').style.width='100%';$('stageNext').textContent='魔王來了'}
-  else{$('stageBar').style.width=Math.max(0,Math.min(100,(S.run-st.at)/(na-st.at)*100))+'%';$('stageNext').textContent=(S.stage<STAGES.length-1?'進化 ':'天亮 ')+fmt(na)}
+  if(S.fin){barTo(100);tx($('stageNext'),'全破')}
+  else if(B){barTo(100);tx($('stageNext'),'魔王戰')}
+  else if(ready){barTo(100);tx($('stageNext'),'魔王來了')}
+  else{barTo(Math.max(0,Math.min(100,(S.run-st.at)/(na-st.at)*100)));tx($('stageNext'),(S.stage<STAGES.length-1?'進化 ':'天亮 ')+fmt(na))}
   const zl=(S.snoozeUntil||0)-Date.now(),zk=zl>0?'on'+Math.ceil(zl/60000):'off';if(updateTop.zk!==zk){updateTop.zk=zk;const z=$('snz');z.className='snz'+(zl>0?'':' off');z.textContent=zl>0?'貪睡中 剩 '+fmtDur(zl):'貪睡鍵：離開 9 小時也會長'}
   const b=$('buff');
-  if(buffMult()>1){b.hidden=false;b.textContent='狂熱 ×'+S.buff.m+' · '+Math.ceil(S.buff.until-S.t)+' 秒'}else b.hidden=true;
+  if(buffMult()>1){if(b.hidden)b.hidden=false;tx(b,'狂熱 ×'+S.buff.m+' · '+Math.ceil(S.buff.until-S.t)+' 秒')}else if(!b.hidden)b.hidden=true;
 }
 /* 提示訊息排隊顯示：進化、成就、里程碑常常同時發生，後面的不會把前面的蓋掉 */
 let toastTimer;const toastQ=[];
@@ -930,9 +950,9 @@ function flyArt(f){
 let B=null,bossCool=0,readySaid=-1,fbShown=0;
 const el=(cls,html)=>{const d=document.createElement('div');d.className=cls;if(html!=null)d.innerHTML=html;return d};
 const dist=(ax,ay,bx,by)=>Math.hypot(ax-bx,ay-by);
-function setTip(t,alarm){const tip=$('bTip');tip.firstChild.textContent=t;tip.classList.toggle('alarm',!!alarm);tip.classList.remove('flash');void tip.offsetWidth;tip.classList.add('flash')}
+function setTip(t,alarm){const tip=$('bTip');tip.firstChild.textContent=t;tip.classList.toggle('alarm',!!alarm);again(tip,'flash')}
 function place(e,x,y){e.style.left=x+'px';e.style.top=y+'px'}
-function bossHit(){const i=B.el.firstChild;i.classList.remove('hit');void i.offsetWidth;i.classList.add('hit')}
+function bossHit(){alt(B.el.firstChild,'hit')}
 /* 扣血。units 是傷害單位；血不會一次跨過這一段的底，這樣每一招都真的要打 */
 function hurt(units,x,y,word,cls,quiet){
   if(!B||B.state!=='fight')return;
@@ -1055,7 +1075,7 @@ const MECHS={
     tick(p,dt){
       p.c+=dt;const k=Math.floor(p.c/p.beat),ph=p.c/p.beat-k;       /* ph: 0 剛過拍點 → 1 下一拍 */
       p.ring.style.transform='scale('+(1+1.5*(1-ph))+')';p.ring.style.opacity=.35+.6*ph;
-      if(k!==p.k&&p.c>0){p.k=k;p.goal.classList.remove('beat');void p.goal.offsetWidth;p.goal.classList.add('beat');B.el.classList.remove('pulse');void B.el.offsetWidth;B.el.classList.add('pulse')}
+      if(k!==p.k&&p.c>0){p.k=k;again(p.goal,'beat');const be=B.el;be.classList.remove('pulse');replay(be.firstChild,()=>{if(B&&B.el===be&&B.ph===p)be.classList.add('pulse')})}
     },
     down(p,x,y){
       const k=Math.round(p.c/p.beat),err=Math.abs(p.c-k*p.beat);
@@ -1067,7 +1087,7 @@ const MECHS={
     view(p){const k=Math.max(1,Math.ceil(p.c/p.beat-1e-9));return{toBeat:k*p.beat-p.c,beat:p.beat}}
   }
 };
-function shake(){const s=$('scene');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
+function shake(){again($('scene'),'shake')}
 function bossCard(html){const c=$('bCard');c.innerHTML=html;c.hidden=false}
 /* n：第幾隻（1–24）。opt.test＝測試用：不看條件、打贏不進化 */
 function startBoss(n,opt){
@@ -1100,9 +1120,9 @@ function nextPhase(){
 }
 function drawBoss(){
   if(!B)return;
-  B.el.style.transform='translate('+B.x+'px,'+B.y+'px)';
-  $('bHp').style.width=Math.max(0,B.hp/bossHp(B.n)*100)+'%';
-  const t=$('bTime');t.textContent=Math.max(0,B.tLeft).toFixed(1);t.classList.toggle('low',B.tLeft<5);
+  if(B.dx!==B.x||B.dy!==B.y){B.dx=B.x;B.dy=B.y;B.el.style.transform='translate('+B.x+'px,'+B.y+'px)'}
+  if(B.dh!==B.hp){B.dh=B.hp;$('bHp').style.transform='translateX('+(Math.max(0,B.hp/bossHp(B.n)*100)-100)+'%)'}
+  const t=$('bTime');tx(t,Math.max(0,B.tLeft).toFixed(1));t.classList.toggle('low',B.tLeft<5);
 }
 function bossFrame(ts){
   if(!B)return;

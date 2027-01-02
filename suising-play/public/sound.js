@@ -103,7 +103,7 @@
   var MGAIN = 1.0, OUTG = 0.716;      // 音樂匯流排的基準、限幅器自動補償的抵銷（數字是離線量出來的，見 RESEARCH.md）
   var ctx = null, G = null, unlocked = false, hidden = false, readyRes, foreign = !!row[2], ownMusic = 0, explicit = 0;
   /* 雜訊（1 秒）和殘響（自己算的 1.3 秒衰減雜訊，左右各一份）的取樣：一次算完、再交給瀏覽器，會讓第一次點畫面那一下卡住（慢的手機上百毫秒）。
-     所以開頁面之後就趁空檔一小段一小段先算好；第一次點的時候只接線，殘響分左右兩次、各自等畫面有空再接上。 */
+     所以開頁面之後就趁空檔一小段一小段先算好；第一次點的時候只接線，殘響等畫面有空再一小塊一小塊接上。 */
   var baked = {}, SR = 48000;
   function bake(n, max) {   // 最多再算 max 個取樣；回傳這個取樣率的那一份
     var b = baked[n] || (baked[n] = { i: 0, lp: 0, pw: 0, noise: new Float32Array(n), ir: [new Float32Array((n * 1.3) | 0), new Float32Array((n * 1.3) | 0)], ok: false }), len = b.ir[0].length, end = M.min(n + len * 2, b.i + max), i, k, v;
@@ -116,17 +116,22 @@
   }
   function bakeSoon(n, done) { setTimeout(function () { if (bake(n, 4000).ok) done && done(); else bakeSoon(n, done); }, 16); }
   if (AC) onReady(function () { setTimeout(bakeSoon, 250, SR); });
-  function whenIdle(f) { if (W.requestIdleCallback) W.requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 200); }
+  function whenIdle(f) { if (W.requestIdleCallback) W.requestIdleCallback(f, { timeout: 500 }); else setTimeout(f, 120); }
+  /* 把 IR 交給 ConvolverNode 時瀏覽器會在主執行緒先算一輪 FFT，整條一次要幾十毫秒。卷積是線性的：切成左右 × 前後四段，各自一顆、後面的先延遲，加起來和一整顆一樣，
+     每一段只要兩三毫秒。音量照瀏覽器 normalize 的算法（整條一起算）自己乘。 */
   function reverb(c, g, now) {
-    var n = c.sampleRate, b = bake(n, now ? 1e9 : 0), ch = 0, mg;
-    function side() {                                          // 單聲道的 IR 兩顆＋合併＝原本一顆立體聲的；音量照瀏覽器 normalize 的算法自己乘
-      var v = c.createConvolver(), ab = c.createBuffer(1, b.ir[ch].length, n);
-      ab.copyToChannel(b.ir[ch], 0); v.normalize = false; v.buffer = ab; v.connect(mg, 0, ch); g.rv.connect(v);
+    var n = c.sampleRate, b = bake(n, now ? 1e9 : 0), k = 0, SEG = 4, mg, tap = [];
+    function part() {
+      var ir = b.ir[k % 2], len = M.ceil(ir.length / SEG), q = k >> 1, v = c.createConvolver(), d = ir.subarray(q * len, (q + 1) * len), ab = c.createBuffer(1, d.length, n);
+      ab.copyToChannel(d, 0); v.normalize = false; v.buffer = ab; v.connect(mg, 0, k % 2);
+      if (!tap[q]) { if (q) { tap[q] = c.createDelay(2); tap[q].delayTime.value = q * len / n; g.rv.connect(tap[q]); } else tap[q] = g.rv; }
+      tap[q].connect(v); return ++k < SEG * 2;
     }
+    function next() { if (part()) whenIdle(next); }
     function go() {
       g.rv = c.createGain(); g.rv.gain.value = .22 * .00125 * 44100 / n / M.max(.000125, M.sqrt(b.pw / (2 * b.ir[0].length)));
       mg = c.createChannelMerger(2); mg.connect(g.duck); g.mf.connect(g.rv);
-      if (now) { side(); ch = 1; side(); } else whenIdle(function () { side(); ch = 1; whenIdle(side); });
+      if (now) while (part()); else whenIdle(next);
     }
     if (b.ok) go(); else bakeSoon(n, go);
   }

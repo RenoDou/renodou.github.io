@@ -1,5 +1,7 @@
 # 靜態頁面的安全標頭（Cloudflare Workers 靜態資產會讀這個檔；/api/* 的回應由 worker 自己加）。
 # 一個網址符合多條規則時，標頭會全部套用；所以較嚴格的 /admin 先用「! 標頭名」拿掉通用版，再設自己的。
+# 管理頁現在只在管理專用的主機（ADMIN_HOST）上才有，標頭由 src/worker.js 的 ADMIN_HEADERS 自己設；
+# 下面 /admin 那兩段留著當第二道（萬一有請求沒經過 worker），CSP 要和 ADMIN_HEADERS 一字不差（測試會比對）。
 #
 # 通用版（首頁、隱私頁、所有遊戲頁）：
 #   - script 只能來自本站、Google 登入，以及 duvet-coin 目前用到的兩個固定版本的 jsDelivr 套件。
@@ -11,6 +13,8 @@
 #   - img-src 的 https://lh3.googleusercontent.com 是右上角帳號按鈕上的 Google 大頭貼（登入後才會載入；網址只記在玩家的瀏覽器裡）。
 #     管理頁不開：那一頁的帳號按鈕用名字的第一個字。
 #   - 這一份 CSP 和 src/worker.js 裡的 SECURITY_HEADERS 必須一字不差（測試會比對）。
+#   - Strict-Transport-Security：瀏覽器一年內只用 HTTPS 連這個主機（沒有 includeSubDomains，不影響其他 *.suising.com）。
+#   - X-Frame-Options: DENY 和 CSP 的 frame-ancestors 'none' 同一件事，給不認得 frame-ancestors 的舊瀏覽器。
 #
 # 這個檔由「共用程式」這一組維護，只有 /*、/admin、/admin/* 三段。
 # 部署者另外有自己的區段（例如 /sw.js 的 Service-Worker-Allowed、Cache-Control）：請接在檔案最後面那一行標記之後。
@@ -19,6 +23,8 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
 
 # 管理頁：不允許任何寫在頁面裡的 script，也不允許 jsDelivr。
 /admin

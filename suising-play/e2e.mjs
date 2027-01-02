@@ -422,57 +422,7 @@ T('兩邊都有進度、沒有分數：出現「哪一份要留？」，兩份�
   for (const d of [A, Bd, C, D]) await d.close();
 });
 
-T('管理頁：只有遊樂場的登入狀態（cookie）看不到任何東西；非管理者被拒；管理者登入後有三種狀態、每個遊戲一欄、伺服器產生的 CSV', async () => {
-  const d = await device({ viewport: { width: 1200, height: 800 } });
-  // 準備幾個人
-  const home = await d.open('/');
-  for (const [i, tick] of [[1, true], [2, false], [3, false], [4, true]]) {
-    const dd = await device(); const pp = await dd.open('/noscore'); await signIn(pp, { sub: 'ad' + i, email: 'ad' + i + '@example.com', given_name: i === 1 ? '=1+1' : '玩家' + i }, { tick });
-    if (i === 3) { await pp.click('[data-sa-slot] button'); await pp.uncheck('#sa-mkt'); await sleep(300); }
-    await dd.close();
-  }
-  // 管理者先在遊樂場登入（有 cookie），再開管理頁：照樣要重新登入
-  await signIn(home, { sub: 'boss', email: 'boss@example.com', given_name: '老闆' });
-  const p = await d.open('/admin');
-  await until(() => p.locator('#fake-google').count(), 'admin login button');
-  assert.match(await p.textContent('#state'), /這一頁只有管理者看得到/); assert.equal(await p.locator('#board').isVisible(), false);
-  assert.equal(await p.evaluate(() => fetch('/api/admin/users', { credentials: 'same-origin' }).then((r) => r.status)), 401, '帶著管理者的 cookie 直接打 API 也是 401');
-  // 管理頁也有右上角的圓形帳號按鈕（account.js），但它不會在這一頁放第二顆 Google 登入按鈕，也不碰 Google 登入元件的設定
-  await p.waitForSelector('header [data-sa-slot] button.sa-acct.in'); assert.equal(await p.locator('button.sa-acct').count(), 1, '管理頁：帳號按鈕在頁首留的位置裡，只有一顆'); assert.equal(await p.locator('.sa-float').count(), 0);
-  assert.equal(await p.locator('button.sa-acct img').count(), 0, '管理頁的 CSP 不開外面的圖：用名字的第一個字');
-  assert.equal(await p.evaluate(() => window.__gsiInits), 1, 'Google 登入元件只被管理頁自己設定一次'); assert.equal(await p.locator('#fake-google').count(), 1, '只有管理頁自己的那一顆 Google 按鈕');
-  await p.click('button.sa-acct'); assert.match(await p.textContent('#sa-title'), /^嗨，/, '已經在遊樂場登入：帳號面板'); assert.equal(await p.locator('#sa-google').count(), 0);
-  await p.click('#sa-logout'); await until(() => p.locator('button.sa-acct[data-state="on"]').count(), 'signed out on admin');
-  await p.click('button.sa-acct'); assert.equal(await p.textContent('#sa-title'), '這顆是遊樂場的玩家帳號'); assert.equal(await p.locator('#sa-google').count(), 0, '沒登入：只有說明，沒有第二顆 Google 按鈕'); assert.equal(await p.locator('#fake-google').count(), 1);
-  await p.click('#sa-local-close'); assert.equal(await p.locator('#sa-back').isVisible(), false); assert.equal(await p.evaluate(() => window.__gsiInits), 1);
-  const headers = (await p.request.get(B + '/admin')).headers();
-  assert.doesNotMatch(headers['content-security-policy'], /unsafe-inline'[^;]*;?\s*style-src|script-src[^;]*unsafe-inline/); assert.doesNotMatch(headers['content-security-policy'], /jsdelivr/); assert.equal(headers['content-security-policy'].includes(','), false, '只有一份政策');
-  await p.evaluate((c) => { window.__cred = c; }, await fakeCredential({ sub: 'ad2', email: 'ad2@example.com' }));
-  await p.click('#fake-google'); await until(async () => /沒有管理權限/.test(await p.textContent('#state')), 'non-admin rejected'); assert.equal(await p.locator('#board').isVisible(), false);
-  await p.evaluate((c) => { window.__cred = c; }, await fakeCredential({ sub: 'boss', email: 'boss@example.com' }));
-  await p.click('#fake-google'); await until(() => p.locator('#board').isVisible(), 'board');
-  const total = db.prepare('SELECT COUNT(*) n FROM users').get().n, by = (s) => db.prepare('SELECT COUNT(*) n FROM users WHERE marketing = ?').get(s).n;
-  assert.equal(await p.textContent('#t-users'), String(total)); assert.equal(await p.textContent('#t-explicit'), String(by('explicit'))); assert.equal(await p.textContent('#t-notice'), String(by('notice'))); assert.equal(await p.textContent('#t-off'), String(by('off')));
-  assert.equal(await p.locator('#rows tr').count(), total);
-  const heads = await p.evaluate(() => [...document.querySelectorAll('#head th')].map((t) => t.textContent));
-  assert.deepEqual(heads.slice(0, 7), ['名字', '信箱', '地區', '行銷狀態', '註冊時間', '上次登入', '上次存檔']);
-  for (const g of ['點點樂', '推幣機', 'noscore']) assert.ok(heads.includes(g), '遊戲欄位由 games.json 產生：' + g);
-  assert.match(await p.textContent('#list-note'), /明確同意名單.*同意程度最高.*可聯絡名單.*取消連結.*兩份都不會出現/); assert.doesNotMatch(await p.textContent('main'), /廣告平台|Meta/);
-  await p.fill('#q', 'ad3@'); assert.equal(await p.locator('#rows tr').count(), 1); assert.equal(await p.textContent('#rows .pill'), '已拒絕'); await p.fill('#q', '');
-  await p.click('th[data-k="email"]'); assert.equal(await p.getAttribute('th[data-k="email"]', 'aria-sort'), 'ascending');
-  const grab = async (id) => { const [dl] = await Promise.all([p.waitForEvent('download'), p.click(id)]); return { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') }; };
-  const ex = await grab('#csv-explicit'); await until(async () => /已下載「明確同意名單-\d{4}-\d\d-\d\d\.csv」/.test(await p.textContent('#msg')), 'csv name');   // 這個無頭 Chromium 會把非英數檔名回報成 download，所以改看頁面自己給的檔名
-  assert.ok(ex.text.includes('ad1@') && ex.text.includes('ad4@') && !ex.text.includes('ad2@') && !ex.text.includes('ad3@'));
-  assert.ok(ex.text.includes('"\'=1+1"'), '公式開頭的名字被加上單引號');
-  const co = await grab('#csv-contact'); assert.ok(co.text.includes('ad1@') && co.text.includes('ad2@') && co.text.includes('ad4@') && !co.text.includes('ad3@'));
-  const all = await grab('#csv-all'); assert.ok(all.text.includes('ad3@') && all.text.includes('已拒絕') && all.text.includes('行銷狀態'));
-  // 移除帳號（按兩次確認）
-  await p.fill('#q', 'ad4@'); await p.click('#rows button'); await p.click('#rows button');
-  await until(async () => db.prepare("SELECT COUNT(*) n FROM users WHERE id='ad4'").get().n === 0, 'removed');
-  // 重新整理後憑證就不在了
-  await p.reload({ waitUntil: 'domcontentloaded' }); await until(() => p.locator('#fake-google').count(), 'login again'); assert.equal(await p.locator('#board').isVisible(), false);
-  assert.deepEqual(p.errors, []); await d.close();
-});
+// 管理頁的瀏覽器測試搬到 tests/admin.test.mjs：管理頁現在只在管理專用的主機（ADMIN_HOST）上，用自己的用戶端 ID，不載入 account.js。
 
 T('CSP：duvet-coin 的 jsDelivr 模組沒有被擋；加了一行後頁面其餘內容和線上版一樣；隱私頁沒有佔位字', async () => {
   const d = await device(); const p = await d.ctx.newPage();

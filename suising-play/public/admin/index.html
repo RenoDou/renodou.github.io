@@ -10,7 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Chiron+GoRound+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 /* 管理頁：上面幾個數字，下面一張可排序、可搜尋的名單。和遊樂場同一塊奶油布，但以好讀為主。
-   這一頁不用遊樂場的登入狀態（cookie）：要在這裡重新用 Google 登入，憑證只放在這一頁的記憶體裡。程式在 /admin/admin.js。 */
+   這一頁只在管理專用的主機上才有（見 src/worker.js 的「管理主機」），不用遊樂場的登入狀態（cookie）、也不載入遊樂場的帳號程式：
+   要在這裡重新用 Google 登入，憑證只放在這一頁的記憶體裡。程式在 /admin/admin.js。 */
 :root{
   --cloth:#F8EFDF;--patch:#FFF9EE;--ink:#5A3A2E;--soft:#A08876;--pink:#F6A6B5;--yellow:#F6CE6B;--good:#3E8E6B;
   --font:"Chiron GoRound TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
@@ -45,7 +46,6 @@ tr:last-child td{border-bottom:0}
 button.small{font-size:12px;padding:3px 10px}
 button.plain{border:0;background:none;padding:0;font-weight:700;font-size:13px;color:var(--soft);text-decoration:underline}
 .who{font-size:13px;color:var(--soft);font-weight:700;margin-left:auto;min-width:0;overflow-wrap:anywhere}
-header [data-sa-slot]{flex:0 0 auto;display:inline-flex}   /* 右上角的圓形帳號按鈕（/account.js 放進來；是遊樂場的玩家帳號，和這一頁的管理登入分開） */
 .state{background:var(--patch);border:2px dashed var(--ink);border-radius:18px;padding:22px;text-align:center;font-weight:700;display:flex;flex-direction:column;gap:12px;align-items:center}
 .note{font-size:13px;color:var(--soft)}
 [hidden]{display:none!important}
@@ -58,7 +58,6 @@ header [data-sa-slot]{flex:0 0 auto;display:inline-flex}   /* 右上角的圓形
   <header>
     <h1>遊樂場管理頁</h1>
     <span class="who" id="who"></span>
-    <span data-sa-slot></span>
   </header>
 
   <div class="state" id="state">讀取中……</div>
@@ -87,7 +86,7 @@ header [data-sa-slot]{flex:0 0 auto;display:inline-flex}   /* 右上角的圓形
         </table>
       </div>
       <p class="note">地區是登入當下由連線推得的大概位置（國家和城市），不是對方填的資料，用 VPN 的人會不準。遊戲欄位是各遊戲回報的分數，沒有回報的遊戲顯示「有存檔」。
-        <button class="plain" id="csv-all" type="button">下載全部名單（留存用，含已拒絕的人，不能拿來寄信）</button>　<button class="plain" id="recount" type="button" hidden>重新計算名額</button>　<a href="/">回遊樂場</a></p>
+        <button class="plain" id="csv-all" type="button">下載全部名單（留存用，含已拒絕的人，不能拿來寄信）</button>　<button class="plain" id="recount" type="button" hidden>重新計算名額</button>　<a href="https://play.suising.com/" rel="noopener noreferrer">回遊樂場</a></p>
       <p class="note" id="msg" role="status"></p>
     </div>
   </div>

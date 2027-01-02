@@ -7,7 +7,7 @@ import { startServer, fakeCredential } from '../devserver.mjs';
 
 const FONTS = process.env.FONTS === '1';
 fs.mkdirSync(SHOTS, { recursive: true });
-const srv = await startServer({ root: buildSite(), port: 8931, vars: { SAVE_GAP_MS: '0' } });
+const srv = await startServer({ root: buildSite(), port: +(process.env.PORT || 8931), vars: { SAVE_GAP_MS: '0' } });
 const U = srv.url, browser = await launch();
 let pass = 0, fail = 0; const results = [];
 async function test(name, fn) {

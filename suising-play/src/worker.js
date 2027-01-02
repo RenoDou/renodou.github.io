@@ -4,6 +4,10 @@
 //   DB                 D1 資料庫綁定
 //   GOOGLE_CLIENT_ID   Google OAuth 用戶端 ID；留空＝登入功能關閉
 //   ADMIN_EMAILS       可以用管理頁的 Google 信箱，多個用逗號分隔
+//   ADMIN_HOST         管理頁專用的主機名稱（例如 admin-play.suising.com，只寫主機名稱）。管理頁和 /api/admin/* 只在這個主機上有；其他主機一律 404
+//   ADMIN_CLIENT_ID    管理頁專用的 Google OAuth 用戶端 ID（「已授權的 JavaScript 來源」只填 https://<ADMIN_HOST>）。不能和 GOOGLE_CLIENT_ID 一樣
+//                      ADMIN_HOST、ADMIN_CLIENT_ID、ADMIN_EMAILS 少任何一個＝管理功能關閉（全部 404）
+//   SITE_ORIGIN        （選填）遊樂場對外的網址，名單裡的取消連結用；預設 https://play.suising.com
 //   USER_CAP           開放的註冊名額（預設 100）
 //   SAVE_GAP_MS        （選填，測試用）同一遊戲兩次寫入的最短間隔，預設 5000
 //   MARKETING_MODE     （選填）notice（預設）＝登入即可寄遊戲消息、可隨時關閉，勾選是明確同意；
@@ -13,7 +17,10 @@
 // 重點規則：
 //   - 存檔一個人一個遊戲一列，寫入時伺服器比對 rev，舊分頁蓋不掉新進度（回 409 並附上目前那份）。
 //   - 行銷狀態只會被「使用者自己的動作」改動，存檔和一般登入都碰不到那個欄位。
-//   - 管理功能（/api/admin/*）只認 Authorization: Bearer <Google ID token>，完全不看 cookie。
+//   - 管理功能（/api/admin/*）只認 Authorization: Bearer <Google ID token>，完全不看 cookie；
+//     而且只在 ADMIN_HOST 那個主機上、只收發給 ADMIN_CLIENT_ID 的憑證（見「管理主機」那一段）。
+//     原因：遊戲頁和管理頁如果同一個網域、同一個用戶端 ID，任何一個遊戲頁上跑得起來的程式都能向 Google 要到一張「管理者的憑證」。
+//     分開之後，Google 只會把 ADMIN_CLIENT_ID 的憑證發給 https://<ADMIN_HOST> 上的頁面，遊戲頁拿不到。
 
 const GAME_ID = /^[a-z0-9][a-z0-9-]{1,23}$/;
 const MAX_SAVE_BYTES = 32 * 1024;          // 單一遊戲存檔上限（UTF-8 位元組）
@@ -26,6 +33,8 @@ const MAX_SESSIONS = 10;                   // 一個帳號最多同時登入幾�
 const COOKIE = '__Host-sp_session';        // __Host- 前綴：其他 *.suising.com 的站塞不進這個 cookie
 const GOOGLE_CERTS = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISS = ['accounts.google.com', 'https://accounts.google.com'];
+const CLOCK_SKEW_SEC = 300;
+const ADMIN_TOKEN_MAX_AGE_SEC = 600;       // 管理用的憑證簽發超過 10 分鐘就不收（被拿走的憑證最多只能用這麼久），管理頁會請你再按一次登入
 // 行銷狀態 users.marketing：explicit 明確同意（勾選）｜notice 未拒絕（依登入說明，可聯絡）｜none 未同意（不聯絡）｜off 已拒絕
 const modeOf = (env) => (env.MARKETING_MODE === 'optin' ? 'optin' : 'notice');
 const gateOn = (env) => env.AGE_GATE === 'on';
@@ -33,13 +42,18 @@ const gateOn = (env) => env.AGE_GATE === 'on';
 /* ---------- 流量限制（第一道防線） ---------- */
 // 記在這個 isolate 的記憶體裡，不耗任何 D1 讀寫。每個 isolate 各算各的，所以實際上限會比下面的數字寬鬆；
 // 要嚴格的全站上限，請在 Cloudflare 後台對 /api/* 再加一條 rate-limiting 規則。
-// 會寫入資料庫的動作另外有資料庫層的限制：存檔（每個遊戲 5 秒一次、每天 1000 次）、登入憑證只能用一次、每個帳號最多 10 個登入狀態。
+// 會寫入資料庫的動作另外有資料庫層的限制：存檔和還原上一份（每個遊戲每天合計 1000 次；存檔另外 5 秒一次）、
+// 行銷狀態 24 小時內最多改 20 次、登入憑證只能用一次、每個帳號最多 10 個登入狀態。
 const LIMITS = {            // [次數, 幾秒內]
+  admin: [60, 60],          // 每個 IP 每分鐘 60 次管理主機上的請求
   login: [20, 60],          // 每個 IP 每分鐘 20 次登入嘗試
   me: [240, 60],            // 每個 IP 每分鐘 240 次 /api/me、/api/status
   session: [120, 60],       // 每個登入狀態（cookie）每分鐘 120 次 /api/me
   unsub: [30, 60],          // 每個 IP 每分鐘 30 次取消訂閱
+  api: [600, 60],           // 每個 IP 每分鐘 600 次其他的 /api/*（存檔、登出、管理…）：亂帶 cookie 的請求每次都要查一次資料庫，不能沒有上限
+  write: [90, 60],          // 每個登入狀態（cookie）每分鐘 90 次 POST（正常遊玩每個遊戲大約每 100 秒存一次）
 };
+const MAX_CONSENT_PER_DAY = 20;            // 同一帳號 24 小時內最多改幾次行銷狀態（每改一次會多一筆同意紀錄，不能無限長）
 const buckets = new Map();
 const MAX_BUCKETS = 20000;
 // 滿了的時候：先丟掉已經過期的，還是滿就從「最久沒用到」的開始丟一成。不會整個清空，
@@ -97,7 +111,8 @@ async function googleKeys(refresh) {
   return certCache.keys;
 }
 // 驗證 Google ID token。成功回傳 payload，失敗回傳 null。登入和管理頁用同一套規則。
-async function verifyGoogle(credential, env) {
+// aud：這張憑證要發給誰（玩家登入＝GOOGLE_CLIENT_ID；管理＝ADMIN_CLIENT_ID）。沒給就一律失敗。
+async function verifyGoogle(credential, aud) {
   if (typeof credential !== 'string' || credential.length > 4096) return null;
   const parts = credential.split('.');
   if (parts.length !== 3) return null;
@@ -106,10 +121,13 @@ async function verifyGoogle(credential, env) {
   if (!header || !payload || typeof header !== 'object' || typeof payload !== 'object') return null;
   if (header.alg !== 'RS256') return null;
   // 不用連網就能判斷的先檢查（沒設定用戶端 ID、aud 不對、過期…），都過了才去抓 Google 的公鑰
-  if (!env.GOOGLE_CLIENT_ID || payload.aud !== env.GOOGLE_CLIENT_ID) return null;
+  if (typeof aud !== 'string' || !aud || payload.aud !== aud) return null;
   if (!GOOGLE_ISS.includes(payload.iss)) return null;
-  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
-  if (!payload.sub || !payload.email || payload.email_verified !== true) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp < nowSec) return null;
+  // nbf／iat：還沒生效、或簽發時間在未來的不收（容許 5 分鐘的時鐘誤差）。Google 的憑證兩個都有；沒有這個欄位就不檢查那一項。
+  for (const k of ['nbf', 'iat']) if (payload[k] !== undefined && !(typeof payload[k] === 'number' && payload[k] <= nowSec + CLOCK_SKEW_SEC)) return null;
+  if (typeof payload.sub !== 'string' || !payload.sub || typeof payload.email !== 'string' || !payload.email || payload.email_verified !== true) return null;
   let jwk = (await googleKeys(false)).find((k) => k.kid === header.kid);
   if (!jwk) jwk = (await googleKeys(true)).find((k) => k.kid === header.kid);
   if (!jwk) return null;
@@ -241,7 +259,7 @@ async function login(request, env, url, body, now) {
   const gate = gateOn(env), band = gate ? body.ageBand : null;
   if (gate && band !== 'teen' && band !== 'adult') return fail(400, 'age_required', '請先選出生年。');
   const teen = band === 'teen' ? 1 : 0;
-  const p = await verifyGoogle(body.credential, env);
+  const p = await verifyGoogle(body.credential, env.GOOGLE_CLIENT_ID);
   if (!p) return fail(401, 'bad_credential', 'Google 登入沒有成功，再試一次。');
   // 同一張憑證只能用一次：重播不會多開登入狀態，也幾乎不耗寫入額度
   const fresh = await q(env, 'INSERT INTO login_tokens (h, exp) VALUES (?1, ?2) ON CONFLICT(h) DO NOTHING', await sha256(body.credential), p.exp * 1000).run();
@@ -348,10 +366,17 @@ async function writeSave(env, user, game, body, now) {
   return fail(429, 'too_soon', '剛剛才存過，等一下再試。', { now, retryAfter: Math.max(1, Math.ceil((gap - (now - row.updated_at)) / 1000)) });
 }
 // 把目前這份和「上一份」對調（上一份＝被強制覆蓋或重置換掉的那份）
+// 還原也是一次寫入：和存檔算同一個每日上限（以前不算，可以無限次對調、無限次寫資料庫）。
 async function restoreSave(env, user, game, now) {
-  const row = await q(env, "UPDATE saves SET data = prev_data, prev_data = data, prev_at = updated_at, rev = rev + 1, h = '-', played_at = ?3, updated_at = ?3 " +
-    'WHERE user_id = ?1 AND game = ?2 AND prev_data IS NOT NULL RETURNING rev, h, played_at, updated_at, prev_at, data', user.id, game, now).first();
-  if (!row) return fail(404, 'no_previous', '沒有上一份進度可以還原。');
+  const day = Math.floor(now / 86400000);
+  const row = await q(env, "UPDATE saves SET data = prev_data, prev_data = data, prev_at = updated_at, rev = rev + 1, h = '-', played_at = ?3, updated_at = ?3, " +
+    'day_n = CASE WHEN day = ?4 THEN day_n + 1 ELSE 1 END, day = ?4 ' +
+    'WHERE user_id = ?1 AND game = ?2 AND prev_data IS NOT NULL AND (day <> ?4 OR day_n < ?5) RETURNING rev, h, played_at, updated_at, prev_at, data', user.id, game, now, day, MAX_SAVES_PER_DAY).first();
+  if (!row) {
+    const cur = await q(env, 'SELECT day, day_n FROM saves WHERE user_id = ?1 AND game = ?2 AND prev_data IS NOT NULL', user.id, game).first();
+    if (cur && cur.day === day && cur.day_n >= MAX_SAVES_PER_DAY) return fail(429, 'daily_limit', '今天存太多次了，明天再同步。', { now, retryAfter: 86400 - Math.floor((now % 86400000) / 1000) });
+    return fail(404, 'no_previous', '沒有上一份進度可以還原。');
+  }
   return json({ ok: true, now, save: saveView(row, true) });
 }
 
@@ -377,15 +402,26 @@ async function unsubscribe(request, env, url, now) {
   return page('已經取消', '<p>好，不會再寄消息給你。之後想再收到，登入後在帳號面板打開就可以。</p>');
 }
 
-/* ---------- 管理（只認 Bearer ID token，不看 cookie） ---------- */
-async function adminAuth(request, env) {
+/* ---------- 管理（只認 Bearer ID token，不看 cookie；只在管理主機上） ---------- */
+// 管理功能的設定：三個都要有、而且管理用的用戶端 ID 不能和玩家登入的一樣，否則回傳 null（＝管理功能關閉）。
+// 遊樂場對外的網址（名單裡的取消連結用）。SITE_ORIGIN 沒設就用正式站。
+const siteOrigin = (env) => (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(String(env.SITE_ORIGIN || '')) ? String(env.SITE_ORIGIN) : 'https://play.suising.com');
+export function adminConf(env) {
+  const host = String(env.ADMIN_HOST || '').trim().toLowerCase(), clientId = String(env.ADMIN_CLIENT_ID || '').trim();
+  const emails = String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(host) || !clientId || !emails.length) return null;
+  if (clientId === String(env.GOOGLE_CLIENT_ID || '').trim()) return null;      // 玩家登入的用戶端 ID 永遠不能拿來當管理用的
+  return { host, clientId, emails };
+}
+async function adminAuth(request, adm) {
   const m = (request.headers.get('authorization') || '').match(/^Bearer\s+(\S+)$/i);
   if (!m) return { error: fail(401, 'not_signed_in', '管理功能需要在管理頁重新用 Google 登入。') };
-  const p = await verifyGoogle(m[1], env);
+  const p = await verifyGoogle(m[1], adm.clientId);
   if (!p) return { error: fail(401, 'bad_credential', '登入已過期，請重新登入。') };
-  const admins = String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
-  if (!admins.includes(String(p.email).toLowerCase())) return { error: fail(403, 'not_admin', '這個帳號沒有管理權限。') };
-  return { email: String(p.email) };
+  // 憑證要是剛簽發的：沒有 iat、或超過 10 分鐘的不收
+  if (typeof p.iat !== 'number' || Math.floor(Date.now() / 1000) - p.iat > ADMIN_TOKEN_MAX_AGE_SEC) return { error: fail(401, 'stale_credential', '登入已過期，請重新登入。') };
+  if (!adm.emails.includes(p.email.toLowerCase())) return { error: fail(403, 'not_admin', '這個帳號沒有管理權限。') };
+  return { email: p.email };
 }
 async function adminData(env, url) {
   const games = await gameList(env, url);
@@ -419,7 +455,7 @@ async function adminExport(env, url, admin, now) {
   const list = url.searchParams.get('list');
   if (!['explicit', 'contact', 'all'].includes(list)) return fail(400, 'bad_list', '沒有這份名單。');
   const { games, users } = await adminData(env, url);
-  const link = (u) => url.origin + '/api/unsub?t=' + u.unsub_token;
+  const link = (u) => siteOrigin(env) + '/api/unsub?t=' + u.unsub_token;   // 取消連結要指向遊樂場的主機（管理主機上沒有 /api/unsub）
   let rows, picked;
   if (list === 'all') {
     picked = users;
@@ -456,19 +492,26 @@ async function readBody(request) {
   for (const p of parts) { out.set(p, at); at += p.byteLength; }
   return out;
 }
-async function handleApi(request, env, url) {
+// adm：null＝一般（遊戲）主機，這裡沒有任何 /api/admin/*；有值＝管理主機，這裡「只有」/api/admin/*。
+async function handleApi(request, env, url, adm) {
   const path = url.pathname, now = Date.now(), method = request.method;
+  const isAdminPath = path.startsWith('/api/admin/');
+  if (isAdminPath !== !!adm) return fail(404, 'no_route', '沒有這個功能。');
   if (!['GET', 'POST'].includes(method)) return fail(405, 'method', '不支援這個請求方式。');
   const ip = request.headers.get('cf-connecting-ip') || '';
   let wait = 0;
-  if (path === '/api/unsub') { if ((wait = limited('unsub', ip, now))) return tooMany(wait); return unsubscribe(request, env, url, now); }
-  if (path === '/api/me' || path === '/api/status') { if ((wait = limited('me', ip, now))) return tooMany(wait); }
-  if (path === '/api/login') { if ((wait = limited('login', ip, now))) return tooMany(wait); }
+  if (adm) {
+    if ((wait = limited('admin', ip, now))) return tooMany(wait);
+    // 管理頁開頁時問的設定：管理用的用戶端 ID（公開資訊）。不用登入。
+    if (method === 'GET' && path === '/api/admin/config') return json({ ok: true, now, clientId: adm.clientId, maxAgeSec: ADMIN_TOKEN_MAX_AGE_SEC });
+  } else if (path === '/api/unsub') { if ((wait = limited('unsub', ip, now))) return tooMany(wait); return unsubscribe(request, env, url, now); }
+  else if (path === '/api/me' || path === '/api/status') { if ((wait = limited('me', ip, now))) return tooMany(wait); }
+  else if (path === '/api/login') { if ((wait = limited('login', ip, now))) return tooMany(wait); }
+  else if ((wait = limited('api', ip, now))) return tooMany(wait);
 
   // 管理：GET 也要帶 Bearer。這裡完全不讀 cookie。
-  const isAdminPath = path.startsWith('/api/admin/');
   let admin = null;
-  if (isAdminPath) { admin = await adminAuth(request, env); if (admin.error) return admin.error; }
+  if (adm) { admin = await adminAuth(request, adm); if (admin.error) return admin.error; }
 
   if (method === 'GET') {
     if (path === '/api/admin/users') {
@@ -478,6 +521,7 @@ async function handleApi(request, env, url) {
         marketingAt: u.marketing_at, created: u.created_at, lastLogin: u.last_login, updated: u.updated, country: u.country, city: u.city, games: u.games })) });
     }
     if (path === '/api/admin/export') return adminExport(env, url, admin, now);
+    if (adm) return fail(404, 'no_route', '沒有這個功能。');
     if (path === '/api/me') {
       const token = readCookie(request);
       if (token && (wait = limited('session', token.slice(0, 24), now))) return tooMany(wait);
@@ -512,7 +556,8 @@ async function handleApi(request, env, url) {
   const origin = request.headers.get('origin'), site = request.headers.get('sec-fetch-site');
   if (origin ? origin !== url.origin : site !== 'same-origin') return fail(403, 'origin', '來源不對。');
   if (site && site !== 'same-origin') return fail(403, 'origin', '來源不對。');
-  if (!(request.headers.get('content-type') || '').toLowerCase().includes('application/json')) return fail(415, 'content_type', '資料格式不對。');
+  // 只收 application/json（可以帶 ; charset=…）。以前是「字串裡有 application/json 就好」，text/plain; x=application/json 這種不用預檢的型別也會過。
+  if (!/^application\/json\s*(;|$)/i.test((request.headers.get('content-type') || '').trim())) return fail(415, 'content_type', '資料格式不對。');
   if (Number(request.headers.get('content-length') || 0) > MAX_BODY_BYTES) return fail(413, 'too_large', '資料太大。');
   const buf = await readBody(request);
   if (!buf) return fail(413, 'too_large', '資料太大。');
@@ -528,10 +573,14 @@ async function handleApi(request, env, url) {
     await q(env, "UPDATE meta SET v = (SELECT COUNT(*) FROM users) WHERE k = 'users'").run();
     return json({ ok: true, users: (await q(env, "SELECT v FROM meta WHERE k='users'").first('v')) || 0 });
   }
-  if (isAdminPath) return fail(404, 'no_route', '沒有這個功能。');
+  if (adm) return fail(404, 'no_route', '沒有這個功能。');
   if (path === '/api/login') return login(request, env, url, body, now);
 
+  const sess = readCookie(request);
+  if (sess && (wait = limited('write', sess.slice(0, 24), now))) return tooMany(wait);
   const cur = await currentUser(request, env, now);
+  // 登出：登入狀態已經不在（過期、被別台擠掉）也照樣把瀏覽器裡的 cookie 清掉
+  if (!cur && path === '/api/logout') return json({ ok: true }, 200, { 'set-cookie': setCookie('x', 0) });
   if (!cur) return fail(401, 'not_signed_in', '還沒登入。');
   const { user, tokenHash } = cur;
 
@@ -545,6 +594,9 @@ async function handleApi(request, env, url) {
     if (state !== 'explicit' && state !== 'off') return fail(400, 'bad_state', '資料格式不對。');
     if (user.teen) return fail(403, 'teen', '這個帳號不能開啟通知。');
     const source = body.source === 'login_sheet' ? 'login_sheet' : 'account_panel';
+    // 每改一次會多一筆同意紀錄：24 小時內超過上限就先不收（取消訂閱連結不受這個限制，隨時都能關）
+    const recent = await q(env, 'SELECT COUNT(*) AS n FROM consent_log WHERE user_id = ?1 AND at > ?2', user.id, now - 86400000).first('n');
+    if (recent >= MAX_CONSENT_PER_DAY && state !== 'off') return fail(429, 'too_many_changes', '今天改太多次了，明天再試。', { retryAfter: 3600 });
     await env.DB.batch(marketingStatements(env, user.id, state, state === 'off' ? 'withdraw' : 'grant', String(body.ver || '').slice(0, 16), source, now));
     const m = await q(env, 'SELECT marketing FROM users WHERE id = ?1', user.id).first('marketing');
     return json({ ok: true, marketing: m });
@@ -595,6 +647,8 @@ const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/three@0.160.0/ https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/ https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; connect-src 'self' wss://play.suising.com https://accounts.google.com/gsi/ https://cloudflareinsights.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
+  'strict-transport-security': 'max-age=31536000',
+  'x-frame-options': 'DENY',
 };
 const attr = (v) => String(v).slice(0, 300).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function accountTag(game) {
@@ -682,7 +736,7 @@ export function tagsFor(game, html) {
   return want.filter((w) => !hasScript(html, w[0])).map((w) => w[1]);
 }
 // 不是遊戲、但也要有帳號按鈕的頁面。account.js 沒有 data-game：不同步任何存檔，只有按鈕和面板。
-const PAGES_WITH_ACCOUNT = /^\/(?:index\.html|privacy\/?|admin\/?|downloads\/?)?$/;
+const PAGES_WITH_ACCOUNT = /^\/(?:index\.html|privacy\/?|downloads\/?)?$/;
 const PAGE_ACCOUNT_TAG = '<script src="/account.js"></script>';
 // If-None-Match 有沒有對到（可以是一串、可以帶 W/）
 function etagMatches(request, etag) {
@@ -698,6 +752,7 @@ async function servePageWithAccount(request, env, url) {
   const html = await res.text();
   const headers = new Headers(res.headers);
   headers.delete('content-length'); headers.delete('content-encoding');
+  for (const k of Object.keys(SECURITY_HEADERS)) if (!headers.has(k)) headers.set(k, SECURITY_HEADERS[k]);   // 和遊戲頁一樣：ASSETS 的回應沒帶到 _headers 時自己補
   if (hasScript(html, '/account.js')) {                             // 頁面自己接了：內容不動，ETag 也用原本的
     if (etagMatches(request, res.headers.get('etag'))) return new Response(null, { status: 304, headers });
     return new Response(html, { status: 200, headers });
@@ -734,20 +789,69 @@ export async function serveWithAccount(request, env) {
   return new Response(html, { status: 200, headers });
 }
 
+/* ---------- 管理主機 ---------- */
+// 管理頁和 /api/admin/* 只在 ADMIN_HOST 上；那個主機上也「只有」這些（沒有遊戲頁、沒有玩家的 /api、沒有 account.js）。
+// 標頭全部由這裡自己設（不靠 _headers）：比較嚴的 CSP（不允許寫在頁面裡的 script、不允許 jsDelivr）、no-store、不給搜尋引擎。
+// CSP 和 public/_headers 的 /admin 那一段同一份（測試會比對）。
+const ADMIN_HEADERS = {
+  'content-security-policy': "default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
+  'x-frame-options': 'DENY',
+  'x-robots-tag': 'noindex, nofollow',
+  'cross-origin-opener-policy': 'same-origin-allow-popups',   // Google 登入的彈出視窗需要 allow-popups
+  'cross-origin-resource-policy': 'same-origin',
+};
+const ADMIN_FILES = { '/admin': 'text/html; charset=utf-8', '/admin/admin.js': 'text/javascript; charset=utf-8' };
+const withAdminHeaders = (res, type) => {
+  const headers = new Headers();
+  headers.set('content-type', type || res.headers.get('content-type') || 'text/plain; charset=utf-8');
+  for (const k of ['set-cookie', 'content-disposition', 'location']) if (res.headers.has(k)) headers.set(k, res.headers.get(k));
+  for (const k of Object.keys(ADMIN_HEADERS)) headers.set(k, ADMIN_HEADERS[k]);
+  return new Response(res.body, { status: res.status, headers });
+};
+const notFound = () => new Response('404 Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+// 路徑先解開再比：/%61dmin、//admin、/Admin 都算 /admin
+function plainPath(url) {
+  let p = url.pathname;
+  try { p = decodeURIComponent(p); } catch (e) { return null; }
+  return p.toLowerCase().replace(/\/{2,}/g, '/');
+}
+async function adminSite(request, env, url, adm) {
+  const path = url.pathname;
+  if (path.startsWith('/api/')) return withAdminHeaders(await handleApi(request, env, url, adm));
+  if (request.method !== 'GET') return withAdminHeaders(notFound());
+  if (path === '/') return withAdminHeaders(new Response(null, { status: 302, headers: { location: '/admin' } }));
+  const file = path === '/admin/' ? '/admin' : path;
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_FILES, file)) return withAdminHeaders(notFound());
+  const res = await env.ASSETS.fetch(new Request(url.origin + file, { headers: { accept: '*/*' } }));
+  if (res.status !== 200) return withAdminHeaders(notFound());
+  return withAdminHeaders(new Response(await res.text(), { status: 200 }), ADMIN_FILES[file]);
+}
+
 // 給已經有自己 worker 的站用（例如還有 /ws/* 的多人遊戲）：在它的 fetch 最前面加這兩行。
 // 兩個函式遇到不歸自己管的路徑都回傳 null，原本的路由照常執行。
 //   import { handleAccount, serveWithAccount } from './account-api.js';
 //   const r = (await handleAccount(request, env)) || (await serveWithAccount(request, env)); if (r) return r;
+// handleAccount 一定要排第一個、而且在任何其他路由之前：管理主機上的「所有」請求都由它回覆（不是管理頁的一律 404），
+// 遊戲主機上的 /admin、/api/admin/* 也由它回 404，所以後面的路由（房間、靜態檔）在管理主機上永遠輪不到。
 // wrangler 設定要讓遊戲頁的請求先進 worker：assets.run_worker_first 設成 true，
 // 或用陣列（見 wrangler.jsonc）；只設 ["/api/*"] 的話遊戲頁不會經過這裡，就不會自動加上這四支。
 export async function handleAccount(request, env) {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith('/api/')) return null;
+  const adm = adminConf(env), onAdminHost = !!adm && url.hostname.toLowerCase() === adm.host;
   try {
-    return await handleApi(request, env, url);
+    if (onAdminHost) return await adminSite(request, env, url, adm);
+    const plain = plainPath(url);
+    if (plain === null || /^\/(api\/)?admin(\/|$)/.test(plain)) return url.pathname.startsWith('/api/') ? fail(404, 'no_route', '沒有這個功能。') : notFound();   // 遊戲主機上沒有管理頁
+    if (!url.pathname.startsWith('/api/')) return null;
+    return await handleApi(request, env, url, null);
   } catch (e) {
     console.error('api error', url.pathname, e && e.message);   // 用 wrangler tail 看得到
-    return fail(500, 'server', '伺服器睡著了，晚點再試。');
+    const r = fail(500, 'server', '伺服器睡著了，晚點再試。');
+    return onAdminHost ? withAdminHeaders(r) : r;
   }
 }
 

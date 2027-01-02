@@ -108,7 +108,9 @@ export async function startServer({ root = path.join(HERE, 'public'), port = 878
   const server = http.createServer(async (q, s) => {
     const chunks = []; for await (const c of q) chunks.push(c);
     if (q.url.startsWith('/__cred')) { s.end(await fakeCredential(JSON.parse(decodeURIComponent(q.url.split('?')[1] || '%7B%7D')))); return; }
-    const rq = new Request('http://localhost:' + port + q.url, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(chunks) });
+    // 主機名稱照請求的 Host 標頭（管理頁在另一個主機上：http://admin.localhost:<port>，瀏覽器會把 *.localhost 連到本機）
+    const host = /^[a-z0-9.-]+(:\d+)?$/i.test(q.headers.host || '') ? q.headers.host : 'localhost:' + port;
+    const rq = new Request('http://' + host + q.url, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(chunks) });
     Object.defineProperty(rq, 'cf', { value: { country: 'TW', city: 'Taipei' } });
     const res = await worker.fetch(rq, env);
     const headers = {}; res.headers.forEach((v, k) => { headers[k] = v; });

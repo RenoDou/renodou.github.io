@@ -1,13 +1,16 @@
 /* 管理頁的程式。
    安全做法：這一頁不使用遊樂場的登入狀態（cookie）。要在這裡用 Google 登入一次，拿到的憑證（ID token）只放在這一頁的記憶體裡，
    每次呼叫 /api/admin/* 都放在 Authorization 標頭送出；伺服器驗證憑證並比對 ADMIN_EMAILS。
-   憑證大約一小時過期，過期後會請你再按一次登入。重新整理或關掉分頁，憑證就不在了。 */
+   這一頁只在管理專用的主機（伺服器設定的 ADMIN_HOST）上才有，用的是管理專用的 Google 用戶端 ID（ADMIN_CLIENT_ID）：
+   用戶端 ID 由伺服器的 /api/admin/config 告訴這一頁，這裡不寫死。遊樂場（遊戲頁）的登入在這裡不算數，那邊的頁面也拿不到這裡的憑證。
+   伺服器只收簽發 10 分鐘內的憑證，過期後會請你再按一次登入。重新整理或關掉分頁，憑證就不在了。 */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var token = null;                       // Google ID token：只存在這個變數裡，不寫進 cookie 或 localStorage
   var users = [], games = [], cap = 100, sortK = 'created', sortDir = -1, clientId = '', gsiReady = false;
   var DAY = 86400000;
+  var API = '/api/admin';                 // 同一個主機上的管理 API；沒有別的來源
   var MKT = { explicit: '明確同意', notice: '未拒絕', none: '未同意', off: '已拒絕' }, MKT_ORDER = { explicit: 3, notice: 2, none: 1, off: 0 }, mode = 'notice', counter = 0;
   // 名單說明跟著伺服器的 MARKETING_MODE 走
   var NOTES = {
@@ -71,7 +74,7 @@
       var act = el('td'), rm = el('button', 'small', '移除'); rm.type = 'button'; var armed = 0;
       rm.addEventListener('click', function () {
         if (Date.now() - armed > 5000) { armed = Date.now(); rm.textContent = '再按一次確認'; return; }
-        api('/api/admin/remove', { id: u.id }).then(function (r) { if (!denied(r)) { $('msg').textContent = '已移除 ' + u.email + ' 的帳號和所有資料。'; load(); } });
+        api(API + '/remove', { id: u.id }).then(function (r) { if (!denied(r)) { $('msg').textContent = '已移除 ' + u.email + ' 的帳號和所有資料。'; load(); } });
       });
       act.appendChild(rm); tr.appendChild(act); tb.appendChild(tr);
     });
@@ -88,7 +91,7 @@
   function load() {
     if (!token) { state('這一頁只有管理者看得到。請用管理者的 Google 帳號登入。（遊樂場那邊的登入不算，這裡要另外登入一次。）', true); return; }
     state('讀取名單中……');
-    api('/api/admin/users').then(function (r) {
+    api(API + '/users').then(function (r) {
       if (denied(r)) return;
       return r.json().then(function (d) {
         if (!d.ok) { state(d.message || '讀不到名單。'); return; }
@@ -100,7 +103,7 @@
   // CSV 由伺服器產生（含公式字元的處理）；這裡只負責帶著憑證去拿，再存成檔案。
   function download(list) {
     $('msg').textContent = '下載中……';
-    api('/api/admin/export?list=' + list).then(function (r) {
+    api(API + '/export?list=' + list).then(function (r) {
       if (denied(r)) return;
       if (!r.ok) { $('msg').textContent = '下載失敗。'; return; }
       var m = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') || ''), name = m ? decodeURIComponent(m[1]) : list + '.csv';
@@ -117,9 +120,9 @@
     google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW' });
   }
   function start() {
-    fetch('/api/status', { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
-      clientId = s && s.clientId;
-      if (!clientId) { state('帳號功能還沒啟用（還沒設定 Google 用戶端 ID）。'); return; }
+    fetch(API + '/config', { credentials: 'omit', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      clientId = s && s.ok && typeof s.clientId === 'string' ? s.clientId : '';
+      if (!clientId) { state('管理功能沒有啟用：這一頁只能從管理專用的網址打開，而且伺服器要設定 ADMIN_HOST、ADMIN_CLIENT_ID 和 ADMIN_EMAILS。'); return; }
       var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
       sc.onload = function () {
         try {
@@ -137,7 +140,7 @@
   $('csv-contact').addEventListener('click', function () { download('contact'); });
   $('csv-all').addEventListener('click', function () { download('all'); });
   $('reload').addEventListener('click', load);
-  $('recount').addEventListener('click', function () { api('/api/admin/recount', {}).then(function (r) { if (!denied(r)) { $('msg').textContent = '名額已經重新計算。'; load(); } }); });
+  $('recount').addEventListener('click', function () { api(API + '/recount', {}).then(function (r) { if (!denied(r)) { $('msg').textContent = '名額已經重新計算。'; load(); } }); });
   $('head').addEventListener('click', function (e) {
     var th = e.target.closest('th'); if (!th || !th.dataset.k) return;
     if (sortK === th.dataset.k) sortDir = -sortDir; else { sortK = th.dataset.k; sortDir = ['name', 'email', 'place'].indexOf(sortK) >= 0 ? 1 : -1; }

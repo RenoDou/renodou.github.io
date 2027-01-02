@@ -671,6 +671,25 @@ if (typeof document !== 'undefined') (function () {
     c.fillStyle = col; c.fillText(txt, x, y);
   }
 
+  /* 一直在變大變小的字（快蹲、驚嘆號、飛過來的噪音、飄字）：每一格字級都不一樣，瀏覽器就得每一格重新算一次中文字形。
+     先把字畫成小圖，照大小分幾級（每級差兩成），再縮到要的大小貼上去。size 是這一格要的字級。 */
+  const LT = new Map();
+  function labelZoom(txt, x, y, size, col, font, outline) {
+    if (size < 1) return;
+    const lv = Math.ceil(Math.log(size) / Math.log(1.2)), fs = Math.pow(1.2, lv), key = txt + '|' + lv + '|' + col + '|' + font + '|' + outline + '|' + dpr;
+    let sp = LT.get(key);
+    if (!sp) {
+      if (LT.size > 120) LT.clear();
+      const k = document.createElement('canvas'), g = k.getContext('2d'), f = '800 ' + fs + 'px ' + font;
+      g.font = f; const w = g.measureText(txt).width + fs * 0.9 + 8, h = fs * 1.9 + 8;
+      k.width = Math.ceil(w * dpr); k.height = Math.ceil(h * dpr);
+      const keep = c; c = g; c.setTransform(dpr, 0, 0, dpr, 0, 0); label(txt, w / 2, h / 2, fs, col, font, outline); c = keep;
+      sp = { cv: k, w: k.width / dpr, h: k.height / dpr, ox: w / 2, oy: h / 2 }; LT.set(key, sp);
+    }
+    const z = size / fs;
+    c.drawImage(sp.cv, x - sp.ox * z, y - sp.oy * z, sp.w * z, sp.h * z);
+  }
+
   /* ---------- 家具（原點在底部中央，w/h 是像素） ---------- */
   const WOOD = '#C99A6B', WOOD2 = '#B78555', CREAM = '#FFF4E0';
   const FURN = {
@@ -954,9 +973,12 @@ if (typeof document !== 'undefined') (function () {
 
   function setHud() {
     if (!G) return;
+    const hk = G.hearts + '/' + G.maxHearts;
+    if (setHud.h !== hk) {
     let h = '';
     for (let i = 0; i < G.maxHearts; i++) h += '<svg viewBox="0 0 24 24" class="' + (i < G.hearts ? '' : 'off') + '"><path d="M12 21C5 16 2 12.5 2 8.5 2 5.5 4.3 3.5 7 3.5c2 0 3.6 1 5 3 1.4-2 3-3 5-3 2.7 0 5 2 5 5 0 4-3 7.5-10 12.5z" fill="#F2889C" stroke="#5A3A2E" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-    if (setHud.h !== h) { setHud.h = h; $('hearts').innerHTML = h; }
+    setHud.h = hk; $('hearts').innerHTML = h;
+    }
     const stage = G.tut ? '新手教學' : '第 ' + G.n + ' 關・' + (G.wave >= G.lvl.waves.length ? '大傢伙' : '第 ' + (Math.max(0, G.wave) + 1) + '/' + G.lvl.stages + ' 波');
     if (setHud.s !== stage) { setHud.s = stage; $('lvText').textContent = stage; }
     const sc = String(G.score);
@@ -1196,7 +1218,7 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function drawWorld() {
-    const covers = G.lvl.covers, order = covers.map(function (cc, i) { return i; }).sort(function (a, b) { return covers[b].d - covers[a].d; });
+    const covers = G.lvl.covers, order = covers.ord || (covers.ord = covers.map(function (cc, i) { return i; }).sort(function (a, b) { return covers[b].d - covers[a].d; }));   // 家具不會動，遠近排一次就好
     const lim = V.W / 2 / V.f + 0.6;
     let target = null;
     order.forEach(function (ci) {
@@ -1230,7 +1252,7 @@ if (typeof document !== 'undefined') (function () {
   function drawWarnMark(x, y, left, multi) { // 對手頭上的紅色驚嘆號＋倒數圈
     const u = V.u, r = 17 * u * (1 + Math.sin(tNow * 22) * 0.08);
     oval(x, y, r, r, RED); c.lineWidth = 2.5; c.strokeStyle = '#FFFFFF'; c.stroke();
-    label('!', x, y + 1, r * 1.5, '#FFFFFF', NUMF, false);
+    labelZoom('!', x, y + 1, r * 1.5, '#FFFFFF', NUMF, false);
     c.beginPath(); c.arc(x, y, r + 6 * u, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left, 0, 1)); c.lineWidth = 4 * u; c.strokeStyle = RED; c.stroke();
   }
 
@@ -1245,7 +1267,7 @@ if (typeof document !== 'undefined') (function () {
         const q = project(G.yaw, o.pose.a, o.pose.d, o.pose.h, V), r = o.pose.r * q.s;
         c.save(); c.translate(q.x + p * 20 * (o.spin > 0 ? 1 : -1), q.y - Math.sin(p * Math.PI) * 50 + p * p * 160); c.rotate(o.spin * p); c.globalAlpha = Math.min(1, o.t * 4);
         drawEnemy(o.type, r * (1 - p * 0.2), { time: tNow, dead: true, crown: o.boss, paint: o.col, hp: 0 }); c.restore(); c.globalAlpha = 1;
-      } else if (o.k === 'txt') { c.globalAlpha = Math.min(1, o.t * 3); label(o.txt, o.x, o.y - p * 34, o.size * V.u * (p < 0.15 ? 0.6 + p * 2.7 : 1), o.col, NUMF); c.globalAlpha = 1; }
+      } else if (o.k === 'txt') { c.globalAlpha = Math.min(1, o.t * 3); if (p < 0.15) labelZoom(o.txt, o.x, o.y - p * 34, o.size * V.u * (0.6 + p * 2.7), o.col, NUMF); else label(o.txt, o.x, o.y - p * 34, o.size * V.u, o.col, NUMF); c.globalAlpha = 1; }
     }
   }
 
@@ -1256,7 +1278,7 @@ if (typeof document !== 'undefined') (function () {
       c.save(); c.translate(x, y); c.rotate(tNow * 5);
       c.beginPath(); for (let i = 0; i < 16; i++) { const rr2 = i % 2 ? r * 0.72 : r, a = i / 16 * TAU; c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.closePath();
       c.fillStyle = YEL; c.fill(); c.lineWidth = Math.max(2, r * 0.08); c.strokeStyle = RED; c.lineJoin = 'round'; c.stroke(); c.restore();
-      label(s.word, x, y + 1, r * 0.8, RED, TXTF, '#FFFFFF');
+      labelZoom(s.word, x, y + 1, r * 0.8, RED, TXTF, '#FFFFFF');
     });
   }
 
@@ -1312,7 +1334,7 @@ if (typeof document !== 'undefined') (function () {
     if (danger && !G.duck && !(tut && tut.step < 3)) {
       const y = tut ? V.H * 0.68 : (boss ? 78 : 40) * u, s = 1 + Math.sin(tNow * 20) * 0.1;
       box(W / 2 - 54 * u * s, y - 20 * u * s, 108 * u * s, 40 * u * s, 20 * u, RED); c.lineWidth = 3; c.strokeStyle = '#FFFFFF'; rr(W / 2 - 54 * u * s, y - 20 * u * s, 108 * u * s, 40 * u * s, 20 * u); c.stroke();
-      label('! 快蹲', W / 2, y + 1, 22 * u * s, '#FFFFFF', TXTF, false);
+      labelZoom('! 快蹲', W / 2, y + 1, 22 * u * s, '#FFFFFF', TXTF, false);
     }
     if (banner) {
       banner.t -= 1 / 60;

@@ -1264,7 +1264,7 @@ if (typeof document !== 'undefined') (function () {
   let hudKey = '';
   function resize() {
     const r = stage.getBoundingClientRect();
-    view.W = Math.max(200, r.width); view.H = Math.max(260, r.height); view.dpr = Math.min(3, window.devicePixelRatio || 1);
+    view.W = Math.max(200, r.width); view.H = Math.max(260, r.height); view.dpr = Math.min(2, window.devicePixelRatio || 1);   // 3 倍螢幕畫 2 倍就夠細，每格要填的點少一半以上
     cv.width = Math.round(view.W * view.dpr); cv.height = Math.round(view.H * view.dpr);
     const R = CFG.room, avail0 = view.H - view.padH, tp = tut ? view.tutPad : 0, avail = avail0 - tp;   // 教學時上面留一塊給提示
     let S = view.W / R.w, h = avail0 / S;
@@ -1736,8 +1736,9 @@ if (typeof document !== 'undefined') (function () {
     ink(2);
     outlined(TEXT.door[type], x, y + 22, 11, open ? INK : SOFT, TXTF);
   }
-  function drawRoom() {
-    const R = CFG.room, Z = CFG.zones[g.zone], w = R.w, h = g.h, wl = R.wall, room = g.room;
+  /* 房間的牆和地板（不會動的部分）。平常先畫成一張底圖，每格直接貼；畫面震動的那幾格才照偏移重畫 */
+  let roomCv = null, roomKey = '';
+  function paintRoom(Z, w, h, wl) {
     ink(2.2); rr(0, 0, w, h, 20, Z.wall);
     ctx.save(); rr(wl, wl, w - wl * 2, h - wl * 2, 9, Z.floor, false); ctx.clip();
     ctx.strokeStyle = Z.line; ctx.lineWidth = 1.6; ctx.setLineDash([]);
@@ -1751,6 +1752,21 @@ if (typeof document !== 'undefined') (function () {
     ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(90,58,46,.45)'; rr(wl / 2, wl / 2, w - wl, h - wl, 15, null); ctx.setLineDash([]);
     // 下面的入口
     ink(2); rr(w / 2 - 26, h - wl - 1, 52, wl + 1, 4, Z.wall2);
+  }
+  function drawRoom() {
+    const R = CFG.room, Z = CFG.zones[g.zone], w = R.w, h = g.h, wl = R.wall, room = g.room;
+    const key = g.zone + '|' + h + '|' + view.S + '|' + view.ox + '|' + view.oy + '|' + view.dpr + '|' + cv.width + '|' + cv.height;
+    if (shake) paintRoom(Z, w, h, wl);
+    else {
+      if (key !== roomKey) {
+        roomKey = key;
+        if (!roomCv) roomCv = document.createElement('canvas');
+        roomCv.width = cv.width; roomCv.height = cv.height;
+        const c2 = roomCv.getContext('2d'), m = ctx.getTransform(); c2.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+        swapCtx(c2, function () { paintRoom(Z, w, h, wl); });
+      }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(roomCv, 0, 0); ctx.restore(); ink(2); ctx.setLineDash([]);
+    }
     // 上面的門
     room.doors.forEach(function (d) {
       const x0 = d.x - R.doorW / 2;
@@ -2095,7 +2111,7 @@ if (typeof document !== 'undefined') (function () {
   const mcv = $('menuCv'), mctx = mcv.getContext('2d');
   let mW = 300, mH = 200;
   function sizeMenuCv() {
-    const r = mcv.getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1);
+    const r = mcv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
     mW = Math.max(100, r.width); mH = Math.max(80, r.height); mcv.width = Math.round(mW * d); mcv.height = Math.round(mH * d);
     mctx.setTransform(d, 0, 0, d, 0, 0);
   }
@@ -2103,7 +2119,7 @@ if (typeof document !== 'undefined') (function () {
   const MENU_CLOCK = { r: 14, st: 'idle', t: 0, ph: 0 }, MENU_BUNNY = { r: 10, st: 'move', t: 0, ph: 1 }, MENU_MOSQ = { r: 9, ph: 0 };
   function sameCol(c) { return c; }
   function drawMenuArt() {
-    const d = Math.min(3, window.devicePixelRatio || 1);
+    const d = Math.min(2, window.devicePixelRatio || 1);
     mctx.setTransform(d, 0, 0, d, 0, 0); mctx.clearRect(0, 0, mW, mH);
     const k = Math.min(mW / 310, mH / 250), cx = mW / 2, base = mH / 2 + 100 * k;
     swapCtx(mctx, function () {

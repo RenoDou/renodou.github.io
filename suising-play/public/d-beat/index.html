@@ -927,6 +927,7 @@ if (typeof document !== 'undefined') (function () {
       A.master = makeMaster(A.ctx);
       const lat = (A.ctx.outputLatency || 0) + (A.ctx.baseLatency || 0);
       A.autoOff = clamp(Math.round(lat * 1000), 0, 250);
+      setTimeout(() => { try { if (A.ctx) noiseBuf(A.ctx); } catch (e) {} }, 400);   // 噪音先做好，不要等第一聲鼓才算
     } catch (e) { A.ctx = null; }
   }
   function resumeAudio() {
@@ -994,8 +995,8 @@ if (typeof document !== 'undefined') (function () {
   function rgba(h, a) { return 'rgba(' + hexRgb(h).join(',') + ',' + a + ')'; }
   function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  function fitCanvas(cv) {
-    const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  function fitCanvas(cv, rect) {
+    const r = rect || cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);   // 3 倍螢幕畫 2 倍就夠細
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1163,17 +1164,18 @@ if (typeof document !== 'undefined') (function () {
     $('songsPane').hidden = G.tab !== 'songs'; $('parkPane').hidden = G.tab !== 'park';
     if (G.tab === 'songs') renderSongs(); else renderParkList();
   }
+  let songHtml = '';
   function renderSongs() {
     if (!songUnlocked(S, S.sel)) S.sel = 0;
-    const list = $('songList'), st = list.scrollTop;
-    list.innerHTML = SONGS.map((s, i) => {
+    const list = $('songList'), html = SONGS.map((s, i) => {
       const open = songUnlocked(S, i), b = S.best[s.id] || [];
       const bests = [0, 1, 2].map(d => b[d] ? '<i class="' + (b[d][2] ? 'fc' : 'got') + '">' + CFG.GRADES[b[d][1]][0] + '</i>' : '<i>·</i>').join('');
-      return '<button class="row' + (i === S.sel ? ' sel' : '') + (open ? '' : ' locked') + '" data-i="' + i + '"><span class="no">' + (i + 1) + '</span>' +
+      return '<button class="row' + (open ? '' : ' locked') + '" data-i="' + i + '"><span class="no">' + (i + 1) + '</span>' +
         '<span class="info"><b>' + (open ? s.name : '？？？') + '</b><small>' + (open ? s.sub : '再過關 ' + (CFG.UNLOCK[i] - S.wins) + ' 次，我就讓你聽。') + '</small></span>' +
         '<span class="meta"><em>' + s.bpm + ' BPM</em><span class="bests">' + bests + '</span></span></button>';
     }).join('');
-    list.scrollTop = st;
+    if (html !== songHtml) { const st = list.scrollTop; songHtml = html; list.innerHTML = html; list.scrollTop = st; }   // 換一首、換難度只是換框，不用整張清單重建
+    for (let i = 0; i < list.children.length; i++) list.children[i].classList.toggle('sel', i === S.sel);
     const s = SONGS[S.sel], ch = chartFor(S.sel, S.dif), b = (S.best[s.id] || [])[S.dif];
     $('selInfo').innerHTML = '<b>' + s.name + '</b><span>' + ch.notes.length + ' 個音符 · ' + Math.round(ch.c.end) + ' 秒' + (b ? ' · 最高 ' + fmt(b[0]) : '') + '</span>';
     $('diffSeg').innerHTML = CFG.DIFF.map((d, i) => '<button data-d="' + i + '" class="' + (i === S.dif ? 'on' : '') + '">' + d.name + '<small>' + chartFor(S.sel, i).notes.length + ' 音符</small></button>').join('');
@@ -1206,7 +1208,8 @@ if (typeof document !== 'undefined') (function () {
     list.innerHTML = PARK.map((p, i) => '<div class="row prow"><canvas class="ic" data-f="' + i + '"></canvas><span class="info"><b>' + p.name + '</b><small>' + p.desc + '</small><small>' + (S.park[i] ? '「' + p.say + '」' : '') + '</small></span>' +
       (S.park[i] ? '<span class="own">已蓋好</span>' : '<button class="buy" data-b="' + i + '"' + (S.fluff < p.cost ? ' disabled' : '') + '>蓋<em>' + p.cost + ' 棉絮</em></button>') + '</div>').join('');
     list.scrollTop = st;
-    list.querySelectorAll('canvas.ic').forEach(cv => { const { g, W, H } = fitCanvas(cv), i = +cv.dataset.f; g.clearRect(0, 0, W, H); g.save(); g.translate(W / 2, H - 2); g.scale(0.7, 0.7); if (!S.park[i]) g.globalAlpha = 0.55; FAC[i](g, 1.3); g.restore(); });
+    const cvs = [...list.querySelectorAll('canvas.ic')], rects = cvs.map(cv => cv.getBoundingClientRect());   // 先全部量完再畫，不要量一張、改一張
+    cvs.forEach((cv, k) => { const { g, W, H } = fitCanvas(cv, rects[k]), i = +cv.dataset.f; g.clearRect(0, 0, W, H); g.save(); g.translate(W / 2, H - 2); g.scale(0.7, 0.7); if (!S.park[i]) g.globalAlpha = 0.55; FAC[i](g, 1.3); g.restore(); });
   }
   $('parkList').addEventListener('click', e => {
     const b = e.target.closest('.buy'); if (!b) return;

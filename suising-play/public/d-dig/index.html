@@ -1143,12 +1143,18 @@ if (typeof document !== 'undefined') (function () {
     c.restore();
   }
   const iconCache = {};
+  function iconCanvas(id) { const o = document.createElement('canvas'); o.width = o.height = 72; drawItem(o.getContext('2d'), id, 0, 0, 72); iconCache[id] = o; }
   function mkIcon(id, cls) {                                       // 回傳一個畫好圖示的 <canvas>
-    if (!iconCache[id]) { const o = document.createElement('canvas'); o.width = o.height = 72; drawItem(o.getContext('2d'), id, 0, 0, 72); iconCache[id] = o; }
+    if (!iconCache[id]) iconCanvas(id);
     const cv = document.createElement('canvas'); cv.width = cv.height = 72;
     cv.getContext('2d').drawImage(iconCache[id], 0, 0);
     if (cls) cv.className = cls;
     return cv;
+  }
+  /* 圖示先趁空檔畫好，第一次打開合成表才不會卡 */
+  function warmIcons() {
+    const ids = []; RECIPES.forEach(function (r) { ids.push(r.out); r.in.forEach(function (q) { ids.push(q[0]); }); });
+    (function next() { let n = 2; while (ids.length && n > 0) { const id = ids.pop(); if (!iconCache[id]) { iconCanvas(id); n--; } } if (ids.length) setTimeout(next, 60); })();
   }
   function fillIcons(root) { root.querySelectorAll('span[data-ic]').forEach(function (sp) { sp.replaceWith(mkIcon(+sp.getAttribute('data-ic'))); }); }
 
@@ -1213,7 +1219,7 @@ if (typeof document !== 'undefined') (function () {
   let sprites = [], spriteSize = 0, dk = null, dkc = null;
   const parts = [], floats = [], lights = [];
   let snapCam = true, reachFlash = 0, shake = 0, digSndT = 0, saveT = 0, lastToast = '', lastToastT = 0, squash = 0, swingT = 0, ringFx = [];
-  let hudKey = '', questKey = '', hotKey = '', lastRing = 0, craftTab = 'all', bagSel = 0, newWorldArm = 0;
+  let hudKey = '', questKey = '', hotKey = '', hotShape = '', lastRing = 0, craftTab = 'all', bagSel = 0, newWorldArm = 0;
   const TIER_NAME = ['手', '床柱鎬', '鈕扣鎬', '拉鍊鑽'];
 
   /* ---------- 存檔讀寫 ---------- */
@@ -1396,14 +1402,16 @@ if (typeof document !== 'undefined') (function () {
     const item = S.hot[S.sel], hk = S.hot.map(function (id) { return id + ':' + (id ? have(S, id) : 0); }).join(',') + '|' + S.sel + '|' + tut;
     if (force || hk !== hotKey || S.invDirty) {
       hotKey = hk; S.invDirty = false;
-      const bar = $('hotbar'); bar.innerHTML = '';
-      S.hot.forEach(function (id, i) {
+      const bar = $('hotbar'), shape = S.hot.map(function (id) { return id + (id ? 'y' : ''); }).join(',') + '|' + S.sel + '|' + tut + '|' + S.mode;
+      if (shape === hotShape && bar.children.length === S.hot.length) {          // 只是數量變了（挖到一塊、放掉一塊）：改數字就好，不用八格全部重做
+        S.hot.forEach(function (id, i) { const n = id && bar.children[i].querySelector('.num'), v = String(have(S, id)); if (n && n.textContent !== v) n.textContent = v; });
+      } else { hotShape = shape; bar.innerHTML = ''; S.hot.forEach(function (id, i) {
         const b = document.createElement('button');
         b.className = 'slot' + (i === S.sel ? ' on' : '') + (tut === 3 && id === B.quilt && i !== S.sel ? ' pulse' : ''); b.setAttribute('data-slot', i);
         b.setAttribute('aria-label', id ? itemName(id) : '空格');
         if (id) { b.appendChild(mkIcon(id)); if (!(S.mode === 'free' && isBlock(id))) { const n = document.createElement('i'); n.className = 'num'; n.textContent = have(S, id); b.appendChild(n); } }
         bar.appendChild(b);
-      });
+      }); }
       const usable = ITEMS[item] && ITEMS[item].type === 'use';
       $('useBtn').hidden = !usable;
       if (usable) $('useBtn').textContent = '用' + ITEMS[item].n;
@@ -1439,6 +1447,7 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- 合成面板（清單式） ---------- */
   const TABS = [['all', '全部'], ['tool', '工具'], ['block', '方塊'], ['item', '道具']];
+  let craftHtml = '';
   function renderCraft() {
     $('craftTabs').innerHTML = TABS.map(function (t) { return '<button class="tab' + (craftTab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     const list = RECIPES.filter(function (r) { return craftTab === 'all' || r.cat === craftTab; });
@@ -1455,8 +1464,7 @@ if (typeof document !== 'undefined') (function () {
       });
       h += '</div></div><button class="btn' + (can[r.k] ? ' can' : '') + '" data-r="' + r.k + '"' + (can[r.k] ? '' : ' disabled') + '>做</button></div>';
     });
-    $('craftList').innerHTML = h;
-    fillIcons($('craftList'));
+    if (h !== craftHtml) { craftHtml = h; $('craftList').innerHTML = h; fillIcons($('craftList')); }
     craftSc.set(craftSc.y);
   }
   function openSheet(id) {
@@ -1922,7 +1930,7 @@ if (typeof document !== 'undefined') (function () {
   ['suising:nav-ready', 'suising:nav-change'].forEach(function (n) { document.addEventListener(n, layout); });   // 共用導覽列排好、轉向或厚度變了
   if (window.ResizeObserver) new ResizeObserver(function () { if (stage.clientHeight !== V.h || stage.clientWidth !== V.w) resize(); }).observe(stage);   // 舞台大小被外面改了（例如共用導覽列換邊）時，畫布跟著重算
 
-  loadAll(); layout(); showMenu();
+  loadAll(); layout(); showMenu(); setTimeout(warmIcons, 600);
   requestAnimationFrame(function (t) { lastT = t; frame(t); });
 
   /* 自測用的把手：只讀狀態與換算座標，不影響遊戲 */

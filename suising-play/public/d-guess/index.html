@@ -1071,7 +1071,7 @@ if (typeof document !== 'undefined') (function () {
     else if (sensor.perm === 'denied') t = '感應器沒有開放，這回合自動改用螢幕上下兩半（朋友幫按）。';
     else if (sensorFresh()) t = '感應器正常。猜對：手機往下點；不會：往上抬。';
     else t = '還沒收到感應器訊號；倒數完還是沒有，就自動改用螢幕上下兩半。';
-    $('readyStat').textContent = t;
+    if ($('readyStat').textContent !== t) $('readyStat').textContent = t;
     const flipWanted = !!(ui.box.dir && !sensorFresh());
     if ($('btnFlip').hidden === flipWanted) $('btnFlip').hidden = !flipWanted;
   }

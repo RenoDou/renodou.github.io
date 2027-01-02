@@ -797,7 +797,8 @@
   }
   var seenEl = new WeakMap(), openDlg = [], scanT = 0, scanT2 = 0, mutAt = 0, slowT = 0, dlgs = [], armed = false;
   var SEL = DLG + ',' + TST + ',[data-sfx-appear]' + MAP.filter(function (m) { return m[1] === 'appear'; }).map(function (m) { return ',' + m[0]; }).join('');
-  function shown(el) { if (!el.isConnected || !el.getClientRects().length) return false; var r = el.getBoundingClientRect(), cs; var A = area(); if (r.bottom <= A.t + 2 || r.right <= A.l + 2 || r.top >= A.b - 2 || r.left >= A.r - 2) return false; cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > .05; }
+  function shown(el) { if (!el.isConnected || (el.checkVisibility && !el.checkVisibility()) || !el.getClientRects().length) return false;   // 收著的面板先用 checkVisibility 擋掉：只看樣式，不用排版
+    var r = el.getBoundingClientRect(), cs; var A = area(); if (r.bottom <= A.t + 2 || r.right <= A.l + 2 || r.top >= A.b - 2 || r.left >= A.r - 2) return false; cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > .05; }
   function scan() {
     var els, i, el, v, was, nm;
     try { els = D.querySelectorAll(SEL); } catch (e) { els = []; }

@@ -897,7 +897,7 @@ if (typeof document !== 'undefined') (function () {
   function resize() {
     var w = stage.clientWidth, h = stage.clientHeight;
     scale = Math.max(0.3, Math.min(w / CFG.W, h / CFG.H));
-    dpr = Math.min(3, window.devicePixelRatio || 1);
+    dpr = Math.min(2, window.devicePixelRatio || 1);   // 3 倍螢幕畫 2 倍就夠細，每格要填的點少一半以上
     var cw = Math.floor(CFG.W * scale), ch = Math.floor(CFG.H * scale);
     cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
@@ -1287,10 +1287,10 @@ if (typeof document !== 'undefined') (function () {
   }
 
   /* ---- HUD（DOM） ---- */
-  var hudCache = {};
+  var hudCache = {}, ballDots = document.querySelectorAll('.ballsbox i');
   function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
   function updateHud() {
-    var i, bi = document.querySelectorAll('.ballsbox i'), left = CFG.BALLS - G.ballNum + (G.phase === 'bonus' || G.phase === 'over' ? 0 : 1);
+    var i, bi = ballDots, left = CFG.BALLS - G.ballNum + (G.phase === 'bonus' || G.phase === 'over' ? 0 : 1);
     setText('score', fmt(G.score));
     setText('tname', CFG.TABLES[G.t].name);
     setText('mult', (G.mb ? '多球 ×' : '×') + G.mult * (G.mb ? 2 : 1));
@@ -1323,11 +1323,12 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---- 輸入：左半邊＝左擋板、右半邊＝右擋板，可同時按 ---- */
   var ptrs = {}, keys = { L: false, R: false }, input = { left: false, right: false };
+  var shownL = false, shownR = false;
   function refreshInput() {
     var l = keys.L, r = keys.R, id;
     for (id in ptrs) { if (ptrs[id] === 'L') l = true; else r = true; }
     input.left = l; input.right = r;
-    $('padL').classList.toggle('on', l); $('padR').classList.toggle('on', r);
+    if (l !== shownL) { shownL = l; $('padL').classList.toggle('on', l); } if (r !== shownR) { shownR = r; $('padR').classList.toggle('on', r); }
   }
   function ptrDown(e) {
     if (mode !== 'play') return;

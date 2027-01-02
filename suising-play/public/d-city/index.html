@@ -36,7 +36,7 @@ svg{display:block}
 #game{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));gap:6px;max-width:462px;width:100%;margin:0 auto}
 
 /* 資源列 */
-#resbar{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#resbar{contain:layout;flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .res{display:flex;align-items:center;gap:4px;background:var(--patch);border-radius:12px;padding:4px 8px 4px 5px;box-shadow:0 2px 0 var(--line);min-width:0;border:0;height:34px;position:relative}
 .res svg{flex:0 0 22px}
 .res .num{font-size:16px;white-space:nowrap}
@@ -52,7 +52,7 @@ svg{display:block}
 .tag.y{background:#FCEBB9}.tag.m{background:#D9EEDF}.tag.s{background:#DCE9F5}.tag.c{background:#FBE3D9}.tag.g{background:#EFE5D3;color:var(--soft)}
 
 /* 主畫面 */
-#view{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
+#view{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;contain:size layout}
 #view svg.scene{flex:1 1 auto;min-height:0;width:100%;height:100%;touch-action:none}
 .pane{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:4px;touch-action:pan-y}
 .card{background:var(--patch);border-radius:14px;padding:10px 12px;box-shadow:0 2px 0 var(--line)}
@@ -81,7 +81,7 @@ small,.sm{font-size:12px;color:var(--soft)}
 #queue{flex:0 0 38px;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;align-items:center;scrollbar-width:none;touch-action:pan-x}
 #queue::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;display:flex;align-items:center;gap:5px;height:34px;border:0;border-radius:12px;background:var(--patch);box-shadow:0 2px 0 var(--line);padding:0 9px;font-size:13px;font-weight:700;position:relative;overflow:hidden}
-.chip .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--pink);width:0}
+.chip .bar{position:absolute;left:0;bottom:0;height:4px;background:var(--pink);width:100%;transform:scaleX(0);transform-origin:0 50%}
 .chip .num{font-size:14px;min-width:30px;text-align:right}
 .chip.idle{background:none;box-shadow:none;color:var(--soft);font-weight:400;padding:0 2px}
 
@@ -94,6 +94,7 @@ small,.sm{font-size:12px;color:var(--soft)}
 @keyframes hl{0%,100%{box-shadow:0 3px 0 rgba(90,58,46,.25),0 0 0 0 rgba(232,134,155,.9)}50%{box-shadow:0 3px 0 rgba(90,58,46,.25),0 0 0 7px rgba(232,134,155,.35)}}
 
 /* 場景裡的動畫 */
+.marcher{transition:transform .25s linear}   /* 每 0.25 秒換一次位置，中間由瀏覽器補滿，走起來才不會一格一格跳 */
 .bob{animation:bob 2.4s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-2px)}}
 .breath{animation:breath 3s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
@@ -155,7 +156,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .side.them .lrow{flex-direction:row-reverse}
 .lrow .hp{flex:1;height:12px;border-radius:6px;background:#EADBC4;overflow:hidden;display:flex}
 .side.them .hp{justify-content:flex-end}
-.lrow .hp i{display:block;height:100%;border-radius:6px;background:var(--pink);transition:width .4s}
+.lrow .hp i{display:block;height:100%;border-radius:6px;background:var(--pink);transition:transform .4s}
 .side.them .hp i{background:var(--coral)}
 .lrow.hit{animation:shake .3s}
 .lrow.dead{opacity:.35}
@@ -991,20 +992,30 @@ function boot() {
   }
 
   /* ---------- 上方：資源、目標 ---------- */
+  /* 內容和上次一樣就不重建（打開卡片、收卡片、每次有事都會整頁重畫一輪，大部分其實沒變） */
+  const putLast = {};
+  function put(id, h) { if (putLast[id] === h) return false; putLast[id] = h; $(id).innerHTML = h; return true; }
   function renderRes() {
-    const cap = L.capOf(S), r = L.rates(S);
-    $('resbar').innerHTML = [['cotton', S.res[0], S.res[0] >= cap], ['cloth', S.res[1], S.res[1] >= cap], ['btn', S.res[2]], ['cocoa', S.cocoa]].map((a, i) =>
-      '<button class="res' + (a[2] ? ' full' : '') + '" data-act="res" data-i="' + i + '">' + ico(a[0]) + '<span class="num" id="r' + i + '">' + fmt(a[1]) + '</span></button>').join('');
+    const cap = L.capOf(S);
+    put('resbar', [['cotton', S.res[0], S.res[0] >= cap], ['cloth', S.res[1], S.res[1] >= cap], ['btn', S.res[2]], ['cocoa', S.cocoa]].map((a, i) =>
+      '<button class="res' + (a[2] ? ' full' : '') + '" data-act="res" data-i="' + i + '">' + ico(a[0]) + '<span class="num" id="r' + i + '">' + fmt(a[1]) + '</span></button>').join(''));
+    tickRes();
   }
   function tickRes() {
     const cap = L.capOf(S), v = [S.res[0], S.res[1], S.res[2], S.cocoa];
     for (let i = 0; i < 4; i++) { const e = $('r' + i); if (!e) return; const s = fmt(v[i]); if (e.textContent !== s) e.textContent = s; if (i < 2) e.parentNode.classList.toggle('full', v[i] >= cap); }
   }
   function bump(i) { const e = $('r' + i); if (!e) return; const p = e.parentNode; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
-  function renderGoal() { $('goal').innerHTML = '<span class="tag y">目標</span><span class="t">' + L.goalOf(S).text + '</span><i>›</i>'; }
+  function renderGoal() { put('goal', '<span class="tag y">目標</span><span class="t">' + L.goalOf(S).text + '</span><i>›</i>'); }
 
   /* 手機比較長的時候，把場景的 viewBox 拉高、物件往下攤開，不要上下留一大片空白 */
-  function tall(base, minus) { const v = $('view'), w = v.clientWidth || 328, h = (v.clientHeight || base) - (minus || 0); return Math.max(base, Math.min(base * 1.3, 360 * h / w)); }
+  /* 場景框的大小只跟畫面大小和教學小卡有關：量一次記著，不要每次重畫都逼瀏覽器先排一次版 */
+  let vw0 = 0, vh0 = 0;
+  function tall(base, minus) {
+    if (tut || !vw0 || !vh0) { const v = $('view'); vw0 = v.clientWidth; vh0 = v.clientHeight; }
+    const w = vw0 || 328, h = (vh0 || base) - (minus || 0); if (tut) vw0 = 0;
+    return Math.max(base, Math.min(base * 1.3, 360 * h / w));
+  }
 
   /* ---------- 城 ---------- */
   function campIdle(id) {
@@ -1109,12 +1120,12 @@ function boot() {
   }
   function claimable() { return S.daily.ids.some((qi, k) => !S.daily.c[k] && S.daily.p[k] >= L.questGoal(S, CFG.quests[qi])); }
 
-  function renderView() { $('view').innerHTML = tab === 'city' ? cityHTML() : tab === 'map' ? mapHTML() : tab === 'army' ? armyHTML() : questHTML(); tickUI(); }
+  function renderView() { put('view', tab === 'city' ? cityHTML() : tab === 'map' ? mapHTML() : tab === 'army' ? armyHTML() : questHTML()); tickUI(); }
   function renderTabs() {
     const tg = tutTarget();
-    $('tabs').innerHTML = [['city', '被窩城'], ['map', '地盤'], ['army', '兵力'], ['quest', '任務']].map(a =>
+    put('tabs', [['city', '被窩城'], ['map', '地盤'], ['army', '兵力'], ['quest', '任務']].map(a =>
       '<button class="' + (tab === a[0] ? 'on' : '') + (tg === 'tab-' + a[0] ? ' hl' : '') + '" data-act="tab" data-t="' + a[0] + '">' + ico(a[0], 20) + a[1] + (a[0] === 'quest' && claimable() ? '<span class="dot"></span>' : '') +
-      (a[0] === 'map' && reports.length ? '<span class="dot"></span>' : '') + '</button>').join('');
+      (a[0] === 'map' && reports.length ? '<span class="dot"></span>' : '') + '</button>').join(''));
   }
   function renderQueue() {
     let h = '';
@@ -1123,7 +1134,7 @@ function boot() {
     CFG.camp.forEach(c => { const q = S.tq[c]; if (q) h += '<button class="chip" data-act="cocoa" data-k="t' + c + '" data-click="1">練' + uName(q.u) + '×' + q.n + '<span class="num tm" data-end="' + q.end + '"></span>' + mug + '<span class="bar pb" data-end="' + q.end + '" data-dur="' + q.dur + '"></span></button>'; });
     S.march.forEach(m => { h += '<button class="chip" data-act="gomap" data-i="' + m.node + '" data-click="1">出征第 ' + (m.node + 1) + ' 據點<span class="num tm" data-end="' + m.end + '"></span><span class="bar pb" data-end="' + m.end + '" data-dur="' + m.dur + '"></span></button>'; });
     if (!S.bq.length) h += '<span class="chip idle">' + (h ? '工班閒著。' : '工班在睡、兵營在發呆。派點事給他們做。') + '</span>';
-    $('queue').innerHTML = h;
+    put('queue', h);
   }
   /* 每 250ms：倒數字與進度條 */
   function tickUI() {
@@ -1131,12 +1142,12 @@ function boot() {
     document.querySelectorAll('.tm').forEach(e => { const s = clock((+e.dataset.end - t) / 1000); if (e.textContent !== s) e.textContent = s; });
     document.querySelectorAll('.pb').forEach(e => {
       const k = Math.max(0, Math.min(1, 1 - (+e.dataset.end - t) / 1000 / +e.dataset.dur));
-      if (e.dataset.w) e.setAttribute('width', (k * +e.dataset.w).toFixed(1)); else e.style.width = (k * 100).toFixed(1) + '%';
+      if (e.dataset.w) e.setAttribute('width', (k * +e.dataset.w).toFixed(1)); else e.style.transform = 'scaleX(' + k.toFixed(3) + ')';
     });
     document.querySelectorAll('.marcher').forEach(e => {
       const k = Math.max(0, Math.min(1, 1 - (+e.dataset.end - t) / 1000 / +e.dataset.dur));
       const hy = +e.dataset.hy - 30;
-      e.setAttribute('transform', 'translate(' + (HOME[0] + (+e.dataset.x - HOME[0]) * k).toFixed(1) + ',' + (hy + (+e.dataset.y - hy) * k).toFixed(1) + ')');
+      e.style.transform = 'translate(' + (HOME[0] + (+e.dataset.x - HOME[0]) * k).toFixed(1) + 'px,' + (hy + (+e.dataset.y - hy) * k).toFixed(1) + 'px)';
     });
   }
   function renderAll() { renderRes(); renderGoal(); renderTutor(); renderView(); renderQueue(); renderTabs(); sig = signature(); }
@@ -1295,6 +1306,7 @@ function boot() {
     h += '<p class="quip" style="text-align:center">' + quip + '</p></div><div class="foot"><button class="btn main wide" data-act="close">' + (rep.win ? '收工' : '回去練兵') + '</button></div>';
     return h;
   }
+  function hpTo(e, side, p) { e.querySelector('i').style.transform = 'translateX(' + (side === 'la' ? p - 100 : 100 - p).toFixed(2) + '%)'; }   // 我方靠左縮、對方靠右縮
   function startReplay() {
     const rep = sheet.rep;
     clearInterval(repTimer);
@@ -1304,14 +1316,16 @@ function boot() {
       const r = rep.rounds[sheet.step], prev = sheet.step ? rep.rounds[sheet.step - 1] : { a: rep.a0, d: rep.d0 };
       sheet.step++;
       $('rnd').textContent = sheet.step;
+      const hits = [];
       for (let l = 0; l < 3; l++) {
         [['la', r.a[l], rep.a0[l], prev.a[l]], ['ld', r.d[l], sheet.dmax[l], prev.d[l]]].forEach(x => {
           const e = $(x[0] + l); if (!e) return;
-          e.querySelector('i').style.width = (x[2] ? x[1] / x[2] * 100 : 0) + '%';
-          e.classList.remove('hit'); if (x[1] < x[3] - 0.5) { void e.offsetWidth; e.classList.add('hit'); }
+          hpTo(e, x[0], x[2] ? x[1] / x[2] * 100 : 0);
+          e.classList.remove('hit'); if (x[1] < x[3] - 0.5) hits.push(e);
           e.classList.toggle('dead', x[1] <= 0.5);
         });
       }
+      if (hits.length) { void $('sheet').offsetWidth; hits.forEach(e => e.classList.add('hit')); }   // 六排一起重播，只排一次版
       $('notes').textContent = r.notes.join('　');
       Snd.play('bonk');
     }, 520);
@@ -1323,7 +1337,7 @@ function boot() {
     renderSheet();
     const rep = sheet.rep, last = rep.rounds[rep.rounds.length - 1];
     $('rnd').textContent = rep.rounds.length;
-    for (let l = 0; l < 3; l++) [['la', last.a[l], rep.a0[l]], ['ld', last.d[l], sheet.dmax[l]]].forEach(x => { const e = $(x[0] + l); if (e) { e.querySelector('i').style.width = (x[2] ? x[1] / x[2] * 100 : 0) + '%'; e.classList.toggle('dead', x[1] <= 0.5); } });
+    for (let l = 0; l < 3; l++) [['la', last.a[l], rep.a0[l]], ['ld', last.d[l], sheet.dmax[l]]].forEach(x => { const e = $(x[0] + l); if (e) { hpTo(e, x[0], x[2] ? x[1] / x[2] * 100 : 0); e.classList.toggle('dead', x[1] <= 0.5); } });
     Snd.play(rep.win ? 'win' : 'lose');
     if (rep.win && rep.stars === 3) setTimeout(() => Snd.play('star'), 500);
     renderRes(); renderGoal();
@@ -1437,7 +1451,7 @@ function boot() {
     else { if (Snd.ctx && started) Snd.ctx.resume().catch(() => {}); tick(); }
   });
   window.addEventListener('pagehide', save);
-  const relayout = () => { if (started) renderView(); };
+  const relayout = () => { vw0 = 0; if (started) renderView(); };
   window.addEventListener('resize', relayout);
   // 共用導覽列排好、或厚度／方向變了：場景要照新的高度重畫
   document.addEventListener('suising:nav-ready', relayout);

@@ -1091,12 +1091,13 @@ if (typeof document !== 'undefined') (function () {
   function resize() {
     const st = $('stage'), w = st.clientWidth, h = st.clientHeight;
     if (!w || !h) return;
-    dpr = Math.min(2.5, window.devicePixelRatio || 1);
-    cw = w; ch = h; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    dpr = Math.min(2, window.devicePixelRatio || 1);   // 3 倍螢幕畫 2 倍就夠細
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr), same = bgCv && w === cw && h === ch && pw === cv.width && ph === cv.height;
+    cw = w; ch = h; if (!same) { cv.width = pw; cv.height = ph; }   // 重打同一關：大小沒變，畫布和背景都不用重做
     sc = w / CFG.W; baseY = h - GROUND_PX;
     // 塔太高的小螢幕：縮小一點讓 330 單位高一定看得到
     if ((baseY - 8) / sc < 330) { sc = (baseY - 8) / 330; }
-    bgCv = null;
+    if (!same) bgCv = null;
   }
   window.addEventListener('resize', function () { resize(); sizeTitle(); });
 
@@ -1285,7 +1286,7 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- 開始畫面 ---------- */
   const tcv = $('titleCv'), tctx = tcv.getContext('2d');
   let tW = 0, tH = 0;
-  function sizeTitle() { tW = tcv.clientWidth; tH = tcv.clientHeight; if (!tW) return; const d = Math.min(2.5, window.devicePixelRatio || 1); tcv.width = tW * d; tcv.height = tH * d; tctx.setTransform(d, 0, 0, d, 0, 0); }
+  function sizeTitle() { tW = tcv.clientWidth; tH = tcv.clientHeight; if (!tW) return; const d = Math.min(2, window.devicePixelRatio || 1); tcv.width = tW * d; tcv.height = tH * d; tctx.setTransform(d, 0, 0, d, 0, 0); }
   const TITLE_TOWER = [['wood', 232, 0, 20, 60], ['wood', 292, 0, 20, 60], ['wood', 222, 60, 100, 20], ['clock', 232, 80, 40, 40], ['clock', 276, 80, 34, 34], ['cloth', 240, 120, 60, 24], ['clock', 252, 144, 36, 36]]
     .map(function (d, i) { return { mat: d[0], x: d[1], y: d[2], w: d[3], h: d[4], id: i + 1, hp: 1, max: 1, flash: 0 }; });
   const TITLE_DRAG = { fake: 1 };

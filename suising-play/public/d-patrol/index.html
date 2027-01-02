@@ -58,7 +58,7 @@ svg{display:block}
 #streetPill .row1{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:13px;font-weight:900;white-space:nowrap}
 #streetName{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #streetPill .row1 small{font-size:12px;color:var(--soft);font-weight:700;flex:none}
-.bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden}
+.bar{height:8px;border-radius:6px;background:#EFE2CC;overflow:hidden;contain:strict}
 .bar i{display:block;height:100%;width:0;background:var(--pink-deep);border-radius:6px;transition:width .25s}
 .hbtn{flex:none;width:52px;border:2px solid var(--ink);border-radius:12px;background:var(--patch);box-shadow:var(--flat);font-size:12px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;height:44px}
 .hbtn:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,58,46,.25)}
@@ -109,7 +109,7 @@ svg{display:block}
 .case .d{font-size:12px;color:var(--soft);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:2px}
 .case .prog{display:flex;align-items:center;gap:6px;margin-top:5px}
 .case .prog .bar{flex:1}
-.case .prog .bar i{background:var(--yellow);transition:none}
+.case .prog .bar i{background:var(--yellow);transition:none;width:100%;transform:translateX(-100%)}
 .case .prog .mm{width:22px;height:22px;flex:none;margin-right:-4px}
 .case .prog .sec{font-size:13px;min-width:30px;text-align:right;white-space:nowrap}
 .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:7px;padding:1px 6px;background:#EFE2CC;white-space:nowrap}
@@ -888,6 +888,7 @@ if (typeof document !== 'undefined') (function () {
     $('streetBar').style.width = (boss ? 100 : Math.round(100 * S.prog / goal)) + '%';
     $('memCount').textContent = S.mem.filter(x => x).length + '/10';
   }
+  let baseHtml = '', loungeHtml = '';
   function renderBase() {
     let h = ''; const backs = waitingCases().length, cheap = cheapestBuild();
     for (let i = 0; i < 6; i++) {
@@ -900,9 +901,10 @@ if (typeof document !== 'undefined') (function () {
           (r[0] === 'talk' && backs ? '<span class="badge num">' + backs + '</span>' : '') + (canUp ? '<span class="up">↑</span>' : '') + '</div>';
       } else h += '<div class="slot empty' + (S.money >= cheap ? ' can' : '') + '" data-act="room" data-arg="' + i + '"><span class="plus">+</span>蓋房間</div>';
     }
-    $('rooms').innerHTML = h;
+    if (h !== baseHtml) { baseHtml = h; $('rooms').innerHTML = h; }   // 派人、結案都會整頁重畫一輪，房間多半沒變
     const free = freeIds(S), out = S.mem.filter(x => x).length - free.length;
-    $('lounge').innerHTML = '<small>休息區</small>' + free.map(id => '<div class="mm">' + memberSvg(id) + '</div>').join('') + (out ? '<em>' + out + ' 隻出勤中</em>' : free.length ? '' : '<em>全員出動</em>');
+    const lh = '<small>休息區</small>' + free.map(id => '<div class="mm">' + memberSvg(id) + '</div>').join('') + (out ? '<em>' + out + ' 隻出勤中</em>' : free.length ? '' : '<em>全員出動</em>');
+    if (lh !== loungeHtml) { loungeHtml = lh; $('lounge').innerHTML = lh; }
   }
   function caseTitle(c) { return isBossK(c.k) ? BOSSES[c.k >> 3].ph[c.ph][0] : CASES[c.k][0]; }
   function renderCases() {
@@ -948,7 +950,7 @@ if (typeof document !== 'undefined') (function () {
     for (const c of S.cases) if (c.st === 1) {
       const el = document.querySelector('.case[data-u="' + c.u + '"]'); if (!el) continue;
       const b = el.querySelector('.bar i'), s = el.querySelector('.sec');
-      if (b) b.style.width = Math.max(0, Math.min(100, 100 * (1 - c.t / c.T))) + '%';
+      if (b) { const v = 'translateX(' + (Math.max(0, Math.min(100, 100 * (1 - c.t / c.T))) - 100).toFixed(1) + '%)'; if (b.style.transform !== v) b.style.transform = v; }   // 每格都在動：用 transform，不重排
       if (s) { const v = Math.ceil(c.t) + '秒'; if (s.textContent !== v) s.textContent = v; }
     }
   }

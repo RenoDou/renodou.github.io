@@ -6496,7 +6496,7 @@ const SHARE = (() => {
       waiting = rest;
     }
     if (bestTop) {
-      if (bestTop.fresh && now - lastGrab > 600) { bestTop.shot = grab(bestTop.shot) /* HC */ || bestTop.shot; bestTop.fresh = false; }
+      if (bestTop.fresh && now - lastGrab > 1500 /* HC 原本 600：連掉一路破紀錄時每 0.6 秒就把整張 3D 畫布讀回來一次，剛好是最熱鬧的時候；卡片上的截圖最多舊 1.5 秒 */) { bestTop.shot = grab(bestTop.shot) /* HC */ || bestTop.shot; bestTop.fresh = false; }
       if (!comboN) { const b = bestTop; bestTop = null; bestBase = b.n; bestDone(b); }
     }
   }

@@ -5140,12 +5140,19 @@ function tick(dt) {
   }
   E.lamps = lamps; awakeN = awake;
   boardEffects(); elemTick(dt, sdt); shakeTick(dt);
+  try { HC.at = 0;   /* HC 各區塊的 tick 包成一組：哪一塊丟例外，只收掉那一塊正在演的事件，其他照跑 */
   penTick(sdt);
+  HC.at = 1;   /* HC */
   bTick(dt, sdt);   /* STAGEB */
+  HC.at = 2;   /* HC */
   cTick(dt, sdt);   /* STAGEC */
+  HC.at = 3;   /* HC */
   xcTick(dt, sdt);   /* CHESS */
+  HC.at = 4;   /* HC */
   eqTick(dt, sdt);   /* EQUIP */
+  HC.at = 5;   /* HC */
   WX.tick(dt, sdt);   /* WEATHER */
+  } catch (e) { hcFail(0, e, dt, sdt); }   /* HC */
   if (comboN && simT > comboUntil) { comboN = 0; $('combo').hidden = true; }
   const magnet = magnetOn;
   chevrons.visible = !!magnet && magnet.body.position.y < .5;
@@ -5234,9 +5241,13 @@ function draw() {
       t.style.left = clamp((v3.x + 1) / 2 * st.clientWidth, hw, st.clientWidth - hw) + 'px'; t.style.top = Math.max(28, (1 - v3.y) / 2 * st.clientHeight - 6) + 'px';
     }
   }
+  try { HC.at = 0;   /* HC */
   penDraw();
+  HC.at = 1;   /* HC */
   xcDraw();   /* CHESS */
+  HC.at = 2;   /* HC */
   eqDraw();   /* EQUIP */
+  } catch (e) { hcFail(1, e); }   /* HC */
   shadows.count = nShadow; shadows.instanceMatrix.needsUpdate = true;
   /* 棉被怪：呼吸、被吵到時彈一下、呆毛晃、鼻涕泡、自己的 Z */
   {
@@ -5253,12 +5264,19 @@ function draw() {
     for (let i = 0; i < 2; i++) { v3.set(2.0 + i * .34, moundL - .9 + i * .3, .25); mound.localToWorld(v3); floatSprite(i ? 'Z' : 'z', v3.clone(), i ? .72 : .5, i * .35); }
   }
   luckyFlash.visible = realT - luckyFlashT < .18;
+  try { HC.at = 0;   /* HC */
   cDraw();   /* STAGEC */
+  HC.at = 1;   /* HC */
   elemDraw();
+  HC.at = 2;   /* HC */
   WX.draw();   /* WEATHER */
+  HC.at = 3;   /* HC */
   J.draw();   /* JUICE */
+  HC.at = 4;   /* HC */
   FEEL.frame();   /* [feel] */
+  HC.at = 5;   /* HC */
   msgPump();
+  } catch (e) { hcFail(2, e); }   /* HC */
   renderer.render(scene, camera);
   SHARE.frame();
 }
@@ -5294,9 +5312,13 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
   if (document.hidden) return;
   const t0 = performance.now();
+  try {   /* HC */
   if (!(DEBUG && window.__pusher.paused)) tick(dt);
+  HC.tk = 0; } catch (e) { hcLoop(0, e); }   /* HC */
   const t1 = performance.now();
+  try {   /* HC */
   if (!PF.probing) draw();   /* PERF 只有在試「是不是被鎖在 30 格」的那四格不畫 */
+  HC.dr = 0; } catch (e) { hcLoop(1, e); }   /* HC */
   const t2 = performance.now(); if (realT >= 5 && simT >= EL.heavyUntil) ADAPT.frame.push(t2 - t0);
   PF.meter(now, t2 - t0);   /* PERF */
   if (DEBUG) { perf.push([t1 - t0, t2 - t1, coins.length]); if (perf.length > 600) perf.shift(); }   /* [debug] 每格耗時 */
@@ -5360,6 +5382,7 @@ function start(data) {
       XC: XDBG,   /* CHESS */
       EQ: EQDBG,   /* EQUIP */
       PF, PFACE, PSET,   /* PERF */
+      HC,   /* HC */
       B: BDBG, EL, FX, CAM, PA, SHAKE, ELEM, COMBOS, shakeBed, repairBed, breakBed, comboFound, catJump, rollNext, save, load, cleanSave, get mem() { return renderer.info.memory; }, get realT() { return realT; }, get gravity() { return world.gravity; }, get pm() { return PM; }
     };
   }
@@ -10096,6 +10119,45 @@ document.addEventListener('visibilitychange', () => perfQuiet(document.hidden));
 addEventListener('pagehide', () => perfQuiet(true));
 addEventListener('pageshow', () => { if (!document.hidden) perfQuiet(false); });
 /* ==== PERF end ==== */
+/* ==== HC begin ==== 健檢：主迴圈的保險。
+   ・tick() 裡各區塊的 tick、draw() 裡各區塊的 draw 各包成一組（一組一個 try，不包內層迴圈，平常不花時間）。
+     哪一塊丟例外：記一筆（?debug 才印，一種只印一次）、把那一塊正在演的事件收掉、同一組後面的照跑，遊戲不停。
+   ・frame() 裡 tick 和 draw 各一個 try：核心丟例外，另一半照跑、下一格照跑。連續三格都壞就把所有事件收掉一次，
+     再找出是哪一枚硬幣的 tick / fire 在丟，把那一枚拿掉。 */
+const HC = { at: 0, tk: 0, dr: 0, n: 0, softAt: -99, seen: {}, log: [] };
+const HC_G = [
+  [['PEN', (dt, sdt) => penTick(sdt), () => penReset()], ['STAGEB', (dt, sdt) => bTick(dt, sdt), () => penReset()], ['STAGEC', (dt, sdt) => cTick(dt, sdt), () => cReset()],
+   ['CHESS', (dt, sdt) => xcTick(dt, sdt), () => xcReset()], ['EQUIP', (dt, sdt) => eqTick(dt, sdt), null], ['WEATHER', (dt, sdt) => WX.tick(dt, sdt), null]],
+  [['PEN.draw', () => penDraw(), () => penReset()], ['CHESS.draw', () => xcDraw(), () => xcReset()], ['EQUIP.draw', () => eqDraw(), null]],
+  [['STAGEC.draw', () => cDraw(), () => cReset()], ['ELEM.draw', () => elemDraw(), () => elemReset()], ['WEATHER.draw', () => WX.draw(), null], ['JUICE.draw', () => J.draw(), null],
+   ['FEEL.frame', () => FEEL.frame(), null], ['MSG', () => msgPump(), () => { MSG.q.length = 0; MSG.cur = null; }]]
+];
+function hcLog(who, e) {
+  HC.n++; const k = who + ': ' + (e && e.message);
+  if (HC.seen[k]) { HC.seen[k]++; return; } HC.seen[k] = 1;
+  if (HC.log.length < 40) HC.log.push([+realT.toFixed(1), who, String(e && e.message), String(e && e.stack || '').split('\n').slice(1, 4).join(' | ')]);
+  if (DEBUG) console.warn('[HC] ' + who + ' 丟例外，已收掉它正在演的事件，遊戲照跑：', e);
+}
+function hcFail(g, e, dt, sdt) {
+  const L = HC_G[g], i = HC.at, B = L[i];
+  hcLog(B ? B[0] : 'g' + g, e);
+  if (B && B[2]) { try { B[2](); } catch (x) {} }
+  for (let j = i + 1; j < L.length; j++) { try { L[j][1](dt, sdt); } catch (x) { hcLog(L[j][0], x); if (L[j][2]) { try { L[j][2](); } catch (y) {} } } }
+}
+function hcLoop(w, e) {
+  hcLog(w ? 'draw' : 'tick', e);
+  const n = w ? ++HC.dr : ++HC.tk;
+  if (n < 3 || realT - HC.softAt < 3) return;
+  HC.softAt = realT;
+  try { penReset(); } catch (x) {} try { elemReset(); } catch (x) {} try { xcReset(); } catch (x) {}
+  if (w) return;
+  for (let i = coins.length - 1; i >= 0; i--) {           /* 哪一枚硬幣在丟：試一次它這一格該做的事，丟的那一枚拿掉 */
+    const o = coins[i], T = TYPES[o.type], age = simT - o.born;
+    try { if (T.at && !o.done && age > T.at) { o.done = true; if (T.fire(o)) { world.removeBody(o.body); coins.splice(i, 1); continue; } } if (T.tick) T.tick(o, age); }
+    catch (x) { hcLog('coin ' + o.type, x); try { world.removeBody(o.body); } catch (y) {} const k = coins.indexOf(o); if (k >= 0) coins.splice(k, 1); }
+  }
+}
+/* ==== HC end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(perfStart /* PERF */);
 else perfStart /* PERF */(window.claude && window.claude.hot && window.claude.hot.data || {});
 </script>

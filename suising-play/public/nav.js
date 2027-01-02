@@ -359,8 +359,15 @@
     if (s && !bar.contains(s)) { if (soundSlot.querySelector('.sx-btn')) s.remove(); else { s.classList.add('sx-in'); s.style.left = ''; s.style.top = ''; s.style.right = ''; s.style.bottom = ''; soundSlot.appendChild(s); } }
   }
   var pending = 0;
-  function tick() { pending = 0; fixSheets(); fixInline(); sweep(); }
+  function tick() { clearTimeout(pending); pending = 0; fixSheets(); fixInline(); sweep(); }
   function soon() { if (!pending) pending = setTimeout(tick, 60); }
+  /* 遊戲玩到一半一直冒出來的小東西（+1、火花、換掉的字）跟導覽列無關：只有樣式表、我們要收的按鈕、首頁連結、帶 vh／vw 行內樣式的才馬上整理，其他的等閒下來一起看 */
+  var CARE = 'style,link,[data-sa-home],[data-sa-slot],[data-sound-slot],.sa-float,.sx-btn,.sa-acct,.sa-chip,#sa-home,#topbar,#topbar *,a[href="/"],[style*="vh"],[style*="vw"],[style*="safe-area-inset"]', lateT = 0;
+  function matters(m) {
+    try { for (var i = 0, a = m.addedNodes; i < a.length; i++) if (a[i].nodeType === 1 ? a[i].matches(CARE) || (a[i].firstElementChild && a[i].querySelector(CARE)) : m.target.nodeType === 1 && m.target.matches(CARE)) return true; } catch (e) { return true; }
+    return doc.readyState === 'loading';
+  }
+  function later() { if (!lateT) lateT = setTimeout(function () { var f = function () { lateT = 0; tick(); }; if (W.requestIdleCallback) W.requestIdleCallback(f, { timeout: 2000 }); else f(); }, 1000); }
   var mo = null;
   function watch() {
     if (mo || typeof MutationObserver !== 'function') return;
@@ -369,7 +376,7 @@
         var m = muts[i];
         if (m.type === 'childList') {
           if (m.target === root) { placeBar(); if (doc.body) { fixSheets(); } }      // <body> 剛出現：<head> 的樣式都到齊了，第一次畫面之前改好
-          if (m.addedNodes.length && !bar.contains(m.target)) { soon(); }
+          if (m.addedNodes.length && !pending && !bar.contains(m.target)) { if (matters(m)) soon(); else later(); }
         }
       }
     });

@@ -345,7 +345,7 @@
     var at = spot(f); at.parentElement.insertBefore(box, at);
     return true;
   }
-  var t0 = 0, againT = 0, refitT = 0;
+  var t0 = 0, againT = 0, slowT = 0, refitT = 0;   // againT：0 沒在等、1 馬上看、2 慢慢看
   function refit() { clearTimeout(refitT); refitT = setTimeout(function () { try { if (box && box.isConnected && cur && cur.tut.isConnected && rect(cur.tut).width && !panel) fit(); } catch (e) {} }, 60); }
   /* 遊戲把開始畫面整塊重畫（例如玩家回到標題）：介紹被洗掉了就補回去。倒數不會再來一次。 */
   function again() { if (box && !box.isConnected) { var f = find(); if (f) { place(f); if (state !== 'run') line.hidden = true; fit(); } } }
@@ -358,7 +358,12 @@
       W.addEventListener('resize', function () { if (!api.auto) refit(); });
       doc.addEventListener('suising:nav-change', refit); W.addEventListener('load', refit);
       if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(refit);
-      if (typeof MutationObserver === 'function') { new MutationObserver(function () { if (!box.isConnected && !againT) againT = setTimeout(function () { againT = 0; try { again(); } catch (e) {} }, 120); }).observe(doc.body, { childList: true, subtree: true }); }
+      if (typeof MutationObserver === 'function') { new MutationObserver(function (list) {   // 有按鈕冒出來就馬上看；遊戲裡其他的小東西（火花、數字）一秒看一次就好
+        if (box.isConnected || againT === 1) return;
+        var quick = list.some(function (m) { return Array.prototype.some.call(m.addedNodes, function (e) { return e.nodeType === 1 && (e.matches('button,a,[role="button"]') || (e.firstElementChild && e.querySelector('button,a,[role="button"]'))); }); });
+        if (!quick && againT) return;
+        clearTimeout(slowT); againT = quick ? 1 : 2; slowT = setTimeout(function () { againT = 0; try { again(); } catch (e) {} }, quick ? 120 : 1000);
+      }).observe(doc.body, { childList: true, subtree: true }); }
     } catch (e) { undress(); if (box) box.remove(); setState('off'); }   // 出任何錯都退回遊戲原本的樣子
   }
   function go() { t0 = Date.now(); begin(); }

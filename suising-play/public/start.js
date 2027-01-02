@@ -342,7 +342,14 @@
     return r;
   }
   function px(n) { return Math.round(n) + 'px'; }
-  function setBox(n, l, t, w, h) { n.style.left = px(l); n.style.top = px(t); n.style.width = px(Math.max(0, w)); n.style.height = px(Math.max(0, h)); }
+  /* 教學開著時每一格都會跑：和上一格一樣的就不寫，版面才不會每一格重排 */
+  function setBox(n, l, t, w, h) {
+    l = Math.round(l); t = Math.round(t); w = Math.round(Math.max(0, w)); h = Math.round(Math.max(0, h)); var o = n.__b;
+    if (o && o[0] === l && o[1] === t && o[2] === w && o[3] === h) return;
+    n.__b = [l, t, w, h]; n.style.left = l + 'px'; n.style.top = t + 'px'; n.style.width = w + 'px'; n.style.height = h + 'px';
+  }
+  function hide(n, v) { if (n.hidden !== v) n.hidden = v; }
+  function setSt(n, k, v) { var c = n.__s || (n.__s = {}); if (c[k] !== v) { c[k] = v; n.style[k] = v; } }
   function layout() {
     tut.raf = 0; if (!tut.on || !tut.cur) return;
     var c = tut.cur, A = area(), vw = A.r, vh = A.b, target = findTarget(c.target), r = null;   // vw／vh：遊戲區的右緣和下緣（視窗座標）
@@ -350,7 +357,7 @@
     var pass = (c.action === 'tap' || c.action === 'free') && r && Date.now() - tut.shownAt > 400;
     /* 目標不在了（遊戲重畫、選擇器寫錯）：不要把玩家卡住，改成一般的「下一步」。 */
     var stuck = !r && c.action === 'tap' && Date.now() - tut.shownAt > 900;
-    tut.next.hidden = !(c.action === 'next' || stuck); tut.doit.hidden = !((c.action === 'tap' && !stuck) || (c.action === 'free' && c.hint && r));
+    hide(tut.next, !(c.action === 'next' || stuck)); hide(tut.doit, !((c.action === 'tap' && !stuck) || (c.action === 'free' && c.hint && r)));
     tut.node.classList.toggle('ss-nohole', !r);
     var cw = tut.coach.offsetWidth, ch = tut.coach.offsetHeight, G = 16, x, y;
     if (!r) {
@@ -361,7 +368,7 @@
       var L = Math.max(A.l, r.left - pad), T = Math.max(A.t, r.top - pad), R = Math.min(vw, r.right + pad), B = Math.min(vh, r.bottom + pad);
       setBox(tut.ring, L, T, R - L, B - T);
       var rad = parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0;
-      tut.ring.style.borderRadius = px(Math.min(Math.max(rad + pad, 12), (B - T) / 2 + 2));
+      setSt(tut.ring, 'borderRadius', px(Math.min(Math.max(rad + pad, 12), (B - T) / 2 + 2)));
       tut.ring.classList.toggle('ss-look', c.action === 'next');
       setBox(tut.blk[0], A.l, A.t, vw - A.l, T - A.t); setBox(tut.blk[1], A.l, B, vw - A.l, vh - B); setBox(tut.blk[2], A.l, T, L - A.l, B - T); setBox(tut.blk[3], R, T, vw - R, B - T);
       if (pass) setBox(tut.blk[4], 0, 0, 0, 0); else setBox(tut.blk[4], L, T, R - L, B - T);
@@ -373,7 +380,7 @@
       else if (left >= cw + gap + G) { x = L - gap - cw; y = Math.min(Math.max(A.t + G, (T + B) / 2 - ch / 2), vh - ch - G); }
       else y = below >= above ? vh - ch - G : A.t + G;   // 四邊都放不下：貼著比較空的那一邊（會蓋到一點目標，但蓋不到中心）
     }
-    tut.coach.style.left = px(x); tut.coach.style.top = px(Math.max(A.t + 8, y));
+    setSt(tut.coach, 'left', px(x)); setSt(tut.coach, 'top', px(Math.max(A.t + 8, y)));
     tut.raf = requestAnimationFrame(layout);
   }
   function startTutLayer() {

@@ -102,9 +102,37 @@
   /* ---------- 聲音圖：sfx、music(→sleepy 低通→duck) → pre → 限幅 → 軟削波 → out ---------- */
   var MGAIN = 1.0, OUTG = 0.716;      // 音樂匯流排的基準、限幅器自動補償的抵銷（數字是離線量出來的，見 RESEARCH.md）
   var ctx = null, G = null, unlocked = false, hidden = false, readyRes, foreign = !!row[2], ownMusic = 0, explicit = 0;
-  function mkGraph(c) {
-    var g = {}, i, n = c.sampleRate, b = c.createBuffer(1, n, n), d = b.getChannelData(0);
-    for (i = 0; i < n; i++) d[i] = R() * 2 - 1;
+  /* 雜訊（1 秒）和殘響（自己算的 1.3 秒衰減雜訊，左右各一份）的取樣：一次算完、再交給瀏覽器，會讓第一次點畫面那一下卡住（慢的手機上百毫秒）。
+     所以開頁面之後就趁空檔一小段一小段先算好；第一次點的時候只接線，殘響分左右兩次、各自等畫面有空再接上。 */
+  var baked = {}, SR = 48000;
+  function bake(n, max) {   // 最多再算 max 個取樣；回傳這個取樣率的那一份
+    var b = baked[n] || (baked[n] = { i: 0, lp: 0, pw: 0, noise: new Float32Array(n), ir: [new Float32Array((n * 1.3) | 0), new Float32Array((n * 1.3) | 0)], ok: false }), len = b.ir[0].length, end = M.min(n + len * 2, b.i + max), i, k, v;
+    for (i = b.i; i < end; i++) {
+      if (i < n) { b.noise[i] = R() * 2 - 1; continue; }
+      k = i - n; if (k >= len) k -= len; if (!k) b.lp = 0;
+      b.lp += ((R() * 2 - 1) - b.lp) * .35; v = b.lp * M.pow(1 - k / len, 2.6); b.ir[i - n < len ? 0 : 1][k] = v; b.pw += v * v;
+    }
+    b.i = i; b.ok = i >= n + len * 2; return b;
+  }
+  function bakeSoon(n, done) { setTimeout(function () { if (bake(n, 4000).ok) done && done(); else bakeSoon(n, done); }, 16); }
+  if (AC) onReady(function () { setTimeout(bakeSoon, 250, SR); });
+  function whenIdle(f) { if (W.requestIdleCallback) W.requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 200); }
+  function reverb(c, g, now) {
+    var n = c.sampleRate, b = bake(n, now ? 1e9 : 0), ch = 0, mg;
+    function side() {                                          // 單聲道的 IR 兩顆＋合併＝原本一顆立體聲的；音量照瀏覽器 normalize 的算法自己乘
+      var v = c.createConvolver(), ab = c.createBuffer(1, b.ir[ch].length, n);
+      ab.copyToChannel(b.ir[ch], 0); v.normalize = false; v.buffer = ab; v.connect(mg, 0, ch); g.rv.connect(v);
+    }
+    function go() {
+      g.rv = c.createGain(); g.rv.gain.value = .22 * .00125 * 44100 / n / M.max(.000125, M.sqrt(b.pw / (2 * b.ir[0].length)));
+      mg = c.createChannelMerger(2); mg.connect(g.duck); g.mf.connect(g.rv);
+      if (now) { side(); ch = 1; side(); } else whenIdle(function () { side(); ch = 1; whenIdle(side); });
+    }
+    if (b.ok) go(); else bakeSoon(n, go);
+  }
+  function mkGraph(c, now) {
+    var g = {}, i, n = c.sampleRate, b = c.createBuffer(1, n, n), src = baked[SR] && n <= SR && baked[SR].i >= n ? baked[SR].noise : bake(n, M.max(0, n - (baked[n] ? baked[n].i : 0))).noise;
+    b.copyToChannel(n < src.length ? src.subarray(0, n) : src, 0);
     g.noise = b;
     g.out = c.createGain(); g.out.gain.value = OUTG; g.out.connect(c.destination);
     g.clip = c.createWaveShaper(); var cv = new Float32Array(1025);
@@ -118,10 +146,7 @@
     g.mus = c.createGain(); g.mus.gain.value = musG(); g.mus.connect(g.pre);
     g.duck = c.createGain(); g.duck.connect(g.mus);
     g.mf = c.createBiquadFilter(); g.mf.type = 'lowpass'; g.mf.frequency.value = 1500; g.mf.Q.value = .4; g.mf.connect(g.duck);
-    /* 殘響：自己算的 1.3 秒衰減雜訊，只給音樂用 */
-    var len = (n * 1.3) | 0, ir = c.createBuffer(2, len, n), ch, lp;
-    for (ch = 0; ch < 2; ch++) { d = ir.getChannelData(ch); lp = 0; for (i = 0; i < len; i++) { lp += ((R() * 2 - 1) - lp) * .35; d[i] = lp * M.pow(1 - i / len, 2.6); } }
-    g.rev = c.createConvolver(); g.rev.buffer = ir; g.rv = c.createGain(); g.rv.gain.value = .22; g.mf.connect(g.rv); g.rv.connect(g.rev); g.rev.connect(g.duck);
+    reverb(c, g, now);                                         // 殘響只給音樂用
     return g;
   }
   function applyGains() {
@@ -765,12 +790,13 @@
     }
     if (name !== 'off') play(name);
   }
-  var seenEl = new WeakMap(), openDlg = [], scanT = 0, scanT2 = 0, armed = false;
+  var seenEl = new WeakMap(), openDlg = [], scanT = 0, scanT2 = 0, mutAt = 0, slowT = 0, dlgs = [], armed = false;
+  var SEL = DLG + ',' + TST + ',[data-sfx-appear]' + MAP.filter(function (m) { return m[1] === 'appear'; }).map(function (m) { return ',' + m[0]; }).join('');
   function shown(el) { if (!el.isConnected || !el.getClientRects().length) return false; var r = el.getBoundingClientRect(), cs; var A = area(); if (r.bottom <= A.t + 2 || r.right <= A.l + 2 || r.top >= A.b - 2 || r.left >= A.r - 2) return false; cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > .05; }
   function scan() {
-    scanT = 0;
-    var sel = DLG + ',' + TST + ',[data-sfx-appear]' + MAP.filter(function (m) { return m[1] === 'appear'; }).map(function (m) { return ',' + m[0]; }).join(''), els, i, el, v, was, nm;
-    try { els = D.querySelectorAll(sel); } catch (e) { els = []; }
+    var els, i, el, v, was, nm;
+    try { els = D.querySelectorAll(SEL); } catch (e) { els = []; }
+    dlgs = els;
     for (i = 0; i < els.length; i++) {
       el = els[i]; if (el.closest('.sx-back,.ss-screen,.ss-tut')) continue;   // 自己的面板、開始畫面和教學卡有自己的聲音
       v = shown(el); was = seenEl.get(el); seenEl.set(el, v);
@@ -785,14 +811,40 @@
     var n0 = openDlg.length; openDlg = openDlg.filter(function (d) { var k = shown(d); if (!k) seenEl.set(d, false); return k; });
     if (openDlg.length < n0 && armed && autoOn() && performance.now() - gameAt >= 400) play('close');
   }
+  /* 遊戲玩到一半，畫面每一格都有小東西在動（style、class、冒出來又消失的字）。只有跟面板／提示有關的才馬上去看：
+     動到面板自己、面板的外層，或（換 class 時）同一層的兄弟。喇叭浮在遊戲上的時候每一種都要看（要知道有沒有壓到東西）。 */
+  function holds(e) { for (var i = 0; i < dlgs.length; i++) if (e.contains(dlgs[i])) return true; return false; }
+  function anyIn(nodes) { for (var i = 0; i < nodes.length; i++) { var e = nodes[i]; if (e.nodeType === 1 && (e.matches(SEL) || (e.firstElementChild && e.querySelector(SEL)))) return true; } return false; }
+  function touches(list) {
+    if (!armed || (btn && !btn.classList.contains('sx-in') && !ds.soundButton && !row[3])) return true;
+    try {
+      for (var i = 0, m, t, last = null; i < list.length; i++) {
+        m = list[i]; t = m.target;
+        if (m.type === 'childList') { if (anyIn(m.addedNodes) || anyIn(m.removedNodes) || (t.nodeType === 1 && t.matches(SEL))) return true; }
+        else if (m.attributeName === 'style') { if (t !== last && holds(t)) return true; last = t; }
+        else if (holds(t.parentNode || t) || t.matches(SEL)) return true;
+      }
+    } catch (e) { return true; }
+    return false;
+  }
+  function tail() { var left = mutAt + 380 - performance.now(); if (left > 8) { scanT2 = setTimeout(tail, left); return; } calm(function () { scanT2 = 0; scan(); }); }
+  /* 量位置排在一格剛畫完的時候：那時版面是算好的，不會逼瀏覽器多排一次版 */
+  var chan = typeof MessageChannel === 'function' ? new MessageChannel() : null, calmQ = [];
+  if (chan) chan.port1.onmessage = function () { var q = calmQ; calmQ = []; q.forEach(function (f) { f(); }); };
+  function calm(f) {
+    if (!chan || D.hidden) { f(); return; }
+    requestAnimationFrame(function () { calmQ.push(f); if (calmQ.length === 1) chan.port2.postMessage(0); });
+  }
   function autoUi() {
     W.addEventListener('pointerdown', onTap, { capture: true, passive: true });
     W.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) onTap(e); }, { capture: true, passive: true });
     scan(); setTimeout(function () { scan(); armed = true; }, 900);
     try {
-      new MutationObserver(function () {
-        if (!scanT) scanT = setTimeout(scan, 120);
-        clearTimeout(scanT2); scanT2 = setTimeout(scan, 380);
+      new MutationObserver(function (list) {
+        if (touches(list)) {                                    // 有動靜後 0.12 秒看一次，最後一次動靜後 0.38 秒再看一次
+          mutAt = performance.now();
+          if (!scanT) scanT = setTimeout(function () { calm(function () { scanT = 0; scan(); if (!scanT2) scanT2 = setTimeout(tail, M.max(0, mutAt + 380 - performance.now())); }); }, 120);
+        } else if (!slowT) slowT = setTimeout(function () { calm(function () { slowT = 0; scan(); }); }, 1000);   // 看起來不相干的：一秒看一次就好
         if (btn && btn.parentNode !== home()) place(1);
       }).observe(D.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style', 'open', 'aria-hidden'] });
     } catch (e) {}
@@ -838,7 +890,7 @@
         opt = opt || {};
         var sr = opt.sr || 44100, oc = new OAC(1, M.ceil(sr * secs), sr), keep = [ctx, G, voices, inten, cur, players, keyMul, apiI, title];
         try {
-          ctx = oc; G = mkGraph(oc); voices = []; keyMul = 1; players = []; title = false;
+          ctx = oc; G = mkGraph(oc, 1); voices = []; keyMul = 1; players = []; title = false;
           if (opt.raw) { G.sfx.gain.value = 1; G.mus.gain.value = 1; G.pre.disconnect(); G.pre.connect(oc.destination); }
           if (opt.sfxVol != null) G.sfx.gain.value = opt.sfxVol * opt.sfxVol;
           if (opt.musicVol != null) G.mus.gain.value = opt.musicVol * opt.musicVol * MGAIN;

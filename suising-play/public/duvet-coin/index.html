@@ -604,11 +604,16 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 /* ==== PERF begin ==== 開始卡片：按鈕還沒亮的樣子 */
 .pf-pre .title-card button{opacity:.55}
 /* ==== PERF end ==== */
+/* ==== HC begin ==== 「連掉」和收錢數字的彈一下：換一個名字一樣的動畫就會重播，不必為了重播去讀版面 */
+@keyframes jellyB{0%{transform:scale(1)}20%{transform:scale(1.14,.8)}45%{transform:scale(.93,1.09)}70%{transform:scale(1.04,.97)}100%{transform:scale(1)}}
+.combo.bumpB{animation:jellyB .3s cubic-bezier(.3,1.6,.5,1)}
+.pay.bumpB{animation:jellyB .35s cubic-bezier(.3,1.6,.5,1)}
+/* ==== HC end ==== */
 </style>
 <script type="importmap">
 {"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three":"/vendor/three-0.160.0/three.module.js",
+  "three/addons/":"/vendor/three-0.160.0/addons/"
 }}
 </script>
 </head>
@@ -708,7 +713,7 @@ html:not(.sn-on) .title{top:calc(44px + env(safe-area-inset-top))}
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+import * as CANNON from '/vendor/cannon-es-0.20.0/cannon-es.js';
 
 /* ================= 顏色 ================= */
 const INK = '#5A3A2E', PATCH = '#FFF9EE';
@@ -1055,7 +1060,7 @@ const DEBUG = new URLSearchParams(location.search).has('debug');   // 只給自�
    閒聊（2 以下）等超過 4.5 秒就不講了、3 等超過 15 秒也算了；4 以上一定會講到。 */
 const MSG = { q: [], cur: null, seq: 0, gapUntil: 0, log: [], all: [], lift: false };       // log / all 只在 ?debug 時記，給自動測試看
 const MSG_MIN = 800, MSG_GAP = 150;
-const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));   /* HC 引號也跳脫：以後有人放進屬性裡也不會破 */
 const SAY_ICON = '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5,29C2,17 8,6 17,6s15,11 12,23z" fill="#F6A6B5" stroke="#5A3A2E" stroke-width="2.2" stroke-linejoin="round"/>' +
   '<path d="M10.500,19q2,2.200 4,0M19.500,19q2,2.200 4,0" fill="none" stroke="#5A3A2E" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="23.500" r="1.300" fill="#5A3A2E"/></svg>';
 function msgMs(m) {
@@ -1274,7 +1279,8 @@ let boardLimit = LIMIT_START;
 try { const v = +localStorage.getItem(LIMIT_KEY); if (v >= LIMIT_MIN && v <= LIMIT_MAX) boardLimit = Math.round(v); } catch (e) {}
 /* 只給測試比較用的開關（網址參數）：?seg=10&iters=8&bp=naive&sleep=0 可以切回舊的物理設定 */
 const QS = new URLSearchParams(location.search);
-const OPT = { seg: +QS.get('seg') || 8, iters: +QS.get('iters') || 0, bp: QS.get('bp') || 'sap', sleep: QS.get('sleep') !== '0', fix: QS.has('fix') };
+const hcInt = (v, lo, hi, d) => { v = Math.floor(+v); return v >= lo && v <= hi ? v : d; };   /* HC 網址上的測試開關：只收整數、只收合理範圍（?seg=20000000 會讓分頁當掉） */
+const OPT = { seg: hcInt(QS.get('seg'), 3, 32, 8), iters: hcInt(QS.get('iters'), 0, 40, 0), bp: QS.get('bp') === 'naive' ? 'naive' : 'sap', sleep: QS.get('sleep') !== '0', fix: QS.has('fix') };   /* HC */
 const VIS_W = 6.8, VIS_BACK = -2.6, VIS_FRONT = FRONT + .12, EDGE_R = .12;   // 看得到的床墊比碰撞盒寬一點，前緣是圓角
 const STEP = 1 / 60;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -2296,6 +2302,7 @@ function placeSleeper(dropIn, x) {
   roundState = 'play'; roundDrops = 0; roundLab = false; timeScale = 1; talkAt = realT + rand(10, 16);
   bRound();   /* STAGEB */
   eqSleeper(dropIn);   /* EQUIP */
+  hcNextSleeper();   /* HC */
 }
 const nearSleeper = (x, z, r) => SL && (SL.state === 'sleep' || SL.state === 'drop') && Math.hypot(x - SL.body.position.x, z - SL.body.position.z) < r;
 const inLane = (s, x, w) => s && s.state === 'sleep' && Math.abs(s.body.position.x - x) < w + s.hx * .5;
@@ -2624,7 +2631,7 @@ function showQueue(shift, hi) {
   if (foc) { const b = el.querySelector('[data-qi="' + foc + '"]'); if (b) b.focus({ preventScroll: true }); }
   xcQueue(el);   /* CHESS */
   eqQueue(el);   /* EQUIP */
-  el.classList.remove('shift'); if (shift) { void el.offsetWidth; el.classList.add('shift'); }
+  el.classList.remove('shift'); if (shift) { /* HC 裡面的按鈕剛剛整批重建，動畫本來就會從頭播，不用讀版面 */ el.classList.add('shift'); }
 }
 /* ---- 點佇列裡的硬幣：旁邊跳一個小框說它是幹嘛的 ----
    再點一次、點別的地方、投幣（佇列一動）、按 Esc、4 秒沒動作，都會收起來。開著的時候點檯面只會收框，不投幣（點到老鼠照樣算）。
@@ -2750,7 +2757,7 @@ function comboHit(x, noBonus) {
   comboN++; comboUntil = simT + eqComboSec() /* EQUIP */;
   if (comboN >= 3) {
     const el = $('combo'); el.innerHTML = '<b>×' + comboN + '</b>連掉'; el.hidden = false;
-    el.classList.toggle('hot', comboN >= 8); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    el.classList.toggle('hot', comboN >= 8); hcBump(el);   /* HC */
   }
   J.flame(comboN);   /* JUICE */
   const bonus = noBonus ? 0 : COMBO_BONUS[comboN] * eqComboK() /* EQUIP */;
@@ -4465,7 +4472,7 @@ function updateHud() {
   if (simT < E.wake) bf.push('起床氣 ' + sec(E.wake));
   if (E.lamps > 0) bf.push('夜燈 +' + Math.min(ECON.lampMax, E.lamps));
   updateShakeUI();
-  const be = $('buffs'), bk = bf.join('|') + '|' + be.clientWidth;      // 右邊的連掉、收錢變寬，這邊能放的就變少：寬度變了也要重排
+  const be = $('buffs'), bk = bf.join('|') + '|' + hcBuffW(be) /* HC */;      // 右邊的連掉、收錢變寬，這邊能放的就變少：寬度變了也要重排
   if (bk !== buffKey) {
     buffKey = bk;
     const put = n => { be.innerHTML = bf.slice(0, n).map(t => '<span>' + t + '</span>').join('') + (bf.length > n ? '<span class="more">+' + (bf.length - n) + '</span>' : ''); };
@@ -4937,7 +4944,7 @@ const FEEL = {
       else {
         const before = Math.floor(payShown);
         payShown = Math.min(payAcc, payShown + Math.max(dt * 25, (payAcc - payShown) * dt * 8));
-        if (Math.floor(payShown) !== before || el.hidden) { el.hidden = false; el.textContent = '+' + fmt(Math.floor(payShown)); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+        if (Math.floor(payShown) !== before || el.hidden) { el.hidden = false; el.textContent = '+' + fmt(Math.floor(payShown)); hcBump(el) /* HC */; }
       }
     }
     const c = renderer.domElement;
@@ -5229,8 +5236,8 @@ function draw() {
     if (talkUntil) {
       if (talkFixed) v3.copy(talkPos); else { sleeperHead(v3); v3.y += .8; }
       v3.project(camera);
-      const st = $('stage'), t = $('talk'), hw = Math.max(78, t.offsetWidth / 2 + 4);
-      t.style.left = clamp((v3.x + 1) / 2 * st.clientWidth, hw, st.clientWidth - hw) + 'px'; t.style.top = Math.max(28, (1 - v3.y) / 2 * st.clientHeight - 6) + 'px';
+      const st = $('stage'), t = $('talk'), D = hcTalk(st, t) /* HC */, hw = Math.max(78, D.tw / 2 + 4);
+      const tl = clamp((v3.x + 1) / 2 * D.w, hw, D.w - hw) + 'px', tt = Math.max(28, (1 - v3.y) / 2 * D.h - 6) + 'px'; if (tl !== D.l) t.style.left = D.l = tl; if (tt !== D.t) t.style.top = D.t = tt;   /* HC 沒動就不寫 */
     }
   }
   try { HC.at = 0;   /* HC */
@@ -5271,6 +5278,7 @@ function draw() {
   } catch (e) { hcFail(2, e); }   /* HC */
   renderer.render(scene, camera);
   SHARE.frame();
+  hcPump();   /* HC */
 }
 let monZAt = 1.2; const perf = [];
 /* ---- 檯面上限跟著裝置調 ----
@@ -5333,7 +5341,7 @@ function start(data) {
   try { renderer.compile(scene, camera); } catch (e) {}
   muteIcon(); showTitle();   /* [start-screen] 開場提示改由「直接開始玩」顯示 */
   /* 貼圖上的字要等網路字型到了再畫一次，不然會停在備用字型 */
-  const redrawAll = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; showQueue(); };
+  const redrawAll = () => { hcRedrawAll() /* HC */; for (const k in iconCache) delete iconCache[k]; showQueue(); };
   if (document.fonts && document.fonts.ready) {
     Promise.all([document.fonts.load('800 64px "Baloo 2"', 'Zz5!79+×?'), document.fonts.ready]).then(redrawAll, redrawAll);
   }
@@ -5402,6 +5410,7 @@ function start(data) {
   });
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
   setTimeout(perfWarm, 700);   /* PERF */
+  hcWarmQueue();   /* HC */
 }
 /* ==== JUICE begin ==== 手感：掉錢、進帳、把人推下床的回饋
    只管「讓玩家看到、聽到、摸到已經發生的事」，不改任何獎勵和機率：所有數字都是真的進帳，沒發生的不演。
@@ -6446,7 +6455,8 @@ const SHARE = (() => {
   function cleanD(d) {
     const o = {}; let n = 0;
     if (isObj(d)) for (const k of Object.keys(d)) {
-      const v = typeof d[k] === 'number' ? numIn(d[k], 0, 1e9, 0) : d[k]; if (n >= 6) break;
+      let v = typeof d[k] === 'number' ? numIn(d[k], 0, 1e9, 0) : d[k]; if (n >= 6) break;
+      if (typeof v === 'string') v = v.replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, '');   /* HC 存檔裡的字：角括號、引號、控制字元先拿掉 */
       if (k.length <= 8 && ((typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 24))) { o[k] = v; n++; }
     }
     return o;
@@ -6468,10 +6478,10 @@ const SHARE = (() => {
   const day = t => { const x = new Date(t), p = n => (n < 10 ? '0' : '') + n; return x.getFullYear() + '.' + p(x.getMonth() + 1) + '.' + p(x.getDate()); };
 
   /* ---- 截圖：一定要跟 renderer.render() 同一格，隔一格畫布就是空的 ---- */
-  function grab() {
+  function grab(re /* HC 可以重用的舊畫布 */) {
     try {
       const src = renderer.domElement; if (!src.width || !src.height) return null;
-      const c = document.createElement('canvas'); c.width = SHOT_W; c.height = Math.max(1, Math.round(SHOT_W * src.height / src.width));
+      const c = re || document.createElement('canvas'), ch = Math.max(1, Math.round(SHOT_W * src.height / src.width)); if (c.width !== SHOT_W || c.height !== ch) { c.width = SHOT_W; c.height = ch; }   /* HC */
       const g = c.getContext('2d'); g.fillStyle = '#F8EFDF'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
       lastGrab = performance.now(); return c;
     } catch (e) { return null; }
@@ -6486,7 +6496,7 @@ const SHARE = (() => {
       waiting = rest;
     }
     if (bestTop) {
-      if (bestTop.fresh && now - lastGrab > 600) { bestTop.shot = grab() || bestTop.shot; bestTop.fresh = false; }
+      if (bestTop.fresh && now - lastGrab > 600) { bestTop.shot = grab(bestTop.shot) /* HC */ || bestTop.shot; bestTop.fresh = false; }
       if (!comboN) { const b = bestTop; bestTop = null; bestBase = b.n; bestDone(b); }
     }
   }
@@ -8969,7 +8979,7 @@ function xcBuild() {
   XB.board.position.set(0, .006, 2); XB.board.visible = false; XB.board.renderOrder = 1; scene.add(XB.board);
   /* 棋子上的字要等字型到了再畫一次（這些字平常頁面上沒有，瀏覽器不會自己去抓） */
   if (document.fonts && document.fonts.load) {
-    const again = () => { TEXTURES.forEach(t => t.userData.redraw()); for (const k in iconCache) delete iconCache[k]; if (S) showQueue(); };
+    const again = () => { hcRedrawAll() /* HC */; for (const k in iconCache) delete iconCache[k]; if (S) showQueue(); };
     Promise.all(['"Chiron GoRound TC"', '"Noto Sans TC"'].map(f => document.fonts.load('900 64px ' + f, '兵卒俥車傌馬炮砲相象仕士帥將楚河漢界'))).then(again, () => {});
   }
 }
@@ -9711,7 +9721,8 @@ const PF = (() => {
     for (const v of a) { if (Math.abs(v - med) <= C.capTol) near++; else if (v < med) fast++; }
     const w = { iv: st.sumIv / st.n, work: st.sumWork / st.nw, med, share: near / a.length, fast: fast / a.length }; wipe();
     if (DEBUG && window.__pusher.fakeIv !== undefined) { w.iv = w.med = window.__pusher.fakeIv; w.work = window.__pusher.fakeWork || 0; w.share = 0; }      // 測試用：假裝這台裝置很慢／很快
-    st.win = w; judge(w);
+    st.win = w; if (hcBusy() && (st.hold = (st.hold || 0) + 1) <= 3) return;   /* HC 大場面中不換級、不試探（換級會改畫布大小、試探會停畫四格）；最多連讓三次 */
+    st.hold = 0; judge(w);
   }
   function judge(w) {
     const u = st.undo; st.undo = null;
@@ -10144,6 +10155,81 @@ function hcLoop(w, e) {
     try { if (T.at && !o.done && age > T.at) { o.done = true; if (T.fire(o)) { world.removeBody(o.body); coins.splice(i, 1); continue; } } if (T.tick) T.tick(o, age); }
     catch (x) { hcLog('coin ' + o.type, x); try { world.removeBody(o.body); } catch (y) {} const k = coins.indexOf(o); if (k >= 0) coins.splice(k, 1); }
   }
+}
+/* ---- 暖身佇列：會在玩到一半才第一次做的東西（佇列圖示、表情、獎品和睡覺的人的臉），趁開始畫面先做、先上傳。
+   開始畫面還在：一格最多做 9 毫秒；已經在玩：一格只做一件，而且鏡頭在震、全場硬幣都醒著的那幾秒不做。
+   字型晚到要重畫全部貼圖時也走這裡：開始畫面還在就照舊一次畫完再排隊上傳；已經在玩就一格重畫一張、當格上傳，
+   不會整批卡一下，也不會留到核彈、飛碟第一次出現那一格才上傳。 ---- */
+const HCW = { q: [], done: 0, max: 0 };
+const hcJob = fn => { HCW.q.push(fn); };
+const hcTex = t => { if (renderer && t && t.isTexture) renderer.initTexture(t); };
+let hcSeed = 0x2545F491;
+const hcRnd = () => { hcSeed = hcSeed * 1664525 + 1013904223 | 0; return (hcSeed >>> 0) / 4294967296; };
+function hcPump() {
+  const q = HCW.q; if (!q.length) return;
+  const title = !$('title').hidden; if (!title && (CAM.punch > .05 || simT < EL.heavyUntil)) return;
+  const t0 = performance.now(), lim = title ? 9 : 0;
+  /* 暖身做的事（做一個獎品、畫一張臉）裡面有些會擲亂數：換成自己的一條亂數，不去動遊戲那一條，
+     這樣「有沒有暖身」不會改變接下來硬幣怎麼掉（同一顆種子重播的結果完全一樣，測試才比得出來）。 */
+  const mr = Math.random; Math.random = hcRnd;
+  try { do { const fn = q.shift(); try { fn(); } catch (e) { hcLog('warm', e); } HCW.done++; } while (q.length && performance.now() - t0 < lim); } finally { Math.random = mr; }
+}
+function hcFace(k) {
+  if (QS.has('noperf') || !mound || !moundTex) return;
+  const M = PFACE.m, e0 = M.get(k); if (!M.size || (e0 ? e0.ep === PFACE.ep : M.size >= PFACE.max)) return;      // 已經是新的，或沒有空位（不為了猜測擠掉別人）
+  const ce = curExpr; curExpr = k; perfFace(); const e = M.get(k); curExpr = ce; perfFace(); if (e) hcTex(e.t);
+}
+function hcIcons() { for (const id of TYPE_IDS) hcJob(() => { coinIcon(id); }); }
+function hcWarmQueue() {
+  if (QS.has('noperf')) return;
+  if (PF.atlas() === 2048 && !(navigator.deviceMemory <= 2)) PFACE.max = navigator.deviceMemory >= 4 ? 6 : 5;      // 表情有九種，三格會一直互相擠掉：一分鐘重畫、重傳 1024×512 二十幾次。記憶體夠的裝置留五、六格（一格約 4.7 MB）
+  for (const k of ['poke', 'joy', 'frown', 'roll']) hcJob(() => hcFace(k));
+  hcPrizeWarm();
+  for (const p of PRIZES) { hcJob(() => hcTex(prizeTex(p.id))); if (p.id === 'remote' || p.id === 'clock' || p.id === 'mini') hcJob(() => hcTex(prizeTex(p.id, true))); }
+  hcJob(() => hcTex(headTex('sleep'))); hcJob(() => hcTex(headTex('awake')));
+  for (const k of ['cat', 'dog']) { hcJob(() => hcTex(petFaceTex(k))); hcJob(() => hcTex(petTopTex(k))); }
+  hcNextSleeper(); hcIcons();
+}
+function hcNextSleeper() { if (QS.has('noperf')) return; hcJob(() => hcTex(blanketTex(castAt(sleeperK() + 1).def))); }      // 下一個人的棉被：先畫好、先上傳
+function hcRedrawAll() {
+  if (QS.has('noperf')) { TEXTURES.forEach(t => t.userData.redraw()); return; }
+  const title = !$('title').hidden || realT < .5;
+  for (const t of TEXTURES.slice()) { if (title) { t.userData.redraw(); hcJob(() => hcTex(t)); } else hcJob(() => { t.userData.redraw(); hcTex(t); }); }
+  for (const k of ['poke', 'joy', 'frown', 'roll']) hcJob(() => hcFace(k)); hcIcons();
+}
+/* 獎品：每一種先做一個放在看不到的地方編一次 shader（鬧鐘的頂面是「貼圖＋頂點色」，別的地方沒有這種材質，
+   原本要等第一個鬧鐘掉下來那一格才編譯、連結：那就是跑十分鐘才冒出來的第 19 支 program）。編完就拿掉。 */
+function hcPrizeWarm() {
+  const L = [];
+  for (const p of PRIZES) hcJob(() => { const m = prizeMesh(p.id); m.g.position.set(0, -40, 0); scene.add(m.g); L.push(m.g); });
+  hcJob(() => { try { renderer.compile(scene, camera); } catch (e) {} for (const g of L) disposeGroup(g); L.length = 0; });
+}
+const hcBump = el => { const b = el.classList.contains('bump'); el.classList.remove(b ? 'bump' : 'bumpB'); el.classList.add(b ? 'bumpB' : 'bump'); };
+const HCB = { w: -1, ro: null };
+function hcBuffW(be) {
+  if (HCB.w < 0) { HCB.w = be.clientWidth; if (window.ResizeObserver) { HCB.ro = new ResizeObserver(() => { HCB.w = be.clientWidth; }); HCB.ro.observe(be); } }
+  return HCB.ro ? HCB.w : be.clientWidth;
+}
+/* ---- 睡覺的人講話的泡泡：原本每格讀三次版面（offsetWidth、clientWidth、clientHeight）再寫 left / top。
+   改成換一句話、或每半秒才量一次；位置沒變就不寫。 ---- */
+const HCD = { w: 0, h: 0, tw: 0, key: -1, at: -9, l: '', t: '' };
+function hcTalk(st, t) {
+  const D = HCD;
+  if (D.key !== talkUntil || realT - D.at > .5 || !D.w) { D.key = talkUntil; D.at = realT; D.w = st.clientWidth; D.h = st.clientHeight; D.tw = t.offsetWidth; D.l = D.t = ''; }
+  return D;
+}
+/* ---- 分頁藏起來、視窗失焦、離開頁面：按住連發要停。
+   手指還按著的時候切到別的 App，有些瀏覽器不會送 pointercancel；連發的計時器在背景照樣跑，物理停著、硬幣卻一直扣一直疊。
+   從上一頁／下一頁快取回來（pageshow persisted）也當成剛回來：時間基準重設，不補算離開的那一段。 ---- */
+document.addEventListener('visibilitychange', () => { if (document.hidden) holdStop(); });
+addEventListener('blur', holdStop); addEventListener('pagehide', holdStop);
+addEventListener('pageshow', e => { if (e.persisted) { holdStop(); last = performance.now(); } });
+/* 現在是不是大場面：鏡頭在震、全場硬幣被掀起來、狂熱、灑幣、慢動作、核彈／飛碟／黑洞進行中。
+   省電的自動調整在這時候先不下判斷：這幾秒慢不代表裝置慢，而且換解析度要重配畫布，剛好卡在最熱鬧的那一格。 */
+function hcBusy() {
+  if (CAM.punch > .05 || simT < EL.heavyUntil || frenzyOn() || shower > 0 || timeScale !== 1) return true;
+  for (const ev of PEN.act) if (ev.on && (ev.id === 'nuke' || ev.id === 'ufo' || ev.id === 'hole')) return true;
+  return false;
 }
 /* ==== HC end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(perfStart /* PERF */);

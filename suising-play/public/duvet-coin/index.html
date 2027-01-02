@@ -897,12 +897,12 @@ const ECON = {
 const FZ_NEED = 240, FZ_SEC = 8;                // 狂熱：集滿幾枚（原 80）、幾秒（原 10）
 const COMBO_BONUS = { 3: 1, 5: 1, 8: 2, 12: 3, 16: 5, 20: 8, 30: 12 };      // 原 1／2／3／5／8／12／20
 const UPS = [
-  { id: 'regen',   n: '睡得更快', d: '硬幣回復間隔縮短 15%。', base: 30 },
-  { id: 'cap',     n: '口袋加深', d: '回復上限 +10 枚。', base: 25 },
-  { id: 'value',   n: '硬幣加厚', d: '每枚推下去的硬幣價值 +25%。', base: 60 },
-  { id: 'special', n: '手氣變好', d: '投出特殊硬幣的機率 +3%。', base: 50 },
-  { id: 'speed',   n: '棉被暴躁', d: '推板速度 +10%。我只是想翻身。', base: 40 },
-  { id: 'frame',   n: '床架加固', d: '搖床的損耗 −5%，床架回復和修理快 10%。', base: 45 }
+  { id: 'regen',   n: '睡得更快', base: 30 },
+  { id: 'cap',     n: '口袋加深', base: 25 },
+  { id: 'value',   n: '硬幣加厚', base: 60 },
+  { id: 'special', n: '手氣變好', base: 50 },
+  { id: 'speed',   n: '棉被暴躁', base: 40 },
+  { id: 'frame',   n: '床架加固', base: 45 }
 ];
 const MAXLV = 10;
 const PRIZES = [
@@ -4485,13 +4485,7 @@ function openSheet(k) {
 function closeSheet() { $('sheet').hidden = true; if (sheetOpener && sheetOpener.focus) sheetOpener.focus({ preventScroll: true }); }
 function renderSheet() {
   if (sheetKind === 'up') { eqSheet(); return; }   /* EQUIP */
-  if (sheetKind === 'up') {
-    $('sheetTitle').textContent = '升級';
-    let h = '<div class="list">';
-    UPS.forEach(u => { h += '<div class="row">' + upBadge(u.id) + '<div class="info"><b>' + u.n + '<span id="lv-' + u.id + '"></span></b><small>' + u.d + '</small></div><button class="buy" id="up-' + u.id + '" data-up="' + u.id + '"></button></div>'; });
-    h += '</div><div class="foot"><span>' + (S.lab ? '無限模式不能升級。少來。' : '沒登入的話，進度只在這台手機的瀏覽器裡，清除瀏覽資料或太久沒開可能會不見。檯面每次開啟會重新擺。') + '</span><button id="reset">重新開始</button></div>';
-    $('sheetBody').innerHTML = h; updateUpButtons();
-  } else if (sheetKind === 'ms') {
+  if (sheetKind === 'ms') {
     $('sheetTitle').textContent = '任務';
     let h = '<div class="list">';
     S.ms.forEach((m, i) => {
@@ -5445,7 +5439,7 @@ const JCFG = {
 };
 const J = (() => {
   const C = JCFG, N = n => Math.max(0, Math.round(n * C.scale)), PENTA = [0, 2, 4, 7, 9];
-  const st = { step: 0, stepAt: -9, fresh: false, sumN: 0, sumX: 0, sumTxt: '', ready: false, tier: -1, tierAt: -99, coolTo: -99, pend: -1, pendAt: 0, banTo: 0, banSum: 0, banTxt: '', cardTo: 0, card: 0,
+  const st = { step: 0, stepAt: -9, fresh: false, sumN: 0, sumX: 0, ready: false, tier: -1, tierAt: -99, coolTo: -99, pend: -1, pendAt: 0, banTo: 0, banSum: 0, banTxt: '', cardTo: 0, card: 0,
     slowTo: -9, camZ: 0, camX: 0, trailAt: 0, lastT: 0, vibAt: -999, notes: 0, denied: 0, fired: [0, 0, 0, 0], stamps: 0, lean: false, breathAt: 0, breaths: 0, uiAt: 0, teaseAt: 0, teased: '', idle: 0, idling: false, idleAt: 0, idleN: 0, idleX: 0, dropT: 0, next: null, layH: 0, layL: 0 };
   /* ---- 聲音：排進固定的小佇列，時間到才跟 SND 要名額 ---- */
   const NQ = []; for (let i = 0; i < 32; i++) NQ.push({ on: false, at: 0, f: 0, type: 'triangle', dur: 0, vol: 0, f2: 0, pri: 0 });
@@ -5797,7 +5791,7 @@ const WICON = {
   fog: '<path d="M3,6h11M6,10h11M3,14h11"/>', blackout: '<path d="M15,13a7,7 0 1 1 -7,-10a6,6 0 0 0 7,10z"/>', monday: '<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3,8h14M7,2v3M13,2v3M7,12h6"/>', calm: '<circle cx="10" cy="10" r="7"/><path d="M6.500,9q1.200,1.500 2.400,0M11,9q1.200,1.500 2.400,0"/>'
 };
 const WX = (() => {
-  const C = WCFG, st = { day: -1, id: 'calm', forced: '', on: false, look: '', nextDay: 0, gustAt: 0, gustTo: -9, gustT0: 0, dir: 1, wakeAt: 0, wi: 0, frostAt: 0, acc: 0, dropT: 0, last: 0, gusts: 0, frosts: 0, ui: '', nx: 1, saidOff: false };
+  const C = WCFG, st = { day: -1, id: 'calm', forced: '', on: false, look: '', nextDay: 0, gustAt: 0, gustTo: -9, gustT0: 0, dir: 1, wakeAt: 0, wi: 0, frostAt: 0, acc: 0, dropT: 0, last: 0, gusts: 0, frosts: 0, ui: '' };
   /* 日序：當地的年月日換成第幾天（1970-01-01 是第 0 天，星期四） */
   const dayOf = ms => { const t = new Date(ms - C.rollHour * 3600e3); return Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5); };
   /* 第幾天是什麼：每個禮拜用週數當種子洗一次牌，星期二到星期日各拿一張 */
@@ -5824,7 +5818,7 @@ const WX = (() => {
   /* 一枚硬幣掉下去多值幾枚 */
   function coin(o, T) { const w = cur(); let v = 0; if (w.wet) { if (T.el === 'water') v += 3; else if (o.wxW) v += w.wet; } if (w.spec && o.type !== 'normal' && !T.dud) v += w.spec; return v; }
   /* ---- 畫面 ---- */
-  const MT = [], mul = new THREE.Color(), white = new THREE.Color('#FFFFFF');
+  const MT = [], mul = new THREE.Color();
   function grab(root) { root.traverse(m => { const L = m.material ? Array.isArray(m.material) ? m.material : [m.material] : []; for (const t of L) if (t.isMeshBasicMaterial && !MT.some(x => x.m === t)) MT.push({ m: t, c: t.color.clone() }); }); }
   const svg = id => '<svg class="icon" viewBox="0 0 20 20" aria-hidden="true">' + WICON[id] + '</svg>';
   let chip = null, popE = null, line = null;
@@ -5963,7 +5957,7 @@ var GOALS_TPL = [
 ];
 function goalsFresh() { return { v: 1, night: 0, step: 0, tpl: '', p: 0, need: 0, prev: ['', '', '', '', ''], chests: 0, g0: 0, gd: 0, gat: 0 }; }
 var GOALS = (function () {
-  const C = GOALS_CFG, live = { key: '', fzc: 0, sl: null, slZ: 0, breaks: -1, cdex: -1, acc: 0, rowKey: '', panelKey: '' };
+  const C = GOALS_CFG, live = { key: '', fzc: 0, sl: null, slZ: 0, breaks: -1, cdex: -1, acc: 0, rowKey: '' };
   const num = (x, a, b, d) => (typeof x === 'number' && isFinite(x) && x >= a && x <= b ? x : d);   // 型別錯、NaN、負數、超大：一律回預設值
   const G = () => S.goals;
   const tplOf = (step, id) => (GOALS_TPL[step] || []).find(t => t.id === id) || null;
@@ -6021,7 +6015,7 @@ var GOALS = (function () {
     if (last) { g.night++; g.step = 0; if (g.chests < C.chestMax) { g.chests++; tail = '．這晚做完，寶箱來了'; } else tail = '．寶箱滿了，先開一個'; }
     else g.step++;
     notify({ k: 'good', p: 3, t: '目標完成．+' + v + ' 枚', s: textOf(T, need) + tail + (last ? '' : '。下一個排好了'), ms: 2600 });
-    g.tpl = ''; ensure(); live.rowKey = ''; live.panelKey = '';
+    g.tpl = ''; ensure(); live.rowKey = '';
     updateHud(); save();
     if (!$('sheet').hidden && sheetKind === 'ms') renderSheet();
   }
@@ -6036,7 +6030,7 @@ var GOALS = (function () {
         ids.filter(id => Object.prototype.hasOwnProperty.call(TYPES, id)).forEach(id => S.gq.push(id)); g.gd++; g.gat = S.drops;
       }
       if (S.drops - g.g0 >= C.stuckDrops) {
-        g.prev[g.step] = g.tpl; begin(); live.rowKey = ''; live.panelKey = '';   // 抽籤會避開 prev，所以一定換成另一個
+        g.prev[g.step] = g.tpl; begin(); live.rowKey = '';   // 抽籤會避開 prev，所以一定換成另一個
         const T2 = ensure();
         if (T2) notify({ k: 'info', p: 2, s: '這個目標有點難，換一個：' + textOf(T2, g.need) + '。', key: 'g-swap' });
         save(); return;
@@ -6754,7 +6748,7 @@ Object.assign(COIN_ART, {
 });
 
 /* ---- 聲音 ---- 全部接到自己的一條（bBus）再進 master，所以靜音鈕一按，連還沒響完的尾巴也立刻沒聲；同時最多 BCFG.voices 個。 */
-let bBus = null, bRumble = null; const bVoice = new Float64Array(24);
+let bBus = null; const bVoice = new Float64Array(24);
 function bAudio() {
   if (!audio()) return 0;
   if (!bBus || bBus.context !== AC) { bBus = AC.createGain(); bBus.connect(master); bVoice.fill(0); }
@@ -6808,7 +6802,6 @@ function bStill(b, x, y, z) { b.position.set(x, y, z); b.velocity.set(0, 0, 0); 
 function bMark(o, k) { o.btK = k; o.btU = simT + .12; }              // 染色：1 紅（快爆了） 2 綠（被光束照到） 3 紫（被黑洞拉）
 function bTint(o) { const k = o.btK; TINT.copy(k === 1 ? bMesh.red : k === 2 ? bMesh.green : LC.storm); return k === 1 ? .25 + .3 * Math.abs(Math.sin(simT * 7)) : .45; }
 const bXY = (x, y, z) => { const st = $('stage').getBoundingClientRect(); v3.set(x, y, z).project(camera); return [st.left + (v3.x + 1) / 2 * st.width, st.top + (1 - v3.y) / 2 * st.height]; };
-const bPenOf = o => { for (const ev of PEN.act) if (ev.on && ev.o === o) return ev; return null; };
 /* 每擲一枚時問：這種現在可以來嗎。at 是它會是第幾枚、rd 是那時這個人掉下來之後投了幾枚 */
 function bGate(id, at, rd) { const C = BCFG[id]; return !C || ((!C.gap || at - S.nkAt >= C.gap) && (!C.round || rd >= C.round)); }
 /* 換了一個人（或重新整理）：排在佇列裡的核彈收起來，每個人的頭 40 枚不會遇到 */
@@ -7939,7 +7932,6 @@ const XL = [[1, 2, 0, 1], [-1, 2, 0, 1], [2, 1, 1, 0], [-2, 1, -1, 0]], XW = [0,
 /* 炮打城堡的積木：固定 5 塊（身體和模型開場做好），t 過了幾秒、back 黑砲轟的：結束時把這種城堡幣放回來、kOn… 城堡被震倒的那一下往前頂（跟演員的 kOn 一樣） */
 const XD_N = 5, XD = { on: false, t: 0, fz: 1, side: 1, back: '', x: 0, z: 0, fxT: 0, kOn: false, kT: 0, kD: 0, kx: 0, kz: 0, kw: 0, ksp: 0, b: [], m: [], live: new Uint8Array(XD_N), hx: [.26, .23, .22, .24, .16], hy: [.1, .1, .1, .085, .085] };
 const xcN = n => Math.max(1, Math.round(n * JCFG.scale));                      // 粒子數量乘上省電倍率
-const xcRookish = o => !!o && (o.kind === 'rook' || (o.kind === undefined && typeof o.type === 'string' && own(TYPES, o.type) && TYPES[o.type].xk === 'rook'));
 /* 躺在檯面上、已經演完的棋子幣 */
 const xcPiece = o => !!TYPES[o.type].xk && o.done && !o.xw && !o.eaten && !o.held && o.landed;
 const xcSlBox = (x, z, mx, mz) => !!SL && SL.state === 'sleep' && Math.abs(x - SL.body.position.x) < SL.hx + mx && Math.abs(z - SL.body.position.z) < SL.hz + mz;
@@ -9187,7 +9179,7 @@ function eqPaint(g, id, x, y, w, lw) {
 }
 
 /* ---- 狀態 ---- */
-const EQ = { s: null, on: Object.create(null), dirty: true, spring: -9, stroke: -1, big: false, hop: {}, flash: null, flashT: -9, side: 0, acc: 0, scan: 0, open: '', focus: false, hello: 0, drop: null, key: '', fired: {}, puffT: 0 };
+const EQ = { s: null, on: Object.create(null), dirty: true, spring: -9, stroke: -1, big: false, hop: {}, flash: null, flashT: -9, side: 0, acc: 0, scan: 0, open: '', focus: false, drop: null, key: '', fired: {}, puffT: 0 };
 /* 給別組的一行預告：下一格還差幾個人。全開了回傳 null */
 EQ.teaser = () => { const s = S && !S.lab && EQ_SLOTS.find(x => S.wins < ECFG.open[x.id]); if (!s) return null; const left = ECFG.open[s.id] - S.wins; return { left, t: '再推 ' + left + ' 個人，開「' + s.n + '」裝備格' }; };
 const eqFresh = () => ({ on: {}, next: {}, own: {}, nw: {}, pick: {}, op: 0, use: {}, cnt: { douse: 0, shk: 0, boom: 0 }, hold: '', bank: 0, lk: 0, rr: 0, cv: 0 });

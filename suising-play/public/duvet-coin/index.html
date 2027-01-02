@@ -147,7 +147,6 @@ html.sn-on .ownbar{display:none}
 .b-txt b i{font-style:normal;font-size:10px;line-height:15px;background:var(--ink);color:var(--patch);border-radius:999px;padding:0 7px;margin-left:7px;vertical-align:2px;letter-spacing:0}
 .b-txt>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;font-weight:700;line-height:1.35}
 .b-txt b+span{-webkit-line-clamp:1}
-.b-txt em{font-style:normal;font-family:var(--font-num);font-weight:800}
 .b-txt u{text-decoration:none;font-weight:900}
 .band-msg.good{background:var(--yellow)}
 .band-msg.warn{background:var(--ink);color:var(--patch)}
@@ -1012,7 +1011,6 @@ function load(data) {
   S.lab = !!S.lab;
   if (!TYPES[S.next] || TYPES[S.next].tier === 'child') S.next = 'normal';
   /* 舊存檔只有 next 一枚：拿它當第一枚，後面兩枚到最下面的 fillQueue() 才擲 */
-  const okCoin = id => typeof id === 'string' && TYPES[id] && TYPES[id].tier !== 'child';
   S.q = (Array.isArray(S.q) ? S.q.filter(okCoin) : []).slice(0, QN + 2 /* EQUIP */); if (!S.q.length) S.q = [S.next];
   S.gq = (Array.isArray(S.gq) ? S.gq.filter(okCoin) : []).slice(0, 6);
   for (const k of ['dex', 'seen', 'sdex', 'cdex', 'pseen']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
@@ -6323,18 +6321,16 @@ var DAILY = (function () {
     return walk(root, 0);
   }
   /* 第二層：load() 修完之後，基準版拿去查表或接進畫面的欄位，代號要是那張表自己的、次數要是 0 以上的整數 */
-  const own = (t, k) => Object.prototype.hasOwnProperty.call(t, k);
   const cnt = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= C.countMax && Math.floor(v) === v;
   const coinId = id => typeof id === 'string' && own(TYPES, id);
-  const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  const tallyOk = (o, keyOk) => plain(o) && Object.keys(o).every(k => keyOk(k) && cnt(o[k]));
+  const tallyOk = (o, keyOk) => isObj(o) && Object.keys(o).every(k => keyOk(k) && cnt(o[k]));
   function vet(s) {
     const prizeIds = new Set(PRIZES.map(p => p.id)), castIds = new Set(ALL_CAST.map(c => c.id)), upIds = new Set(UPS.map(u => u.id));
     if (!coinId(s.next) || !Array.isArray(s.q) || !s.q.every(coinId) || !Array.isArray(s.gq) || !s.gq.every(coinId)) return false;
     if (!tallyOk(s.col, k => prizeIds.has(k)) || !tallyOk(s.sdex, k => castIds.has(k)) || !tallyOk(s.cdex, k => own(COMBOS, k))) return false;
     if (!tallyOk(s.dex, coinId) || !tallyOk(s.seen, k => k === 'hot' || coinId(k)) || !tallyOk(s.pseen, k => own(PET_HINT, k))) return false;
     if (!tallyOk(s.up, k => upIds.has(k)) || !Object.keys(s.up).every(k => s.up[k] <= MAXLV)) return false;
-    if (!Array.isArray(s.ms) || !s.ms.every(m => plain(m) && cnt(m.i) && m.i < MISSIONS.length && cnt(m.p))) return false;
+    if (!Array.isArray(s.ms) || !s.ms.every(m => isObj(m) && cnt(m.i) && m.i < MISSIONS.length && cnt(m.p))) return false;
     /* 頂層的數字欄位都要在範圍裡（load() 只看「是不是數字」，不看大小）：例如幸運洞的格數大到減不動、推下床人數是小數或負的，遊戲會卡住或開不起來 */
     for (const k of Object.keys(s)) {
       if (typeof s[k] !== 'number') continue;

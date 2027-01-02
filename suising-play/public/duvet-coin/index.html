@@ -2114,7 +2114,7 @@ function spawnPrize(x, y, z, id) {
   if (id) def = PRIZES.find(p => p.id === id) || def;
   else if (S.pet < 2) { def = PRIZES.find(p => p.id === (S.pet ? 'cat' : 'dog')); S.pet++; }      // 更新後頭兩個獎品一定是狗和貓，各一次
   if (def.id === 'cat' && prizes.filter(p => p.def.id === 'cat').length >= 2) def = PRIZES.find(p => p.id === 'dog');   // 檯面上最多兩隻貓
-  const { g, shape, sr, top } = prizeMesh(def.id);
+  const { g, shape, sr, top } = hcPrizeGet(def.id) /* HC 有做好的就拿來用 */;
   const body = new CANNON.Body({ mass: 4, shape, position: new CANNON.Vec3(x, y, z), material: PM.coin, angularDamping: .5, linearDamping: .05 });
   body.allowSleep = true; body.sleepSpeedLimit = .22; body.sleepTimeLimit = .6;
   world.addBody(body); g.position.set(x, y, z); scene.add(g);
@@ -2126,7 +2126,7 @@ function disposeGroup(g) {
   g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   scene.remove(g);
 }
-function removePrize(o) { world.removeBody(o.body); disposeGroup(o.mesh); }
+function removePrize(o) { world.removeBody(o.body); hcPrizeBack(o) /* HC 收回去下次用，不丟 */; }
 
 /* ---- 爆炸：線頭迸開、棉花噴出來、檯面上一顆黃色星星 ---- */
 const FXGEO = {};
@@ -2282,7 +2282,7 @@ function placeSleeper(dropIn, x) {
     if (SL.loose) disposeGroup(SL.loose); if (SL.strip) disposeGroup(SL.strip.L);
     disposeGroup(SL.g);
   }
-  const s = SL = buildSleeper(sleeperK()), b = s.body;
+  const s = SL = hcSleeper(sleeperK()) /* HC 先做好的那一個 */, b = s.body;
   sleeperCM.friction = s.def.fr;
   if (x === undefined) x = rand(-.9, .9);
   if (dropIn) {
@@ -9871,17 +9871,17 @@ function perfPhysics() {
       const d = WorldNormal.dot(separatingNormal);
       if (d > dmax) { dmax = d; closestFaceB = face; }
     }
-    vN = 0; rN = 0; const worldVertsB1 = LA; worldVertsB1.length = 0;
+    vN = 0; rN = 0; const worldVertsB1 = LA; hcLN = 0;   /* HC 兩張暫存清單不清空、改用計數：length = 0 會把底下的儲存區丟掉，之後每次 push 都要重新配置 */
     for (let i = 0; i < hullB.faces[closestFaceB].length; i++) {
       const b = hullB.vertices[hullB.faces[closestFaceB][i]], worldb = vGet();
-      worldb.copy(b); quatB.vmult(worldb, worldb); posB.vadd(worldb, worldb); worldVertsB1.push(worldb);
+      worldb.copy(b); quatB.vmult(worldb, worldb); posB.vadd(worldb, worldb); worldVertsB1[hcLN++] = worldb;   /* HC */
     }
     if (closestFaceB >= 0) this.clipFaceAgainstHull(separatingNormal, posA, quatA, worldVertsB1, minDist, maxDist, result);
   };
   const hN = V(), hE = V(), hW = V(), hP = V(), hQ = V(), hA1 = V(), hL = V(), hS = V();
   CP.clipFaceAgainstHull = function (separatingNormal, posA, quatA, worldVertsB1, minDist, maxDist, result) {
     const faceANormalWS = hN, edge0 = hE, WorldEdge0 = hW, worldPlaneAnormal1 = hP, planeNormalWS1 = hQ, worldA1 = hA1, localPlaneNormal = hL, planeNormalWS = hS;
-    const hullA = this; let pVtxIn = worldVertsB1, pVtxOut = pVtxIn === LB ? LA : LB; pVtxOut.length = 0;
+    const hullA = this; let pVtxIn = worldVertsB1, pVtxOut = pVtxIn === LB ? LA : LB, nIn = worldVertsB1 === LA ? hcLN : worldVertsB1.length;   /* HC */
     let closestFaceA = -1, dmin = Number.MAX_VALUE;
     for (let face = 0; face < hullA.faces.length; face++) {
       faceANormalWS.copy(hullA.faceNormals[face]); quatA.vmult(faceANormalWS, faceANormalWS);
@@ -9909,15 +9909,15 @@ function perfPhysics() {
       const localPlaneEq = this.getPlaneConstantOfFace(otherFace);
       planeNormalWS.copy(localPlaneNormal); quatA.vmult(planeNormalWS, planeNormalWS);
       const planeEqWS = localPlaneEq - planeNormalWS.dot(posA);
-      this.clipFaceAgainstPlane(pVtxIn, pVtxOut, planeNormalWS, planeEqWS);
+      const nOut = hcClip(pVtxIn, nIn, pVtxOut, planeNormalWS, planeEqWS);   /* HC */
       /* 原版是把 out 搬回 in；這裡兩張清單對調，內容一樣 */
-      pVtxIn.length = 0; const t = pVtxIn; pVtxIn = pVtxOut; pVtxOut = t;
+      const t = pVtxIn; pVtxIn = pVtxOut; pVtxOut = t; nIn = nOut;   /* HC */
     }
     localPlaneNormal.copy(this.faceNormals[closestFaceA]);
     const localPlaneEq = this.getPlaneConstantOfFace(closestFaceA);
     planeNormalWS.copy(localPlaneNormal); quatA.vmult(planeNormalWS, planeNormalWS);
     const planeEqWS = localPlaneEq - planeNormalWS.dot(posA);
-    for (let i = 0; i < pVtxIn.length; i++) {
+    for (let i = 0; i < nIn /* HC */; i++) {
       let depth = planeNormalWS.dot(pVtxIn[i]) + planeEqWS;
       if (depth <= minDist) depth = minDist;
       if (depth <= maxDist) {
@@ -9926,18 +9926,40 @@ function perfPhysics() {
       }
     }
   };
+  /* HC clipFaceAgainstPlane 的計數版（給上面那支用）：同樣的頂點、同樣的順序、同樣的算式，只是寫進固定的清單、回傳寫了幾個 */
+  let hcLN = 0;
+  const hcClip = (inVertices, numVerts, outVertices, planeNormal, planeConstant) => {
+    let n_dot_first = 0, n_dot_last = 0, o = 0;
+    if (numVerts < 2) return 0;
+    let firstVertex = inVertices[numVerts - 1], lastVertex = inVertices[0];
+    const px = planeNormal.x, py = planeNormal.y, pz = planeNormal.z;
+    n_dot_first = px * firstVertex.x + py * firstVertex.y + pz * firstVertex.z + planeConstant;
+    for (let vi = 0; vi < numVerts; vi++) {
+      lastVertex = inVertices[vi]; n_dot_last = px * lastVertex.x + py * lastVertex.y + pz * lastVertex.z + planeConstant;
+      if (n_dot_first < 0) {
+        if (n_dot_last < 0) { const newv = vGet(); newv.copy(lastVertex); outVertices[o++] = newv; }
+        else { const newv = vGet(), t = n_dot_first / (n_dot_first - n_dot_last), x = firstVertex.x, y = firstVertex.y, z = firstVertex.z; newv.x = x + (lastVertex.x - x) * t; newv.y = y + (lastVertex.y - y) * t; newv.z = z + (lastVertex.z - z) * t; outVertices[o++] = newv; }
+      } else if (n_dot_last < 0) {
+        const newv = vGet(), t = n_dot_first / (n_dot_first - n_dot_last), x = firstVertex.x, y = firstVertex.y, z = firstVertex.z; newv.x = x + (lastVertex.x - x) * t; newv.y = y + (lastVertex.y - y) * t; newv.z = z + (lastVertex.z - z) * t; outVertices[o++] = newv; outVertices[o++] = lastVertex;
+      }
+      firstVertex = lastVertex; n_dot_first = n_dot_last;
+    }
+    return o;
+  };
   CP.clipFaceAgainstPlane = function (inVertices, outVertices, planeNormal, planeConstant) {
-    let n_dot_first, n_dot_last; const numVerts = inVertices.length;
+    let n_dot_first = 0, n_dot_last = 0; const numVerts = inVertices.length;   /* HC 一開始就是數字 */
     if (numVerts < 2) return outVertices;
     let firstVertex = inVertices[inVertices.length - 1], lastVertex = inVertices[0];
-    n_dot_first = planeNormal.dot(firstVertex) + planeConstant;
+    /* HC dot() 和 lerp() 直接寫開（式子、順序跟 Vec3 裡的一樣）：呼叫它們會把數字包成物件再傳，每次都配置記憶體 */
+    const px = planeNormal.x, py = planeNormal.y, pz = planeNormal.z;
+    n_dot_first = px * firstVertex.x + py * firstVertex.y + pz * firstVertex.z + planeConstant;
     for (let vi = 0; vi < numVerts; vi++) {
-      lastVertex = inVertices[vi]; n_dot_last = planeNormal.dot(lastVertex) + planeConstant;
+      lastVertex = inVertices[vi]; n_dot_last = px * lastVertex.x + py * lastVertex.y + pz * lastVertex.z + planeConstant;
       if (n_dot_first < 0) {
         if (n_dot_last < 0) { const newv = vGet(); newv.copy(lastVertex); outVertices.push(newv); }
-        else { const newv = vGet(); firstVertex.lerp(lastVertex, n_dot_first / (n_dot_first - n_dot_last), newv); outVertices.push(newv); }
+        else { const newv = vGet(), t = n_dot_first / (n_dot_first - n_dot_last), x = firstVertex.x, y = firstVertex.y, z = firstVertex.z; newv.x = x + (lastVertex.x - x) * t; newv.y = y + (lastVertex.y - y) * t; newv.z = z + (lastVertex.z - z) * t; outVertices.push(newv); }
       } else if (n_dot_last < 0) {
-        const newv = vGet(); firstVertex.lerp(lastVertex, n_dot_first / (n_dot_first - n_dot_last), newv); outVertices.push(newv); outVertices.push(lastVertex);
+        const newv = vGet(), t = n_dot_first / (n_dot_first - n_dot_last), x = firstVertex.x, y = firstVertex.y, z = firstVertex.z; newv.x = x + (lastVertex.x - x) * t; newv.y = y + (lastVertex.y - y) * t; newv.z = z + (lastVertex.z - z) * t; outVertices.push(newv); outVertices.push(lastVertex);
       }
       firstVertex = lastVertex; n_dot_first = n_dot_last;
     }
@@ -9946,20 +9968,21 @@ function perfPhysics() {
   /* 包圍盒：原版每算一次 new 一個向量 */
   const aT = V();
   CP.calculateWorldAABB = function (pos, quat, min, max) {
-    const verts = this.vertices; let minx, miny, minz, maxx, maxy, maxz; const v = aT;
+    const verts = this.vertices; let minx = 0, miny = 0, minz = 0, maxx = 0, maxy = 0, maxz = 0; const v = aT;   /* HC 一開始就是數字（原本是 undefined，引擎只好每次都把數字包成物件）；「還沒有值」改成看是不是第一個頂點，結果一樣 */
     for (let i = 0; i < verts.length; i++) {
       v.copy(verts[i]); quat.vmult(v, v); pos.vadd(v, v);
-      if (minx === undefined || v.x < minx) minx = v.x;
-      if (maxx === undefined || v.x > maxx) maxx = v.x;
-      if (miny === undefined || v.y < miny) miny = v.y;
-      if (maxy === undefined || v.y > maxy) maxy = v.y;
-      if (minz === undefined || v.z < minz) minz = v.z;
-      if (maxz === undefined || v.z > maxz) maxz = v.z;
+      if (i === 0 || v.x < minx) minx = v.x;
+      if (i === 0 || v.x > maxx) maxx = v.x;
+      if (i === 0 || v.y < miny) miny = v.y;
+      if (i === 0 || v.y > maxy) maxy = v.y;
+      if (i === 0 || v.z < minz) minz = v.z;
+      if (i === 0 || v.z > maxz) maxz = v.z;
     }
     min.set(minx, miny, minz); max.set(maxx, maxy, maxz);
   };
   /* 解算：GSSolver.solve 照抄，三張暫存表換成固定型別的陣列（原版用一般陣列，每一格都在長、都在配置） */
   let sB = new Float64Array(4096), sC = new Float64Array(4096), sL = new Float64Array(4096);
+  const hcGWL = CANNON.Equation.prototype.computeGWlambda, hcAWL = CANNON.Equation.prototype.addToWlambda, hcAT = new CANNON.Vec3();   /* HC */
   world.solver.solve = function (dt, world) {
     let iter = 0; const maxIter = this.iterations, tolSquared = this.tolerance * this.tolerance, equations = this.equations, Neq = equations.length, bodies = world.bodies, Nbodies = bodies.length, h = dt;
     let B, invC, deltalambda, deltalambdaTot, GWlambda, lambdaj;
@@ -9973,13 +9996,22 @@ function perfPhysics() {
         deltalambdaTot = 0.0;
         for (let j = 0; j !== Neq; j++) {
           const c = equations[j]; B = Bs[j]; invC = invCs[j]; lambdaj = lambda[j];
-          GWlambda = c.computeGWlambda();
+          if (c.computeGWlambda === hcGWL) {   /* HC 照抄 Equation.computeGWlambda（運算順序一樣）：原本每條方程式每一輪回傳一個數字，引擎要替它配置一次記憶體 */
+            const GA = c.jacobianElementA, GB = c.jacobianElementB, bi = c.bi, bj = c.bj, vi = bi.vlambda, vj = bj.vlambda, wi = bi.wlambda, wj = bj.wlambda, as = GA.spatial, ar = GA.rotational, bs = GB.spatial, br = GB.rotational;
+            GWlambda = ((vi.x * as.x + vi.y * as.y + vi.z * as.z) + (wi.x * ar.x + wi.y * ar.y + wi.z * ar.z)) + ((vj.x * bs.x + vj.y * bs.y + vj.z * bs.z) + (wj.x * br.x + wj.y * br.y + wj.z * br.z));
+          } else GWlambda = c.computeGWlambda();
           deltalambda = invC * (B - GWlambda - c.eps * lambdaj);
           if (lambdaj + deltalambda < c.minForce) deltalambda = c.minForce - lambdaj;
           else if (lambdaj + deltalambda > c.maxForce) deltalambda = c.maxForce - lambdaj;
           lambda[j] += deltalambda;
           deltalambdaTot += deltalambda > 0.0 ? deltalambda : -deltalambda;
-          c.addToWlambda(deltalambda);
+          if (c.addToWlambda === hcAWL) {   /* HC 照抄 Equation.addToWlambda：四個 addScaledVector 寫開，數字不必包成物件當參數傳 */
+            const GA = c.jacobianElementA, GB = c.jacobianElementB, bi = c.bi, bj = c.bj, t = hcAT;
+            { const s = bi.invMassSolve * deltalambda, g = GA.spatial, v = bi.vlambda; v.x = v.x + s * g.x; v.y = v.y + s * g.y; v.z = v.z + s * g.z; }
+            { const s = bj.invMassSolve * deltalambda, g = GB.spatial, v = bj.vlambda; v.x = v.x + s * g.x; v.y = v.y + s * g.y; v.z = v.z + s * g.z; }
+            bi.invInertiaWorldSolve.vmult(GA.rotational, t); { const w = bi.wlambda; w.x = w.x + deltalambda * t.x; w.y = w.y + deltalambda * t.y; w.z = w.z + deltalambda * t.z; }
+            bj.invInertiaWorldSolve.vmult(GB.rotational, t); { const w = bj.wlambda; w.x = w.x + deltalambda * t.x; w.y = w.y + deltalambda * t.y; w.z = w.z + deltalambda * t.z; }
+          } else c.addToWlambda(deltalambda);
         }
         if (deltalambdaTot * deltalambdaTot < tolSquared) break;
       }
@@ -10190,7 +10222,11 @@ function hcWarmQueue() {
   for (const k of ['cat', 'dog']) { hcJob(() => hcTex(petFaceTex(k))); hcJob(() => hcTex(petTopTex(k))); }
   hcNextSleeper(); hcIcons();
 }
-function hcNextSleeper() { if (QS.has('noperf')) return; hcJob(() => hcTex(blanketTex(castAt(sleeperK() + 1).def))); }      // 下一個人的棉被：先畫好、先上傳
+function hcNextSleeper() {      // 下一個人：棉被先畫好、先上傳；整個人（七八個幾何＋外框）也先做好收著，掉下來那一格就不用現做
+  if (QS.has('noperf')) return;
+  hcJob(() => hcTex(blanketTex(castAt(sleeperK() + 1).def)));
+  hcJob(() => { const k = sleeperK() + 1; if (HCS.s && HCS.s.k === k) return; hcSleeperDrop(); const s = buildSleeper(k); scene.remove(s.g); HCS.s = s; });
+}
 function hcRedrawAll() {
   if (QS.has('noperf')) { TEXTURES.forEach(t => t.userData.redraw()); return; }
   const title = !$('title').hidden || realT < .5;
@@ -10201,8 +10237,28 @@ function hcRedrawAll() {
    原本要等第一個鬧鐘掉下來那一格才編譯、連結：那就是跑十分鐘才冒出來的第 19 支 program）。編完就拿掉。 */
 function hcPrizeWarm() {
   const L = [];
-  for (const p of PRIZES) hcJob(() => { const m = prizeMesh(p.id); m.g.position.set(0, -40, 0); scene.add(m.g); L.push(m.g); });
-  hcJob(() => { try { renderer.compile(scene, camera); } catch (e) {} for (const g of L) disposeGroup(g); L.length = 0; });
+  for (const p of PRIZES) hcJob(() => { const m = prizeMesh(p.id); m.id = p.id; m.g.position.set(0, -40, 0); scene.add(m.g); L.push(m); });
+  hcJob(() => { try { renderer.compile(scene, camera); } catch (e) {} for (const m of L) { if (PRIZES.find(p => p.id === m.id).pet) disposeGroup(m.g); else { scene.remove(m.g); (HCP[m.id] || (HCP[m.id] = [])).push(m); } } L.length = 0; });
+}
+/* 獎品和睡覺的人的模型：原本每次出現都現做（圓角盒、球、外框），離開就整個丟掉。
+   獎品（狗和貓以外，牠們身上有會動的零件）用完收進池子，一種最多留兩個；下一個人在平靜的一格先做好。
+   形狀、大小、碰撞盒都跟現做的一模一樣（同一支函式做的），只是做的時間提前。 */
+const HCP = {}, HCS = { s: null };
+function hcPrizeGet(id) {
+  const L = HCP[id]; if (!L || !L.length) return prizeMesh(id);
+  const m = L.pop(); if (m.top) { m.top.map = prizeTex(id); m.top.needsUpdate = true; }
+  m.g.quaternion.set(0, 0, 0, 1); m.g.scale.set(1, 1, 1); m.g.visible = true; return m;
+}
+function hcPrizeBack(o) {
+  const id = o.def.id, L = HCP[id] || (HCP[id] = []);
+  if (o.def.pet || L.length >= 2 || QS.has('noperf')) { disposeGroup(o.mesh); return; }
+  scene.remove(o.mesh); L.push({ id, g: o.mesh, shape: o.body.shapes[0], sr: o.sr, top: o.top });
+}
+function hcSleeperDrop() { const s = HCS.s; HCS.s = null; if (s) s.g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
+function hcSleeper(k) {
+  const s = HCS.s, C = s && s.k === k ? castAt(k) : null;
+  if (!C || C.def !== s.def || C.mk !== s.mk || C.rk !== s.rk) return buildSleeper(k);      // 沒有先做、或之後天氣變了（重量不一樣）：照舊現做
+  HCS.s = null; scene.add(s.g); s.rollAt = simT + 12; return s;
 }
 const hcBump = el => { const b = el.classList.contains('bump'); el.classList.remove(b ? 'bump' : 'bumpB'); el.classList.add(b ? 'bumpB' : 'bump'); };
 const HCB = { w: -1, ro: null };
@@ -10231,6 +10287,7 @@ function hcBusy() {
   for (const ev of PEN.act) if (ev.on && (ev.id === 'nuke' || ev.id === 'ufo' || ev.id === 'hole')) return true;
   return false;
 }
+if (DEBUG) { HC.W = HCW; HC.P = HCP; HC.S = HCS; HC.D = HCD; }   /* 只給測試看 */
 /* ==== HC end ==== */
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(perfStart /* PERF */);
 else perfStart /* PERF */(window.claude && window.claude.hot && window.claude.hot.data || {});
